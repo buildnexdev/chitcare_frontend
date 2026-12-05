@@ -110,8 +110,11 @@ const submitSchema = Yup.object({
     .test('min-max-bid', 'Minimum bid % cannot exceed maximum bid %', function (value) {
       const min = this.parent.minimumBidPercentage;
       if (min === '' || min === null || min === undefined) return true;
-      if (value === '' || value === null || value === undefined) return true;
-      return Number(min) <= Number(value);
+      if (value === null || value === undefined) return true;
+      const minNum = Number(min);
+      const maxNum = Number(value);
+      if (!Number.isFinite(minNum) || !Number.isFinite(maxNum)) return true;
+      return minNum <= maxNum;
     }),
   collectionAccountId: Yup.string().required('Collection account is required'),
   liabilityAccountId: Yup.string().required('Liability account is required'),
@@ -176,40 +179,40 @@ const sectionComplete = (id: (typeof SECTION_IDS)[number], values: ChitGroupForm
     case 'section-a':
       return Boolean(
         values.groupName.trim() &&
-          values.branchId &&
-          values.chitType &&
-          values.groupCategory &&
-          toNumber(values.numberOfMembers) > 0 &&
-          values.groupStartDate
+        values.branchId &&
+        values.chitType &&
+        values.groupCategory &&
+        toNumber(values.numberOfMembers) > 0 &&
+        values.groupStartDate
       );
     case 'section-b':
       return Boolean(
         toNumber(values.totalChitValue) > 0 &&
-          toNumber(values.chitDurationMonths) > 0 &&
-          toNumber(values.monthlySubscriptionAmount) > 0 &&
-          values.commissionPercentage !== ''
+        toNumber(values.chitDurationMonths) > 0 &&
+        toNumber(values.monthlySubscriptionAmount) > 0 &&
+        values.commissionPercentage !== ''
       );
     case 'section-c':
       return Boolean(
         values.auctionType &&
-          values.auctionFrequency &&
-          values.auctionDay &&
-          values.dividendDistribution
+        values.auctionFrequency &&
+        values.auctionDay &&
+        values.dividendDistribution
       );
     case 'section-d':
       return Boolean(
         values.enrollmentStartDate &&
-          values.enrollmentEndDate &&
-          toNumber(values.maximumMembers) > 0
+        values.enrollmentEndDate &&
+        toNumber(values.maximumMembers) > 0
       );
     case 'section-e':
       return Boolean(
         values.collectionAccountId &&
-          values.liabilityAccountId &&
-          values.commissionIncomeAccountId &&
-          values.penaltyIncomeAccountId &&
-          values.dividendPayableAccountId &&
-          values.auctionPrizePayableAccountId
+        values.liabilityAccountId &&
+        values.commissionIncomeAccountId &&
+        values.penaltyIncomeAccountId &&
+        values.dividendPayableAccountId &&
+        values.auctionPrizePayableAccountId
       );
     case 'section-f':
       return true;
@@ -453,31 +456,31 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                   const firstKey = Object.keys(formErrors)[0];
                   const section =
                     firstKey?.includes('Account') ||
-                    [
-                      'collectionAccountId',
-                      'liabilityAccountId',
-                      'commissionIncomeAccountId',
-                      'penaltyIncomeAccountId',
-                      'dividendPayableAccountId',
-                      'auctionPrizePayableAccountId',
-                    ].includes(firstKey)
+                      [
+                        'collectionAccountId',
+                        'liabilityAccountId',
+                        'commissionIncomeAccountId',
+                        'penaltyIncomeAccountId',
+                        'dividendPayableAccountId',
+                        'auctionPrizePayableAccountId',
+                      ].includes(firstKey)
                       ? 'section-e'
                       : firstKey?.startsWith('enrollment') || firstKey === 'maximumMembers'
                         ? 'section-d'
                         : firstKey?.startsWith('auction') ||
-                            firstKey === 'dividendDistribution' ||
-                            firstKey === 'minimumBid' ||
-                            firstKey === 'maximumBid' ||
-                            firstKey === 'bidIncrementAmount'
+                          firstKey === 'dividendDistribution' ||
+                          firstKey === 'minimumBid' ||
+                          firstKey === 'maximumBid' ||
+                          firstKey === 'bidIncrementAmount'
                           ? 'section-c'
                           : [
-                                'totalChitValue',
-                                'chitDurationMonths',
-                                'monthlySubscriptionAmount',
-                                'commissionPercentage',
-                                'minimumBidPercentage',
-                                'maximumBidPercentage',
-                              ].includes(firstKey ?? '')
+                            'totalChitValue',
+                            'chitDurationMonths',
+                            'monthlySubscriptionAmount',
+                            'commissionPercentage',
+                            'minimumBidPercentage',
+                            'maximumBidPercentage',
+                          ].includes(firstKey ?? '')
                             ? 'section-b'
                             : 'section-a';
                   scrollToSection(section);
