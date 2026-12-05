@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { hrApi, hrResources } from '../../lib/hrApi';
+
+export default function HrReportsPage() {
+  const [counts, setCounts] = useState<Record<string, Record<string, number>>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    hrApi
+      .dashboard()
+      .then((data) => setCounts(data.counts))
+      .catch((err: unknown) => {
+        const message =
+          ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data?.message ?? (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
+          'Unable to load HR reports.';
+        setError(message);
+      });
+  }, []);
+
+  return (
+    <div>
+      <h2 className="h4 mb-1">HR Reports</h2>
+      <p className="text-muted mb-4">
+        Attendance, leave, payroll and employee reports
+      </p>
+
+      {error && <div className="alert alert-danger py-2">{error}</div>}
+
+      <div className="table-responsive border rounded-3">
+        <table className="table table-hover mb-0 align-middle">
+          <thead className="table-light">
+            <tr>
+              <th>Module</th>
+              <th>Total records</th>
+              <th>Active / Approved</th>
+              <th>Pending</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hrResources.map((resource) => {
+              const item = counts[resource] ?? {};
+              return (
+                <tr key={resource}>
+                  <td className="text-capitalize">{resource.replace('-', ' ')}</td>
+                  <td>{item.All ?? 0}</td>
+                  <td>{item.Active ?? item.Approved ?? item.Paid ?? 0}</td>
+                  <td>{item.Pending ?? item.Draft ?? 0}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,183 @@
+import api from './apiClient';
+import { unwrapApiData } from './apiEnvelope';
+
+export type CostCategoryRecord = {
+  categoryId: number;
+  categoryCode: string;
+  categoryName: string;
+  shortName: string | null;
+  parentCategoryId: number | null;
+  parentCategoryName: string | null;
+  categoryType: string;
+  costNature: string;
+  description: string | null;
+  status: string;
+  expenseAccountGroupId: number;
+  expenseAccountGroupName: string | null;
+  expenseLedgerAccountId: number;
+  expenseLedgerAccountName: string | null;
+  expenseLedgerAccountCode: string | null;
+  defaultCostCenterId: number | null;
+  defaultCostCenterName: string | null;
+  defaultBranchId: number | null;
+  defaultBranchName: string | null;
+  gstApplicable: boolean;
+  inputTaxCreditApplicable: boolean;
+  tdsApplicable: boolean;
+  requireVoucherApproval: boolean;
+  budgetApplicable: boolean;
+  budgetPeriod: string | null;
+  defaultBudgetAmount: number | null;
+  allowBudgetExceed: boolean;
+  budgetExceedLimitPercent: number | null;
+  approvalRequired: boolean;
+  approvalLimit: number | null;
+  requireSupportingDocument: boolean;
+  requireRemarks: boolean;
+  branchWiseBudget: boolean;
+  allowCentralOfficeUsage: boolean;
+  isSystemCategory: boolean;
+  displayOrder: number | null;
+  branchCount: number;
+  branchNames: string | null;
+};
+
+export type CostCategoryDetail = CostCategoryRecord & {
+  branchIds: number[];
+  departmentIds: number[];
+  costCenterIds: number[];
+};
+
+export type CostCenterOption = {
+  costCenterId: number;
+  costCenterCode: string;
+  costCenterName: string;
+  status: string;
+};
+
+export type CostCategoryFormValues = {
+  categoryCode: string;
+  categoryName: string;
+  shortName: string;
+  parentCategoryId: string;
+  categoryType: string;
+  costNature: string;
+  description: string;
+  status: string;
+  expenseAccountGroupId: string;
+  expenseLedgerAccountId: string;
+  defaultCostCenterId: string;
+  defaultBranchId: string;
+  gstApplicable: boolean;
+  inputTaxCreditApplicable: boolean;
+  tdsApplicable: boolean;
+  requireVoucherApproval: boolean;
+  budgetApplicable: boolean;
+  budgetPeriod: string;
+  defaultBudgetAmount: string;
+  allowBudgetExceed: boolean;
+  budgetExceedLimitPercent: string;
+  approvalRequired: boolean;
+  approvalLimit: string;
+  requireSupportingDocument: boolean;
+  requireRemarks: boolean;
+  branchIds: string[];
+  departmentIds: string[];
+  costCenterIds: string[];
+  branchWiseBudget: boolean;
+  allowCentralOfficeUsage: boolean;
+};
+
+export const emptyCostCategoryForm = (): CostCategoryFormValues => ({
+  categoryCode: '',
+  categoryName: '',
+  shortName: '',
+  parentCategoryId: '',
+  categoryType: 'Indirect Cost',
+  costNature: 'Variable',
+  description: '',
+  status: 'Active',
+  expenseAccountGroupId: '',
+  expenseLedgerAccountId: '',
+  defaultCostCenterId: '',
+  defaultBranchId: '',
+  gstApplicable: false,
+  inputTaxCreditApplicable: false,
+  tdsApplicable: false,
+  requireVoucherApproval: true,
+  budgetApplicable: false,
+  budgetPeriod: '',
+  defaultBudgetAmount: '',
+  allowBudgetExceed: false,
+  budgetExceedLimitPercent: '',
+  approvalRequired: true,
+  approvalLimit: '',
+  requireSupportingDocument: true,
+  requireRemarks: false,
+  branchIds: [],
+  departmentIds: [],
+  costCenterIds: [],
+  branchWiseBudget: false,
+  allowCentralOfficeUsage: false,
+});
+
+export const CATEGORY_TYPES = ['Direct Cost', 'Indirect Cost'] as const;
+export const COST_NATURES = ['Fixed', 'Variable', 'Semi-Variable'] as const;
+export const BUDGET_PERIODS = ['Monthly', 'Quarterly', 'Yearly'] as const;
+
+export type CostCategoryListFilters = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  categoryType?: string;
+  costNature?: string;
+  parentCategoryId?: number;
+  branchId?: number;
+  costCenterId?: number;
+  budgetApplicable?: string;
+  status?: string;
+};
+
+export const costCategoryApi = {
+  list: (options: CostCategoryListFilters = {}) =>
+    api
+      .get('/cost-categories', { params: options })
+      .then(
+        (response) =>
+          unwrapApiData<{
+            data: CostCategoryRecord[];
+            page: number;
+            pageSize: number;
+            total: number;
+          }>(response.data)
+      ),
+
+  get: (categoryId: number) =>
+    api
+      .get(`/cost-categories/${categoryId}`)
+      .then((response) => unwrapApiData<CostCategoryDetail>(response.data)),
+
+  create: (payload: Record<string, unknown>) =>
+    api
+      .post('/cost-categories', payload)
+      .then((response) =>
+        unwrapApiData<{ categoryId: number; categoryCode: string }>(response.data)
+      ),
+
+  update: (categoryId: number, payload: Record<string, unknown>) =>
+    api
+      .put(`/cost-categories/${categoryId}`, payload)
+      .then((response) => unwrapApiData<{ categoryId: number }>(response.data)),
+
+  deactivate: (categoryId: number) =>
+    api
+      .patch(`/cost-categories/${categoryId}/deactivate`)
+      .then((response) =>
+        unwrapApiData<{ categoryId: number; status: string }>(response.data)
+      ),
+
+  costCenters: () =>
+    api
+      .get('/cost-categories/lookups/cost-centers')
+      .then((response) => unwrapApiData<CostCenterOption[]>(response.data)),
+};

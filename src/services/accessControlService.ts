@@ -1,0 +1,91 @@
+import api from './apiClient';
+import { unwrapApiData } from './apiEnvelope';
+
+export type PermissionAction = {
+  permissionId: number;
+  actionKey: string;
+  actionName: string;
+  allowed: boolean;
+};
+
+export type PermissionPage = {
+  pageKey: string;
+  pageName: string;
+  actions: PermissionAction[];
+};
+
+export type PermissionModule = {
+  moduleKey: string;
+  moduleName: string;
+  pages: PermissionPage[];
+};
+
+export type AccessAssignmentRecord = {
+  assignmentId: number;
+  userId: number;
+  employeeName: string;
+  username: string;
+  employeeCode: string;
+  roleId: number;
+  roleName: string;
+  roleCode: string;
+  branchId: number | null;
+  branchName: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  remarks: string;
+  status: string;
+};
+
+export const accessControlApi = {
+  getMatrix: (roleId?: number) =>
+    api
+      .get('/access-control/matrix', { params: { roleId: roleId || undefined } })
+      .then(
+        (response) =>
+          unwrapApiData<{
+            roles: Array<{ roleId: number; roleCode: string; roleName: string; isActive: boolean }>;
+            tree: PermissionModule[];
+            selectedRoleId: number | null;
+          }>(response.data)
+      ),
+
+  saveMatrix: (roleId: number, permissionIds: number[]) =>
+    api
+      .put(`/access-control/matrix/${roleId}`, { permissionIds })
+      .then((response) => unwrapApiData(response.data)),
+
+  listAssignments: (options: { page?: number; pageSize?: number; search?: string } = {}) =>
+    api.get('/access-control/assignments', { params: options }).then(
+      (response) =>
+        unwrapApiData<{
+          data: AccessAssignmentRecord[];
+          page: number;
+          pageSize: number;
+          total: number;
+        }>(response.data)
+    ),
+
+  assignmentLookups: () =>
+    api.get('/access-control/assignments/lookups').then((response) => unwrapApiData(response.data)),
+
+  getAssignment: (assignmentId: number) =>
+    api
+      .get(`/access-control/assignments/${assignmentId}`)
+      .then((response) => unwrapApiData(response.data)),
+
+  createAssignment: (payload: Record<string, unknown>) =>
+    api
+      .post('/access-control/assignments', payload)
+      .then((response) => unwrapApiData<{ assignmentId: number }>(response.data)),
+
+  updateAssignment: (assignmentId: number, payload: Record<string, unknown>) =>
+    api
+      .put(`/access-control/assignments/${assignmentId}`, payload)
+      .then((response) => unwrapApiData<{ assignmentId: number }>(response.data)),
+
+  copyFromRole: (roleId: number) =>
+    api
+      .post('/access-control/assignments/copy-from-role', { roleId })
+      .then((response) => unwrapApiData<{ permissionIds: number[] }>(response.data)),
+};
