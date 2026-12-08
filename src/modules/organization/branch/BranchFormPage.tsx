@@ -132,6 +132,7 @@ export default function BranchFormPage() {
   const [managers, setManagers] = useState<BranchManager[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BranchAccountOption[]>([]);
   const [branchAccounts, setBranchAccounts] = useState<BranchAccountOption[]>([]);
+  const submitModeRef = useRef<'save' | 'save-new'>('save');
 
   const title = useMemo(() => (isEdit ? 'Edit Branch Entry' : 'Branch Entry'), [isEdit]);
 
@@ -280,11 +281,12 @@ export default function BranchFormPage() {
             await branchApi.create(payload);
             setSuccessMessage('Branch saved successfully.');
             showNotification('Branch saved', 'New branch created successfully.', 'success');
-            if (helpers.status === 'save-new') {
+            if (submitModeRef.current === 'save-new') {
               helpers.resetForm({ values: emptyBranchForm() });
             } else {
               navigate(LIST_PATH);
             }
+            submitModeRef.current = 'save';
             helpers.setSubmitting(false);
           } catch (err: unknown) {
             const message = getApiMessage(err, 'Unable to save branch.');
@@ -463,7 +465,8 @@ export default function BranchFormPage() {
                   className="btn btn-success d-inline-flex align-items-center gap-2"
                   disabled={isSubmitting}
                   onClick={() => {
-                    setStatus('save-new');
+                    submitModeRef.current = 'save-new';
+                    setStatus(undefined);
                     void submitForm();
                   }}
                 >
@@ -476,6 +479,7 @@ export default function BranchFormPage() {
                   className="btn btn-primary d-inline-flex align-items-center gap-2"
                   disabled={isSubmitting}
                   onClick={() => {
+                    submitModeRef.current = 'save';
                     setStatus(undefined);
                     void submitForm();
                   }}

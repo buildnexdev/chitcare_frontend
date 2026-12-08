@@ -23,7 +23,6 @@ import {
   type ComponentType,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import * as Yup from 'yup';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
   MEMBER_OCCUPATION_OPTIONS,
@@ -36,7 +35,6 @@ import {
   generateMemberCode,
   memberApi,
   type MemberDetail,
-  type MemberFormValues,
 } from '../../services/memberService';
 import '../../styles/employee-form.css';
 

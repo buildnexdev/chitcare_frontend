@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type FocusEvent,
@@ -41,6 +42,7 @@ export default function SuitFileReceiptFormPage() {
   const navigate = useNavigate();
   const receiptId = id ? Number(id) : null;
   const isEdit = receiptId !== null && !Number.isNaN(receiptId);
+  const submitModeRef = useRef<'save' | 'save-new'>('save');
 
   const schema = useMemo(
     () =>
@@ -203,9 +205,10 @@ export default function SuitFileReceiptFormPage() {
             }
             await suitFileReceiptApi.create(payload);
             setSuccessMessage('information is stored successfully.');
-            if (helpers.status === 'save-new') {
+            if (submitModeRef.current === 'save-new') {
               helpers.resetForm({ values: emptySuitFileReceiptForm() });
             }
+            submitModeRef.current = 'save';
             helpers.setSubmitting(false);
           } catch (err: unknown) {
             helpers.setStatus(getApiMessage(err, 'Unable to save receipt.'));
@@ -547,7 +550,8 @@ export default function SuitFileReceiptFormPage() {
                   className="btn btn-primary d-inline-flex align-items-center gap-2"
                   disabled={isSubmitting}
                   onClick={() => {
-                    setStatus('save-new');
+                    submitModeRef.current = 'save-new';
+                    setStatus(undefined);
                     void submitForm();
                   }}
                 >
@@ -559,6 +563,7 @@ export default function SuitFileReceiptFormPage() {
                   className="btn btn-success d-inline-flex align-items-center gap-2"
                   disabled={isSubmitting}
                   onClick={async () => {
+                    submitModeRef.current = 'save';
                     setStatus(undefined);
                     await submitForm();
                     navigate(LIST_PATH);

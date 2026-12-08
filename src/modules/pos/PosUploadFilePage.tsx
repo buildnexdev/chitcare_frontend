@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { fileToBase64, posApi } from '../../services/posService';
@@ -9,7 +8,6 @@ import '../../styles/employee-form.css';
 const PAGE_PATH = '/transactions/pos/upload-file';
 
 export default function PosUploadFilePage() {
-  const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);
 
   const [file, setFile] = useState<File | null>(null);

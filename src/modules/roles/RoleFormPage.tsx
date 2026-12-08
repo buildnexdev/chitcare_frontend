@@ -1,6 +1,6 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { Save, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import { PageHeader, showNotification } from '../../components/ui';
@@ -24,6 +24,7 @@ export default function RoleFormPage() {
   const navigate = useNavigate();
   const roleId = id ? Number(id) : null;
   const isEdit = roleId !== null && !Number.isNaN(roleId);
+  const submitModeRef = useRef<'save' | 'add-new'>('save');
 
   const schema = useMemo(
     () =>
@@ -121,11 +122,12 @@ export default function RoleFormPage() {
             }
             await roleApi.create(payload);
             showNotification('Role saved', 'New role created successfully.', 'success');
-            if (helpers.status === 'add-new') {
+            if (submitModeRef.current === 'add-new') {
               helpers.resetForm({ values: emptyRoleForm() });
             } else {
               navigate(LIST_PATH);
             }
+            submitModeRef.current = 'save';
             helpers.setSubmitting(false);
           } catch (err: unknown) {
             const message = getApiMessage(err, 'Unable to save role.');
@@ -167,6 +169,7 @@ export default function RoleFormPage() {
                 className="btn btn-primary d-inline-flex align-items-center gap-2"
                 disabled={isSubmitting}
                 onClick={() => {
+                  submitModeRef.current = 'save';
                   setStatus(undefined);
                   void submitForm();
                 }}
@@ -180,7 +183,8 @@ export default function RoleFormPage() {
                   className="btn btn-success d-inline-flex align-items-center gap-2"
                   disabled={isSubmitting}
                   onClick={() => {
-                    setStatus('add-new');
+                    submitModeRef.current = 'add-new';
+                    setStatus(undefined);
                     void submitForm();
                   }}
                 >
