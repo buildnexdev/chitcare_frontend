@@ -1,4 +1,4 @@
-import '../../styles/employee-form.css';
+import { EmptyState, PageHeader } from '../../components/ui';
 
 type PlaceholderModulePageProps = {
   title: string;
@@ -8,25 +8,22 @@ type PlaceholderModulePageProps = {
 
 export default function PlaceholderModulePage({
   title,
-  section = 'Chit Care',
+  section = 'Chit Solution',
   description,
 }: PlaceholderModulePageProps) {
   return (
     <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">{title}</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">{section}</p>
-        </div>
-      </div>
-      <div className="border rounded-3 p-4 bg-light">
-        <p className="mb-2 fw-semibold">{title}</p>
-        <p className="text-muted mb-0">
-          {description ??
-            `This module screen for ${title} under ${section} is scaffolded and ready for workflow implementation.`}
-        </p>
-      </div>
+      <PageHeader
+        title={title}
+        description={`${section} · Scaffolded module screen.`}
+      />
+      <EmptyState
+        title={title}
+        description={
+          description ??
+          `This module screen for ${title} under ${section} is scaffolded and ready for workflow implementation.`
+        }
+      />
     </div>
   );
 }

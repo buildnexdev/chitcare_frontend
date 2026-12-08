@@ -82,7 +82,7 @@ const toForm = (detail: TrBookDetail | TrBookRecord): TrBookFormValues => ({
   bookNumber: detail.bookNumber ?? '',
   description: detail.description ?? '',
   status: detail.status,
-  companyName: detail.companyName ?? 'Chit Care',
+  companyName: detail.companyName ?? 'Chit Solution',
   branchId: detail.branchId ? String(detail.branchId) : '',
   departmentId: detail.departmentId ? String(detail.departmentId) : '',
   responsiblePersonId: detail.responsiblePersonId ? String(detail.responsiblePersonId) : '',

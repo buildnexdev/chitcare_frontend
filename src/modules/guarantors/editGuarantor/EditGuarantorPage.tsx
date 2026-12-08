@@ -1,5 +1,7 @@
-import { Navigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import GuarantorFormPage from '../GuarantorFormPage';
 
 export default function EditGuarantorPage() {
-  return <Navigate to="/masters/guarantor-management" replace />;
+  const { id } = useParams();
+  return <GuarantorFormPage mode="edit" guarantorId={Number(id)} />;
 }

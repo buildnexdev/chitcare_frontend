@@ -9,10 +9,14 @@ export type BranchRecord = {
   branchMailId: string | null;
   branchAddressLine1: string | null;
   branchAddressLine2: string | null;
+  branchAddressLine3?: string | null;
   branchPincode: string | null;
   branchCity: string | null;
   branchState: string | null;
   branchCountry: string | null;
+  branchDistrict?: string | null;
+  branchAccount?: string | null;
+  bankAccount?: string | null;
   branchManagerID: number | null;
   managerName: string | null;
   managerCode: string | null;
@@ -37,10 +41,14 @@ export type BranchFormValues = {
   branchMailId: string;
   branchAddressLine1: string;
   branchAddressLine2: string;
+  branchAddressLine3: string;
   branchPincode: string;
   branchCity: string;
   branchState: string;
   branchCountry: string;
+  branchDistrict: string;
+  branchAccount: string;
+  bankAccount: string;
   branchManagerID: string;
   isActive: boolean;
   isPublish: boolean;
@@ -53,10 +61,14 @@ export const emptyBranchForm = (): BranchFormValues => ({
   branchMailId: '',
   branchAddressLine1: '',
   branchAddressLine2: '',
+  branchAddressLine3: '',
   branchPincode: '',
   branchCity: '',
   branchState: '',
   branchCountry: 'India',
+  branchDistrict: '',
+  branchAccount: '',
+  bankAccount: 'Default Bank A/c',
   branchManagerID: '',
   isActive: true,
   isPublish: false,

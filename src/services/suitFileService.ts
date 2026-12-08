@@ -34,6 +34,8 @@ export type SuitFileRecord = {
   suitFileDate: string | null;
   principalAmount: number;
   legalCostAmount: number;
+  incCharges: number;
+  miscellaneous: number;
   claimAmount: number;
   dueAmount: number;
   paidUpTo: string | null;
@@ -42,6 +44,7 @@ export type SuitFileRecord = {
   lessAtCredit: number;
   previousDue: number;
   interestAmount: number;
+  legalNoticeDate: string | null;
   caseStatus: string;
   documentSuitAgreement: string | null;
   documentPaymentStatement: string | null;
@@ -69,6 +72,8 @@ export type SuitFileFormValues = {
   suitFileDate: string;
   principalAmount: string;
   legalCostAmount: string;
+  incCharges: string;
+  miscellaneous: string;
   claimAmount: string;
   dueAmount: string;
   paidUpTo: string;
@@ -77,6 +82,7 @@ export type SuitFileFormValues = {
   lessAtCredit: string;
   previousDue: string;
   interestAmount: string;
+  legalNoticeDate: string;
   caseStatus: string;
   documentSuitAgreement: string;
   documentPaymentStatement: string;
@@ -100,6 +106,8 @@ export const emptySuitFileForm = (): SuitFileFormValues => ({
   suitFileDate: new Date().toISOString().slice(0, 10),
   principalAmount: '0',
   legalCostAmount: '0',
+  incCharges: '0',
+  miscellaneous: '0',
   claimAmount: '0',
   dueAmount: '0',
   paidUpTo: '',
@@ -108,6 +116,7 @@ export const emptySuitFileForm = (): SuitFileFormValues => ({
   lessAtCredit: '0',
   previousDue: '0',
   interestAmount: '0',
+  legalNoticeDate: new Date().toISOString().slice(0, 10),
   caseStatus: 'Draft',
   documentSuitAgreement: '',
   documentPaymentStatement: '',

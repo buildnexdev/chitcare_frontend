@@ -876,6 +876,91 @@
   }
 }
 
+/* Compact single-column masters entry forms (Account Group, Account, etc.) */
+.emp-entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 920px;
+}
+
+.emp-entry-card {
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.emp-entry-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.emp-entry-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #eff6ff;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.emp-entry-card-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #dc2626;
+}
+
+.emp-entry-card-sub {
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.emp-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.emp-entry-actions .btn {
+  min-height: 40px;
+}
+
+@media (max-width: 575.98px) {
+  .emp-entry-form {
+    max-width: 100%;
+  }
+
+  .emp-entry-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .emp-entry-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emp-entry-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* Keep app content usable for this long form on small screens */
 @media (max-width: 991.98px) {
   .content-panel:has(.emp-page) {

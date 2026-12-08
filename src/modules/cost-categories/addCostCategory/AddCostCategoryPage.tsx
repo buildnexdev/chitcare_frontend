@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import CostCategoryFormPage from '../CostCategoryFormPage';
 
 export default function AddCostCategoryPage() {
-  return <Navigate to="/masters/cost-categories" replace state={{ openCreate: true }} />;
+  return <CostCategoryFormPage mode="create" />;
 }

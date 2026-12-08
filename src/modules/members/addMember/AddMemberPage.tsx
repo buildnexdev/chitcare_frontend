@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import MemberFormPage from '../MemberFormPage';
 
 export default function AddMemberPage() {
-  return <Navigate to="/masters/member-management" replace state={{ openCreate: true }} />;
+  return <MemberFormPage mode="create" />;
 }

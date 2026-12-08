@@ -26,6 +26,7 @@ export type ChitGroupListRecord = {
   monthlySubscriptionAmount: number | null;
   chitDurationMonths: number | null;
   hasTransactions: boolean;
+  remarks?: string | null;
 };
 
 export type ChitGroupDetail = ChitGroupListRecord & {
@@ -131,6 +132,125 @@ export type ChitGroupFormValues = {
   assignedAgentId: string;
   remarks: string;
   supportingDocuments: string;
+  // Legacy Chit Group Entry fields (persisted in remarks meta)
+  regNumber: string;
+  regDate: string;
+  chitSeries: string;
+  chitNo: string;
+  psoNumber: string;
+  psoDate: string;
+  companyChitNo: string;
+  noAuctionInstalment: string;
+  maxCeilingPercent: string;
+  penaltyNpsPercent: string;
+  penaltyPsPercent: string;
+  roundDividend: boolean;
+  accountPostingAll: boolean;
+  accountPostingAuction: boolean;
+  accountPostingPayments: boolean;
+  accountPostingReceipts: boolean;
+  auctionsPerMonth: string;
+  auctionWeekNo: string;
+  auctionTimeTo: string;
+  fdrNumber: string;
+  fdrDate: string;
+  fdrAmount: string;
+  fdrMaturityAmount: string;
+  fdrMaturityDate: string;
+  fdrInterestPeriod: string;
+  fdrRateOfInterest: string;
+  fdrBankName: string;
+  sendSms: boolean;
+};
+
+const META_START = '---CHIT_GROUP_META---';
+const META_END = '---END_CHIT_GROUP_META---';
+
+type ChitGroupMeta = {
+  regNumber?: string;
+  regDate?: string;
+  chitSeries?: string;
+  chitNo?: string;
+  psoNumber?: string;
+  psoDate?: string;
+  companyChitNo?: string;
+  noAuctionInstalment?: string;
+  maxCeilingPercent?: string;
+  penaltyNpsPercent?: string;
+  penaltyPsPercent?: string;
+  roundDividend?: boolean;
+  accountPostingAll?: boolean;
+  accountPostingAuction?: boolean;
+  accountPostingPayments?: boolean;
+  accountPostingReceipts?: boolean;
+  auctionsPerMonth?: string;
+  auctionWeekNo?: string;
+  auctionTimeTo?: string;
+  fdrNumber?: string;
+  fdrDate?: string;
+  fdrAmount?: string;
+  fdrMaturityAmount?: string;
+  fdrMaturityDate?: string;
+  fdrInterestPeriod?: string;
+  fdrRateOfInterest?: string;
+  fdrBankName?: string;
+  sendSms?: boolean;
+};
+
+const emptyMeta = (): Required<ChitGroupMeta> => ({
+  regNumber: '',
+  regDate: '',
+  chitSeries: '',
+  chitNo: '',
+  psoNumber: '',
+  psoDate: '',
+  companyChitNo: '1',
+  noAuctionInstalment: '',
+  maxCeilingPercent: '30',
+  penaltyNpsPercent: '3',
+  penaltyPsPercent: '6',
+  roundDividend: true,
+  accountPostingAll: true,
+  accountPostingAuction: true,
+  accountPostingPayments: true,
+  accountPostingReceipts: true,
+  auctionsPerMonth: '1',
+  auctionWeekNo: '4',
+  auctionTimeTo: '',
+  fdrNumber: '',
+  fdrDate: '',
+  fdrAmount: '',
+  fdrMaturityAmount: '',
+  fdrMaturityDate: '',
+  fdrInterestPeriod: 'Quarterly',
+  fdrRateOfInterest: '',
+  fdrBankName: '',
+  sendSms: false,
+});
+
+export const parseRemarksMeta = (
+  remarks: string | null | undefined
+): { notes: string; meta: Required<ChitGroupMeta> } => {
+  const text = remarks ?? '';
+  const start = text.indexOf(META_START);
+  const end = text.indexOf(META_END);
+  if (start === -1 || end === -1 || end <= start) {
+    return { notes: text, meta: emptyMeta() };
+  }
+  const json = text.slice(start + META_START.length, end).trim();
+  const notes = `${text.slice(0, start)}${text.slice(end + META_END.length)}`.trim();
+  try {
+    const parsed = JSON.parse(json) as ChitGroupMeta;
+    return { notes, meta: { ...emptyMeta(), ...parsed } };
+  } catch {
+    return { notes: text, meta: emptyMeta() };
+  }
+};
+
+export const encodeRemarksMeta = (notes: string, meta: ChitGroupMeta) => {
+  const payload = `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
+  const trimmed = notes.trim();
+  return trimmed ? `${trimmed}\n${payload}` : payload;
 };
 
 export const emptyChitGroupForm = (): ChitGroupFormValues => ({
@@ -180,81 +300,86 @@ export const emptyChitGroupForm = (): ChitGroupFormValues => ({
   assignedAgentId: '',
   remarks: '',
   supportingDocuments: '',
+  ...emptyMeta(),
 });
 
-export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormValues => ({
-  ...emptyChitGroupForm(),
-  groupCode: detail.groupCode,
-  groupName: detail.groupName,
-  branchId: String(detail.branchId),
-  chitType: detail.chitType || 'Monthly',
-  groupCategory: detail.groupCategory || 'Regular Chit',
-  numberOfMembers: String(detail.numberOfMembers),
-  groupStartDate: detail.groupStartDate,
-  groupEndDate: detail.groupEndDate,
-  groupStatus: detail.groupStatus,
-  description: detail.description ?? '',
-  totalChitValue: String(detail.financial.totalChitValue ?? ''),
-  monthlySubscriptionAmount: String(detail.financial.monthlySubscriptionAmount ?? ''),
-  chitDurationMonths: String(detail.financial.chitDurationMonths ?? ''),
-  commissionPercentage: String(detail.financial.commissionPercentage ?? ''),
-  foremanCommission:
-    detail.financial.foremanCommission === null ? '' : String(detail.financial.foremanCommission),
-  gstPercentage:
-    detail.financial.gstPercentage === null ? '' : String(detail.financial.gstPercentage),
-  latePaymentPenalty:
-    detail.financial.latePaymentPenalty === null
-      ? ''
-      : String(detail.financial.latePaymentPenalty),
-  latePaymentPenaltyType: detail.financial.latePaymentPenaltyType || 'Fixed',
-  minimumBidPercentage:
-    detail.financial.minimumBidPercentage === null
-      ? ''
-      : String(detail.financial.minimumBidPercentage),
-  maximumBidPercentage:
-    detail.financial.maximumBidPercentage === null
-      ? ''
-      : String(detail.financial.maximumBidPercentage),
-  auctionType: detail.auction.auctionType ?? 'Open',
-  auctionFrequency: detail.auction.auctionFrequency ?? 'Monthly',
-  auctionDay: detail.auction.auctionDay ?? 'Sunday',
-  auctionTime: detail.auction.auctionTime ?? '',
-  auctionLocation: detail.auction.auctionLocation ?? '',
-  minimumBid: detail.auction.minimumBid === null ? '' : String(detail.auction.minimumBid),
-  maximumBid: detail.auction.maximumBid === null ? '' : String(detail.auction.maximumBid),
-  bidIncrementAmount:
-    detail.auction.bidIncrementAmount === null ? '' : String(detail.auction.bidIncrementAmount),
-  dividendDistribution: detail.auction.dividendDistribution ?? 'equal',
-  enrollmentStartDate: detail.enrollment.enrollmentStartDate ?? '',
-  enrollmentEndDate: detail.enrollment.enrollmentEndDate ?? '',
-  maximumMembers: String(detail.enrollment.maximumMembers ?? ''),
-  allowNewEnrollment: detail.enrollment.allowNewEnrollment,
-  requireGuarantor: detail.enrollment.requireGuarantor,
-  requireKyc: detail.enrollment.requireKyc,
-  allowMemberTransfer: detail.enrollment.allowMemberTransfer,
-  collectionAccountId: detail.accounts.collectionAccountId
-    ? String(detail.accounts.collectionAccountId)
-    : '',
-  liabilityAccountId: detail.accounts.liabilityAccountId
-    ? String(detail.accounts.liabilityAccountId)
-    : '',
-  commissionIncomeAccountId: detail.accounts.commissionIncomeAccountId
-    ? String(detail.accounts.commissionIncomeAccountId)
-    : '',
-  penaltyIncomeAccountId: detail.accounts.penaltyIncomeAccountId
-    ? String(detail.accounts.penaltyIncomeAccountId)
-    : '',
-  dividendPayableAccountId: detail.accounts.dividendPayableAccountId
-    ? String(detail.accounts.dividendPayableAccountId)
-    : '',
-  auctionPrizePayableAccountId: detail.accounts.auctionPrizePayableAccountId
-    ? String(detail.accounts.auctionPrizePayableAccountId)
-    : '',
-  groupManagerId: detail.groupManagerId ? String(detail.groupManagerId) : '',
-  assignedAgentId: detail.assignedAgentId ? String(detail.assignedAgentId) : '',
-  remarks: detail.remarks ?? '',
-  supportingDocuments: detail.supportingDocuments ?? '',
-});
+export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormValues => {
+  const { notes, meta } = parseRemarksMeta(detail.remarks);
+  return {
+    ...emptyChitGroupForm(),
+    groupCode: detail.groupCode,
+    groupName: detail.groupName,
+    branchId: String(detail.branchId),
+    chitType: detail.chitType || 'Monthly',
+    groupCategory: detail.groupCategory || 'Regular Chit',
+    numberOfMembers: String(detail.numberOfMembers),
+    groupStartDate: detail.groupStartDate,
+    groupEndDate: detail.groupEndDate,
+    groupStatus: detail.groupStatus,
+    description: detail.description ?? '',
+    totalChitValue: String(detail.financial.totalChitValue ?? ''),
+    monthlySubscriptionAmount: String(detail.financial.monthlySubscriptionAmount ?? ''),
+    chitDurationMonths: String(detail.financial.chitDurationMonths ?? ''),
+    commissionPercentage: String(detail.financial.commissionPercentage ?? ''),
+    foremanCommission:
+      detail.financial.foremanCommission === null ? '' : String(detail.financial.foremanCommission),
+    gstPercentage:
+      detail.financial.gstPercentage === null ? '' : String(detail.financial.gstPercentage),
+    latePaymentPenalty:
+      detail.financial.latePaymentPenalty === null
+        ? ''
+        : String(detail.financial.latePaymentPenalty),
+    latePaymentPenaltyType: detail.financial.latePaymentPenaltyType || 'Fixed',
+    minimumBidPercentage:
+      detail.financial.minimumBidPercentage === null
+        ? ''
+        : String(detail.financial.minimumBidPercentage),
+    maximumBidPercentage:
+      detail.financial.maximumBidPercentage === null
+        ? meta.maxCeilingPercent || ''
+        : String(detail.financial.maximumBidPercentage),
+    auctionType: detail.auction.auctionType ?? 'Open',
+    auctionFrequency: detail.auction.auctionFrequency ?? 'Monthly',
+    auctionDay: detail.auction.auctionDay ?? 'Sunday',
+    auctionTime: detail.auction.auctionTime ?? '',
+    auctionLocation: detail.auction.auctionLocation ?? '',
+    minimumBid: detail.auction.minimumBid === null ? '' : String(detail.auction.minimumBid),
+    maximumBid: detail.auction.maximumBid === null ? '' : String(detail.auction.maximumBid),
+    bidIncrementAmount:
+      detail.auction.bidIncrementAmount === null ? '' : String(detail.auction.bidIncrementAmount),
+    dividendDistribution: detail.auction.dividendDistribution ?? 'equal',
+    enrollmentStartDate: detail.enrollment.enrollmentStartDate ?? '',
+    enrollmentEndDate: detail.enrollment.enrollmentEndDate ?? '',
+    maximumMembers: String(detail.enrollment.maximumMembers ?? ''),
+    allowNewEnrollment: detail.enrollment.allowNewEnrollment,
+    requireGuarantor: detail.enrollment.requireGuarantor,
+    requireKyc: detail.enrollment.requireKyc,
+    allowMemberTransfer: detail.enrollment.allowMemberTransfer,
+    collectionAccountId: detail.accounts.collectionAccountId
+      ? String(detail.accounts.collectionAccountId)
+      : '',
+    liabilityAccountId: detail.accounts.liabilityAccountId
+      ? String(detail.accounts.liabilityAccountId)
+      : '',
+    commissionIncomeAccountId: detail.accounts.commissionIncomeAccountId
+      ? String(detail.accounts.commissionIncomeAccountId)
+      : '',
+    penaltyIncomeAccountId: detail.accounts.penaltyIncomeAccountId
+      ? String(detail.accounts.penaltyIncomeAccountId)
+      : '',
+    dividendPayableAccountId: detail.accounts.dividendPayableAccountId
+      ? String(detail.accounts.dividendPayableAccountId)
+      : '',
+    auctionPrizePayableAccountId: detail.accounts.auctionPrizePayableAccountId
+      ? String(detail.accounts.auctionPrizePayableAccountId)
+      : '',
+    groupManagerId: detail.groupManagerId ? String(detail.groupManagerId) : '',
+    assignedAgentId: detail.assignedAgentId ? String(detail.assignedAgentId) : '',
+    remarks: notes,
+    supportingDocuments: detail.supportingDocuments ?? '',
+    ...meta,
+  };
+};
 
 const optionalNumber = (value: string) => {
   const trimmed = value.trim();
@@ -273,7 +398,36 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
   groupStartDate: values.groupStartDate,
   groupStatus: values.groupStatus,
   description: values.description.trim() || null,
-  remarks: values.remarks.trim() || null,
+  remarks: encodeRemarksMeta(values.remarks, {
+    regNumber: values.regNumber,
+    regDate: values.regDate,
+    chitSeries: values.chitSeries,
+    chitNo: values.chitNo,
+    psoNumber: values.psoNumber,
+    psoDate: values.psoDate,
+    companyChitNo: values.companyChitNo,
+    noAuctionInstalment: values.noAuctionInstalment,
+    maxCeilingPercent: values.maxCeilingPercent || values.maximumBidPercentage,
+    penaltyNpsPercent: values.penaltyNpsPercent,
+    penaltyPsPercent: values.penaltyPsPercent,
+    roundDividend: values.roundDividend,
+    accountPostingAll: values.accountPostingAll,
+    accountPostingAuction: values.accountPostingAuction,
+    accountPostingPayments: values.accountPostingPayments,
+    accountPostingReceipts: values.accountPostingReceipts,
+    auctionsPerMonth: values.auctionsPerMonth,
+    auctionWeekNo: values.auctionWeekNo,
+    auctionTimeTo: values.auctionTimeTo,
+    fdrNumber: values.fdrNumber,
+    fdrDate: values.fdrDate,
+    fdrAmount: values.fdrAmount,
+    fdrMaturityAmount: values.fdrMaturityAmount,
+    fdrMaturityDate: values.fdrMaturityDate,
+    fdrInterestPeriod: values.fdrInterestPeriod,
+    fdrRateOfInterest: values.fdrRateOfInterest,
+    fdrBankName: values.fdrBankName,
+    sendSms: values.sendSms,
+  }),
   groupManagerId: values.groupManagerId ? Number(values.groupManagerId) : null,
   assignedAgentId: values.assignedAgentId ? Number(values.assignedAgentId) : null,
   supportingDocuments: values.supportingDocuments || null,
@@ -284,10 +438,12 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
     commissionPercentage: optionalNumber(values.commissionPercentage) ?? 0,
     foremanCommission: optionalNumber(values.foremanCommission),
     gstPercentage: optionalNumber(values.gstPercentage),
-    latePaymentPenalty: optionalNumber(values.latePaymentPenalty),
-    latePaymentPenaltyType: values.latePaymentPenaltyType || null,
+    latePaymentPenalty:
+      optionalNumber(values.latePaymentPenalty) ?? optionalNumber(values.penaltyNpsPercent),
+    latePaymentPenaltyType: values.latePaymentPenaltyType || 'Percentage',
     minimumBidPercentage: optionalNumber(values.minimumBidPercentage),
-    maximumBidPercentage: optionalNumber(values.maximumBidPercentage),
+    maximumBidPercentage:
+      optionalNumber(values.maximumBidPercentage) ?? optionalNumber(values.maxCeilingPercent),
   },
   auction: {
     auctionType: values.auctionType || null,
@@ -377,4 +533,9 @@ export const chitGroupApi = {
       .then((response) =>
         unwrapApiData<{ groupId: number; groupStatus: ChitGroupStatus }>(response.data)
       ),
+
+  remove: (groupId: number) =>
+    api
+      .delete(`/chit-groups/${groupId}`)
+      .then((response) => unwrapApiData<{ groupId: number }>(response.data)),
 };

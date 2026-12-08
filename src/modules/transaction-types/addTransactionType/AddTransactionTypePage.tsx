@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import TransactionTypeFormPage from '../TransactionTypeFormPage';
 
 export default function AddTransactionTypePage() {
-  return <Navigate to="/masters/transaction-types" replace state={{ openCreate: true }} />;
+  return <TransactionTypeFormPage mode="create" />;
 }

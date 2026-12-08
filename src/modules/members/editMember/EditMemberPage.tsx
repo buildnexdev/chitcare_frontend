@@ -1,5 +1,8 @@
-import { Navigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import MemberFormPage from '../MemberFormPage';
 
 export default function EditMemberPage() {
-  return <Navigate to="/masters/member-management" replace />;
+  const { id } = useParams();
+  const memberId = Number(id);
+  return <MemberFormPage mode="edit" memberId={Number.isFinite(memberId) ? memberId : undefined} />;
 }

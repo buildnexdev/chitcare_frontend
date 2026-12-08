@@ -1,16 +1,46 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
+  findGroupInSection,
   findMenuLeaf,
   findMenuParentLabel,
   findMenuSection,
+  getSectionById,
 } from '../../constants/appMenu';
 import { useAppSelector } from '../../stores/hooks';
+import { resolveBackNavigation } from '../../utils/backNavigation';
 import Footer from './Footer';
 import Header from './Header';
+import ModuleTopNav from './ModuleTopNav';
 import Sidebar from './Sidebar';
+import SubHeader from './SubHeader';
 
-const SIDEBAR_KEY = 'chitcare-sidebar-open';
+const SIDEBAR_KEY = 'chitsolution-sidebar-open';
+
+function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: string } | null {
+  const hubMatch = pathname.match(/^\/hub\/([^/]+)(?:\/([^/]+))?/);
+  if (!hubMatch) return null;
+
+  const sectionId = hubMatch[1];
+  const groupSlug = hubMatch[2];
+
+  if (sectionId === 'favourites') {
+    return { sectionLabel: 'Favourites', pageLabel: 'Favourites' };
+  }
+
+  const section = getSectionById(sectionId);
+  if (!section) return { sectionLabel: 'Chit Solution', pageLabel: sectionId };
+
+  if (groupSlug) {
+    const group = findGroupInSection(section, groupSlug);
+    return {
+      sectionLabel: section.label,
+      pageLabel: group?.label ?? groupSlug,
+    };
+  }
+
+  return { sectionLabel: section.label, pageLabel: section.label };
+}
 
 export default function AdminLayout() {
   const { token } = useAppSelector((state) => state.auth);
@@ -28,14 +58,29 @@ export default function AdminLayout() {
     return <Navigate to="/login" replace />;
   }
 
+  const hubTrail = useHubTrail(location.pathname);
   const leaf = findMenuLeaf(location.pathname);
   const section = findMenuSection(location.pathname);
-  const title = location.pathname.endsWith('/new')
-    ? 'Add New Employee'
-    : (leaf?.label ?? section?.label ?? 'Dashboard');
-  const breadcrumb = location.pathname.endsWith('/new')
-    ? 'HR Management'
-    : (findMenuParentLabel(location.pathname) ?? section?.label);
+
+  const title = hubTrail
+    ? hubTrail.pageLabel
+    : location.pathname.endsWith('/new')
+      ? 'Add New Employee'
+      : (leaf?.label ?? section?.label ?? 'Dashboard');
+
+  const sectionLabel = hubTrail
+    ? hubTrail.sectionLabel
+    : location.pathname.endsWith('/new')
+      ? 'HR Management'
+      : (findMenuParentLabel(location.pathname) ?? section?.label ?? 'Dashboard');
+
+  const pageLabel = hubTrail
+    ? hubTrail.pageLabel
+    : location.pathname.endsWith('/new')
+      ? 'Add New Employee'
+      : leaf?.label ?? (section?.label === sectionLabel ? undefined : section?.label);
+
+  const nav = resolveBackNavigation(location.pathname);
 
   return (
     <div className="app-shell">
@@ -53,17 +98,26 @@ export default function AdminLayout() {
       <div className="app-main">
         <Header
           title={title}
-          breadcrumb={breadcrumb}
           isSidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
 
+        <ModuleTopNav />
+
+        <SubHeader
+          sectionLabel={sectionLabel}
+          pageLabel={pageLabel ?? title}
+          backTo={nav?.backTo}
+          backLabel={nav?.backLabel}
+          crumbs={nav?.crumbs}
+        />
+
         <div className="app-content">
-          <div className="content-panel">
+          <div className={`content-panel${hubTrail ? ' content-panel--hub' : ''}`}>
             <Outlet />
           </div>
-          <Footer pageLabel={title} />
         </div>
+        <Footer pageLabel={title} />
       </div>
     </div>
   );

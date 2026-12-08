@@ -1,5 +1,7 @@
-import { Navigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import AgentFormPage from '../AgentFormPage';
 
 export default function EditAgentPage() {
-  return <Navigate to="/masters/agent-management" replace />;
+  const { id } = useParams();
+  return <AgentFormPage mode="edit" agentId={Number(id)} />;
 }

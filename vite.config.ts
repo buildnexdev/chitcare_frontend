@@ -11,9 +11,15 @@ export default defineConfig({
     alias: {
       '@': path.resolve(rootDir, './src'),
     },
+    // Prevent duplicate React / Router copies (causes blank screen + useRoutes errors)
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+  },
+  optimizeDeps: {
+    include: ['react', 'react-dom', 'react-router', 'react-router-dom'],
   },
   server: {
     port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

@@ -1,24 +1,30 @@
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '../../../components/ui';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import { placeStateApi, type PlaceStateRecord } from '../../../services/placeService';
+import { resolveBackNavigation } from '../../../utils/backNavigation';
 import { usePlaceHierarchyLookups } from '../usePlaceHierarchyLookups';
-import { PlaceRowActions, PlaceSearchBar } from '../placeListShared';
 import '../../../styles/employee-list.css';
 
 const LIST_PATH = '/places/states';
+const ENTRY_PATH = '/places/states/add';
 
 export default function StatePage() {
   const navigate = useNavigate();
+  const nav = resolveBackNavigation(LIST_PATH);
+
   const [records, setRecords] = useState<PlaceStateRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [filterCountryId, setFilterCountryId] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [pageSize, setPageSize] = useState(25);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pageSize = 10;
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  const [filterCountryId, setFilterCountryId] = useState('');
+  const [appliedCountryId, setAppliedCountryId] = useState('');
 
   const { countries } = usePlaceHierarchyLookups('state', {
     countryId: filterCountryId,
@@ -34,157 +40,200 @@ export default function StatePage() {
       const result = await placeStateApi.list({
         page,
         pageSize,
-        search: query || undefined,
-        countryId: filterCountryId ? Number(filterCountryId) : undefined,
+        status: 'Active',
+        countryId: appliedCountryId ? Number(appliedCountryId) : undefined,
       });
-      setRecords(result.data);
-      setTotal(result.total);
+      setRecords(result.data ?? []);
+      setTotal(result.total ?? 0);
+      setSelectedId(null);
     } catch (err: unknown) {
-      setError(
-        ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-          'Unable to load states.'
-      );
+      setError(getApiMessage(err, 'Unable to load states.'));
+      setRecords([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [filterCountryId, page, query]);
+  }, [appliedCountryId, page, pageSize]);
 
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const selected = records.find((row) => row.stateId === selectedId) ?? null;
+
+  const applyFilters = () => {
+    setPage(1);
+    setAppliedCountryId(filterCountryId);
+  };
+
+  const handleBack = () => {
+    if (nav?.backTo) {
+      navigate(nav.backTo);
+      return;
+    }
+    setFilterCountryId('');
+    setAppliedCountryId('');
+    setPage(1);
+    setPageSize(25);
+  };
+
+  const openCreate = () => navigate(ENTRY_PATH);
+  const openEdit = () => {
+    if (!selected) return;
+    navigate(`${LIST_PATH}/edit/${selected.stateId}`);
+  };
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">States</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">Geo master — states / provinces</p>
-        </div>
-        <div className="page-header-actions">
-          <select
-            className="form-select"
-            style={{ maxWidth: 180 }}
-            value={filterCountryId}
-            onChange={(e) => {
-              setFilterCountryId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All countries</option>
-            {countries.map((c) => (
-              <option key={c.countryId} value={c.countryId}>
-                {c.countryName}
-              </option>
-            ))}
-          </select>
-          <PlaceSearchBar
-            search={search}
-            setSearch={setSearch}
-            placeholder="Search states..."
-            onSearch={() => {
-              setPage(1);
-              setQuery(search.trim());
-            }}
-          />
-          <button
-            type="button"
-            className="btn btn-primary page-add-icon-btn"
-            onClick={() => navigate(`${LIST_PATH}/add`)}
-          >
-            <Plus size={18} />
-          </button>
-        </div>
-      </div>
+    <div className="emp-list-page">
+      <PageHeader
+        title="States List"
+        description="Masters → Places → States list"
+        backTo={nav?.backTo}
+        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      />
 
-      {error && <div className="alert alert-danger py-2">{error}</div>}
+      <div className="role-table-wrap p-3 mb-3">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h3 className="h6 mb-0 text-uppercase fw-bold">States List</h3>
+          <div className="text-muted small">
+            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+          </div>
+        </div>
 
-      <div className="role-table-wrap">
-        <table className="table table-hover align-middle mb-0">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Name</th>
-              <th>Country</th>
-              <th>Districts</th>
-              <th>Cities</th>
-              <th>Status</th>
-              <th className="text-end">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
+        <div className="row g-2 align-items-end mb-3">
+          <div className="col-md-3">
+            <label className="form-label small mb-1">Country</label>
+            <select
+              className="form-select"
+              value={filterCountryId}
+              onChange={(event) => setFilterCountryId(event.target.value)}
+            >
+              <option value="">All countries</option>
+              {countries.map((country) => (
+                <option key={country.countryId} value={String(country.countryId)}>
+                  {country.countryName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-2">
+            <label className="form-label small mb-1">Page Size</label>
+            <select
+              className="form-select"
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              {[10, 25, 50].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-auto d-flex gap-2">
+            <button type="button" className="btn btn-success" onClick={applyFilters}>
+              View
+            </button>
+            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
+              Back
+            </button>
+          </div>
+        </div>
+
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+
+        <div className="table-responsive">
+          <table className="table table-sm table-hover align-middle mb-0">
+            <thead className="table-light">
               <tr>
-                <td colSpan={7} className="text-center text-muted py-4">
-                  Loading...
-                </td>
+                <th style={{ width: 44 }} />
+                <th>State Name</th>
               </tr>
-            ) : records.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="text-center text-muted py-4">
-                  No states found.
-                </td>
-              </tr>
-            ) : (
-              records.map((row) => (
-                <tr key={row.stateId}>
-                  <td className="fw-semibold">{row.stateCode}</td>
-                  <td>{row.stateName}</td>
-                  <td>{row.countryName}</td>
-                  <td>{row.districtCount}</td>
-                  <td>{row.cityCount}</td>
-                  <td>
-                    <span
-                      className={`badge ${row.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'}`}
-                    >
-                      {row.status}
-                    </span>
-                  </td>
-                  <td>
-                    <PlaceRowActions
-                      inactive={row.status === 'Inactive'}
-                      onView={() => navigate(`${LIST_PATH}/edit/${row.stateId}?view=1`)}
-                      onEdit={() => navigate(`${LIST_PATH}/edit/${row.stateId}`)}
-                      onDeactivate={async () => {
-                        if (!window.confirm(`Deactivate "${row.stateName}"?`)) return;
-                        await placeStateApi.patchStatus(row.stateId, 'Inactive');
-                        await loadRecords();
-                      }}
-                    />
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={2} className="text-center text-muted py-4">
+                    Loading states…
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : records.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="text-center text-muted py-4">
+                    No states found.
+                  </td>
+                </tr>
+              ) : (
+                records.map((row) => (
+                  <tr
+                    key={row.stateId}
+                    className={selectedId === row.stateId ? 'table-primary' : undefined}
+                    onClick={() => setSelectedId(row.stateId)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type="radio"
+                        name="selected-state"
+                        checked={selectedId === row.stateId}
+                        onChange={() => setSelectedId(row.stateId)}
+                        aria-label={`Select ${row.stateName}`}
+                      />
+                    </td>
+                    <td>{row.stateName}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      <div className="d-flex justify-content-between align-items-center mt-3">
-        <span className="text-muted small">
-          Showing {records.length} of {total}
-        </span>
-        <div className="btn-group">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Prev
-          </button>
-          <button type="button" className="btn btn-sm btn-outline-secondary" disabled>
-            {page} / {totalPages}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-          </button>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+          <div className="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-primary d-inline-flex align-items-center gap-2"
+              onClick={openCreate}
+            >
+              <Plus size={15} />
+              New
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+              disabled={!selected}
+              onClick={openEdit}
+            >
+              <Pencil size={15} />
+              Edit
+            </button>
+          </div>
+
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              disabled={page <= 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+            >
+              Prev
+            </button>
+            <span className="small text-muted">
+              {page} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
     </div>

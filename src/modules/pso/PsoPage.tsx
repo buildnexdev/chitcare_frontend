@@ -1,6 +1,7 @@
 import { Download, Eye, Pencil, Plus, Power, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import {
@@ -144,15 +145,10 @@ export default function PsoPage() {
 
   return (
     <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">PSO Information</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Prior Sanction Order records for chit groups
-          </p>
-        </div>
-        <div className="page-header-actions">
+      <PageHeader
+        title="PSO Information"
+        description="Prior Sanction Order records for chit groups"
+        actions={
           <button
             type="button"
             className="btn btn-primary page-add-icon-btn"
@@ -162,8 +158,8 @@ export default function PsoPage() {
           >
             <Plus size={18} />
           </button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="role-table-wrap p-3 mb-3">
         <div className="row g-2 align-items-end">

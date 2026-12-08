@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import CostCenterFormPage from '../CostCenterFormPage';
 
 export default function AddCostCenterPage() {
-  return <Navigate to="/masters/cost-centers" replace state={{ openCreate: true }} />;
+  return <CostCenterFormPage mode="create" />;
 }

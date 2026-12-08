@@ -33,11 +33,59 @@ export const VOUCHER_TYPES = [
 
 export const APPROVAL_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Multi-Level'] as const;
 
+export const SERIES_TYPES = ['Daily', 'Monthly', 'Yearly'] as const;
+export const VAT_TYPES = ['Inclusive', 'Exclusive'] as const;
+
+export type TransactionTypeEntryValues = {
+  voucherType: string;
+  transactionTypeName: string;
+  shortName: string;
+  seriesType: string;
+  vatType: string;
+  voucherSeries: string;
+};
+
+export const emptyTransactionTypeEntry = (): TransactionTypeEntryValues => ({
+  voucherType: 'Journal Voucher',
+  transactionTypeName: '',
+  shortName: '',
+  seriesType: 'Daily',
+  vatType: 'Inclusive',
+  voucherSeries: '',
+});
+
+export const buildTransactionTypeEntryPayload = (values: TransactionTypeEntryValues) => ({
+  voucherType: values.voucherType,
+  transactionTypeName: values.transactionTypeName.trim(),
+  shortName: values.shortName.trim(),
+  seriesType: values.seriesType || null,
+  vatType: values.vatType || null,
+  voucherSeries: values.voucherSeries.trim() || null,
+  transactionCategory: 'Other',
+  transactionNature: 'Both',
+  status: 'Active',
+  branchScope: 'All Branches',
+});
+
+export const transactionTypeEntryFromDetail = (
+  detail: TransactionTypeRecord | TransactionTypeDetail
+): TransactionTypeEntryValues => ({
+  voucherType: detail.voucherType ?? 'Journal Voucher',
+  transactionTypeName: detail.transactionTypeName ?? '',
+  shortName: detail.shortName ?? '',
+  seriesType: detail.seriesType ?? 'Daily',
+  vatType: detail.vatType ?? 'Inclusive',
+  voucherSeries: detail.voucherSeries ?? '',
+});
+
 export type TransactionTypeRecord = {
   transactionTypeId: number;
   transactionTypeCode: string;
   transactionTypeName: string;
   shortName: string | null;
+  seriesType: string | null;
+  vatType: string | null;
+  voucherSeries: string | null;
   transactionCategory: string;
   transactionNature: string;
   description: string | null;
@@ -257,5 +305,28 @@ export const transactionTypeApi = {
       .then(
         (response) =>
           unwrapApiData<{ transactionTypeId: number; status: string }>(response.data)
+      ),
+
+  activate: async (transactionTypeId: number) => {
+    const detail = await transactionTypeApi.get(transactionTypeId);
+    if (detail.status === 'Active') {
+      return { transactionTypeId, status: 'Active' as const };
+    }
+    return transactionTypeApi.toggleStatus(transactionTypeId);
+  },
+
+  deactivate: async (transactionTypeId: number) => {
+    const detail = await transactionTypeApi.get(transactionTypeId);
+    if (detail.status === 'Inactive') {
+      return { transactionTypeId, status: 'Inactive' as const };
+    }
+    return transactionTypeApi.toggleStatus(transactionTypeId);
+  },
+
+  remove: (transactionTypeId: number) =>
+    api
+      .delete(`/transaction-types/${transactionTypeId}`)
+      .then((response) =>
+        unwrapApiData<{ transactionTypeId: number }>(response.data)
       ),
 };

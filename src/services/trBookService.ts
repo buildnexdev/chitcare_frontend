@@ -17,7 +17,7 @@ export const NUMBER_RESET_FREQUENCIES = [
   'Daily',
 ] as const;
 
-export const COMPANIES = ['Chit Care'] as const;
+export const COMPANIES = ['Chit Solution'] as const;
 
 export type FinancialYearOption = {
   financialYearId: number;
@@ -136,7 +136,7 @@ export const emptyTrBookForm = (): TrBookFormValues => ({
   bookNumber: '',
   description: '',
   status: 'Active',
-  companyName: 'Chit Care',
+  companyName: 'Chit Solution',
   branchId: '',
   departmentId: '',
   responsiblePersonId: '',

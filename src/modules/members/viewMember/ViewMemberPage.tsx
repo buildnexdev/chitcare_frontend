@@ -1,5 +1,8 @@
-import { Navigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import MemberFormPage from '../MemberFormPage';
 
 export default function ViewMemberPage() {
-  return <Navigate to="/masters/member-management" replace />;
+  const { id } = useParams();
+  const memberId = Number(id);
+  return <MemberFormPage mode="view" memberId={Number.isFinite(memberId) ? memberId : undefined} />;
 }

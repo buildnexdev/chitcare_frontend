@@ -1,32 +1,31 @@
+import { Construction } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { findMenuLeaf, findMenuSection } from '../../constants/appMenu';
-import '../../styles/employee-form.css';
+import { EmptyState, PageHeader, StatusBadge } from '../../components/ui';
+import { findMenuLeaf, findMenuParentLabel, findMenuSection } from '../../constants/appMenu';
+import { resolveBackNavigation } from '../../utils/backNavigation';
 
 export default function ModulePage() {
   const location = useLocation();
   const leaf = findMenuLeaf(location.pathname);
   const section = findMenuSection(location.pathname);
   const title = leaf?.label ?? 'Module';
-  const sectionLabel = section?.label ?? 'Chit Care';
+  const trail = findMenuParentLabel(location.pathname) ?? section?.label ?? 'Chit Solution';
+  const nav = resolveBackNavigation(location.pathname);
 
   return (
     <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">{title}</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">{sectionLabel}</p>
-        </div>
-      </div>
-
-      <div className="border rounded-3 p-4 bg-light">
-        <p className="mb-2 fw-semibold">{title}</p>
-        <p className="text-muted mb-0">
-          This module is ready in the menu. Screen workflow for{' '}
-          <strong>{title}</strong> under <strong>{sectionLabel}</strong> will be
-          connected next.
-        </p>
-      </div>
+      <PageHeader
+        title={title}
+        description={`${trail} · Screen is registered in Chit Solution navigation.`}
+        backTo={nav?.backTo}
+        backLabel={nav ? `Back to ${nav.backLabel}` : undefined}
+        actions={<StatusBadge tone="warning">Under development</StatusBadge>}
+      />
+      <EmptyState
+        icon={<Construction size={28} />}
+        title={`${title} is under development`}
+        description={`This page is part of the ${trail} module inventory. Navigation and permissions are wired; the business workflow will be connected without inventing data or processes.`}
+      />
     </div>
   );
 }

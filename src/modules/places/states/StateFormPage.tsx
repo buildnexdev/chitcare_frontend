@@ -1,8 +1,10 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Save } from 'lucide-react';
+import { List, MapPinned, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
+import { PageHeader } from '../../../components/ui';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   emptyPlaceStateForm,
   placeStateApi,
@@ -17,7 +19,6 @@ const LIST_PATH = '/places/states';
 const schema = Yup.object({
   countryId: Yup.string().required('Country is required'),
   stateName: Yup.string().trim().required('State name is required').max(150),
-  status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
 });
 
 const recordToForm = (record: PlaceStateRecord): PlaceStateFormValues => ({
@@ -30,7 +31,6 @@ const recordToForm = (record: PlaceStateRecord): PlaceStateFormValues => ({
 export default function StateFormPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const readOnly = searchParams.get('view') === '1';
   const stateId = id ? Number(id) : null;
   const isEdit = stateId !== null && !Number.isNaN(stateId);
@@ -39,6 +39,7 @@ export default function StateFormPage() {
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [countryId, setCountryId] = useState('');
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const { countries } = usePlaceHierarchyLookups('state', {
     countryId,
@@ -47,8 +48,18 @@ export default function StateFormPage() {
     cityId: '',
   });
 
+  const title = readOnly ? 'View State Entry' : isEdit ? 'Edit State Entry' : 'New State Entry';
+  const description = readOnly
+    ? 'View state master details.'
+    : isEdit
+      ? 'Update country and state name.'
+      : 'Enter country and state name to create a new state.';
+
   useEffect(() => {
-    if (!isEdit || !stateId) return;
+    if (!isEdit || !stateId) {
+      setLoadingRecord(false);
+      return;
+    }
     let cancelled = false;
     setLoadingRecord(true);
     void placeStateApi
@@ -60,12 +71,7 @@ export default function StateFormPage() {
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            ((err as { response?: { data?: { message?: string } } })?.response?.data
-              ?.message) ?? 'Unable to load state.'
-          );
-        }
+        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load state.'));
       })
       .finally(() => {
         if (!cancelled) setLoadingRecord(false);
@@ -80,132 +86,158 @@ export default function StateFormPage() {
     [record]
   );
 
-  const title = readOnly ? 'View State' : isEdit ? 'Edit State' : 'Add State';
+  if (loadingRecord) {
+    return (
+      <div className="emp-page">
+        <p className="text-muted mb-0">Loading state...</p>
+      </div>
+    );
+  }
 
-  if (loadingRecord) return <div className="text-muted p-3">Loading…</div>;
   if (loadError) {
     return (
-      <div className="p-3">
+      <div className="emp-page">
+        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to States List" />
         <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH}>Back to list</Link>
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">{title}</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">State master</p>
-        </div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back
-        </Link>
-      </div>
+    <div className="emp-page">
+      <PageHeader
+        title={title}
+        description={description}
+        backTo={LIST_PATH}
+        backLabel="Back to States List"
+      />
 
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            try {
-              const payload = {
-                stateCode: values.stateCode.trim() || null,
-                stateName: values.stateName.trim(),
-                countryId: Number(values.countryId),
-                status: values.status,
-              };
-              if (isEdit && stateId) await placeStateApi.update(stateId, payload);
-              else await placeStateApi.create(payload);
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(
-                ((err as { response?: { data?: { message?: string } } })?.response?.data
-                  ?.message) ?? 'Unable to save state.'
-              );
-            } finally {
-              helpers.setSubmitting(false);
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          setSuccessMessage(null);
+          helpers.setStatus(null);
+          try {
+            const payload = {
+              stateCode: values.stateCode.trim() || null,
+              stateName: values.stateName.trim(),
+              countryId: Number(values.countryId),
+              status: values.status || 'Active',
+            };
+            if (isEdit && stateId) {
+              await placeStateApi.update(stateId, payload);
+              setSuccessMessage('State updated successfully.');
+            } else {
+              await placeStateApi.create(payload);
+              setSuccessMessage('State saved successfully.');
+              helpers.resetForm({ values: emptyPlaceStateForm() });
+              setCountryId('');
             }
-          }}
-        >
-          {({ isSubmitting, status, setFieldValue }) => (
-            <Form className="branch-form">
-              {status ? <div className="alert alert-danger py-2">{status}</div> : null}
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save state.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ isSubmitting, status, resetForm, dirty, setFieldValue }) => (
+          <Form className="emp-entry-form">
+            <div className="emp-entry-card">
+              <div className="emp-entry-card-head">
+                <span className="emp-entry-card-icon">
+                  <MapPinned size={16} />
+                </span>
+                <div>
+                  <h3 className="emp-entry-card-title">Country Details</h3>
+                  <p className="emp-entry-card-sub mb-0">Country and state name</p>
+                </div>
+              </div>
+
               <div className="row g-3">
-                <div className="col-md-4">
-                  <label className="form-label branch-form-label">
-                    Country <span className="req">*</span>
+                <div className="col-md-6">
+                  <label className="form-label">
+                    Country <span className="text-danger">*</span>
                   </label>
                   <Field
                     as="select"
                     name="countryId"
                     className="form-select"
                     disabled={readOnly}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                      void setFieldValue('countryId', e.target.value);
-                      setCountryId(e.target.value);
+                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                      void setFieldValue('countryId', event.target.value);
+                      setCountryId(event.target.value);
                     }}
                   >
                     <option value="">Select country</option>
-                    {countries.map((c) => (
-                      <option key={c.countryId} value={String(c.countryId)}>
-                        {c.countryName}
+                    {countries.map((country) => (
+                      <option key={country.countryId} value={String(country.countryId)}>
+                        {country.countryName}
                       </option>
                     ))}
                   </Field>
-                  <div className="text-danger small">
-                    <ErrorMessage name="countryId" />
-                  </div>
+                  <ErrorMessage name="countryId" component="div" className="text-danger small" />
                 </div>
-                <div className="col-md-4">
-                  <label className="form-label branch-form-label">State Code</label>
-                  <Field
-                    name="stateCode"
-                    className="form-control"
-                    placeholder="Auto ST###"
-                    disabled={readOnly || isEdit}
-                  />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label branch-form-label">
-                    State Name <span className="req">*</span>
+                <div className="col-md-6">
+                  <label className="form-label">
+                    State Name <span className="text-danger">*</span>
                   </label>
-                  <Field name="stateName" className="form-control" disabled={readOnly} />
-                  <div className="text-danger small">
-                    <ErrorMessage name="stateName" />
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <label className="form-label branch-form-label">Status</label>
-                  <Field as="select" name="status" className="form-select" disabled={readOnly}>
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </Field>
+                  <Field
+                    name="stateName"
+                    className="form-control"
+                    placeholder="e.g. AndhraPradesh"
+                    disabled={readOnly}
+                  />
+                  <ErrorMessage name="stateName" component="div" className="text-danger small" />
                 </div>
               </div>
+            </div>
+
+            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
+            {successMessage ? (
+              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
+            ) : null}
+
+            <div className="emp-entry-actions">
               {!readOnly ? (
-                <div className="d-flex gap-2 mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
-                    {isSubmitting ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
+                  disabled={isSubmitting}
+                >
+                  <Save size={15} />
+                  {isSubmitting ? 'Saving...' : 'Save'}
+                </button>
               ) : null}
-            </Form>
-          )}
-        </Formik>
-      </div>
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
+                disabled={isSubmitting}
+                onClick={() => {
+                  if (readOnly) return;
+                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                  resetForm({ values: isEdit ? initialValues : emptyPlaceStateForm() });
+                  setSuccessMessage(null);
+                  if (!isEdit) setCountryId('');
+                  else setCountryId(initialValues.countryId);
+                }}
+              >
+                <X size={15} />
+                Cancel
+              </button>
+              <Link
+                to={LIST_PATH}
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
+              >
+                <List size={15} />
+                Go To List
+              </Link>
+            </div>
+          </Form>
+        )}
+      </Formik>
     </div>
   );
 }

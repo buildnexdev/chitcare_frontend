@@ -17,10 +17,17 @@ export type ReceiptLookupRecord = {
 
 export type ReceiptCancellationRecord = {
   cancellationId: number;
-  receiptId: number;
+  receiptId: number | null;
+  branchId?: number | null;
+  branchName?: string | null;
   receiptNumber: string;
+  receiptSeries?: string | null;
   receiptDate: string | null;
   subscriberName: string;
+  groupCode?: string | null;
+  ticketNumber?: string | null;
+  mode?: string | null;
+  receiptAmount?: number;
   cancellationDate: string | null;
   cancellationReason: string;
   additionalRemarks: string;
@@ -80,7 +87,21 @@ export const emptyReceiptCancellationForm = (): ReceiptCancellationFormValues =>
 });
 
 export const receiptCancellationApi = {
-  list: (options: { page?: number; pageSize?: number; search?: string } = {}) =>
+  list: (
+    options: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      branchId?: number;
+      groupCode?: string;
+      mode?: string;
+      dateFrom?: string;
+      dateTo?: string;
+      receiptSeries?: string;
+      receiptNoFrom?: string;
+      receiptNoTo?: string;
+    } = {}
+  ) =>
     api.get('/receipt-cancellation', { params: options }).then(
       (response) =>
         unwrapApiData<{

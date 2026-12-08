@@ -1,0 +1,201 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getApiMessage } from '../../../services/apiEnvelope';
+import {
+  noticeReportApi,
+  type NoticeLetter,
+  type NoticeReportLookups,
+} from '../../../services/noticeReportService';
+import { resolveBackNavigation } from '../../../utils/backNavigation';
+import '../../../styles/employee-list.css';
+import { todayIso } from '../enrollments/reportShared';
+import { NoticeActions, NoticePageFrame } from './noticeShared';
+
+type Kind = 'a' | 'b';
+
+const meta: Record<
+  Kind,
+  { path: string; title: string; formTitle: string; api: 'specimenA' | 'specimenB' }
+> = {
+  a: {
+    path: '/reports/notices/specimen-a',
+    title: 'Specimen – A',
+    formTitle: 'Specimen-A',
+    api: 'specimenA',
+  },
+  b: {
+    path: '/reports/notices/specimen-b',
+    title: 'Specimen – B',
+    formTitle: 'Specimen-B',
+    api: 'specimenB',
+  },
+};
+
+export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
+  const cfg = meta[kind];
+  const navigate = useNavigate();
+  const nav = resolveBackNavigation(cfg.path);
+  const [lookups, setLookups] = useState<NoticeReportLookups | null>(null);
+  const [branchId, setBranchId] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const [ticketFrom, setTicketFrom] = useState('');
+  const [ticketTo, setTicketTo] = useState('');
+  const [noticeDate, setNoticeDate] = useState(todayIso());
+  const [formADate, setFormADate] = useState(todayIso());
+  const [daysAfterAuction, setDaysAfterAuction] = useState('15');
+  const [copies, setCopies] = useState('1');
+  const [noticeType, setNoticeType] = useState('Certificate Of Posting');
+  const [letters, setLetters] = useState<NoticeLetter[]>([]);
+  const [generated, setGenerated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void noticeReportApi
+      .lookups()
+      .then((data) => {
+        setLookups(data);
+        if (data.branches[0]) setBranchId(String(data.branches[0].branchId));
+      })
+      .catch(() => setLookups(null));
+  }, []);
+
+  useEffect(() => {
+    if (!branchId) return;
+    void noticeReportApi
+      .lookups(Number(branchId))
+      .then((data) => {
+        setLookups(data);
+        setGroupId('');
+      })
+      .catch(() => undefined);
+  }, [branchId]);
+
+  const branchGroups = useMemo(
+    () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
+    [lookups, branchId]
+  );
+
+  const loadLetters = async () => {
+    setError(null);
+    if (!branchId || !groupId) {
+      setError('Branch and Group are required.');
+      return;
+    }
+    setLoading(true);
+    setGenerated(true);
+    try {
+      const api = noticeReportApi[cfg.api];
+      const result = await api({
+        branchId: Number(branchId),
+        groupId: Number(groupId),
+        ticketFrom: ticketFrom || undefined,
+        ticketTo: ticketTo || undefined,
+        noticeDate,
+        formADate: kind === 'b' ? formADate : undefined,
+        daysAfterAuction: Number(daysAfterAuction) || 15,
+        copies: Number(copies) || 1,
+        noticeType,
+      });
+      setLetters(result.letters ?? []);
+    } catch (err: unknown) {
+      setError(getApiMessage(err, `Unable to generate Specimen ${kind.toUpperCase()}.`));
+      setLetters([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <NoticePageFrame
+      title={cfg.title}
+      description={`Reports → Notices → ${cfg.title}`}
+      backTo={nav?.backTo}
+      backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      formTitle={cfg.formTitle}
+      error={error}
+      letters={letters}
+      generated={generated}
+      loading={loading}
+    >
+      <div className="row g-3">
+        <div className="col-md-2">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Branch
+          </label>
+          <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">Select</option>
+            {(lookups?.branches ?? []).map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Group
+          </label>
+          <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">Select Group</option>
+            {branchGroups.map((g) => (
+              <option key={g.groupId} value={g.groupId}>
+                {g.groupCode}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">Ticket Nos</label>
+          <div className="d-flex gap-1">
+            <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
+            <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
+          </div>
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">Notice Date</label>
+          <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
+        </div>
+        {kind === 'b' ? (
+          <div className="col-md-2">
+            <label className="form-label small mb-1">Form-A Date</label>
+            <input type="date" className="form-control" value={formADate} onChange={(e) => setFormADate(e.target.value)} />
+          </div>
+        ) : null}
+        <div className="col-md-2">
+          <label className="form-label small mb-1">Days After Auction</label>
+          <input className="form-control" value={daysAfterAuction} onChange={(e) => setDaysAfterAuction(e.target.value)} />
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">No. Of Copies</label>
+          <input className="form-control" value={copies} onChange={(e) => setCopies(e.target.value)} />
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">Notice Type</label>
+          <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
+            {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <NoticeActions
+        loading={loading}
+        canPrint={letters.length > 0}
+        onView={() => void loadLetters()}
+        onBack={() => navigate(nav?.backTo || '/')}
+        onMainMenu={() => navigate('/')}
+      />
+    </NoticePageFrame>
+  );
+}
+
+export function SpecimenAPage() {
+  return <SpecimenLetterPage kind="a" />;
+}
+
+export function SpecimenBPage() {
+  return <SpecimenLetterPage kind="b" />;
+}

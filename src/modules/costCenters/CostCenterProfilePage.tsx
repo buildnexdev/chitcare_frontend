@@ -113,7 +113,7 @@ export default function CostCenterProfilePage() {
           </h2>
           <span className="page-header-sep">·</span>
           <p className="text-muted mb-0 page-header-sub">
-            {detail.costCenterType} · {detail.companyName ?? 'Chit Care'} · {detail.status}
+            {detail.costCenterType} · {detail.companyName ?? 'Chit Solution'} · {detail.status}
           </p>
         </div>
         <div className="page-header-actions">

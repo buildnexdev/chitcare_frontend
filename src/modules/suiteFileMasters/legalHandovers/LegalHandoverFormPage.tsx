@@ -1,16 +1,16 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Building2, FileText, Save } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FileText, List, Save, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { advocateApi, type AdvocateRecord } from '../../../services/advocateService';
+import { PageHeader } from '../../../components/ui';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
-import { departmentApi, type DepartmentRecord } from '../../../services/departmentService';
 import {
   legalHandoverApi,
   emptyLegalHandoverForm,
-  HANDOVER_STATUSES,
+  type FinancePreview,
   type GroupMemberOption,
   type InstallmentRow,
   type LegalHandoverFormValues,
@@ -22,17 +22,15 @@ const LIST_PATH = '/suite-file-masters/legal-handovers';
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
-  chitGroupId: Yup.string().required('Chit group is required'),
+  chitGroupId: Yup.string().required('Group & chit no is required'),
   groupMemberId: Yup.string().required('Subscriber is required'),
   rateOfInterest: Yup.string().required('Rate of interest is required'),
 });
 
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
-    ? '-'
+    ? '—'
     : value.toLocaleString('en-IN', {
-        style: 'currency',
-        currency: 'INR',
         maximumFractionDigits: 2,
       });
 
@@ -56,7 +54,9 @@ const recordToForm = (record: LegalHandoverRecord): LegalHandoverFormValues => (
   groupMemberId: String(record.groupMemberId),
   chitNumber: record.chitNumber ?? '',
   subscriberName: record.subscriberName ?? '',
-  chitAgreementDate: record.chitAgreementDate ? String(record.chitAgreementDate).slice(0, 10) : '',
+  chitAgreementDate: record.chitAgreementDate
+    ? String(record.chitAgreementDate).slice(0, 10)
+    : '',
   declarationDate: record.declarationDate ? String(record.declarationDate).slice(0, 10) : '',
   rateOfInterest: String(record.rateOfInterest ?? 0),
   principalOutstanding: String(record.principalOutstanding ?? 0),
@@ -96,22 +96,58 @@ const buildPayload = (values: LegalHandoverFormValues, installmentHistory: Insta
   assignedAdvocateId: values.assignedAdvocateId ? Number(values.assignedAdvocateId) : null,
   handoverRemarks: values.handoverRemarks.trim() || null,
   supportingDocuments: values.supportingDocuments.trim() || null,
-  handoverStatus: values.handoverStatus,
+  handoverStatus: values.handoverStatus || 'Draft',
   installmentHistory,
 });
 
-function FieldError({ name }: { name: string }) {
-  return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
-  );
-}
+type DuePanel = {
+  memberName: string;
+  memberAddress: string;
+  runningInstallment: string;
+  paidUpTo: string;
+  payable: string;
+  paid: string;
+  balance: string;
+  flAmount: string;
+  principalAmount: string;
+  dueFrom: string;
+  dueDays: string;
+};
+
+const emptyDuePanel = (): DuePanel => ({
+  memberName: '',
+  memberAddress: '',
+  runningInstallment: '',
+  paidUpTo: '',
+  payable: '',
+  paid: '',
+  balance: '',
+  flAmount: '',
+  principalAmount: '',
+  dueFrom: '',
+  dueDays: '',
+});
+
+const panelFromPreview = (preview: FinancePreview): DuePanel => ({
+  memberName: preview.subscriberName || '',
+  memberAddress: preview.memberAddress || '',
+  runningInstallment: preview.runningInstallment || '',
+  paidUpTo: preview.paidUpTo || '',
+  payable: money(preview.payable ?? preview.totalDues),
+  paid: money(preview.paid ?? preview.totalPaidAmount),
+  balance: money(preview.balance ?? preview.principalOutstanding),
+  flAmount: money(preview.flAmount ?? preview.principalOutstanding),
+  principalAmount: money(
+    preview.principalAmount ?? preview.flAmount ?? preview.principalOutstanding
+  ),
+  dueFrom: preview.dueFrom || '',
+  dueDays:
+    preview.dueDays === null || preview.dueDays === undefined ? '' : String(preview.dueDays),
+});
 
 export default function LegalHandoverFormPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const readOnly = searchParams.get('view') === '1';
   const handoverId = id ? Number(id) : null;
   const isEdit = handoverId !== null && !Number.isNaN(handoverId);
@@ -121,30 +157,31 @@ export default function LegalHandoverFormPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
-  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
-  const [advocates, setAdvocates] = useState<AdvocateRecord[]>([]);
   const [groupMembers, setGroupMembers] = useState<GroupMemberOption[]>([]);
   const [installmentHistory, setInstallmentHistory] = useState<InstallmentRow[]>([]);
+  const [duePanel, setDuePanel] = useState<DuePanel>(emptyDuePanel());
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const title = readOnly ? 'View Legal Handover' : isEdit ? 'Edit Legal Handover' : 'Add Legal Handover';
+  const title = readOnly
+    ? 'View Legal Handover'
+    : isEdit
+      ? 'Edit Hand Over To Legal Dept'
+      : 'Hand Over To Legal Dept For Suit Preparation Entry';
+  const description = readOnly
+    ? 'View dues and penalty information handed over for suit preparation.'
+    : 'Enter dues and penalty information for a subscriber before legal suit preparation.';
 
   const loadLookups = useCallback(async () => {
     try {
-      const [branchResult, groupResult, deptResult, advResult] = await Promise.all([
+      const [branchResult, groupResult] = await Promise.all([
         branchApi.list({ page: 1, pageSize: 200 }),
         chitGroupApi.list({ page: 1, pageSize: 500 }),
-        departmentApi.list({ page: 1, pageSize: 500, status: 'Active' }),
-        advocateApi.list({ page: 1, pageSize: 500, status: 'Active' }),
       ]);
       setBranches(branchResult.data);
       setAllGroups(groupResult.data);
-      setDepartments(deptResult.data);
-      setAdvocates(advResult.data);
     } catch {
       setBranches([]);
       setAllGroups([]);
-      setDepartments([]);
-      setAdvocates([]);
     }
   }, []);
 
@@ -153,7 +190,10 @@ export default function LegalHandoverFormPage() {
   }, [loadLookups]);
 
   useEffect(() => {
-    if (!isEdit || handoverId === null) return;
+    if (!isEdit || handoverId === null) {
+      setLoadingRecord(false);
+      return;
+    }
     let cancelled = false;
     setLoadingRecord(true);
     setLoadError(null);
@@ -162,17 +202,36 @@ export default function LegalHandoverFormPage() {
         const data = await legalHandoverApi.get(handoverId);
         if (cancelled) return;
         setRecord(data);
-        setInstallmentHistory(data.installmentHistory ?? []);
+        setInstallmentHistory((data.installmentHistory as InstallmentRow[]) ?? []);
+        setDuePanel({
+          memberName: data.subscriberName || '',
+          memberAddress: '',
+          runningInstallment: '',
+          paidUpTo: '',
+          payable: money(data.totalDues),
+          paid: money(data.totalPaidAmount),
+          balance: money(data.principalOutstanding),
+          flAmount: money(data.principalOutstanding),
+          principalAmount: money(data.principalOutstanding),
+          dueFrom: '',
+          dueDays: '',
+        });
         if (data.chitGroupId) {
           const members = await legalHandoverApi.groupMembers(data.chitGroupId);
           if (!cancelled) setGroupMembers(members.data ?? []);
         }
+        try {
+          const preview = await legalHandoverApi.financePreview(
+            data.groupMemberId,
+            Number(data.rateOfInterest)
+          );
+          if (!cancelled) setDuePanel(panelFromPreview(preview));
+        } catch {
+          // keep snapshot panel values
+        }
       } catch (err: unknown) {
         if (!cancelled) {
-          setLoadError(
-            ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-              'Unable to load legal handover.'
-          );
+          setLoadError(getApiMessage(err, 'Unable to load legal handover.'));
         }
       } finally {
         if (!cancelled) setLoadingRecord(false);
@@ -189,13 +248,7 @@ export default function LegalHandoverFormPage() {
   );
 
   const groupsForBranch = (branchId: string) =>
-    branchId ? allGroups.filter((g) => g.branchId === Number(branchId)) : [];
-
-  const departmentsForBranch = (branchId: string) =>
-    branchId ? departments.filter((d) => d.branchId === Number(branchId)) : departments;
-
-  const advocatesForBranch = (branchId: string) =>
-    branchId ? advocates.filter((a) => a.branchId === Number(branchId)) : advocates;
+    branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : [];
 
   const applyFinancePreview = async (
     groupMemberId: string,
@@ -203,7 +256,11 @@ export default function LegalHandoverFormPage() {
     setFieldValue: (field: string, value: string) => void,
     otherCharges?: string
   ) => {
-    if (!groupMemberId) return;
+    if (!groupMemberId) {
+      setDuePanel(emptyDuePanel());
+      setInstallmentHistory([]);
+      return;
+    }
     try {
       const preview = await legalHandoverApi.financePreview(
         Number(groupMemberId),
@@ -233,15 +290,17 @@ export default function LegalHandoverFormPage() {
       );
       setFieldValue('rateOfInterest', String(preview.rateOfInterest));
       setInstallmentHistory(preview.installmentHistory ?? []);
+      setDuePanel(panelFromPreview(preview));
     } catch {
       setInstallmentHistory([]);
+      setDuePanel(emptyDuePanel());
     }
   };
 
   if (isEdit && loadingRecord) {
     return (
       <div className="emp-page">
-        <p className="text-muted">Loading legal handover...</p>
+        <p className="text-muted mb-0">Loading legal handover...</p>
       </div>
     );
   }
@@ -249,410 +308,338 @@ export default function LegalHandoverFormPage() {
   if (loadError) {
     return (
       <div className="emp-page">
-        <FormPageHeader title={title} />
+        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Legal Handovers List" />
         <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
       </div>
     );
   }
 
   return (
     <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            try {
-              const payload = buildPayload(
-                { ...values, totalClaimAmount: recalcClaim(values) },
-                installmentHistory
-              );
-              if (isEdit && handoverId) {
-                await legalHandoverApi.update(handoverId, payload);
-              } else {
-                await legalHandoverApi.create(payload);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(
-                ((err as { response?: { data?: { message?: string } } })?.response?.data
-                  ?.message) ?? 'Unable to save handover.'
-              );
-            } finally {
-              helpers.setSubmitting(false);
-            }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => (
-            <Form>
-              {status && <div className="alert alert-danger py-2">{status}</div>}
+      <PageHeader
+        title={title}
+        description={description}
+        backTo={LIST_PATH}
+        backLabel="Back to Legal Handovers List"
+      />
 
-              <section className="branch-form-section mb-3">
-                <FormSectionHint icon={<FileText size={18} />} subtitle="A — Chit & subscriber" />
-                <div className="row g-2">
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Reference</label>
-                    <Field
-                      name="handoverReference"
-                      className="form-control"
-                      placeholder="Auto LH###"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Branch <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Building2 size={16} />
-                      </span>
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          setSuccessMessage(null);
+          helpers.setStatus(null);
+          try {
+            const payload = buildPayload(
+              { ...values, totalClaimAmount: recalcClaim(values) },
+              installmentHistory
+            );
+            if (isEdit && handoverId) {
+              await legalHandoverApi.update(handoverId, payload);
+              setSuccessMessage('Legal handover updated successfully.');
+            } else {
+              await legalHandoverApi.create(payload);
+              setSuccessMessage('Legal handover saved successfully.');
+              helpers.resetForm({ values: emptyLegalHandoverForm() });
+              setDuePanel(emptyDuePanel());
+              setInstallmentHistory([]);
+              setGroupMembers([]);
+            }
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save handover.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => (
+          <Form className="emp-entry-form">
+            <div className="emp-entry-card">
+              <div className="emp-entry-card-head">
+                <span className="emp-entry-card-icon">
+                  <FileText size={16} />
+                </span>
+                <div>
+                  <h3 className="emp-entry-card-title">Hand Over To Legal Department</h3>
+                  <p className="emp-entry-card-sub mb-0">
+                    Subscriber selection with member and due information preview
+                  </p>
+                </div>
+              </div>
+
+              <div className="row g-4">
+                <div className="col-lg-6">
+                  <div className="row g-3">
+                    <div className="col-12">
+                      <label className="form-label">
+                        Branch <span className="text-danger">*</span>
+                      </label>
                       <Field
                         as="select"
                         name="branchId"
                         className="form-select"
                         disabled={readOnly}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                          void setFieldValue('branchId', e.target.value);
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          void setFieldValue('branchId', event.target.value);
                           void setFieldValue('chitGroupId', '');
                           void setFieldValue('groupMemberId', '');
+                          void setFieldValue('chitNumber', '');
+                          void setFieldValue('subscriberName', '');
                           setGroupMembers([]);
                           setInstallmentHistory([]);
+                          setDuePanel(emptyDuePanel());
                         }}
                       >
                         <option value="">Select branch</option>
-                        {branches.map((b) => (
-                          <option key={b.branchID} value={String(b.branchID)}>
-                            {b.branchName}
+                        {branches.map((branch) => (
+                          <option key={branch.branchID} value={String(branch.branchID)}>
+                            {branch.branchName}
                           </option>
                         ))}
                       </Field>
+                      <ErrorMessage
+                        name="branchId"
+                        component="div"
+                        className="text-danger small"
+                      />
                     </div>
-                    <FieldError name="branchId" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Chit Group <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="chitGroupId"
-                      className="form-select"
-                      disabled={readOnly || !values.branchId}
-                      onChange={async (e: ChangeEvent<HTMLSelectElement>) => {
-                        const gid = e.target.value;
-                        void setFieldValue('chitGroupId', gid);
-                        void setFieldValue('groupMemberId', '');
-                        setInstallmentHistory([]);
-                        if (gid) {
-                          const res = await legalHandoverApi.groupMembers(Number(gid));
-                          setGroupMembers(res.data ?? []);
-                        } else {
-                          setGroupMembers([]);
-                        }
-                      }}
-                    >
-                      <option value="">Select group</option>
-                      {groupsForBranch(values.branchId).map((g) => (
-                        <option key={g.groupId} value={String(g.groupId)}>
-                          {g.groupCode}
-                        </option>
-                      ))}
-                    </Field>
-                    <FieldError name="chitGroupId" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Subscriber <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="groupMemberId"
-                      className="form-select"
-                      disabled={readOnly || !values.chitGroupId}
-                      onChange={async (e: ChangeEvent<HTMLSelectElement>) => {
-                        const mid = e.target.value;
-                        void setFieldValue('groupMemberId', mid);
-                        const member = groupMembers.find((m) => String(m.groupMemberId) === mid);
-                        if (member) {
-                          void setFieldValue('chitNumber', member.chitNumber ?? '');
-                          void setFieldValue('subscriberName', member.subscriberName);
-                        }
-                        await applyFinancePreview(
-                          mid,
-                          values.rateOfInterest,
-                          (f, v) => void setFieldValue(f, v),
-                          values.otherCharges
-                        );
-                      }}
-                    >
-                      <option value="">Select chit / subscriber</option>
-                      {groupMembers.map((m) => (
-                        <option key={m.groupMemberId} value={String(m.groupMemberId)}>
-                          {m.chitNumber ?? m.memberCode} — {m.subscriberName}
-                        </option>
-                      ))}
-                    </Field>
-                    <FieldError name="groupMemberId" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Chit Number</label>
-                    <Field name="chitNumber" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-8">
-                    <label className="form-label branch-form-label">Subscriber</label>
-                    <Field name="subscriberName" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Agreement Date</label>
-                    <Field
-                      name="chitAgreementDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Declaration Date</label>
-                    <Field
-                      name="declarationDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+
+                    <div className="col-8">
+                      <label className="form-label">
+                        Group & Chit No <span className="text-danger">*</span>
+                      </label>
+                      <Field
+                        as="select"
+                        name="chitGroupId"
+                        className="form-select"
+                        disabled={readOnly || !values.branchId}
+                        onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                          const groupId = event.target.value;
+                          void setFieldValue('chitGroupId', groupId);
+                          void setFieldValue('groupMemberId', '');
+                          void setFieldValue('chitNumber', '');
+                          void setFieldValue('subscriberName', '');
+                          setInstallmentHistory([]);
+                          setDuePanel(emptyDuePanel());
+                          if (groupId) {
+                            const result = await legalHandoverApi.groupMembers(Number(groupId));
+                            setGroupMembers(result.data ?? []);
+                          } else {
+                            setGroupMembers([]);
+                          }
+                        }}
+                      >
+                        <option value="">Select group</option>
+                        {groupsForBranch(values.branchId).map((group) => (
+                          <option key={group.groupId} value={String(group.groupId)}>
+                            {group.groupCode}
+                          </option>
+                        ))}
+                      </Field>
+                      <ErrorMessage
+                        name="chitGroupId"
+                        component="div"
+                        className="text-danger small"
+                      />
+                    </div>
+                    <div className="col-4">
+                      <label className="form-label">Chit No</label>
+                      <Field name="chitNumber" className="form-control" disabled />
+                    </div>
+
+                    <div className="col-12">
+                      <label className="form-label">
+                        Subscriber <span className="text-danger">*</span>
+                      </label>
+                      <Field
+                        as="select"
+                        name="groupMemberId"
+                        className="form-select"
+                        disabled={readOnly || !values.chitGroupId}
+                        onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                          const memberId = event.target.value;
+                          void setFieldValue('groupMemberId', memberId);
+                          const member = groupMembers.find(
+                            (item) => String(item.groupMemberId) === memberId
+                          );
+                          if (member) {
+                            void setFieldValue('chitNumber', member.chitNumber ?? '');
+                            void setFieldValue('subscriberName', member.subscriberName);
+                          }
+                          await applyFinancePreview(
+                            memberId,
+                            values.rateOfInterest,
+                            (field, value) => void setFieldValue(field, value),
+                            values.otherCharges
+                          );
+                        }}
+                      >
+                        <option value="">Select subscriber</option>
+                        {groupMembers.map((member) => (
+                          <option
+                            key={member.groupMemberId}
+                            value={String(member.groupMemberId)}
+                          >
+                            {member.chitNumber ?? member.memberCode} — {member.subscriberName}
+                          </option>
+                        ))}
+                      </Field>
+                      <ErrorMessage
+                        name="groupMemberId"
+                        component="div"
+                        className="text-danger small"
+                      />
+                    </div>
+
+                    <div className="col-md-6">
+                      <label className="form-label">Chit Agmt. Date</label>
+                      <Field
+                        name="chitAgreementDate"
+                        type="date"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </div>
+                    <div className="col-md-6">
+                      <label className="form-label">Decla. Date</label>
+                      <Field
+                        name="declarationDate"
+                        type="date"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </div>
+                    <div className="col-md-6">
+                      <label className="form-label">
+                        Rate of Interest <span className="text-danger">*</span>
+                      </label>
+                      <Field
+                        name="rateOfInterest"
+                        className="form-control"
+                        disabled={readOnly}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                          void setFieldValue('rateOfInterest', event.target.value);
+                          void applyFinancePreview(
+                            values.groupMemberId,
+                            event.target.value,
+                            (field, value) => void setFieldValue(field, value),
+                            values.otherCharges
+                          );
+                        }}
+                      />
+                      <ErrorMessage
+                        name="rateOfInterest"
+                        component="div"
+                        className="text-danger small"
+                      />
+                    </div>
                   </div>
                 </div>
-              </section>
 
-              <section className="branch-form-section mb-3">
-                <h6 className="branch-form-section-title">B — Finance</h6>
-                <div className="row g-2">
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Rate of Interest (%) <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="rateOfInterest"
-                      className="form-control"
-                      disabled={readOnly}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                        void setFieldValue('rateOfInterest', e.target.value);
-                        void applyFinancePreview(
-                          values.groupMemberId,
-                          e.target.value,
-                          (f, v) => void setFieldValue(f, v),
-                          values.otherCharges
-                        );
-                      }}
-                    />
-                    <FieldError name="rateOfInterest" />
+                <div className="col-lg-6">
+                  <div className="border rounded p-3 mb-3 bg-light">
+                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                      Member Information
+                    </h6>
+                    <div className="row g-2 small">
+                      <div className="col-4 text-muted">Name</div>
+                      <div className="col-8 fw-semibold">
+                        {duePanel.memberName || values.subscriberName || '—'}
+                      </div>
+                      <div className="col-4 text-muted">Address</div>
+                      <div className="col-8">{duePanel.memberAddress || '—'}</div>
+                    </div>
                   </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Principal Outstanding</label>
-                    <Field name="principalOutstanding" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Total Dues</label>
-                    <Field name="totalDues" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Total Paid</label>
-                    <Field name="totalPaidAmount" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Interest</label>
-                    <Field name="interestAmount" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Penalty</label>
-                    <Field name="penaltyAmount" className="form-control" disabled />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Other Charges</label>
-                    <Field
-                      name="otherCharges"
-                      className="form-control"
-                      disabled={readOnly}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                        void setFieldValue('otherCharges', e.target.value);
-                        void setFieldValue(
-                          'totalClaimAmount',
-                          recalcClaim({ ...values, otherCharges: e.target.value })
-                        );
-                      }}
-                    />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Total Claim</label>
-                    <Field name="totalClaimAmount" className="form-control fw-semibold" disabled />
+
+                  <div className="border rounded p-3 bg-light">
+                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                      Due Information
+                    </h6>
+                    <div className="row g-2 small">
+                      <div className="col-5 text-muted">Running Insta.</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.runningInstallment || '—'}
+                      </div>
+                      <div className="col-5 text-muted">Paid Up to</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.paidUpTo || '—'}
+                      </div>
+                      <div className="col-5 text-muted">Payable</div>
+                      <div className="col-7 text-danger fw-semibold">{duePanel.payable || '—'}</div>
+                      <div className="col-5 text-muted">Paid</div>
+                      <div className="col-7 text-danger fw-semibold">{duePanel.paid || '—'}</div>
+                      <div className="col-5 text-muted">Balance</div>
+                      <div className="col-7 text-danger fw-semibold">{duePanel.balance || '—'}</div>
+                      <div className="col-5 text-muted">F.L. Amount</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.flAmount || '—'}
+                      </div>
+                      <div className="col-5 text-muted">Principal Amount</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.principalAmount || '—'}
+                      </div>
+                      <div className="col-5 text-muted">Due From</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.dueFrom || '—'}
+                      </div>
+                      <div className="col-5 text-muted">Due Days</div>
+                      <div className="col-7 text-danger fw-semibold">
+                        {duePanel.dueDays || '—'}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </section>
-
-              <section className="branch-form-section mb-3">
-                <h6 className="branch-form-section-title">C — Installment history</h6>
-                <div className="table-responsive">
-                  <table className="table table-sm table-bordered mb-0">
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th className="text-end">Due</th>
-                        <th className="text-end">Paid</th>
-                        <th className="text-end">Balance</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {installmentHistory.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className="text-muted text-center py-2">
-                            Select subscriber to load installments.
-                          </td>
-                        </tr>
-                      ) : (
-                        installmentHistory.map((row) => (
-                          <tr key={row.installment}>
-                            <td>{row.installment}</td>
-                            <td className="text-end">{money(row.dueAmount)}</td>
-                            <td className="text-end">{money(row.paidAmount)}</td>
-                            <td className="text-end">{money(row.balance)}</td>
-                            <td>{row.status}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className="branch-form-section">
-                <h6 className="branch-form-section-title">D — Handover</h6>
-                <div className="row g-2">
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Handover Date</label>
-                    <Field
-                      name="handoverDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Legal Department</label>
-                    <Field
-                      as="select"
-                      name="legalDepartmentId"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select department</option>
-                      {departmentsForBranch(values.branchId).map((d) => (
-                        <option key={d.departmentId} value={String(d.departmentId)}>
-                          {d.departmentName}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Assigned Advocate</label>
-                    <Field
-                      as="select"
-                      name="assignedAdvocateId"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select advocate</option>
-                      {advocatesForBranch(values.branchId).map((a) => (
-                        <option key={a.advocateId} value={String(a.advocateId)}>
-                          {a.advocateName}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Handover Status</label>
-                    <Field
-                      as="select"
-                      name="handoverStatus"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {HANDOVER_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label branch-form-label">Remarks</label>
-                    <Field
-                      as="textarea"
-                      name="handoverRemarks"
-                      className="form-control"
-                      rows={2}
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label branch-form-label">Supporting Documents</label>
-                    <Field
-                      name="supportingDocuments"
-                      className="form-control"
-                      placeholder="File path or document name"
-                      disabled={readOnly}
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  {readOnly ? 'Back' : 'Cancel'}
-                </button>
-                {!readOnly && (
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
-                    {isSubmitting ? 'Saving...' : 'Save'}
-                  </button>
-                )}
               </div>
-            </Form>
-          )}
-        </Formik>
-      </div>
-    </div>
-  );
-}
+            </div>
 
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to legal handovers
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
-      </div>
-    </div>
-  );
-}
+            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
+            {successMessage ? (
+              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
+            ) : null}
 
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+            <div className="emp-entry-actions">
+              {!readOnly ? (
+                <button
+                  type="submit"
+                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
+                  disabled={isSubmitting}
+                >
+                  <Save size={15} />
+                  {isSubmitting ? 'Saving...' : 'Save'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
+                disabled={isSubmitting}
+                onClick={() => {
+                  if (readOnly) return;
+                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                  resetForm({ values: isEdit ? initialValues : emptyLegalHandoverForm() });
+                  setSuccessMessage(null);
+                  if (!isEdit) {
+                    setDuePanel(emptyDuePanel());
+                    setInstallmentHistory([]);
+                    setGroupMembers([]);
+                  }
+                }}
+              >
+                <X size={15} />
+                Cancel
+              </button>
+              <Link
+                to={LIST_PATH}
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
+              >
+                <List size={15} />
+                Go To List
+              </Link>
+            </div>
+          </Form>
+        )}
+      </Formik>
     </div>
   );
 }

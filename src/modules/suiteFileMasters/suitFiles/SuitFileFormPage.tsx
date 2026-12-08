@@ -1,21 +1,23 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Building2, Gavel, Save } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FileText, List, Save, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
+import { PageHeader } from '../../../components/ui';
 import { advocateApi, type AdvocateRecord } from '../../../services/advocateService';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
 import { courtApi, type CourtRecord } from '../../../services/courtService';
 import {
   legalHandoverApi,
+  type FinancePreview,
   type GroupMemberOption,
 } from '../../../services/legalHandoverService';
 import { suitCauseApi, type SuitCauseRecord } from '../../../services/suitCauseService';
 import {
-  suitFileApi,
   emptySuitFileForm,
-  CASE_STATUSES,
+  suitFileApi,
   type SuitFileFormValues,
   type SuitFileRecord,
 } from '../../../services/suitFileService';
@@ -25,9 +27,18 @@ const LIST_PATH = '/suite-file-masters/suit-files';
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
-  chitGroupId: Yup.string().required('Chit group is required'),
-  groupMemberId: Yup.string().required('Chit number is required'),
+  chitGroupId: Yup.string().required('Group & chit no is required'),
+  groupMemberId: Yup.string().required('Subscriber is required'),
+  principalAmount: Yup.string().required('Principal amount is required'),
+  claimAmount: Yup.string().required('Claim amount is required'),
 });
+
+const money = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? '—'
+    : value.toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+      });
 
 const num = (value: string) => {
   const n = Number(value);
@@ -37,9 +48,10 @@ const num = (value: string) => {
 const calcClaim = (values: SuitFileFormValues) =>
   (
     num(values.principalAmount) +
-    num(values.interestAmount) +
     num(values.legalCostAmount) +
-    num(values.previousDue)
+    num(values.incCharges) +
+    num(values.miscellaneous) +
+    num(values.interestAmount)
   ).toFixed(2);
 
 const calcDue = (values: SuitFileFormValues, claim?: string) =>
@@ -59,6 +71,8 @@ const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
   suitFileDate: record.suitFileDate ? String(record.suitFileDate).slice(0, 10) : '',
   principalAmount: String(record.principalAmount ?? 0),
   legalCostAmount: String(record.legalCostAmount ?? 0),
+  incCharges: String(record.incCharges ?? 0),
+  miscellaneous: String(record.miscellaneous ?? 0),
   claimAmount: String(record.claimAmount ?? 0),
   dueAmount: String(record.dueAmount ?? 0),
   paidUpTo: record.paidUpTo ? String(record.paidUpTo).slice(0, 10) : '',
@@ -67,6 +81,9 @@ const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
   lessAtCredit: String(record.lessAtCredit ?? 0),
   previousDue: String(record.previousDue ?? 0),
   interestAmount: String(record.interestAmount ?? 0),
+  legalNoticeDate: record.legalNoticeDate
+    ? String(record.legalNoticeDate).slice(0, 10)
+    : '',
   caseStatus: record.caseStatus ?? 'Draft',
   documentSuitAgreement: record.documentSuitAgreement ?? '',
   documentPaymentStatement: record.documentPaymentStatement ?? '',
@@ -93,6 +110,8 @@ const buildPayload = (values: SuitFileFormValues) => {
     suitFileDate: values.suitFileDate || null,
     principalAmount: num(values.principalAmount),
     legalCostAmount: num(values.legalCostAmount),
+    incCharges: num(values.incCharges),
+    miscellaneous: num(values.miscellaneous),
     claimAmount: num(claim),
     dueAmount: num(due),
     paidUpTo: values.paidUpTo || null,
@@ -101,7 +120,8 @@ const buildPayload = (values: SuitFileFormValues) => {
     lessAtCredit: num(values.lessAtCredit),
     previousDue: num(values.previousDue),
     interestAmount: num(values.interestAmount),
-    caseStatus: values.caseStatus,
+    legalNoticeDate: values.legalNoticeDate || null,
+    caseStatus: values.caseStatus || 'Draft',
     documentSuitAgreement: values.documentSuitAgreement.trim() || null,
     documentPaymentStatement: values.documentPaymentStatement.trim() || null,
     documentLegalNotice: values.documentLegalNotice.trim() || null,
@@ -111,27 +131,78 @@ const buildPayload = (values: SuitFileFormValues) => {
   };
 };
 
-const syncFinanceFields = (
-  values: SuitFileFormValues,
-  setFieldValue: (field: string, value: string) => void
-) => {
-  const claim = calcClaim(values);
-  void setFieldValue('claimAmount', claim);
-  void setFieldValue('dueAmount', calcDue(values, claim));
+type DuePanel = {
+  memberName: string;
+  memberAddress: string;
+  dueDate: string;
+  paidUpTo: string;
+  chitAmount: string;
+  lessPaid: string;
+  lessAtCr: string;
+  prevDue: string;
+  principalAmount: string;
+  addInterest: string;
+  total: string;
 };
 
-function FieldError({ name }: { name: string }) {
-  return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
-  );
-}
+const emptyDuePanel = (): DuePanel => ({
+  memberName: '',
+  memberAddress: '',
+  dueDate: '',
+  paidUpTo: '',
+  chitAmount: '',
+  lessPaid: '',
+  lessAtCr: '',
+  prevDue: '',
+  principalAmount: '',
+  addInterest: '',
+  total: '',
+});
+
+const panelFromPreview = (
+  preview: FinancePreview,
+  extras?: { previousDue?: number; claimTotal?: number }
+): DuePanel => {
+  const principal =
+    preview.principalAmount ?? preview.flAmount ?? preview.principalOutstanding ?? 0;
+  const interest = preview.interestAmount ?? 0;
+  const previousDue = extras?.previousDue ?? 0;
+  const total =
+    extras?.claimTotal ??
+    preview.totalClaimAmount ??
+    principal + interest + previousDue;
+  return {
+    memberName: preview.subscriberName || '',
+    memberAddress: preview.memberAddress || '',
+    dueDate: preview.dueFrom || '',
+    paidUpTo: preview.paidUpTo || '',
+    chitAmount: money(preview.totalDues ?? preview.payable),
+    lessPaid: money(preview.totalPaidAmount ?? preview.paid),
+    lessAtCr: money(0),
+    prevDue: money(previousDue),
+    principalAmount: money(principal),
+    addInterest: money(interest),
+    total: money(total),
+  };
+};
+
+const panelFromValues = (values: SuitFileFormValues, address = ''): DuePanel => ({
+  memberName: values.subscriberName || '',
+  memberAddress: address,
+  dueDate: '',
+  paidUpTo: values.paidUpTo || '',
+  chitAmount: money(num(values.chitAmount)),
+  lessPaid: money(num(values.lessPaid)),
+  lessAtCr: money(num(values.lessAtCredit)),
+  prevDue: money(num(values.previousDue)),
+  principalAmount: money(num(values.principalAmount)),
+  addInterest: money(num(values.interestAmount)),
+  total: money(num(calcClaim(values))),
+});
 
 export default function SuitFileFormPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const readOnly = searchParams.get('view') === '1';
   const suitFileId = id ? Number(id) : null;
   const isEdit = suitFileId !== null && !Number.isNaN(suitFileId);
@@ -145,8 +216,17 @@ export default function SuitFileFormPage() {
   const [advocates, setAdvocates] = useState<AdvocateRecord[]>([]);
   const [suitCauses, setSuitCauses] = useState<SuitCauseRecord[]>([]);
   const [groupMembers, setGroupMembers] = useState<GroupMemberOption[]>([]);
+  const [duePanel, setDuePanel] = useState<DuePanel>(emptyDuePanel());
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const title = readOnly ? 'View Suit File' : isEdit ? 'Edit Suit File' : 'Add Suit File';
+  const title = readOnly
+    ? 'View Suit File Information'
+    : isEdit
+      ? 'Edit Suit File Information'
+      : 'Suit File Information Entry';
+  const description = readOnly
+    ? 'View suit file details for a prized subscriber.'
+    : 'Enter suit filed information on prized subscribers.';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -176,7 +256,10 @@ export default function SuitFileFormPage() {
   }, [loadLookups]);
 
   useEffect(() => {
-    if (!isEdit || suitFileId === null) return;
+    if (!isEdit || suitFileId === null) {
+      setLoadingRecord(false);
+      return;
+    }
     let cancelled = false;
     setLoadingRecord(true);
     setLoadError(null);
@@ -185,16 +268,29 @@ export default function SuitFileFormPage() {
         const data = await suitFileApi.get(suitFileId);
         if (cancelled) return;
         setRecord(data);
+        setDuePanel(
+          panelFromValues(recordToForm(data), '')
+        );
         if (data.chitGroupId) {
           const members = await legalHandoverApi.groupMembers(data.chitGroupId);
           if (!cancelled) setGroupMembers(members.data ?? []);
         }
+        try {
+          const preview = await legalHandoverApi.financePreview(data.groupMemberId);
+          if (!cancelled) {
+            setDuePanel(
+              panelFromPreview(preview, {
+                previousDue: data.previousDue,
+                claimTotal: data.claimAmount,
+              })
+            );
+          }
+        } catch {
+          // keep snapshot panel values
+        }
       } catch (err: unknown) {
         if (!cancelled) {
-          setLoadError(
-            ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-              'Unable to load suit file.'
-          );
+          setLoadError(getApiMessage(err, 'Unable to load suit file.'));
         }
       } finally {
         if (!cancelled) setLoadingRecord(false);
@@ -211,36 +307,78 @@ export default function SuitFileFormPage() {
   );
 
   const groupsForBranch = (branchId: string) =>
-    branchId ? allGroups.filter((g) => g.branchId === Number(branchId)) : [];
+    branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : [];
 
   const courtsForBranch = (branchId: string) =>
-    branchId ? courts.filter((c) => c.branchId === Number(branchId)) : courts;
+    branchId ? courts.filter((court) => court.branchId === Number(branchId)) : courts;
 
   const advocatesForBranch = (branchId: string) =>
-    branchId ? advocates.filter((a) => a.branchId === Number(branchId)) : advocates;
+    branchId
+      ? advocates.filter((advocate) => advocate.branchId === Number(branchId))
+      : advocates;
 
-  const seedFromPreview = async (
-    groupMemberId: string,
+  const syncClaim = (
+    values: SuitFileFormValues,
     setFieldValue: (field: string, value: string) => void
   ) => {
-    if (!groupMemberId) return;
+    const claim = calcClaim(values);
+    void setFieldValue('claimAmount', claim);
+    void setFieldValue('dueAmount', calcDue(values, claim));
+  };
+
+  const applyFinancePreview = async (
+    groupMemberId: string,
+    setFieldValue: (field: string, value: string) => void,
+    current: SuitFileFormValues
+  ) => {
+    if (!groupMemberId) {
+      setDuePanel(emptyDuePanel());
+      return;
+    }
     try {
       const preview = await legalHandoverApi.financePreview(Number(groupMemberId));
-      setFieldValue('chitNumber', preview.chitNumber ?? '');
-      setFieldValue('subscriberName', preview.subscriberName ?? '');
-      setFieldValue('principalAmount', String(preview.principalOutstanding));
-      setFieldValue('chitAmount', String(preview.totalDues));
-      setFieldValue('lessPaid', String(preview.totalPaidAmount));
-      setFieldValue('interestAmount', String(preview.interestAmount));
+      const principal = String(
+        preview.principalAmount ?? preview.flAmount ?? preview.principalOutstanding ?? 0
+      );
+      const interest = String(preview.interestAmount ?? 0);
+      const chitAmount = String(preview.totalDues ?? 0);
+      const lessPaid = String(preview.totalPaidAmount ?? 0);
+      void setFieldValue('chitNumber', preview.chitNumber ?? '');
+      void setFieldValue('subscriberName', preview.subscriberName ?? '');
+      void setFieldValue('principalAmount', principal);
+      void setFieldValue('interestAmount', interest);
+      void setFieldValue('chitAmount', chitAmount);
+      void setFieldValue('lessPaid', lessPaid);
+      void setFieldValue('lessAtCredit', '0');
+      void setFieldValue('previousDue', current.previousDue || '0');
+      const next: SuitFileFormValues = {
+        ...current,
+        chitNumber: preview.chitNumber ?? '',
+        subscriberName: preview.subscriberName ?? '',
+        principalAmount: principal,
+        interestAmount: interest,
+        chitAmount,
+        lessPaid,
+        lessAtCredit: '0',
+      };
+      const claim = calcClaim(next);
+      void setFieldValue('claimAmount', claim);
+      void setFieldValue('dueAmount', calcDue(next, claim));
+      setDuePanel(
+        panelFromPreview(preview, {
+          previousDue: num(next.previousDue),
+          claimTotal: num(claim),
+        })
+      );
     } catch {
-      /* manual entry */
+      setDuePanel(emptyDuePanel());
     }
   };
 
   if (isEdit && loadingRecord) {
     return (
       <div className="emp-page">
-        <p className="text-muted">Loading suit file...</p>
+        <p className="text-muted mb-0">Loading suit file...</p>
       </div>
     );
   }
@@ -248,378 +386,458 @@ export default function SuitFileFormPage() {
   if (loadError) {
     return (
       <div className="emp-page">
-        <FormPageHeader title={title} />
+        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Suit Files List" />
         <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
       </div>
     );
   }
 
   return (
     <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            try {
-              const payload = buildPayload(values);
-              if (isEdit && suitFileId) {
-                await suitFileApi.update(suitFileId, payload);
-              } else {
-                await suitFileApi.create(payload);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(
-                ((err as { response?: { data?: { message?: string } } })?.response?.data
-                  ?.message) ?? 'Unable to save suit file.'
+      <PageHeader
+        title={title}
+        description={description}
+        backTo={LIST_PATH}
+        backLabel="Back to Suit Files List"
+      />
+
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          setSuccessMessage(null);
+          helpers.setStatus(null);
+          try {
+            const payload = buildPayload(values);
+            if (isEdit && suitFileId) {
+              await suitFileApi.update(suitFileId, payload);
+              setSuccessMessage(
+                `${values.subscriberName || 'Suit file'} information updated successfully.`
               );
-            } finally {
-              helpers.setSubmitting(false);
+            } else {
+              await suitFileApi.create(payload);
+              setSuccessMessage(
+                `${values.subscriberName || 'Suit file'} Suit File Information have been Inserted Successfully`
+              );
+              helpers.resetForm({ values: emptySuitFileForm() });
+              setDuePanel(emptyDuePanel());
+              setGroupMembers([]);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => {
-            const onFinanceChange =
-              (field: string) => (e: ChangeEvent<HTMLInputElement>) => {
-                const next = { ...values, [field]: e.target.value };
-                void setFieldValue(field, e.target.value);
-                syncFinanceFields(next, (f, v) => void setFieldValue(f, v));
-              };
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save suit file.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => {
+          const onFinanceChange =
+            (field: keyof SuitFileFormValues) => (event: ChangeEvent<HTMLInputElement>) => {
+              const next = { ...values, [field]: event.target.value };
+              void setFieldValue(field, event.target.value);
+              syncClaim(next, (f, v) => void setFieldValue(f, v));
+              setDuePanel(panelFromValues({ ...next, claimAmount: calcClaim(next) }, duePanel.memberAddress));
+            };
 
-            return (
-              <Form>
-                {status && <div className="alert alert-danger py-2">{status}</div>}
+          return (
+            <Form className="emp-entry-form">
+              <div className="emp-entry-card">
+                <div className="emp-entry-card-head">
+                  <span className="emp-entry-card-icon">
+                    <FileText size={16} />
+                  </span>
+                  <div>
+                    <h3 className="emp-entry-card-title">SF Information Entry</h3>
+                    <p className="emp-entry-card-sub mb-0">
+                      Suit file and valuation with member due preview
+                    </p>
+                  </div>
+                </div>
 
-                <section className="branch-form-section mb-3">
-                  <FormSectionHint icon={<Gavel size={18} />} subtitle="A — Case details" />
-                  <div className="row g-2">
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Suit File Code</label>
-                      <Field
-                        name="suitFileCode"
-                        className="form-control"
-                        placeholder="Auto SF###"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">
-                        Branch <span className="req">*</span>
-                      </label>
-                      <div className="input-group branch-input-group">
-                        <span className="input-group-text">
-                          <Building2 size={16} />
-                        </span>
+                <div className="row g-4">
+                  <div className="col-lg-6">
+                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                      Suit File Information
+                    </h6>
+                    <div className="row g-3 mb-4">
+                      <div className="col-12">
+                        <label className="form-label">
+                          Branch <span className="text-danger">*</span>
+                        </label>
                         <Field
                           as="select"
                           name="branchId"
                           className="form-select"
                           disabled={readOnly}
-                          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-                            void setFieldValue('branchId', e.target.value);
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            void setFieldValue('branchId', event.target.value);
                             void setFieldValue('chitGroupId', '');
                             void setFieldValue('groupMemberId', '');
+                            void setFieldValue('chitNumber', '');
+                            void setFieldValue('subscriberName', '');
                             void setFieldValue('courtId', '');
                             void setFieldValue('advocateId', '');
                             setGroupMembers([]);
+                            setDuePanel(emptyDuePanel());
                           }}
                         >
                           <option value="">Select branch</option>
-                          {branches.map((b) => (
-                            <option key={b.branchID} value={String(b.branchID)}>
-                              {b.branchName}
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <ErrorMessage
+                          name="branchId"
+                          component="div"
+                          className="text-danger small"
+                        />
+                      </div>
+
+                      <div className="col-8">
+                        <label className="form-label">
+                          Group & Chit No <span className="text-danger">*</span>
+                        </label>
+                        <Field
+                          as="select"
+                          name="chitGroupId"
+                          className="form-select"
+                          disabled={readOnly || !values.branchId}
+                          onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                            const groupId = event.target.value;
+                            void setFieldValue('chitGroupId', groupId);
+                            void setFieldValue('groupMemberId', '');
+                            void setFieldValue('chitNumber', '');
+                            void setFieldValue('subscriberName', '');
+                            setDuePanel(emptyDuePanel());
+                            if (groupId) {
+                              const result = await legalHandoverApi.groupMembers(Number(groupId));
+                              setGroupMembers(result.data ?? []);
+                            } else {
+                              setGroupMembers([]);
+                            }
+                          }}
+                        >
+                          <option value="">Select group</option>
+                          {groupsForBranch(values.branchId).map((group) => (
+                            <option key={group.groupId} value={String(group.groupId)}>
+                              {group.groupCode}
+                            </option>
+                          ))}
+                        </Field>
+                        <ErrorMessage
+                          name="chitGroupId"
+                          component="div"
+                          className="text-danger small"
+                        />
+                      </div>
+                      <div className="col-4">
+                        <label className="form-label">Chit No</label>
+                        <Field name="chitNumber" className="form-control" disabled />
+                      </div>
+
+                      <div className="col-12">
+                        <label className="form-label">
+                          Subscriber <span className="text-danger">*</span>
+                        </label>
+                        <Field
+                          as="select"
+                          name="groupMemberId"
+                          className="form-select"
+                          disabled={readOnly || !values.chitGroupId}
+                          onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                            const memberId = event.target.value;
+                            void setFieldValue('groupMemberId', memberId);
+                            const member = groupMembers.find(
+                              (item) => String(item.groupMemberId) === memberId
+                            );
+                            if (member) {
+                              void setFieldValue('chitNumber', member.chitNumber ?? '');
+                              void setFieldValue('subscriberName', member.subscriberName);
+                            }
+                            await applyFinancePreview(
+                              memberId,
+                              (field, value) => void setFieldValue(field, value),
+                              values
+                            );
+                          }}
+                        >
+                          <option value="">Select subscriber</option>
+                          {groupMembers.map((member) => (
+                            <option
+                              key={member.groupMemberId}
+                              value={String(member.groupMemberId)}
+                            >
+                              {member.chitNumber ?? member.memberCode} — {member.subscriberName}
+                            </option>
+                          ))}
+                        </Field>
+                        <ErrorMessage
+                          name="groupMemberId"
+                          component="div"
+                          className="text-danger small"
+                        />
+                      </div>
+
+                      <div className="col-md-6">
+                        <label className="form-label">Court Name</label>
+                        <Field
+                          as="select"
+                          name="courtId"
+                          className="form-select"
+                          disabled={readOnly}
+                        >
+                          <option value="">Select court</option>
+                          {courtsForBranch(values.branchId).map((court) => (
+                            <option key={court.courtId} value={String(court.courtId)}>
+                              {court.courtName}
                             </option>
                           ))}
                         </Field>
                       </div>
-                      <FieldError name="branchId" />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">
-                        Chit Group <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="chitGroupId"
-                        className="form-select"
-                        disabled={readOnly || !values.branchId}
-                        onChange={async (e: ChangeEvent<HTMLSelectElement>) => {
-                          const gid = e.target.value;
-                          void setFieldValue('chitGroupId', gid);
-                          void setFieldValue('groupMemberId', '');
-                          if (gid) {
-                            const res = await legalHandoverApi.groupMembers(Number(gid));
-                            setGroupMembers(res.data ?? []);
-                          } else {
-                            setGroupMembers([]);
-                          }
-                        }}
-                      >
-                        <option value="">Select group</option>
-                        {groupsForBranch(values.branchId).map((g) => (
-                          <option key={g.groupId} value={String(g.groupId)}>
-                            {g.groupCode}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="chitGroupId" />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">
-                        Chit Number <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="groupMemberId"
-                        className="form-select"
-                        disabled={readOnly || !values.chitGroupId}
-                        onChange={async (e: ChangeEvent<HTMLSelectElement>) => {
-                          const mid = e.target.value;
-                          void setFieldValue('groupMemberId', mid);
-                          const member = groupMembers.find((m) => String(m.groupMemberId) === mid);
-                          if (member) {
-                            void setFieldValue('chitNumber', member.chitNumber ?? '');
-                            void setFieldValue('subscriberName', member.subscriberName);
-                          }
-                          await seedFromPreview(mid, (f, v) => void setFieldValue(f, v));
-                          syncFinanceFields(
-                            { ...values, groupMemberId: mid },
-                            (f, v) => void setFieldValue(f, v)
-                          );
-                        }}
-                      >
-                        <option value="">Select chit</option>
-                        {groupMembers.map((m) => (
-                          <option key={m.groupMemberId} value={String(m.groupMemberId)}>
-                            {m.chitNumber ?? m.memberCode} — {m.subscriberName}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="groupMemberId" />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Subscriber</label>
-                      <Field name="subscriberName" className="form-control" disabled />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Suit Cause</label>
-                      <Field as="select" name="suitCauseId" className="form-select" disabled={readOnly}>
-                        <option value="">Select cause</option>
-                        {suitCauses.map((c) => (
-                          <option key={c.suitCauseId} value={String(c.suitCauseId)}>
-                            {c.suitCauseName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Court</label>
-                      <Field as="select" name="courtId" className="form-select" disabled={readOnly}>
-                        <option value="">Select court</option>
-                        {courtsForBranch(values.branchId).map((c) => (
-                          <option key={c.courtId} value={String(c.courtId)}>
-                            {c.courtName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Advocate</label>
-                      <Field as="select" name="advocateId" className="form-select" disabled={readOnly}>
-                        <option value="">Select advocate</option>
-                        {advocatesForBranch(values.branchId).map((a) => (
-                          <option key={a.advocateId} value={String(a.advocateId)}>
-                            {a.advocateName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Suit Number</label>
-                      <Field name="suitNumber" className="form-control" disabled={readOnly} />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Suit File Date</label>
-                      <Field name="suitFileDate" type="date" className="form-control" disabled={readOnly} />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Case Status</label>
-                      <Field as="select" name="caseStatus" className="form-select" disabled={readOnly}>
-                        {CASE_STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">B — Amounts</h6>
-                  <div className="row g-2">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Principal</label>
-                      <Field
-                        name="principalAmount"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('principalAmount')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Interest</label>
-                      <Field
-                        name="interestAmount"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('interestAmount')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Legal Cost</label>
-                      <Field
-                        name="legalCostAmount"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('legalCostAmount')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Previous Due</label>
-                      <Field
-                        name="previousDue"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('previousDue')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Claim Amount</label>
-                      <Field name="claimAmount" className="form-control fw-semibold" disabled />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Chit Amount</label>
-                      <Field
-                        name="chitAmount"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('chitAmount')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Less Paid</label>
-                      <Field
-                        name="lessPaid"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('lessPaid')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Less at Credit</label>
-                      <Field
-                        name="lessAtCredit"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFinanceChange('lessAtCredit')}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Due Amount</label>
-                      <Field name="dueAmount" className="form-control fw-semibold" disabled />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Paid Up To</label>
-                      <Field name="paidUpTo" type="date" className="form-control" disabled={readOnly} />
-                    </div>
-                  </div>
-                </section>
-
-                <section className="branch-form-section">
-                  <h6 className="branch-form-section-title">C — Documents</h6>
-                  <div className="row g-2">
-                    {(
-                      [
-                        ['documentSuitAgreement', 'Suit Agreement'],
-                        ['documentPaymentStatement', 'Payment Statement'],
-                        ['documentLegalNotice', 'Legal Notice'],
-                        ['documentCourtFiling', 'Court Filing'],
-                        ['documentOther', 'Other'],
-                      ] as const
-                    ).map(([name, label]) => (
-                      <div className="col-md-6" key={name}>
-                        <label className="form-label branch-form-label">{label}</label>
+                      <div className="col-md-6">
+                        <label className="form-label">Advocate Name</label>
                         <Field
-                          name={name}
+                          as="select"
+                          name="advocateId"
+                          className="form-select"
+                          disabled={readOnly}
+                        >
+                          <option value="">Select advocate</option>
+                          {advocatesForBranch(values.branchId).map((advocate) => (
+                            <option key={advocate.advocateId} value={String(advocate.advocateId)}>
+                              {advocate.advocateName}
+                            </option>
+                          ))}
+                        </Field>
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Suit Cause</label>
+                        <Field
+                          as="select"
+                          name="suitCauseId"
+                          className="form-select"
+                          disabled={readOnly}
+                        >
+                          <option value="">Select cause</option>
+                          {suitCauses.map((cause) => (
+                            <option key={cause.suitCauseId} value={String(cause.suitCauseId)}>
+                              {cause.suitCauseName}
+                            </option>
+                          ))}
+                        </Field>
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Suit No.</label>
+                        <Field name="suitNumber" className="form-control" disabled={readOnly} />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Suit File Date</label>
+                        <Field
+                          name="suitFileDate"
+                          type="date"
                           className="form-control"
-                          placeholder="File path or name"
                           disabled={readOnly}
                         />
                       </div>
-                    ))}
-                    <div className="col-12">
-                      <label className="form-label branch-form-label">Remarks</label>
-                      <Field
-                        as="textarea"
-                        name="remarks"
-                        className="form-control"
-                        rows={2}
-                        disabled={readOnly}
-                      />
+                    </div>
+
+                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                      Suit Valuation
+                    </h6>
+                    <div className="row g-3">
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          Principal Amt <span className="text-danger">*</span>
+                        </label>
+                        <Field
+                          name="principalAmount"
+                          className="form-control"
+                          disabled={readOnly}
+                          onChange={onFinanceChange('principalAmount')}
+                        />
+                        <ErrorMessage
+                          name="principalAmount"
+                          component="div"
+                          className="text-danger small"
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Cost of Legal Amt</label>
+                        <Field
+                          name="legalCostAmount"
+                          className="form-control"
+                          disabled={readOnly}
+                          onChange={onFinanceChange('legalCostAmount')}
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Inc. Charges</label>
+                        <Field
+                          name="incCharges"
+                          className="form-control"
+                          disabled={readOnly}
+                          onChange={onFinanceChange('incCharges')}
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Miscellaneous</label>
+                        <Field
+                          name="miscellaneous"
+                          className="form-control"
+                          disabled={readOnly}
+                          onChange={onFinanceChange('miscellaneous')}
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Interest Amt</label>
+                        <Field
+                          name="interestAmount"
+                          className="form-control"
+                          disabled={readOnly}
+                          onChange={onFinanceChange('interestAmount')}
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          Claim Amt <span className="text-danger">*</span>
+                        </label>
+                        <Field
+                          name="claimAmount"
+                          className="form-control fw-semibold"
+                          disabled
+                        />
+                        <ErrorMessage
+                          name="claimAmount"
+                          component="div"
+                          className="text-danger small"
+                        />
+                      </div>
+                      <div className="col-md-6">
+                        <label className="form-label">Legal Notice Dt</label>
+                        <Field
+                          name="legalNoticeDate"
+                          type="date"
+                          className="form-control"
+                          disabled={readOnly}
+                        />
+                      </div>
                     </div>
                   </div>
-                </section>
 
-                <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    {readOnly ? 'Back' : 'Cancel'}
-                  </button>
-                  {!readOnly && (
-                    <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                      <Save size={16} className="me-1" />
-                      {isSubmitting ? 'Saving...' : 'Save'}
-                    </button>
-                  )}
+                  <div className="col-lg-6">
+                    <div className="border rounded p-3 mb-3 bg-light">
+                      <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                        Member Information
+                      </h6>
+                      <div className="row g-2 small">
+                        <div className="col-4 text-muted">Name</div>
+                        <div className="col-8 fw-semibold">
+                          {duePanel.memberName || values.subscriberName || '—'}
+                        </div>
+                        <div className="col-4 text-muted">Address</div>
+                        <div className="col-8">{duePanel.memberAddress || '—'}</div>
+                      </div>
+                    </div>
+
+                    <div className="border rounded p-3 bg-light">
+                      <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
+                        Due Information
+                      </h6>
+                      <div className="row g-2 small">
+                        <div className="col-5 text-muted">Due Date</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.dueDate || '—'}
+                        </div>
+                        <div className="col-5 text-muted">Paid UpTo</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.paidUpTo || values.paidUpTo || '—'}
+                        </div>
+                        <div className="col-5 text-muted">Chit Amount</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.chitAmount || money(num(values.chitAmount))}
+                        </div>
+                        <div className="col-5 text-muted">Less Paid</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.lessPaid || money(num(values.lessPaid))}
+                        </div>
+                        <div className="col-5 text-muted">Less At Cr</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.lessAtCr || money(num(values.lessAtCredit))}
+                        </div>
+                        <div className="col-5 text-muted">Prev. Due</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.prevDue || money(num(values.previousDue))}
+                        </div>
+                        <div className="col-5 text-muted">Principal Amount</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.principalAmount || money(num(values.principalAmount))}
+                        </div>
+                        <div className="col-5 text-muted">Add Interest</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.addInterest || money(num(values.interestAmount))}
+                        </div>
+                        <div className="col-5 text-muted">Total</div>
+                        <div className="col-7 text-danger fw-semibold">
+                          {duePanel.total || money(num(values.claimAmount))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </Form>
-            );
-          }}
-        </Formik>
-      </div>
-    </div>
-  );
-}
+              </div>
 
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to suit files
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
-      </div>
-    </div>
-  );
-}
+              {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
+              {successMessage ? (
+                <div className="alert alert-success py-2 mb-3">{successMessage}</div>
+              ) : null}
 
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+              <div className="emp-entry-actions">
+                {!readOnly ? (
+                  <button
+                    type="submit"
+                    className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
+                    disabled={isSubmitting}
+                  >
+                    <Save size={15} />
+                    {isSubmitting ? 'Saving...' : 'Save'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    if (readOnly) return;
+                    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                    resetForm({ values: isEdit ? initialValues : emptySuitFileForm() });
+                    setSuccessMessage(null);
+                    if (!isEdit) {
+                      setDuePanel(emptyDuePanel());
+                      setGroupMembers([]);
+                    } else {
+                      setDuePanel(panelFromValues(initialValues, duePanel.memberAddress));
+                    }
+                  }}
+                >
+                  <X size={15} />
+                  Cancel
+                </button>
+                <Link
+                  to={LIST_PATH}
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
+                >
+                  <List size={15} />
+                  Go To List
+                </Link>
+              </div>
+            </Form>
+          );
+        }}
+      </Formik>
     </div>
   );
 }

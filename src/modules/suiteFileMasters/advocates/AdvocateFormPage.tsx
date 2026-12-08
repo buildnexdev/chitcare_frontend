@@ -1,17 +1,10 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Building2, Calendar, Hash, MapPin, Save, UserRound } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-} from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { List, Save, UserRound, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import api from '../../../services/apiClient';
-import { unwrapApiData } from '../../../services/apiEnvelope';
+import { PageHeader } from '../../../components/ui';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   advocateApi,
   emptyAdvocateForm,
@@ -23,14 +16,12 @@ import '../../../styles/employee-form.css';
 
 const LIST_PATH = '/suite-file-masters/advocates';
 
-type PlaceCityOption = { cityId: number; cityName: string };
-
 const schema = Yup.object({
-  advocateName: Yup.string().trim().required('Advocate name is required').max(150),
-  advocateShort: Yup.string().trim().required('Short name is required').max(50),
   branchId: Yup.string().required('Branch is required'),
+  advocateName: Yup.string().trim().required('Advocate name is required').max(150),
+  advocateShort: Yup.string().trim().required('Advocate short is required').max(50),
   appointmentDate: Yup.string().required('Appointment date is required'),
-  status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
+  email: Yup.string().trim().email('Enter a valid email').max(150).nullable(),
 });
 
 const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
@@ -41,22 +32,21 @@ const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   appointmentDate: record.appointmentDate ? String(record.appointmentDate).slice(0, 10) : '',
   cityId: record.cityId ? String(record.cityId) : '',
   cityName: record.cityName ?? '',
-  address: record.address ?? '',
+  address1: record.address1 ?? record.address ?? '',
+  address2: record.address2 ?? '',
+  address3: record.address3 ?? '',
+  phoneOff1: record.phoneOff1 ?? '',
+  phoneOff2: record.phoneOff2 ?? '',
+  phoneRes1: record.phoneRes1 ?? '',
+  phoneRes2: record.phoneRes2 ?? '',
+  mobile: record.mobile ?? '',
+  email: record.email ?? '',
   status: record.status ?? 'Active',
 });
-
-function FieldError({ name }: { name: string }) {
-  return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
-  );
-}
 
 export default function AdvocateFormPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const readOnly = searchParams.get('view') === '1';
   const advocateId = id ? Number(id) : null;
   const isEdit = advocateId !== null && !Number.isNaN(advocateId);
@@ -65,58 +55,53 @@ export default function AdvocateFormPage() {
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
-  const [cities, setCities] = useState<PlaceCityOption[]>([]);
-  const [cityDropdown, setCityDropdown] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const title = readOnly ? 'View Advocate' : isEdit ? 'Edit Advocate' : 'Add Advocate';
+  const title = readOnly
+    ? 'View Advocate'
+    : isEdit
+      ? 'Edit Advocate Details Entry'
+      : 'New Advocate Details Entry';
+  const description = readOnly
+    ? 'View advocate information for suite file cases.'
+    : isEdit
+      ? 'Update advocate contact and appointment details.'
+      : 'Create advocate information. One advocate handles one case based on the branch name.';
 
   const loadBranches = useCallback(async () => {
     try {
-      const result = await branchApi.list({ page: 1, pageSize: 100 });
+      const result = await branchApi.list({ page: 1, pageSize: 200 });
       setBranches(result.data);
     } catch {
       setBranches([]);
     }
   }, []);
 
-  const loadCities = useCallback(async () => {
-    try {
-      const response = await api.get('/places/cities', {
-        params: { page: 1, pageSize: 500, status: 'Active' },
-      });
-      const payload = unwrapApiData<{
-        data: Array<{ cityId: number; cityName: string }>;
-      }>(response.data);
-      setCities(payload.data ?? []);
-      setCityDropdown(true);
-    } catch {
-      setCities([]);
-      setCityDropdown(false);
-    }
-  }, []);
-
   useEffect(() => {
     void loadBranches();
-    void loadCities();
-  }, [loadBranches, loadCities]);
+  }, [loadBranches]);
 
   useEffect(() => {
-    if (!isEdit || advocateId === null) return;
+    if (!isEdit || advocateId === null) {
+      setLoadingRecord(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingRecord(true);
+    setLoadError(null);
     void (async () => {
-      setLoadingRecord(true);
-      setLoadError(null);
       try {
         const data = await advocateApi.get(advocateId);
-        setRecord(data);
+        if (!cancelled) setRecord(data);
       } catch (err: unknown) {
-        setLoadError(
-          ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-            'Unable to load advocate.'
-        );
+        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load advocate.'));
       } finally {
-        setLoadingRecord(false);
+        if (!cancelled) setLoadingRecord(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [advocateId, isEdit]);
 
   const initialValues = useMemo((): AdvocateFormValues => {
@@ -127,7 +112,7 @@ export default function AdvocateFormPage() {
   if (isEdit && loadingRecord) {
     return (
       <div className="emp-page">
-        <p className="text-muted">Loading advocate...</p>
+        <p className="text-muted mb-0">Loading advocate...</p>
       </div>
     );
   }
@@ -135,215 +120,217 @@ export default function AdvocateFormPage() {
   if (loadError) {
     return (
       <div className="emp-page">
-        <FormPageHeader title={title} />
+        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Advocates List" />
         <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
       </div>
     );
   }
 
   return (
     <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            try {
-              const selectedCity = cities.find((city) => String(city.cityId) === values.cityId);
-              const payload = {
-                advocateCode: values.advocateCode.trim() || null,
-                advocateName: values.advocateName.trim(),
-                advocateShort: values.advocateShort.trim(),
-                branchId: Number(values.branchId),
-                appointmentDate: values.appointmentDate,
-                cityId: values.cityId ? Number(values.cityId) : null,
-                cityName: (() => {
-                  const name = cityDropdown
-                    ? selectedCity?.cityName ?? values.cityName.trim()
-                    : values.cityName.trim();
-                  return name || null;
-                })(),
-                address: values.address.trim() || null,
-                status: values.status,
-              };
-              if (isEdit && advocateId) {
-                await advocateApi.update(advocateId, payload);
-              } else {
-                await advocateApi.create(payload);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(
-                ((err as { response?: { data?: { message?: string } } })?.response?.data
-                  ?.message) ?? 'Unable to save advocate.'
-              );
-            } finally {
-              helpers.setSubmitting(false);
+      <PageHeader
+        title={title}
+        description={description}
+        backTo={LIST_PATH}
+        backLabel="Back to Advocates List"
+      />
+
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          setSuccessMessage(null);
+          helpers.setStatus(null);
+          try {
+            const payload = {
+              advocateCode: values.advocateCode.trim() || null,
+              advocateName: values.advocateName.trim(),
+              advocateShort: values.advocateShort.trim(),
+              branchId: Number(values.branchId),
+              appointmentDate: values.appointmentDate,
+              cityId: values.cityId ? Number(values.cityId) : null,
+              cityName: values.cityName.trim() || null,
+              address1: values.address1.trim() || null,
+              address2: values.address2.trim() || null,
+              address3: values.address3.trim() || null,
+              phoneOff1: values.phoneOff1.trim() || null,
+              phoneOff2: values.phoneOff2.trim() || null,
+              phoneRes1: values.phoneRes1.trim() || null,
+              phoneRes2: values.phoneRes2.trim() || null,
+              mobile: values.mobile.trim() || null,
+              email: values.email.trim() || null,
+              status: values.status || 'Active',
+            };
+            if (isEdit && advocateId) {
+              await advocateApi.update(advocateId, payload);
+              setSuccessMessage('Advocate updated successfully.');
+            } else {
+              await advocateApi.create(payload);
+              setSuccessMessage('Advocate saved successfully.');
+              helpers.resetForm({ values: emptyAdvocateForm() });
             }
-          }}
-        >
-          {({ setFieldValue, isSubmitting, status }) => (
-            <Form>
-              {status && <div className="alert alert-danger py-2">{status}</div>}
-              <section className="branch-form-section">
-                <FormSectionHint icon={<UserRound size={18} />} subtitle="Advocate registration" />
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Advocate Code</label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Hash size={16} />
-                      </span>
-                      <Field
-                        name="advocateCode"
-                        className="form-control"
-                        placeholder="Auto ADV###"
-                        disabled={readOnly}
-                      />
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Branch <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Building2 size={16} />
-                      </span>
-                      <Field as="select" name="branchId" className="form-select" disabled={readOnly}>
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <FieldError name="branchId" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Advocate Name <span className="req">*</span>
-                    </label>
-                    <Field name="advocateName" className="form-control" disabled={readOnly} />
-                    <FieldError name="advocateName" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Short Name <span className="req">*</span>
-                    </label>
-                    <Field name="advocateShort" className="form-control" disabled={readOnly} />
-                    <FieldError name="advocateShort" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Appointment Date <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Calendar size={16} />
-                      </span>
-                      <Field
-                        name="appointmentDate"
-                        type="date"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <FieldError name="appointmentDate" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">City</label>
-                    {cityDropdown ? (
-                      <div className="input-group branch-input-group">
-                        <span className="input-group-text">
-                          <MapPin size={16} />
-                        </span>
-                        <Field
-                          as="select"
-                          name="cityId"
-                          className="form-select"
-                          disabled={readOnly}
-                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                            void setFieldValue('cityId', event.target.value);
-                            const match = cities.find(
-                              (city) => String(city.cityId) === event.target.value
-                            );
-                            void setFieldValue('cityName', match?.cityName ?? '');
-                          }}
-                        >
-                          <option value="">Select city</option>
-                          {cities.map((city) => (
-                            <option key={city.cityId} value={String(city.cityId)}>
-                              {city.cityName}
-                            </option>
-                          ))}
-                        </Field>
-                      </div>
-                    ) : (
-                      <Field name="cityName" className="form-control" disabled={readOnly} />
-                    )}
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label branch-form-label">Address</label>
-                    <Field as="textarea" name="address" className="form-control" rows={2} disabled={readOnly} />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Status</label>
-                    <Field as="select" name="status" className="form-select" disabled={readOnly}>
-                      <option value="Active">Active</option>
-                      <option value="Inactive">Inactive</option>
-                    </Field>
-                  </div>
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save advocate.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ isSubmitting, status, resetForm, dirty }) => (
+          <Form className="emp-entry-form">
+            <div className="emp-entry-card">
+              <div className="emp-entry-card-head">
+                <span className="emp-entry-card-icon">
+                  <UserRound size={16} />
+                </span>
+                <div>
+                  <h3 className="emp-entry-card-title">Advocate Details</h3>
+                  <p className="emp-entry-card-sub mb-0">
+                    Appointment, address, and contact information
+                  </p>
                 </div>
-              </section>
-              <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  {readOnly ? 'Back' : 'Cancel'}
-                </button>
-                {!readOnly && (
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
-                    {isSubmitting ? 'Saving...' : 'Save'}
-                  </button>
-                )}
               </div>
-            </Form>
-          )}
-        </Formik>
-      </div>
-    </div>
-  );
-}
 
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to advocates
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
-      </div>
-    </div>
-  );
-}
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label">
+                    Branch Name <span className="text-danger">*</span>
+                  </label>
+                  <Field as="select" name="branchId" className="form-select" disabled={readOnly}>
+                    <option value="">Select branch</option>
+                    {branches.map((branch) => (
+                      <option key={branch.branchID} value={String(branch.branchID)}>
+                        {branch.branchName}
+                      </option>
+                    ))}
+                  </Field>
+                  <ErrorMessage name="branchId" component="div" className="text-danger small" />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">
+                    Appointment Date <span className="text-danger">*</span>
+                  </label>
+                  <Field
+                    name="appointmentDate"
+                    type="date"
+                    className="form-control"
+                    disabled={readOnly}
+                  />
+                  <ErrorMessage
+                    name="appointmentDate"
+                    component="div"
+                    className="text-danger small"
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">
+                    Advocate Name <span className="text-danger">*</span>
+                  </label>
+                  <Field name="advocateName" className="form-control" disabled={readOnly} />
+                  <ErrorMessage
+                    name="advocateName"
+                    component="div"
+                    className="text-danger small"
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">
+                    Advocate Short <span className="text-danger">*</span>
+                  </label>
+                  <Field name="advocateShort" className="form-control" disabled={readOnly} />
+                  <ErrorMessage
+                    name="advocateShort"
+                    component="div"
+                    className="text-danger small"
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Address1</label>
+                  <Field name="address1" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Address2</label>
+                  <Field name="address2" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Address3</label>
+                  <Field name="address3" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">City</label>
+                  <Field name="cityName" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Phone (OFF1)</label>
+                  <Field name="phoneOff1" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Phone (Off2)</label>
+                  <Field name="phoneOff2" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Phone (RES1)</label>
+                  <Field name="phoneRes1" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Phone (RES2)</label>
+                  <Field name="phoneRes2" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Mobile</label>
+                  <Field name="mobile" className="form-control" disabled={readOnly} />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Email-Id</label>
+                  <Field name="email" className="form-control" disabled={readOnly} />
+                  <ErrorMessage name="email" component="div" className="text-danger small" />
+                </div>
+              </div>
+            </div>
 
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
+            {successMessage ? (
+              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
+            ) : null}
+
+            <div className="emp-entry-actions">
+              {!readOnly ? (
+                <button
+                  type="submit"
+                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
+                  disabled={isSubmitting}
+                >
+                  <Save size={15} />
+                  {isSubmitting ? 'Saving...' : 'Save'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
+                disabled={isSubmitting}
+                onClick={() => {
+                  if (readOnly) return;
+                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                  resetForm({ values: isEdit ? initialValues : emptyAdvocateForm() });
+                  setSuccessMessage(null);
+                }}
+              >
+                <X size={15} />
+                Cancel
+              </button>
+              <Link
+                to={LIST_PATH}
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
+              >
+                <List size={15} />
+                Go To List
+              </Link>
+            </div>
+          </Form>
+        )}
+      </Formik>
     </div>
   );
 }

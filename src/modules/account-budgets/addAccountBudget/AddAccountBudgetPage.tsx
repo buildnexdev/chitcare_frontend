@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import AccountBudgetEntryPage from '../AccountBudgetEntryPage';
 
 export default function AddAccountBudgetPage() {
-  return <Navigate to="/masters/account-budgets" replace state={{ openCreate: true }} />;
+  return <AccountBudgetEntryPage />;
 }

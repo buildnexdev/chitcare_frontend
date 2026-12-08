@@ -1,1 +1,1 @@
-export { default } from '../GuarantorPage';
+export { default } from '../GuarantorListPage';

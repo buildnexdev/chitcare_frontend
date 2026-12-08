@@ -13,7 +13,7 @@ export const COST_CENTER_TYPES = [
 
 export const COST_CENTER_NATURES = ['Revenue', 'Expense', 'Both'] as const;
 export const BUDGET_PERIODS = ['Monthly', 'Quarterly', 'Yearly'] as const;
-export const COMPANIES = ['Chit Care'] as const;
+export const COMPANIES = ['Chit Solution'] as const;
 
 export type CostCenterRecord = {
   costCenterId: number;
@@ -42,6 +42,8 @@ export type CostCenterRecord = {
   defaultAccountId: number | null;
   defaultAccountName: string | null;
   defaultAccountCode: string | null;
+  costCategoryId: number | null;
+  costCategoryName: string | null;
   costCategoryApplicable: boolean;
   budgetApplicable: boolean;
   budgetPeriod: string | null;
@@ -131,7 +133,7 @@ export const emptyCostCenterForm = (): CostCenterFormValues => ({
   effectiveFrom: new Date().toISOString().slice(0, 10),
   effectiveTo: '',
   status: 'Active',
-  companyName: 'Chit Care',
+  companyName: 'Chit Solution',
   branchId: '',
   departmentId: '',
   reportingManagerId: '',
@@ -157,6 +159,9 @@ export type CostCenterListParams = {
   page?: number;
   pageSize?: number;
   search?: string;
+  accountSearch?: string;
+  account?: string;
+  costCategoryId?: number;
   costCenterType?: string;
   parentCostCenterId?: number;
   branchId?: number;
@@ -165,6 +170,25 @@ export type CostCenterListParams = {
   budgetApplicable?: string;
   status?: string;
 };
+
+export type CostCenterEntryValues = {
+  costCenterName: string;
+  costCategoryId: string;
+  defaultAccountId: string;
+};
+
+export const emptyCostCenterEntry = (): CostCenterEntryValues => ({
+  costCenterName: '',
+  costCategoryId: '',
+  defaultAccountId: '',
+});
+
+export const buildCostCenterEntryPayload = (values: CostCenterEntryValues) => ({
+  costCenterName: values.costCenterName.trim(),
+  costCategoryId: values.costCategoryId ? Number(values.costCategoryId) : null,
+  defaultAccountId: values.defaultAccountId ? Number(values.defaultAccountId) : null,
+  status: 'Active',
+});
 
 export const costCenterApi = {
   list: (params: CostCenterListParams = {}) =>
@@ -206,4 +230,19 @@ export const costCenterApi = {
     api
       .patch(`/cost-centers/${costCenterId}/status`)
       .then((response) => unwrapApiData<{ costCenterId: number; status: string }>(response.data)),
+
+  activate: (costCenterId: number) =>
+    api
+      .patch(`/cost-centers/${costCenterId}/activate`)
+      .then((response) => unwrapApiData<{ costCenterId: number; status: string }>(response.data)),
+
+  deactivate: (costCenterId: number) =>
+    api
+      .patch(`/cost-centers/${costCenterId}/deactivate`)
+      .then((response) => unwrapApiData<{ costCenterId: number; status: string }>(response.data)),
+
+  remove: (costCenterId: number) =>
+    api
+      .delete(`/cost-centers/${costCenterId}`)
+      .then((response) => unwrapApiData<{ costCenterId: number }>(response.data)),
 };

@@ -251,6 +251,88 @@ export const buildDefaultAllocations = (budgetPeriod: string, annualAmount: numb
   });
 };
 
+/** Indian FY month order: Apr → Mar */
+export const FY_MONTH_KEYS = [
+  'FY-M1',
+  'FY-M2',
+  'FY-M3',
+  'FY-M4',
+  'FY-M5',
+  'FY-M6',
+  'FY-M7',
+  'FY-M8',
+  'FY-M9',
+  'FY-M10',
+  'FY-M11',
+  'FY-M12',
+] as const;
+
+export const FY_MONTH_BASE_LABELS = [
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+] as const;
+
+export const buildFyMonthLabels = (startYear: number) =>
+  FY_MONTH_BASE_LABELS.map((label, index) => {
+    const year = index < 9 ? startYear : startYear + 1;
+    return `${label} ${year}`;
+  });
+
+export const emptyFyMonthAmounts = (): Record<string, string> =>
+  Object.fromEntries(FY_MONTH_KEYS.map((key) => [key, '0']));
+
+export type AccountBudgetEntryValues = {
+  branchId: string;
+  ledgerAccountId: string;
+  financialYearId: string;
+  months: Record<string, string>;
+};
+
+export const emptyAccountBudgetEntry = (): AccountBudgetEntryValues => ({
+  branchId: '',
+  ledgerAccountId: '',
+  financialYearId: '',
+  months: emptyFyMonthAmounts(),
+});
+
+export const buildAccountBudgetEntryPayload = (
+  values: AccountBudgetEntryValues,
+  accountName: string,
+  monthLabels: string[]
+) => {
+  const allocations = FY_MONTH_KEYS.map((key, index) => ({
+    periodKey: key,
+    periodLabel: monthLabels[index] ?? FY_MONTH_BASE_LABELS[index],
+    periodOrder: index + 1,
+    allocationPercentage: null as number | null,
+    budgetAmount: Number(values.months[key] || 0),
+  }));
+  const annualBudgetAmount = allocations.reduce((sum, item) => sum + item.budgetAmount, 0);
+
+  return {
+    branchId: Number(values.branchId),
+    ledgerAccountId: Number(values.ledgerAccountId),
+    financialYearId: values.financialYearId ? Number(values.financialYearId) : undefined,
+    budgetName: `${accountName} Budget`,
+    budgetPeriod: 'Monthly',
+    budgetType: 'Expense Budget',
+    allocationMethod: 'Manual Allocation',
+    status: 'Active',
+    annualBudgetAmount,
+    allocations,
+  };
+};
+
 export const accountBudgetApi = {
   list: (params: AccountBudgetListParams = {}) =>
     api
@@ -285,6 +367,15 @@ export const accountBudgetApi = {
             financialYears: FinancialYearOption[];
           }>(response.data)
       ),
+
+  lookup: (params: {
+    branchId: number;
+    ledgerAccountId: number;
+    financialYearId?: number;
+  }) =>
+    api
+      .get('/account-budgets/lookup', { params })
+      .then((response) => unwrapApiData<AccountBudgetDetail | null>(response.data)),
 
   get: (budgetId: number) =>
     api

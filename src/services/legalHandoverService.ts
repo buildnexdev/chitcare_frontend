@@ -29,6 +29,7 @@ export type FinancePreview = {
   branchId: number;
   chitNumber: string | null;
   subscriberName: string;
+  memberAddress?: string | null;
   chitAgreementDate: string | null;
   rateOfInterest: number;
   principalOutstanding: number;
@@ -38,6 +39,15 @@ export type FinancePreview = {
   penaltyAmount: number;
   otherCharges: number;
   totalClaimAmount: number;
+  runningInstallment?: string | null;
+  paidUpTo?: string | null;
+  payable?: number | null;
+  paid?: number | null;
+  balance?: number | null;
+  flAmount?: number | null;
+  principalAmount?: number | null;
+  dueFrom?: string | null;
+  dueDays?: number | null;
   installmentHistory: InstallmentRow[];
 };
 

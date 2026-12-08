@@ -251,6 +251,223 @@ export const recordToGroupSubscriberForm = (
   enrollmentDocument: null,
 });
 
+const ENROLL_META_START = '---ENROLL_META---';
+const ENROLL_META_END = '---END_ENROLL_META---';
+
+export type PaymentMode = 'Monthly' | 'Weekly' | 'Daily';
+export type AddressCorr = 'Home' | 'Office';
+export type IntimationCardMode = 'Post' | 'Hand' | 'Courier';
+
+export type EnrollMeta = {
+  enrollBranchId?: number | null;
+  paymentMode?: PaymentMode;
+  businessAgentId?: number | null;
+  collectionAgentId?: number | null;
+  businessType?: string;
+  addressCorr?: AddressCorr;
+  subscriberEligible?: boolean;
+  passBookIssued?: boolean;
+  passBookDate?: string | null;
+  chitAgreementReceived?: boolean;
+  chitAgreementDate?: string | null;
+  intimationCardSend?: boolean;
+  intimationCardMode?: IntimationCardMode;
+  nomineeName?: string;
+  nomineeAge?: string;
+  nomineeRelation?: string;
+  nomineeFillSubscriberAddress?: boolean;
+  nomineeDoorNo?: string;
+  nomineeStreet?: string;
+  nomineeAddress?: string;
+  nomineeCity?: string;
+  nomineeDistrict?: string;
+  nomineeState?: string;
+  nomineeCountry?: string;
+  nomineePin?: string;
+  nomineePhone?: string;
+};
+
+export type EnrollmentFormValues = GroupSubscriberFormValues & {
+  enrollBranchId: string;
+  paymentMode: PaymentMode;
+  businessAgentId: string;
+  collectionAgentId: string;
+  businessType: string;
+  addressCorr: AddressCorr;
+  subscriberEligible: boolean;
+  passBookIssued: boolean;
+  passBookDate: string;
+  chitAgreementReceived: boolean;
+  chitAgreementDate: string;
+  intimationCardSend: boolean;
+  intimationCardMode: IntimationCardMode;
+  nomineeName: string;
+  nomineeAge: string;
+  nomineeRelation: string;
+  nomineeFillSubscriberAddress: boolean;
+  nomineeDoorNo: string;
+  nomineeStreet: string;
+  nomineeAddress: string;
+  nomineeCity: string;
+  nomineeDistrict: string;
+  nomineeState: string;
+  nomineeCountry: string;
+  nomineePin: string;
+  nomineePhone: string;
+};
+
+const stripEnrollMetaBlock = (remarks: string) => {
+  const start = remarks.indexOf(ENROLL_META_START);
+  if (start === -1) return remarks.trim();
+  const end = remarks.indexOf(ENROLL_META_END, start);
+  if (end === -1) return remarks.slice(0, start).trim();
+  return `${remarks.slice(0, start)}${remarks.slice(end + ENROLL_META_END.length)}`.trim();
+};
+
+export const parseEnrollMeta = (remarks: string | null | undefined): EnrollMeta => {
+  const text = remarks ?? '';
+  const start = text.indexOf(ENROLL_META_START);
+  const end = text.indexOf(ENROLL_META_END);
+  if (start === -1 || end === -1 || end <= start) return {};
+  const payload = text.slice(start + ENROLL_META_START.length, end).trim();
+  try {
+    return JSON.parse(payload) as EnrollMeta;
+  } catch {
+    return {};
+  }
+};
+
+export const encodeEnrollMeta = (meta: EnrollMeta, baseRemarks = ''): string => {
+  const visible = stripEnrollMetaBlock(baseRemarks);
+  const block = `${ENROLL_META_START}\n${JSON.stringify(meta)}\n${ENROLL_META_END}`;
+  return visible ? `${visible}\n\n${block}` : block;
+};
+
+export const emptyEnrollmentForm = (): EnrollmentFormValues => ({
+  ...emptyGroupSubscriberForm(),
+  enrollBranchId: '',
+  paymentMode: 'Monthly',
+  businessAgentId: '',
+  collectionAgentId: '',
+  businessType: '',
+  addressCorr: 'Home',
+  subscriberEligible: true,
+  passBookIssued: false,
+  passBookDate: '',
+  chitAgreementReceived: false,
+  chitAgreementDate: '',
+  intimationCardSend: false,
+  intimationCardMode: 'Post',
+  nomineeName: '',
+  nomineeAge: '',
+  nomineeRelation: '',
+  nomineeFillSubscriberAddress: false,
+  nomineeDoorNo: '',
+  nomineeStreet: '',
+  nomineeAddress: '',
+  nomineeCity: '',
+  nomineeDistrict: '',
+  nomineeState: '',
+  nomineeCountry: '',
+  nomineePin: '',
+  nomineePhone: '',
+});
+
+export const recordToEnrollmentForm = (
+  record: GroupSubscriberRecord
+): EnrollmentFormValues => {
+  const base = recordToGroupSubscriberForm(record);
+  const meta = parseEnrollMeta(record.remarks);
+  const userRemarks = stripEnrollMetaBlock(record.remarks ?? '');
+  const collectionAgentId =
+    meta.collectionAgentId != null
+      ? String(meta.collectionAgentId)
+      : record.agentId
+        ? String(record.agentId)
+        : '';
+  const businessAgentId =
+    meta.businessAgentId != null ? String(meta.businessAgentId) : '';
+
+  return {
+    ...base,
+    remarks: userRemarks,
+    enrollBranchId:
+      meta.enrollBranchId != null
+        ? String(meta.enrollBranchId)
+        : record.branchId
+          ? String(record.branchId)
+          : '',
+    paymentMode: meta.paymentMode ?? 'Monthly',
+    businessAgentId,
+    collectionAgentId,
+    businessType: meta.businessType ?? '',
+    addressCorr: meta.addressCorr ?? 'Home',
+    subscriberEligible: meta.subscriberEligible !== false,
+    passBookIssued: Boolean(meta.passBookIssued),
+    passBookDate: meta.passBookDate ? sliceDate(meta.passBookDate) : '',
+    chitAgreementReceived: Boolean(meta.chitAgreementReceived),
+    chitAgreementDate: meta.chitAgreementDate ? sliceDate(meta.chitAgreementDate) : '',
+    intimationCardSend: Boolean(meta.intimationCardSend),
+    intimationCardMode: meta.intimationCardMode ?? 'Post',
+    nomineeName: meta.nomineeName ?? '',
+    nomineeAge: meta.nomineeAge ?? '',
+    nomineeRelation: meta.nomineeRelation ?? '',
+    nomineeFillSubscriberAddress: Boolean(meta.nomineeFillSubscriberAddress),
+    nomineeDoorNo: meta.nomineeDoorNo ?? '',
+    nomineeStreet: meta.nomineeStreet ?? '',
+    nomineeAddress: meta.nomineeAddress ?? '',
+    nomineeCity: meta.nomineeCity ?? '',
+    nomineeDistrict: meta.nomineeDistrict ?? '',
+    nomineeState: meta.nomineeState ?? '',
+    nomineeCountry: meta.nomineeCountry ?? '',
+    nomineePin: meta.nomineePin ?? '',
+    nomineePhone: meta.nomineePhone ?? '',
+  };
+};
+
+const enrollmentValuesToMeta = (values: EnrollmentFormValues): EnrollMeta => ({
+  enrollBranchId: values.enrollBranchId ? Number(values.enrollBranchId) : null,
+  paymentMode: values.paymentMode,
+  businessAgentId: values.businessAgentId ? Number(values.businessAgentId) : null,
+  collectionAgentId: values.collectionAgentId ? Number(values.collectionAgentId) : null,
+  businessType: values.businessType.trim() || undefined,
+  addressCorr: values.addressCorr,
+  subscriberEligible: values.subscriberEligible,
+  passBookIssued: values.passBookIssued,
+  passBookDate: values.passBookDate || null,
+  chitAgreementReceived: values.chitAgreementReceived,
+  chitAgreementDate: values.chitAgreementDate || null,
+  intimationCardSend: values.intimationCardSend,
+  intimationCardMode: values.intimationCardMode,
+  nomineeName: values.nomineeName.trim() || undefined,
+  nomineeAge: values.nomineeAge.trim() || undefined,
+  nomineeRelation: values.nomineeRelation.trim() || undefined,
+  nomineeFillSubscriberAddress: values.nomineeFillSubscriberAddress,
+  nomineeDoorNo: values.nomineeDoorNo.trim() || undefined,
+  nomineeStreet: values.nomineeStreet.trim() || undefined,
+  nomineeAddress: values.nomineeAddress.trim() || undefined,
+  nomineeCity: values.nomineeCity.trim() || undefined,
+  nomineeDistrict: values.nomineeDistrict.trim() || undefined,
+  nomineeState: values.nomineeState.trim() || undefined,
+  nomineeCountry: values.nomineeCountry.trim() || undefined,
+  nomineePin: values.nomineePin.trim() || undefined,
+  nomineePhone: values.nomineePhone.trim() || undefined,
+});
+
+export const buildEnrollmentFormData = (values: EnrollmentFormValues) => {
+  const agentId =
+    values.collectionAgentId.trim() || values.businessAgentId.trim() || values.agentId;
+  const payload: GroupSubscriberFormValues = {
+    ...values,
+    agentId,
+    remarks: encodeEnrollMeta(enrollmentValuesToMeta(values), values.remarks),
+  };
+  return buildGroupSubscriberFormData(payload);
+};
+
+export const paymentModeFromRecord = (record: GroupSubscriberRecord): PaymentMode =>
+  parseEnrollMeta(record.remarks).paymentMode ?? 'Monthly';
+
 export const buildGroupSubscriberFormData = (values: GroupSubscriberFormValues) => {
   const formData = new FormData();
   formData.append('groupId', values.groupId);

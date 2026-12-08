@@ -7,6 +7,8 @@ export type AgentListRecord = {
   agentName: string;
   agentType: string;
   mobileNumber: string;
+  fatherHusbandName?: string | null;
+  place?: string | null;
   branchId: number | null;
   branchName: string | null;
   branchCode: string | null;
@@ -19,6 +21,9 @@ export type AgentListRecord = {
   kycStatus: string;
   agentStatus: string;
   joiningDate: string | null;
+  createdAt?: string | null;
+  activity?: string | null;
+  remarks?: string | null;
 };
 
 export type AgentDetail = AgentListRecord & {
@@ -29,6 +34,7 @@ export type AgentDetail = AgentListRecord & {
   alternateMobile: string | null;
   email: string | null;
   profilePhotoFileName: string | null;
+  remarks?: string | null;
   address: {
     addressLine1: string;
     addressLine2: string | null;
@@ -275,6 +281,421 @@ export type AgentListFilters = {
   collectionPerformance?: string;
 };
 
+const META_START = '---AGENT_META---';
+const META_END = '---END_AGENT_META---';
+
+export type AgentRegistrationMeta = {
+  namePrefix?: string;
+  relationType?: string;
+  age?: string;
+  registrationDate?: string;
+  occupation?: string;
+  occupationOther?: string;
+  passwordSet?: boolean;
+  signatureFileName?: string;
+  signatureDataUrl?: string;
+  photoDataUrl?: string;
+  introducedAsAll?: boolean;
+  introducedAsMember?: boolean;
+  introducedAsAgent?: boolean;
+  introducedAsGuarantor?: boolean;
+  introducedAsStaff?: boolean;
+  resDoorNo?: string;
+  resStreetName?: string;
+  resPhone?: string;
+  office?: Record<string, string>;
+  correspond?: Record<string, string>;
+  employee?: Record<string, string>;
+  business?: Record<string, string>;
+};
+
+export type AgentRegistrationFormValues = {
+  agentCode: string;
+  agentName: string;
+  namePrefix: string;
+  relationType: string;
+  fatherHusbandName: string;
+  gender: string;
+  dateOfBirth: string;
+  age: string;
+  occupation: string;
+  occupationOther: string;
+  mobileNumber: string;
+  alternateMobile: string;
+  email: string;
+  branchId: string;
+  registrationDate: string;
+  password: string;
+  confirmPassword: string;
+  passwordSet: boolean;
+  photoDataUrl: string;
+  photoFileName: string;
+  signatureDataUrl: string;
+  signatureFileName: string;
+  introducedAsAll: boolean;
+  introducedAsMember: boolean;
+  introducedAsAgent: boolean;
+  introducedAsGuarantor: boolean;
+  introducedAsStaff: boolean;
+  resDoorNo: string;
+  resStreetName: string;
+  resPhone: string;
+  currentAddressLine1: string;
+  currentCity: string;
+  currentDistrict: string;
+  currentState: string;
+  currentCountry: string;
+  currentPincode: string;
+  copyResToOffice: boolean;
+  copyResToCorrespond: boolean;
+  copyOffToCorrespond: boolean;
+  offDoorNo: string;
+  offStreetName: string;
+  officeAddressLine1: string;
+  officeCity: string;
+  officeDistrict: string;
+  officeState: string;
+  officeCountry: string;
+  officePincode: string;
+  officePhone: string;
+  officeMobile: string;
+  officeFax: string;
+  corrDoorNo: string;
+  corrStreetName: string;
+  correspondAddressLine1: string;
+  correspondCity: string;
+  correspondDistrict: string;
+  correspondState: string;
+  correspondCountry: string;
+  correspondPincode: string;
+  correspondPhone: string;
+  correspondMobile: string;
+  organization: string;
+  department: string;
+  designation: string;
+  pfNumber: string;
+  dateOfJoining: string;
+  retirementDate: string;
+  basicSalary: string;
+  hra: string;
+  da: string;
+  othersAllowance: string;
+  deductions: string;
+  netSalary: string;
+  itPan: string;
+  tanNumber: string;
+  firmName: string;
+  businessNature: string;
+  businessCapital: string;
+  businessIncome: string;
+  businessItPan: string;
+};
+
+export const emptyAgentRegistrationForm = (): AgentRegistrationFormValues => ({
+  agentCode: '',
+  agentName: '',
+  namePrefix: 'Mr.',
+  relationType: 'S/o',
+  fatherHusbandName: '',
+  gender: 'Male',
+  dateOfBirth: '',
+  age: '',
+  occupation: 'Salaried',
+  occupationOther: '',
+  mobileNumber: '',
+  alternateMobile: '',
+  email: '',
+  branchId: '',
+  registrationDate: new Date().toISOString().slice(0, 10),
+  password: '',
+  confirmPassword: '',
+  passwordSet: false,
+  photoDataUrl: '',
+  photoFileName: '',
+  signatureDataUrl: '',
+  signatureFileName: '',
+  introducedAsAll: false,
+  introducedAsMember: false,
+  introducedAsAgent: true,
+  introducedAsGuarantor: false,
+  introducedAsStaff: false,
+  resDoorNo: '',
+  resStreetName: '',
+  resPhone: '',
+  currentAddressLine1: '',
+  currentCity: '',
+  currentDistrict: '',
+  currentState: 'Tamil Nadu',
+  currentCountry: 'India',
+  currentPincode: '',
+  copyResToOffice: false,
+  copyResToCorrespond: false,
+  copyOffToCorrespond: false,
+  offDoorNo: '',
+  offStreetName: '',
+  officeAddressLine1: '',
+  officeCity: '',
+  officeDistrict: '',
+  officeState: 'Tamil Nadu',
+  officeCountry: 'India',
+  officePincode: '',
+  officePhone: '',
+  officeMobile: '',
+  officeFax: '',
+  corrDoorNo: '',
+  corrStreetName: '',
+  correspondAddressLine1: '',
+  correspondCity: '',
+  correspondDistrict: '',
+  correspondState: 'Tamil Nadu',
+  correspondCountry: 'India',
+  correspondPincode: '',
+  correspondPhone: '',
+  correspondMobile: '',
+  organization: '',
+  department: '',
+  designation: '',
+  pfNumber: '',
+  dateOfJoining: '',
+  retirementDate: '',
+  basicSalary: '0',
+  hra: '0',
+  da: '0',
+  othersAllowance: '0',
+  deductions: '0',
+  netSalary: '0',
+  itPan: '',
+  tanNumber: '',
+  firmName: '',
+  businessNature: '',
+  businessCapital: '0',
+  businessIncome: '0',
+  businessItPan: '',
+});
+
+export const generateAgentCode = () => `AG-${Date.now().toString().slice(-8)}`;
+
+export const parseAgentRemarksMeta = (remarks?: string | null): AgentRegistrationMeta => {
+  if (!remarks) return {};
+  const start = remarks.indexOf(META_START);
+  const end = remarks.indexOf(META_END);
+  if (start < 0 || end < 0 || end <= start) return {};
+  try {
+    return JSON.parse(remarks.slice(start + META_START.length, end).trim()) as AgentRegistrationMeta;
+  } catch {
+    return {};
+  }
+};
+
+export const encodeAgentRemarksMeta = (meta: AgentRegistrationMeta) =>
+  `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
+
+export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistrationFormValues => {
+  const meta = parseAgentRemarksMeta(detail.remarks);
+  const form = emptyAgentRegistrationForm();
+  form.agentCode = detail.agentCode ?? '';
+  form.agentName = detail.agentName ?? '';
+  form.namePrefix = meta.namePrefix ?? '';
+  form.relationType = meta.relationType ?? '';
+  form.fatherHusbandName = detail.fatherHusbandName ?? '';
+  form.gender = detail.gender ?? '';
+  form.dateOfBirth = detail.dateOfBirth ? String(detail.dateOfBirth).slice(0, 10) : '';
+  form.age = meta.age ?? '';
+  form.occupation = meta.occupation ?? '';
+  form.occupationOther = meta.occupationOther ?? '';
+  form.mobileNumber = detail.mobileNumber ?? '';
+  form.alternateMobile = detail.alternateMobile ?? '';
+  form.email = detail.email ?? '';
+  form.branchId = detail.branchId
+    ? String(detail.branchId)
+    : detail.assignment?.branchId
+      ? String(detail.assignment.branchId)
+      : '';
+  form.registrationDate =
+    meta.registrationDate ??
+    (detail.joiningDate ? String(detail.joiningDate).slice(0, 10) : form.registrationDate);
+  form.passwordSet = Boolean(meta.passwordSet);
+  form.photoFileName = detail.profilePhotoFileName ?? '';
+  form.photoDataUrl = meta.photoDataUrl ?? '';
+  form.signatureFileName = meta.signatureFileName ?? '';
+  form.signatureDataUrl = meta.signatureDataUrl ?? '';
+  form.introducedAsAll = Boolean(meta.introducedAsAll);
+  form.introducedAsMember = Boolean(meta.introducedAsMember);
+  form.introducedAsAgent =
+    meta.introducedAsAgent === undefined ? true : Boolean(meta.introducedAsAgent);
+  form.introducedAsGuarantor = Boolean(meta.introducedAsGuarantor);
+  form.introducedAsStaff = Boolean(meta.introducedAsStaff);
+  form.resDoorNo = meta.resDoorNo ?? '';
+  form.resStreetName = meta.resStreetName ?? '';
+  form.resPhone = meta.resPhone ?? '';
+  form.currentAddressLine1 = detail.address?.addressLine1 ?? '';
+  form.currentCity = detail.address?.city ?? '';
+  form.currentDistrict = detail.address?.district ?? '';
+  form.currentState = detail.address?.state ?? 'Tamil Nadu';
+  form.currentPincode = detail.address?.pincode ?? '';
+  const office = meta.office ?? {};
+  form.offDoorNo = office.doorNo ?? '';
+  form.offStreetName = office.streetName ?? '';
+  form.officeAddressLine1 = office.addressLine1 ?? '';
+  form.officeCity = office.city ?? '';
+  form.officeDistrict = office.district ?? '';
+  form.officeState = office.state ?? 'Tamil Nadu';
+  form.officeCountry = office.country ?? 'India';
+  form.officePincode = office.pincode ?? '';
+  form.officePhone = office.phone ?? '';
+  form.officeMobile = office.mobile ?? '';
+  form.officeFax = office.fax ?? '';
+  const correspond = meta.correspond ?? {};
+  form.corrDoorNo = correspond.doorNo ?? '';
+  form.corrStreetName = correspond.streetName ?? '';
+  form.correspondAddressLine1 = correspond.addressLine1 ?? '';
+  form.correspondCity = correspond.city ?? '';
+  form.correspondDistrict = correspond.district ?? '';
+  form.correspondState = correspond.state ?? 'Tamil Nadu';
+  form.correspondCountry = correspond.country ?? 'India';
+  form.correspondPincode = correspond.pincode ?? '';
+  form.correspondPhone = correspond.phone ?? '';
+  form.correspondMobile = correspond.mobile ?? '';
+  const employee = meta.employee ?? {};
+  form.organization = employee.organization ?? '';
+  form.department = employee.department ?? '';
+  form.designation = employee.designation ?? '';
+  form.pfNumber = employee.pfNumber ?? '';
+  form.dateOfJoining = employee.dateOfJoining ?? '';
+  form.retirementDate = employee.retirementDate ?? '';
+  form.basicSalary = employee.basicSalary ?? '0';
+  form.hra = employee.hra ?? '0';
+  form.da = employee.da ?? '0';
+  form.othersAllowance = employee.othersAllowance ?? '0';
+  form.deductions = employee.deductions ?? '0';
+  form.netSalary = employee.netSalary ?? '0';
+  form.itPan = employee.itPan ?? '';
+  form.tanNumber = employee.tanNumber ?? '';
+  const business = meta.business ?? {};
+  form.firmName = business.firmName ?? '';
+  form.businessNature = business.businessNature ?? '';
+  form.businessCapital = business.businessCapital ?? '0';
+  form.businessIncome = business.businessIncome ?? '0';
+  form.businessItPan = business.businessItPan ?? '';
+  return form;
+};
+
+export const buildAgentRegistrationPayload = (values: AgentRegistrationFormValues) => {
+  const addressLine1 =
+    [values.resDoorNo, values.resStreetName, values.currentAddressLine1].filter(Boolean).join(', ') ||
+    values.currentAddressLine1 ||
+    'Address pending';
+  const meta: AgentRegistrationMeta = {
+    namePrefix: values.namePrefix,
+    relationType: values.relationType,
+    age: values.age,
+    registrationDate: values.registrationDate,
+    occupation: values.occupation,
+    occupationOther: values.occupationOther,
+    passwordSet: values.passwordSet || Boolean(values.password.trim()),
+    signatureFileName: values.signatureFileName,
+    signatureDataUrl: values.signatureDataUrl,
+    photoDataUrl: values.photoDataUrl,
+    introducedAsAll: values.introducedAsAll,
+    introducedAsMember: values.introducedAsMember,
+    introducedAsAgent: values.introducedAsAgent,
+    introducedAsGuarantor: values.introducedAsGuarantor,
+    introducedAsStaff: values.introducedAsStaff,
+    resDoorNo: values.resDoorNo,
+    resStreetName: values.resStreetName,
+    resPhone: values.resPhone,
+    office: {
+      doorNo: values.offDoorNo,
+      streetName: values.offStreetName,
+      addressLine1: values.officeAddressLine1,
+      city: values.officeCity,
+      district: values.officeDistrict,
+      state: values.officeState,
+      country: values.officeCountry,
+      pincode: values.officePincode,
+      phone: values.officePhone,
+      mobile: values.officeMobile,
+      fax: values.officeFax,
+    },
+    correspond: {
+      doorNo: values.corrDoorNo,
+      streetName: values.corrStreetName,
+      addressLine1: values.correspondAddressLine1,
+      city: values.correspondCity,
+      district: values.correspondDistrict,
+      state: values.correspondState,
+      country: values.correspondCountry,
+      pincode: values.correspondPincode,
+      phone: values.correspondPhone,
+      mobile: values.correspondMobile,
+    },
+    employee: {
+      organization: values.organization,
+      department: values.department,
+      designation: values.designation,
+      pfNumber: values.pfNumber,
+      dateOfJoining: values.dateOfJoining,
+      retirementDate: values.retirementDate,
+      basicSalary: values.basicSalary,
+      hra: values.hra,
+      da: values.da,
+      othersAllowance: values.othersAllowance,
+      deductions: values.deductions,
+      netSalary: values.netSalary,
+      itPan: values.itPan,
+      tanNumber: values.tanNumber,
+    },
+    business: {
+      firmName: values.firmName,
+      businessNature: values.businessNature,
+      businessCapital: values.businessCapital,
+      businessIncome: values.businessIncome,
+      businessItPan: values.businessItPan,
+    },
+  };
+
+  const displayName = [values.namePrefix, values.agentName].filter(Boolean).join(' ').trim();
+  const joiningDate = values.registrationDate || new Date().toISOString().slice(0, 10);
+
+  return {
+    agentCode: values.agentCode || undefined,
+    agentType: 'Individual',
+    agentName: displayName || values.agentName,
+    fatherHusbandName:
+      [values.relationType, values.fatherHusbandName].filter(Boolean).join(' ').trim() ||
+      values.fatherHusbandName,
+    gender: values.gender || null,
+    dateOfBirth: values.dateOfBirth || null,
+    mobileNumber: values.mobileNumber,
+    alternateMobile: values.alternateMobile || null,
+    email: values.email || null,
+    profilePhotoFileName: values.photoFileName || null,
+    joiningDate,
+    agentStatus: 'Active',
+    remarks: encodeAgentRemarksMeta(meta),
+    address: {
+      addressLine1,
+      addressLine2: values.resStreetName || null,
+      state: values.currentState || 'Tamil Nadu',
+      district: values.currentDistrict || values.currentCity || 'Unknown',
+      city: values.currentCity || 'Unknown',
+      pincode: values.currentPincode || '000000',
+      taluk: null,
+    },
+    assignment: {
+      branchId: values.branchId ? Number(values.branchId) : null,
+      areaIds: [],
+      routeIds: [],
+      assignmentStartDate: joiningDate,
+      collectionResponsibility: true,
+    },
+    kyc: {
+      panNumber: values.itPan || values.businessItPan || null,
+      kycStatus: 'Pending',
+    },
+  };
+};
+
 export const agentApi = {
   list: (options: AgentListFilters = {}) =>
     api
@@ -304,10 +725,42 @@ export const agentApi = {
       .put(`/agents/${agentId}`, payload)
       .then((response) => unwrapApiData<{ agentId: number }>(response.data)),
 
+  activate: (agentId: number) =>
+    api
+      .patch(`/agents/${agentId}/activate`)
+      .then((response) =>
+        unwrapApiData<{ agentId: number; agentStatus: string }>(response.data)
+      ),
+
   deactivate: (agentId: number) =>
     api
       .patch(`/agents/${agentId}/deactivate`)
       .then((response) =>
         unwrapApiData<{ agentId: number; agentStatus: string }>(response.data)
       ),
+
+  getOpeningBalances: (agentId: number) =>
+    api.get(`/agents/${agentId}/opening-balances`).then((response) =>
+      unwrapApiData<{
+        agentId: number;
+        agentName: string;
+        agentCode: string;
+        branches: Array<{
+          balanceId: number | null;
+          branchId: number;
+          branchName: string;
+          branchCode: string;
+          openingBalance: number;
+          balanceType: 'Dr' | 'Cr';
+        }>;
+      }>(response.data)
+    ),
+
+  saveOpeningBalances: (
+    agentId: number,
+    balances: Array<{ branchId: number; openingBalance: number; balanceType: 'Dr' | 'Cr' }>
+  ) =>
+    api
+      .put(`/agents/${agentId}/opening-balances`, { balances })
+      .then((response) => unwrapApiData<{ agentId: number }>(response.data)),
 };

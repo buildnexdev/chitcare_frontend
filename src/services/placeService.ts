@@ -87,6 +87,8 @@ export type PlaceRouteRecord = {
   routeCode: string;
   routeName: string;
   description: string | null;
+  branchId: number | null;
+  branchName: string | null;
   countryId: number;
   stateId: number;
   districtId: number;
@@ -108,6 +110,8 @@ export type PlaceAreaRecord = {
   areaName: string;
   pincode: string | null;
   description: string | null;
+  branchId: number | null;
+  branchName: string | null;
   countryId: number;
   stateId: number;
   districtId: number;
@@ -119,6 +123,18 @@ export type PlaceAreaRecord = {
   cityName: string | null;
   routeName: string | null;
   routeCode: string | null;
+  status: PlaceStatus;
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: number | null;
+};
+
+export type PlaceBankRecord = {
+  bankId: number;
+  bankName: string;
+  bankCode: string;
+  accountNumber: string | null;
+  placeName: string | null;
   status: PlaceStatus;
   createdAt?: string;
   updatedAt?: string;
@@ -160,6 +176,8 @@ export const placeCityApi = crudApi<PlaceCityRecord>('/places/cities');
 export const placeRouteApi = crudApi<PlaceRouteRecord>('/places/routes');
 
 export const placeAreaApi = crudApi<PlaceAreaRecord>('/places/areas');
+
+export const placeBankApi = crudApi<PlaceBankRecord>('/places/banks');
 
 export type PlaceCountryFormValues = {
   countryCode: string;
@@ -229,6 +247,7 @@ export type PlaceRouteFormValues = {
   routeCode: string;
   routeName: string;
   description: string;
+  branchId: string;
   countryId: string;
   stateId: string;
   districtId: string;
@@ -240,6 +259,7 @@ export const emptyPlaceRouteForm = (): PlaceRouteFormValues => ({
   routeCode: '',
   routeName: '',
   description: '',
+  branchId: '',
   countryId: '',
   stateId: '',
   districtId: '',
@@ -252,6 +272,7 @@ export type PlaceAreaFormValues = {
   areaName: string;
   pincode: string;
   description: string;
+  branchId: string;
   countryId: string;
   stateId: string;
   districtId: string;
@@ -265,10 +286,27 @@ export const emptyPlaceAreaForm = (): PlaceAreaFormValues => ({
   areaName: '',
   pincode: '',
   description: '',
+  branchId: '',
   countryId: '',
   stateId: '',
   districtId: '',
   cityId: '',
   routeId: '',
+  status: 'Active',
+});
+
+export type PlaceBankFormValues = {
+  bankName: string;
+  bankCode: string;
+  accountNumber: string;
+  placeName: string;
+  status: PlaceStatus;
+};
+
+export const emptyPlaceBankForm = (): PlaceBankFormValues => ({
+  bankName: '',
+  bankCode: '',
+  accountNumber: '',
+  placeName: '',
   status: 'Active',
 });

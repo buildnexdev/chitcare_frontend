@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import AccountGroupFormPage from '../AccountGroupFormPage';
 
 export default function AddAccountGroupPage() {
-  return <Navigate to="/masters/account-groups" replace state={{ openCreate: true }} />;
+  return <AccountGroupFormPage mode="create" />;
 }

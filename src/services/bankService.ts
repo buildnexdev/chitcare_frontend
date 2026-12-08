@@ -45,7 +45,7 @@ export const COMMON_BANKS = [
 ] as const;
 
 export const APPROVAL_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Multi-Level'] as const;
-export const COMPANIES = ['Chit Care'] as const;
+export const COMPANIES = ['Chit Solution'] as const;
 
 export type BankRecord = {
   bankId: number;
@@ -197,7 +197,7 @@ export const emptyBankForm = (): BankFormValues => ({
   district: '',
   state: '',
   pincode: '',
-  companyName: 'Chit Care',
+  companyName: 'Chit Solution',
   branchScope: 'All Branches',
   branchIds: [],
   defaultBranchId: '',

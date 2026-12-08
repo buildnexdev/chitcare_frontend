@@ -129,6 +129,7 @@ export type CostCategoryListFilters = {
   page?: number;
   pageSize?: number;
   search?: string;
+  accountName?: string;
   categoryType?: string;
   costNature?: string;
   parentCategoryId?: number;
@@ -137,6 +138,22 @@ export type CostCategoryListFilters = {
   budgetApplicable?: string;
   status?: string;
 };
+
+export type CostCategoryEntryValues = {
+  categoryName: string;
+  expenseLedgerAccountId: string;
+};
+
+export const emptyCostCategoryEntry = (): CostCategoryEntryValues => ({
+  categoryName: '',
+  expenseLedgerAccountId: '',
+});
+
+export const buildCostCategoryEntryPayload = (values: CostCategoryEntryValues) => ({
+  categoryName: values.categoryName.trim(),
+  expenseLedgerAccountId: Number(values.expenseLedgerAccountId),
+  status: 'Active',
+});
 
 export const costCategoryApi = {
   list: (options: CostCategoryListFilters = {}) =>
@@ -169,12 +186,24 @@ export const costCategoryApi = {
       .put(`/cost-categories/${categoryId}`, payload)
       .then((response) => unwrapApiData<{ categoryId: number }>(response.data)),
 
+  activate: (categoryId: number) =>
+    api
+      .patch(`/cost-categories/${categoryId}/activate`)
+      .then((response) =>
+        unwrapApiData<{ categoryId: number; status: string }>(response.data)
+      ),
+
   deactivate: (categoryId: number) =>
     api
       .patch(`/cost-categories/${categoryId}/deactivate`)
       .then((response) =>
         unwrapApiData<{ categoryId: number; status: string }>(response.data)
       ),
+
+  remove: (categoryId: number) =>
+    api
+      .delete(`/cost-categories/${categoryId}`)
+      .then((response) => unwrapApiData<{ categoryId: number }>(response.data)),
 
   costCenters: () =>
     api

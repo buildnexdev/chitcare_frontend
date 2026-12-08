@@ -118,6 +118,36 @@ export type NarrationPlaceholder = {
   description: string;
 };
 
+export type StandardNarrationEntryValues = {
+  narration: string;
+  ledgerAccountId: string;
+};
+
+export const emptyStandardNarrationEntry = (): StandardNarrationEntryValues => ({
+  narration: '',
+  ledgerAccountId: '',
+});
+
+export const buildStandardNarrationEntryPayload = (values: StandardNarrationEntryValues) => {
+  const narration = values.narration.trim();
+  return {
+    narrationTemplate: narration,
+    narrationTitle: narration.slice(0, 80),
+    narrationType: 'General',
+    voucherTypes: ['Journal Voucher'],
+    status: 'Active',
+    branchScope: 'All Branches',
+    ledgerAccountId: values.ledgerAccountId ? Number(values.ledgerAccountId) : null,
+  };
+};
+
+export const standardNarrationEntryFromDetail = (
+  detail: StandardNarrationRecord | StandardNarrationDetail
+): StandardNarrationEntryValues => ({
+  narration: detail.narrationTemplate ?? '',
+  ledgerAccountId: detail.ledgerAccountId ? String(detail.ledgerAccountId) : '',
+});
+
 export type StandardNarrationRecord = {
   narrationId: number;
   narrationCode: string;
@@ -125,6 +155,8 @@ export type StandardNarrationRecord = {
   narrationType: string;
   narrationTemplate: string;
   description: string | null;
+  ledgerAccountId: number | null;
+  accountName: string | null;
   branchScope: string;
   isDefault: boolean;
   allowManualEditing: boolean;
@@ -255,4 +287,25 @@ export const standardNarrationApi = {
     api
       .patch(`/standard-narrations/${narrationId}/status`)
       .then((response) => unwrapApiData<{ narrationId: number; status: string }>(response.data)),
+
+  activate: async (narrationId: number) => {
+    const detail = await standardNarrationApi.get(narrationId);
+    if (detail.status === 'Active') {
+      return { narrationId, status: 'Active' as const };
+    }
+    return standardNarrationApi.toggleStatus(narrationId);
+  },
+
+  deactivate: async (narrationId: number) => {
+    const detail = await standardNarrationApi.get(narrationId);
+    if (detail.status === 'Inactive') {
+      return { narrationId, status: 'Inactive' as const };
+    }
+    return standardNarrationApi.toggleStatus(narrationId);
+  },
+
+  remove: (narrationId: number) =>
+    api
+      .delete(`/standard-narrations/${narrationId}`)
+      .then((response) => unwrapApiData<{ narrationId: number }>(response.data)),
 };

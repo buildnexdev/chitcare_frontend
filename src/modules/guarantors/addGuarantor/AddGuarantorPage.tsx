@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import GuarantorFormPage from '../GuarantorFormPage';
 
 export default function AddGuarantorPage() {
-  return <Navigate to="/masters/guarantor-management" replace state={{ openCreate: true }} />;
+  return <GuarantorFormPage mode="create" />;
 }

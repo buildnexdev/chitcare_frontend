@@ -91,7 +91,7 @@ const toForm = (detail: BankDetail | BankRecord): BankFormValues => ({
   district: detail.district ?? '',
   state: detail.state ?? '',
   pincode: detail.pincode ?? '',
-  companyName: detail.companyName ?? 'Chit Care',
+  companyName: detail.companyName ?? 'Chit Solution',
   branchScope: detail.branchScope,
   branchIds: detail.branchIds.map(String),
   defaultBranchId: detail.defaultBranchId ? String(detail.defaultBranchId) : '',

@@ -86,7 +86,7 @@ export default function Header({
 
         <div>
           <div className="header-breadcrumb">
-            buildnexdev chitcare
+            Chit Solution
             {breadcrumb ? (
               <>
                 <span className="mx-1">&gt;</span> {breadcrumb}

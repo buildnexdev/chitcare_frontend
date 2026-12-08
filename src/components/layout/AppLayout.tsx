@@ -64,8 +64,8 @@ export default function AppLayout() {
           <div className="content-panel">
             <Outlet />
           </div>
-          <Footer pageLabel={title} />
         </div>
+        <Footer pageLabel={title} />
       </div>
     </div>
   );

@@ -97,12 +97,33 @@ export type AccountGroupListFilters = {
   page?: number;
   pageSize?: number;
   search?: string;
+  higher?: string;
+  parentGroupName?: string;
   primaryGroup?: string;
   groupNature?: string;
   parentGroupId?: number;
   branchId?: number;
   status?: string;
 };
+
+export type AccountGroupEntryValues = {
+  groupName: string;
+  parentGroupId: string;
+  displayOrder: string;
+};
+
+export const emptyAccountGroupEntry = (): AccountGroupEntryValues => ({
+  groupName: '',
+  parentGroupId: '',
+  displayOrder: '',
+});
+
+export const buildAccountGroupEntryPayload = (values: AccountGroupEntryValues) => ({
+  groupName: values.groupName.trim(),
+  parentGroupId: values.parentGroupId ? Number(values.parentGroupId) : null,
+  displayOrder: values.displayOrder ? Number(values.displayOrder) : null,
+  status: 'Active',
+});
 
 export const accountGroupApi = {
   list: (options: AccountGroupListFilters = {}) =>
@@ -135,10 +156,22 @@ export const accountGroupApi = {
       .put(`/account-groups/${groupId}`, payload)
       .then((response) => unwrapApiData<{ groupId: number }>(response.data)),
 
+  activate: (groupId: number) =>
+    api
+      .patch(`/account-groups/${groupId}/activate`)
+      .then((response) =>
+        unwrapApiData<{ groupId: number; status: string }>(response.data)
+      ),
+
   deactivate: (groupId: number) =>
     api
       .patch(`/account-groups/${groupId}/deactivate`)
       .then((response) =>
         unwrapApiData<{ groupId: number; status: string }>(response.data)
       ),
+
+  remove: (groupId: number) =>
+    api
+      .delete(`/account-groups/${groupId}`)
+      .then((response) => unwrapApiData<{ groupId: number }>(response.data)),
 };

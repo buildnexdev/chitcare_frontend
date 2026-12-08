@@ -1,0 +1,200 @@
+/* Member / Daily Receipts Entry — full-width dual panel, mobile-first */
+
+.member-receipt-page {
+  width: 100%;
+  max-width: 100%;
+}
+
+.member-receipt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.member-receipt-form .form-label {
+  margin-bottom: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.member-receipt-form .form-control,
+.member-receipt-form .form-select {
+  min-height: 38px;
+  font-size: 0.9rem;
+}
+
+.member-receipt-panel {
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+  height: 100%;
+}
+
+.member-receipt-panel + .member-receipt-panel {
+  margin-top: 12px;
+}
+
+.member-receipt-panel-title {
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b91c1c;
+}
+
+.member-receipt-summary {
+  display: grid;
+  grid-template-columns: minmax(88px, 34%) 1fr;
+  gap: 8px 12px;
+  font-size: 0.86rem;
+  margin-bottom: 14px;
+}
+
+.member-receipt-summary .label {
+  color: #64748b;
+}
+
+.member-receipt-summary .value {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.member-receipt-summary .value.is-danger {
+  color: #dc2626;
+}
+
+.member-receipt-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  background: #fff;
+}
+
+.member-receipt-table-wrap .table {
+  margin: 0;
+  min-width: 560px;
+}
+
+.member-receipt-table-wrap .table th,
+.member-receipt-table-wrap .table td {
+  white-space: nowrap;
+  font-size: 0.8rem;
+  vertical-align: middle;
+}
+
+.member-receipt-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.82rem;
+}
+
+.member-receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0) 0%, #f8fafc 28%, #f8fafc 100%);
+  padding-bottom: 4px;
+}
+
+.member-receipt-actions .btn {
+  min-height: 40px;
+}
+
+.member-receipt-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  min-height: 38px;
+}
+
+/* Keep shell padding comfortable on smaller content panels */
+@media (max-width: 1199.98px) {
+  .content-panel:has(.member-receipt-page) {
+    padding: 14px;
+  }
+
+  .app-content:has(.member-receipt-page) {
+    padding: 12px;
+  }
+}
+
+/* Tablet and down: stack panels, loosen cramped fields */
+@media (max-width: 991.98px) {
+  .member-receipt-page .page-header,
+  .member-receipt-page .emp-page-header {
+    margin-bottom: 12px;
+  }
+
+  .member-receipt-panel {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .member-receipt-actions {
+    position: static;
+    background: transparent;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .member-receipt-form .form-label {
+    font-size: 0.78rem;
+  }
+
+  .member-receipt-form .form-control,
+  .member-receipt-form .form-select {
+    font-size: 16px; /* avoid iOS zoom */
+    min-height: 42px;
+  }
+
+  .member-receipt-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .member-receipt-actions .btn,
+  .member-receipt-actions a.btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .member-receipt-summary {
+    grid-template-columns: 110px 1fr;
+    font-size: 0.84rem;
+  }
+}
+
+.member-receipt-table-wrap.self-chit-lines-table .table {
+  min-width: 720px;
+}
+
+@media (max-width: 575.98px) {
+  .member-receipt-panel {
+    padding: 12px;
+  }
+
+  .member-receipt-table-wrap .table {
+    min-width: 520px;
+  }
+
+  .member-receipt-table-wrap.self-chit-lines-table .table {
+    min-width: 680px;
+  }
+}

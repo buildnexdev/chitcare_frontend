@@ -116,11 +116,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               <Leaf size={16} />
             </span>
             <div className="sidebar-brand-name">
-              buildnexdev
-              <span>chitcare</span>
+              CHIT SOLUTION
+              <span>BuildNexDev</span>
             </div>
           </NavLink>
-          <div className="sidebar-subtitle">Chit Care Platform</div>
+          <div className="sidebar-subtitle">Chit ERP Platform</div>
         </div>
 
         <button

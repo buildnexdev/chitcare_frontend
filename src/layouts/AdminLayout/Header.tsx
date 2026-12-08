@@ -10,17 +10,21 @@ import {
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../stores/hooks';
 import { logout } from '../../stores/slices/authSlice';
+import {
+  fetchActiveFinancialYear,
+  type FinancialYearLookup,
+} from '../../services/dashboardService';
 
 type HeaderProps = {
   title: string;
-  breadcrumb?: string;
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
 };
 
+let financialYearCache: FinancialYearLookup | null | undefined;
+
 export default function Header({
   title,
-  breadcrumb,
   isSidebarOpen,
   onToggleSidebar,
 }: HeaderProps) {
@@ -29,6 +33,9 @@ export default function Header({
   const [dateStr, setDateStr] = useState('');
   const [timeStr, setTimeStr] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [financialYear, setFinancialYear] = useState<FinancialYearLookup | null>(
+    financialYearCache === undefined ? null : financialYearCache
+  );
   const profileRef = useRef<HTMLDivElement>(null);
 
   const displayName = user?.fullName || user?.userName || 'Admin';
@@ -59,6 +66,29 @@ export default function Header({
   }, []);
 
   useEffect(() => {
+    if (financialYearCache !== undefined) {
+      setFinancialYear(financialYearCache);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const fy = await fetchActiveFinancialYear();
+        financialYearCache = fy;
+        if (!cancelled) setFinancialYear(fy);
+      } catch {
+        financialYearCache = null;
+        if (!cancelled) setFinancialYear(null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const onDocClick = (event: MouseEvent) => {
       if (!profileRef.current?.contains(event.target as Node)) {
         setProfileOpen(false);
@@ -67,6 +97,11 @@ export default function Header({
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
+
+  const fyLabel =
+    financialYear?.yearCode || financialYear?.yearName
+      ? financialYear.yearCode || financialYear.yearName
+      : null;
 
   return (
     <header className="app-header">
@@ -85,15 +120,6 @@ export default function Header({
         </div>
 
         <div>
-          <div className="header-breadcrumb">
-            buildnexdev chitcare
-            {breadcrumb ? (
-              <>
-                <span className="mx-1">&gt;</span> {breadcrumb}
-              </>
-            ) : null}
-            <span className="mx-1">&gt;</span> {title}
-          </div>
           <h1 className="header-title">{title}</h1>
         </div>
 
@@ -108,6 +134,13 @@ export default function Header({
       </div>
 
       <div className="header-right">
+        {fyLabel ? (
+          <div className="fy-capsule" title={financialYear?.yearName ?? undefined}>
+            <span className="fy-label">FY</span>
+            <strong>{fyLabel}</strong>
+          </div>
+        ) : null}
+
         <button type="button" className="header-icon-btn" title="Notifications">
           <Bell size={16} />
           <span className="notif-dot" />

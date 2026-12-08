@@ -1,0 +1,94 @@
+import { type ComponentType } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import {
+  ArrowLeftRight,
+  BarChart3,
+  BriefcaseBusiness,
+  Database,
+  Home,
+  PieChart,
+  Settings2,
+  Shield,
+} from 'lucide-react';
+import { appMenu, findMenuSection } from '../../constants/appMenu';
+
+type NavItem = {
+  id: string;
+  label: string;
+  to: string;
+  Icon: ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+};
+
+const iconBySection: Record<
+  string,
+  ComponentType<{ size?: number; className?: string; strokeWidth?: number }>
+> = {
+  masters: Database,
+  transactions: ArrowLeftRight,
+  utilities: Settings2,
+  reports: BarChart3,
+  consolidation: PieChart,
+  security: Shield,
+  hr: BriefcaseBusiness,
+};
+
+/** Top modules in legacy ERP order; Dashboard stays via logo / sidebar. */
+const TOP_ORDER = [
+  'masters',
+  'transactions',
+  'utilities',
+  'reports',
+  'consolidation',
+  'security',
+  'hr',
+] as const;
+
+const topItems: NavItem[] = [
+  {
+    id: 'favourites',
+    label: 'Favourites',
+    to: '/hub/favourites',
+    Icon: Home,
+  },
+  ...TOP_ORDER.map((id) => {
+    const section = appMenu.find((item) => item.id === id);
+    return {
+      id,
+      label: section?.label ?? id,
+      to: `/hub/${id}`,
+      Icon: iconBySection[id] ?? Database,
+    };
+  }),
+];
+
+export default function ModuleTopNav() {
+  const location = useLocation();
+  const activeSection = findMenuSection(location.pathname);
+  const hubMatch = location.pathname.match(/^\/hub\/([^/]+)/);
+  const hubSectionId = hubMatch?.[1];
+
+  return (
+    <nav className="module-top-nav" aria-label="Modules">
+      <div className="module-top-nav-inner">
+        {topItems.map((item) => {
+          const isHubActive = hubSectionId === item.id;
+          const isSectionActive =
+            item.id !== 'favourites' && activeSection?.id === item.id && !hubSectionId;
+          const active = isHubActive || isSectionActive;
+
+          return (
+            <NavLink
+              key={item.id}
+              to={item.to}
+              className={() => `module-top-nav-item${active ? ' is-active' : ''}`}
+              title={item.label}
+            >
+              <item.Icon size={15} strokeWidth={1.75} />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

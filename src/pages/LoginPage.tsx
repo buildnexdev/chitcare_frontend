@@ -31,14 +31,14 @@ export default function LoginPage() {
       <div className="login-overlay" />
 
       <div className="login-content">
-        <section className="login-brand-copy" aria-label="buildnexdev chitcare">
+        <section className="login-brand-copy" aria-label="Chit Solution">
           <div className="login-brand-mark">
             <div className="login-brand-icon">
               <WalletCards size={22} />
             </div>
             <div className="login-brand-word">
-              <strong>buildnexdev</strong>
-              <span>chitcare</span>
+              <strong>Chit Solution</strong>
+              <span>BuildNexDev</span>
             </div>
           </div>
 
@@ -67,11 +67,11 @@ export default function LoginPage() {
               <span className="dot">
                 <WalletCards size={16} />
               </span>
-              <strong>buildnexdev chitcare</strong>
+              <strong>Chit Solution</strong>
             </div>
 
             <h2>Welcome back</h2>
-            <p className="lead">Sign in to continue to your chitcare workspace.</p>
+            <p className="lead">Sign in to continue to your Chit Solution workspace.</p>
 
             {error && (
               <div className="login-alert" role="alert">

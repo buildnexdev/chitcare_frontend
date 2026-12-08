@@ -1,6 +1,19 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+export type AccountBranchBalance = {
+  mappingId?: number | null;
+  branchId: number;
+  branchName: string | null;
+  branchCode: string | null;
+  branchAccountCode?: string | null;
+  isDefault?: boolean;
+  allowBranchTransactions?: boolean;
+  openingBalance: number;
+  openingBalanceType: 'Dr' | 'Cr';
+  selected: boolean;
+};
+
 export type AccountListRecord = {
   accountId: number;
   accountCode: string;
@@ -19,6 +32,15 @@ export type AccountListRecord = {
   status: string;
   isSystemAccount: boolean;
   isBankAccount: boolean;
+  accessMode?: 'All' | 'Limited';
+  accessLabel?: string;
+  taxType?: string | null;
+  billToBillAdjustment?: boolean;
+  billToBillLabel?: string;
+  costCenterAnalysis?: boolean;
+  costCenterLabel?: string;
+  phone?: string | null;
+  personName?: string | null;
 };
 
 export type AccountDetail = AccountListRecord & {
@@ -32,6 +54,21 @@ export type AccountDetail = AccountListRecord & {
   openingBalanceDate: string | null;
   primaryGroup: string | null;
   groupNature: string | null;
+  taxType: string | null;
+  billToBillAdjustment: boolean;
+  costCenterAnalysis: boolean;
+  personName: string | null;
+  address1: string | null;
+  address2: string | null;
+  address3: string | null;
+  pincode: string | null;
+  phone: string | null;
+  email: string | null;
+  tinNo: string | null;
+  cstNo: string | null;
+  mflNo: string | null;
+  serviceTaxNo: string | null;
+  panNo: string | null;
   bank: {
     bankName: string;
     bankBranch: string | null;
@@ -51,94 +88,151 @@ export type AccountDetail = AccountListRecord & {
     tdsSection: string | null;
     taxRegistrationType: string | null;
   };
-  branches: Array<{
-    mappingId: number;
-    branchId: number;
-    branchName: string | null;
-    branchCode: string | null;
-    branchAccountCode: string | null;
-    isDefault: boolean;
-    allowBranchTransactions: boolean;
-  }>;
+  branches: AccountBranchBalance[];
 };
 
-export type AccountFormValues = {
-  accountCode: string;
-  accountName: string;
-  shortName: string;
-  accountGroupId: string;
-  parentAccountId: string;
-  accountType: string;
-  accountNature: string;
-  description: string;
-  status: string;
+export type AccountEntryBranchRow = {
+  branchId: number;
+  branchName: string;
+  branchCode: string;
+  selected: boolean;
   openingBalance: string;
-  openingBalanceType: string;
-  openingBalanceDate: string;
-  allowTransactions: boolean;
-  allowDirectPosting: boolean;
-  reconciliationRequired: boolean;
-  costCenterRequired: boolean;
-  branchApplicable: boolean;
-  isSystemAccount: boolean;
-  bankName: string;
-  bankBranch: string;
-  accountHolderName: string;
-  bankAccountNumber: string;
-  ifscCode: string;
-  bankAccountType: string;
-  upiId: string;
-  openingBankBalance: string;
-  bankReconciliation: boolean;
-  gstApplicable: boolean;
-  gstin: string;
-  panNumber: string;
-  tdsApplicable: boolean;
-  tdsSection: string;
-  taxRegistrationType: string;
-  branchIds: string[];
-  defaultBranchId: string;
-  allowBranchTransactions: boolean;
+  balanceType: 'Dr' | 'Cr';
 };
 
-export const emptyAccountForm = (): AccountFormValues => ({
-  accountCode: '',
+export type AccountEntryValues = {
+  accountName: string;
+  accountGroupId: string;
+  taxType: string;
+  accessMode: 'All' | 'Limited';
+  personName: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  tinNo: string;
+  cstNo: string;
+  mflNo: string;
+  serviceTaxNo: string;
+  panNo: string;
+  billToBillAdjustment: 'Yes' | 'No';
+  costCenterAnalysis: 'Yes' | 'No';
+  branchRows: AccountEntryBranchRow[];
+};
+
+export const TAX_TYPES = [
+  'None',
+  'Purchase 1%',
+  'Purchase 2%',
+  'Sales 1%',
+  'Sales 2%',
+  'Exempt',
+] as const;
+
+export const emptyAccountEntry = (): AccountEntryValues => ({
   accountName: '',
-  shortName: '',
   accountGroupId: '',
-  parentAccountId: '',
-  accountType: '',
-  accountNature: 'Debit',
-  description: '',
-  status: 'Active',
-  openingBalance: '',
-  openingBalanceType: 'Debit',
-  openingBalanceDate: new Date().toISOString().slice(0, 10),
-  allowTransactions: true,
-  allowDirectPosting: true,
-  reconciliationRequired: false,
-  costCenterRequired: false,
-  branchApplicable: true,
-  isSystemAccount: false,
-  bankName: '',
-  bankBranch: '',
-  accountHolderName: '',
-  bankAccountNumber: '',
-  ifscCode: '',
-  bankAccountType: 'Savings',
-  upiId: '',
-  openingBankBalance: '',
-  bankReconciliation: true,
-  gstApplicable: false,
-  gstin: '',
-  panNumber: '',
-  tdsApplicable: false,
-  tdsSection: '',
-  taxRegistrationType: '',
-  branchIds: [],
-  defaultBranchId: '',
-  allowBranchTransactions: true,
+  taxType: 'None',
+  accessMode: 'All',
+  personName: '',
+  address1: '',
+  address2: '',
+  address3: '',
+  pincode: '',
+  phone: '',
+  email: '',
+  tinNo: '',
+  cstNo: '',
+  mflNo: '',
+  serviceTaxNo: '',
+  panNo: '',
+  billToBillAdjustment: 'No',
+  costCenterAnalysis: 'No',
+  branchRows: [],
 });
+
+export const detailToAccountEntry = (
+  detail: AccountDetail,
+  allBranches: Array<{ branchID: number; branchName: string; branchCode?: string | null }>
+): AccountEntryValues => {
+  const mapped = new Map(
+    (detail.branches ?? []).map((item) => [item.branchId, item] as const)
+  );
+  return {
+    accountName: detail.accountName ?? '',
+    accountGroupId: detail.accountGroupId ? String(detail.accountGroupId) : '',
+    taxType: detail.taxType ?? 'None',
+    accessMode: detail.accessMode === 'Limited' ? 'Limited' : 'All',
+    personName: detail.personName ?? '',
+    address1: detail.address1 ?? '',
+    address2: detail.address2 ?? '',
+    address3: detail.address3 ?? '',
+    pincode: detail.pincode ?? '',
+    phone: detail.phone ?? '',
+    email: detail.email ?? '',
+    tinNo: detail.tinNo ?? '',
+    cstNo: detail.cstNo ?? '',
+    mflNo: detail.mflNo ?? '',
+    serviceTaxNo: detail.serviceTaxNo ?? '',
+    panNo: detail.panNo ?? detail.tax?.panNumber ?? '',
+    billToBillAdjustment: detail.billToBillAdjustment ? 'Yes' : 'No',
+    costCenterAnalysis: detail.costCenterAnalysis ? 'Yes' : 'No',
+    branchRows: allBranches.map((branch) => {
+      const existing = mapped.get(branch.branchID);
+      return {
+        branchId: branch.branchID,
+        branchName: branch.branchName,
+        branchCode: branch.branchCode ?? '',
+        selected: Boolean(existing?.selected ?? existing),
+        openingBalance: String(existing?.openingBalance ?? 0),
+        balanceType: existing?.openingBalanceType === 'Cr' ? 'Cr' : 'Dr',
+      };
+    }),
+  };
+};
+
+export const buildAccountEntryPayload = (values: AccountEntryValues) => {
+  const selectedRows =
+    values.accessMode === 'All'
+      ? values.branchRows
+      : values.branchRows.filter((row) => row.selected);
+
+  return {
+    accountName: values.accountName.trim(),
+    accountGroupId: Number(values.accountGroupId),
+    status: 'Active',
+    accessMode: values.accessMode,
+    taxType: values.taxType === 'None' ? null : values.taxType,
+    billToBillAdjustment: values.billToBillAdjustment === 'Yes',
+    costCenterAnalysis: values.costCenterAnalysis === 'Yes',
+    costCenterRequired: values.costCenterAnalysis === 'Yes',
+    personName: values.personName.trim() || null,
+    address1: values.address1.trim() || null,
+    address2: values.address2.trim() || null,
+    address3: values.address3.trim() || null,
+    pincode: values.pincode.trim() || null,
+    phone: values.phone.trim() || null,
+    email: values.email.trim() || null,
+    tinNo: values.tinNo.trim() || null,
+    cstNo: values.cstNo.trim() || null,
+    mflNo: values.mflNo.trim() || null,
+    serviceTaxNo: values.serviceTaxNo.trim() || null,
+    panNo: values.panNo.trim() || null,
+    tax: {
+      panNumber: values.panNo.trim() || null,
+    },
+    branchIds: selectedRows.map((row) => row.branchId),
+    defaultBranchId: selectedRows[0]?.branchId ?? null,
+    branchBalances: values.branchRows.map((row) => ({
+      branchId: row.branchId,
+      selected: values.accessMode === 'All' ? true : row.selected,
+      openingBalance: Number(row.openingBalance || 0),
+      balanceType: row.balanceType,
+    })),
+  };
+};
 
 export type AccountListFilters = {
   page?: number;
@@ -150,6 +244,16 @@ export type AccountListFilters = {
   accountNature?: string;
   reconciliationStatus?: string;
   status?: string;
+};
+
+export type AccountTreeNode = {
+  id: string;
+  key: string;
+  label: string;
+  type: 'group' | 'account';
+  groupId?: number;
+  accountId?: number;
+  children: AccountTreeNode[];
 };
 
 export const accountApi = {
@@ -164,6 +268,14 @@ export const accountApi = {
             pageSize: number;
             total: number;
           }>(response.data)
+      ),
+
+  tree: (branchId: number) =>
+    api
+      .get('/accounts/tree', { params: { branchId } })
+      .then(
+        (response) =>
+          unwrapApiData<{ branchId: number; nodes: AccountTreeNode[] }>(response.data)
       ),
 
   get: (accountId: number) =>
@@ -183,10 +295,22 @@ export const accountApi = {
       .put(`/accounts/${accountId}`, payload)
       .then((response) => unwrapApiData<{ accountId: number }>(response.data)),
 
+  activate: (accountId: number) =>
+    api
+      .patch(`/accounts/${accountId}/activate`)
+      .then((response) =>
+        unwrapApiData<{ accountId: number; status: string }>(response.data)
+      ),
+
   deactivate: (accountId: number) =>
     api
       .patch(`/accounts/${accountId}/deactivate`)
       .then((response) =>
         unwrapApiData<{ accountId: number; status: string }>(response.data)
       ),
+
+  remove: (accountId: number) =>
+    api
+      .delete(`/accounts/${accountId}`)
+      .then((response) => unwrapApiData<{ accountId: number }>(response.data)),
 };

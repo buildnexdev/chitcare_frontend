@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import StandardNarrationFormPage from '../StandardNarrationFormPage';
 
 export default function AddStandardNarrationPage() {
-  return <Navigate to="/masters/standard-narrations" replace state={{ openCreate: true }} />;
+  return <StandardNarrationFormPage mode="create" />;
 }

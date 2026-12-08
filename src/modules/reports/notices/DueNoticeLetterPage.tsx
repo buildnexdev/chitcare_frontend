@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getApiMessage } from '../../../services/apiEnvelope';
+import {
+  noticeReportApi,
+  type NoticeLetter,
+  type NoticeReportLookups,
+} from '../../../services/noticeReportService';
+import { resolveBackNavigation } from '../../../utils/backNavigation';
+import '../../../styles/employee-list.css';
+import { todayIso } from '../enrollments/reportShared';
+import { NoticeActions, NoticePageFrame } from './noticeShared';
+
+type Kind = 'ucpl' | 'prl' | 'prlg' | 'mrcl' | 'final-reminder' | 'year-ending';
+
+const meta: Record<
+  Kind,
+  { path: string; title: string; formTitle: string; crumb: string; api: keyof typeof noticeReportApi }
+> = {
+  ucpl: {
+    path: '/reports/notices/ucpl',
+    title: 'U.C.P.L',
+    formTitle: 'U.C.P.L Letter',
+    crumb: 'U.C.P.L',
+    api: 'ucpl',
+  },
+  prl: {
+    path: '/reports/notices/prl',
+    title: 'P.R.L',
+    formTitle: 'P.R.L Letter',
+    crumb: 'P.R.L',
+    api: 'prl',
+  },
+  prlg: {
+    path: '/reports/notices/prlg',
+    title: 'P.R.L.G',
+    formTitle: 'P.R.L.G Letter',
+    crumb: 'P.R.L.G',
+    api: 'prlg',
+  },
+  mrcl: {
+    path: '/reports/notices/mrcl',
+    title: 'M.R.C.L',
+    formTitle: 'M.R.C.L Letter',
+    crumb: 'M.R.C.L',
+    api: 'mrcl',
+  },
+  'final-reminder': {
+    path: '/reports/notices/final-reminder-notice',
+    title: 'Final Reminder Notice',
+    formTitle: 'Final Remainder',
+    crumb: 'Final Reminder Notice',
+    api: 'finalReminder',
+  },
+  'year-ending': {
+    path: '/reports/notices/year-ending-notice',
+    title: 'Year Ending Notice',
+    formTitle: 'Year Ending Letter',
+    crumb: 'Year ending Notice',
+    api: 'yearEndingNotice',
+  },
+};
+
+export default function DueNoticeLetterPage({ kind }: { kind: Kind }) {
+  const cfg = meta[kind];
+  const navigate = useNavigate();
+  const nav = resolveBackNavigation(cfg.path);
+  const [lookups, setLookups] = useState<NoticeReportLookups | null>(null);
+  const [branchId, setBranchId] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const [ticketFrom, setTicketFrom] = useState('');
+  const [ticketTo, setTicketTo] = useState('');
+  const [noticeDate, setNoticeDate] = useState(todayIso());
+  const [dueDate, setDueDate] = useState(todayIso());
+  const [defaultsGreaterThan, setDefaultsGreaterThan] = useState('3');
+  const [incidentalCharges, setIncidentalCharges] = useState('25');
+  const [copies, setCopies] = useState('1');
+  const [noticeType, setNoticeType] = useState(
+    kind === 'year-ending' ? 'Book Post' : 'Certificate Of Posting'
+  );
+  const [postIncCharges, setPostIncCharges] = useState(true);
+  const [letters, setLetters] = useState<NoticeLetter[]>([]);
+  const [generated, setGenerated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void noticeReportApi
+      .lookups()
+      .then((data) => {
+        setLookups(data);
+        if (data.branches[0]) setBranchId(String(data.branches[0].branchId));
+      })
+      .catch(() => setLookups(null));
+  }, []);
+
+  useEffect(() => {
+    if (!branchId) return;
+    void noticeReportApi
+      .lookups(Number(branchId))
+      .then((data) => {
+        setLookups(data);
+        setGroupId('');
+      })
+      .catch(() => undefined);
+  }, [branchId]);
+
+  const branchGroups = useMemo(
+    () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
+    [lookups, branchId]
+  );
+
+  const loadLetters = async () => {
+    setError(null);
+    if (!branchId || !groupId) {
+      setError('Branch and Group are required.');
+      return;
+    }
+    setLoading(true);
+    setGenerated(true);
+    try {
+      const apiFn = noticeReportApi[cfg.api] as (params: Record<string, unknown>) => Promise<{
+        letters: NoticeLetter[];
+      }>;
+      const result = await apiFn({
+        branchId: Number(branchId),
+        groupId: Number(groupId),
+        ticketFrom: ticketFrom || undefined,
+        ticketTo: ticketTo || undefined,
+        noticeDate,
+        dueDate: kind === 'year-ending' ? dueDate : undefined,
+        defaultsGreaterThan: Number(defaultsGreaterThan) || 3,
+        incidentalCharges: Number(incidentalCharges) || 0,
+        postIncCharges: postIncCharges ? 1 : 0,
+        noticeType,
+        copies: Number(copies) || 1,
+      });
+      setLetters(result.letters ?? []);
+    } catch (err: unknown) {
+      setError(getApiMessage(err, `Unable to generate ${cfg.title}.`));
+      setLetters([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const showDefaults = kind !== 'year-ending';
+  const showDueDate = kind === 'year-ending';
+
+  return (
+    <NoticePageFrame
+      title={cfg.title}
+      description={`Reports → Notices → ${cfg.crumb}`}
+      backTo={nav?.backTo}
+      backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      formTitle={cfg.formTitle}
+      error={error}
+      letters={letters}
+      generated={generated}
+      loading={loading}
+    >
+      <div className="row g-3">
+        <div className="col-md-3">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Branch
+          </label>
+          <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">Select</option>
+            {(lookups?.branches ?? []).map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Group
+          </label>
+          <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">Select Group</option>
+            {branchGroups.map((g) => (
+              <option key={g.groupId} value={g.groupId}>
+                {g.groupCode}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small mb-1">Ticket Nos</label>
+          <div className="d-flex gap-1">
+            <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
+            <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
+          </div>
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small mb-1">Notice Date</label>
+          <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
+        </div>
+        {showDueDate ? (
+          <div className="col-md-3">
+            <label className="form-label small mb-1">Due Date</label>
+            <input type="date" className="form-control" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+        ) : null}
+        {showDefaults ? (
+          <div className="col-md-3">
+            <label className="form-label small mb-1">Defaults Greater than Months</label>
+            <input
+              className="form-control"
+              value={defaultsGreaterThan}
+              onChange={(e) => setDefaultsGreaterThan(e.target.value)}
+            />
+          </div>
+        ) : null}
+        <div className="col-md-3">
+          <label className="form-label small mb-1">Incidental Charges</label>
+          <input
+            className="form-control"
+            value={incidentalCharges}
+            onChange={(e) => setIncidentalCharges(e.target.value)}
+          />
+        </div>
+        <div className="col-md-2">
+          <label className="form-label small mb-1">No. Of Copies</label>
+          <input className="form-control" value={copies} onChange={(e) => setCopies(e.target.value)} />
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small mb-1">Notice Type</label>
+          <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
+            {(lookups?.noticeTypes ?? ['Certificate Of Posting', 'Book Post']).map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+        {showDefaults ? (
+          <div className="col-md-3 d-flex align-items-end">
+            <label className="form-check-label small">
+              <input
+                type="checkbox"
+                className="form-check-input me-1"
+                checked={postIncCharges}
+                onChange={(e) => setPostIncCharges(e.target.checked)}
+              />
+              Post Inc Charges
+            </label>
+          </div>
+        ) : null}
+      </div>
+      <NoticeActions
+        loading={loading}
+        canPrint={letters.length > 0}
+        onView={() => void loadLetters()}
+        onBack={() => navigate(nav?.backTo || '/')}
+        onMainMenu={() => navigate('/')}
+      />
+    </NoticePageFrame>
+  );
+}
+
+export function UcplLetterPage() {
+  return <DueNoticeLetterPage kind="ucpl" />;
+}
+export function PrlLetterPage() {
+  return <DueNoticeLetterPage kind="prl" />;
+}
+export function PrlgLetterPage() {
+  return <DueNoticeLetterPage kind="prlg" />;
+}
+export function MrclLetterPage() {
+  return <DueNoticeLetterPage kind="mrcl" />;
+}
+export function FinalReminderNoticePage() {
+  return <DueNoticeLetterPage kind="final-reminder" />;
+}
+export function YearEndingNoticePage() {
+  return <DueNoticeLetterPage kind="year-ending" />;
+}

@@ -1,11 +1,16 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
-  Eye,
-  FileText,
+  BadgeIndianRupee,
+  BookOpen,
+  Building2,
+  ClipboardList,
+  Gavel,
+  Landmark,
   Layers3,
-  RotateCcw,
+  List,
   Save,
   Send,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -14,6 +19,7 @@ import {
   useMemo,
   useState,
   type ChangeEvent,
+  type ComponentType,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
@@ -39,18 +45,77 @@ const LIST_PATH = '/masters/chit-group-management';
 
 type FormMode = 'create' | 'edit' | 'view';
 
+type TabId =
+  | 'general'
+  | 'company'
+  | 'auction'
+  | 'fdr'
+  | 'enrollment'
+  | 'accounts'
+  | 'additional';
+
 type ChitGroupFormPageProps = {
   mode: FormMode;
   groupId?: number;
 };
 
-const SECTION_IDS = [
-  'section-a',
-  'section-b',
-  'section-c',
-  'section-d',
-  'section-e',
-  'section-f',
+const SECTIONS: {
+  id: TabId;
+  label: string;
+  description: string;
+  icon: ComponentType<{ size?: number; className?: string }>;
+}[] = [
+  {
+    id: 'general',
+    label: 'General Information',
+    description: 'Group identity & schedule',
+    icon: Building2,
+  },
+  {
+    id: 'company',
+    label: 'Company Information',
+    description: 'Commission & posting',
+    icon: Landmark,
+  },
+  {
+    id: 'auction',
+    label: 'Auction Information',
+    description: 'Auction rules & bids',
+    icon: Gavel,
+  },
+  {
+    id: 'fdr',
+    label: 'F.D.R Information',
+    description: 'Fixed deposit details',
+    icon: BadgeIndianRupee,
+  },
+  {
+    id: 'enrollment',
+    label: 'Enrollment',
+    description: 'Member enrollment window',
+    icon: Users,
+  },
+  {
+    id: 'accounts',
+    label: 'Accounting',
+    description: 'Ledger account mapping',
+    icon: BookOpen,
+  },
+  {
+    id: 'additional',
+    label: 'Additional',
+    description: 'Manager, agent & files',
+    icon: ClipboardList,
+  },
+];
+
+const ACCOUNT_FIELD_NAMES = [
+  'collectionAccountId',
+  'liabilityAccountId',
+  'commissionIncomeAccountId',
+  'penaltyIncomeAccountId',
+  'dividendPayableAccountId',
+  'auctionPrizePayableAccountId',
 ] as const;
 
 const DAYS = [
@@ -174,68 +239,89 @@ const softDraftValid = (values: ChitGroupFormValues) => {
   return errors;
 };
 
-const sectionComplete = (id: (typeof SECTION_IDS)[number], values: ChitGroupFormValues) => {
+const sectionComplete = (id: TabId, values: ChitGroupFormValues) => {
   switch (id) {
-    case 'section-a':
+    case 'general':
       return Boolean(
         values.groupName.trim() &&
-        values.branchId &&
-        values.chitType &&
-        values.groupCategory &&
-        toNumber(values.numberOfMembers) > 0 &&
-        values.groupStartDate
+          values.branchId &&
+          values.chitType &&
+          values.groupCategory &&
+          toNumber(values.numberOfMembers) > 0 &&
+          toNumber(values.totalChitValue) > 0 &&
+          toNumber(values.chitDurationMonths) > 0 &&
+          values.groupStartDate
       );
-    case 'section-b':
+    case 'company':
       return Boolean(
-        toNumber(values.totalChitValue) > 0 &&
-        toNumber(values.chitDurationMonths) > 0 &&
-        toNumber(values.monthlySubscriptionAmount) > 0 &&
-        values.commissionPercentage !== ''
+        values.commissionPercentage !== '' &&
+          (toNumber(values.monthlySubscriptionAmount) > 0 ||
+            calcInstallment(values.totalChitValue, values.numberOfMembers) !== '')
       );
-    case 'section-c':
+    case 'auction':
       return Boolean(
         values.auctionType &&
-        values.auctionFrequency &&
-        values.auctionDay &&
-        values.dividendDistribution
+          values.auctionFrequency &&
+          values.auctionDay &&
+          values.dividendDistribution
       );
-    case 'section-d':
+    case 'fdr':
+      return true;
+    case 'enrollment':
       return Boolean(
         values.enrollmentStartDate &&
-        values.enrollmentEndDate &&
-        toNumber(values.maximumMembers) > 0
+          values.enrollmentEndDate &&
+          toNumber(values.maximumMembers) > 0
       );
-    case 'section-e':
+    case 'accounts':
       return Boolean(
         values.collectionAccountId &&
-        values.liabilityAccountId &&
-        values.commissionIncomeAccountId &&
-        values.penaltyIncomeAccountId &&
-        values.dividendPayableAccountId &&
-        values.auctionPrizePayableAccountId
+          values.liabilityAccountId &&
+          values.commissionIncomeAccountId &&
+          values.penaltyIncomeAccountId &&
+          values.dividendPayableAccountId &&
+          values.auctionPrizePayableAccountId
       );
-    case 'section-f':
+    case 'additional':
       return true;
     default:
       return true;
   }
 };
 
-const scrollToSection = (id: string) => {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-
-const firstIncompleteSection = (values: ChitGroupFormValues) =>
-  SECTION_IDS.find((id) => !sectionComplete(id, values));
-
-const money = (value: string | number) => {
-  const n = typeof value === 'number' ? value : toNumber(value);
-  if (!Number.isFinite(n)) return '-';
-  return n.toLocaleString('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  });
+const tabForField = (fieldKey: string): TabId => {
+  if (
+    fieldKey.includes('Account') ||
+    (ACCOUNT_FIELD_NAMES as readonly string[]).includes(fieldKey)
+  ) {
+    return 'accounts';
+  }
+  if (fieldKey.startsWith('enrollment') || fieldKey === 'maximumMembers') return 'enrollment';
+  if (
+    fieldKey.startsWith('auction') ||
+    fieldKey === 'dividendDistribution' ||
+    fieldKey === 'minimumBid' ||
+    fieldKey === 'maximumBid' ||
+    fieldKey === 'bidIncrementAmount'
+  ) {
+    return 'auction';
+  }
+  if (
+    fieldKey === 'commissionPercentage' ||
+    fieldKey === 'maxCeilingPercent' ||
+    fieldKey === 'monthlySubscriptionAmount' ||
+    fieldKey === 'minimumBidPercentage' ||
+    fieldKey === 'maximumBidPercentage' ||
+    fieldKey.startsWith('penalty') ||
+    fieldKey.startsWith('accountPosting') ||
+    fieldKey === 'companyChitNo' ||
+    fieldKey === 'noAuctionInstalment' ||
+    fieldKey === 'roundDividend'
+  ) {
+    return 'company';
+  }
+  if (fieldKey.startsWith('fdr') || fieldKey === 'sendSms') return 'fdr';
+  return 'general';
 };
 
 const apiErrorMessage = (err: unknown, fallback: string) =>
@@ -252,11 +338,41 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+function ToggleRow({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="col-md-6">
+      <label className="branch-status-card form-check form-switch mb-0">
+        <span className="branch-status-copy">
+          <strong>{label}</strong>
+        </span>
+        <input
+          type="checkbox"
+          className="form-check-input m-0"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+      </label>
+    </div>
+  );
+}
+
 export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
 
+  const [activeTab, setActiveTab] = useState<TabId>('general');
   const [detail, setDetail] = useState<ChitGroupDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -264,15 +380,21 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
   const [agents, setAgents] = useState<AgentListRecord[]>([]);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewValues, setPreviewValues] = useState<ChitGroupFormValues | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [savedGroupId, setSavedGroupId] = useState<number | null>(
     groupId && Number.isFinite(groupId) ? groupId : null
   );
 
   const financialLocked = Boolean(detail?.hasTransactions);
   const title =
-    mode === 'view' ? 'View Chit Group' : mode === 'edit' ? 'Edit Chit Group' : 'Group Creation';
+    mode === 'view'
+      ? 'View Chit Group'
+      : mode === 'edit'
+        ? 'Edit Chit Group'
+        : 'Chit Group Entry';
+
+  const activeSectionIndex = SECTIONS.findIndex((section) => section.id === activeTab);
+  const ActiveSectionIcon = SECTIONS[activeSectionIndex]?.icon ?? Building2;
 
   const loadLookups = useCallback(async () => {
     try {
@@ -373,7 +495,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
   return (
     <div className="emp-page">
-      <div className="emp-page-header mb-3 d-flex justify-content-between align-items-start gap-3">
+      <div className="emp-page-header">
         <div>
           <Link to={LIST_PATH} className="text-decoration-none small text-muted">
             ← Back to chit groups
@@ -383,865 +505,1048 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             {title}
           </h2>
           <p className="text-muted small mb-0 mt-1">
-            Basic, financial, auction, enrollment, accounting, and additional details
+            Enter group, company, auction, F.D.R, enrollment, and accounting details
           </p>
         </div>
       </div>
 
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validateOnBlur={false}
-          validateOnChange={false}
-          onSubmit={() => undefined}
-        >
-          {({ values, setFieldValue, setValues, setErrors, setStatus, isSubmitting, status, setSubmitting }) => {
-            const syncInstallment = async (total: string, members: string) => {
-              const amount = calcInstallment(total, members);
-              if (amount) await setFieldValue('monthlySubscriptionAmount', amount);
-            };
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validateOnBlur={false}
+        validateOnChange={false}
+        onSubmit={() => undefined}
+      >
+        {({
+          values,
+          setFieldValue,
+          setValues,
+          setErrors,
+          setStatus,
+          isSubmitting,
+          status,
+          setSubmitting,
+        }) => {
+          const syncInstallment = async (total: string, members: string) => {
+            const amount = calcInstallment(total, members);
+            if (amount) await setFieldValue('monthlySubscriptionAmount', amount);
+          };
 
-            const syncEndDate = async (
-              startDate: string,
-              installments: string,
-              chitType: string
-            ) => {
-              const count = toNumber(installments);
-              if (!startDate || !Number.isFinite(count) || count <= 0) return;
-              await setFieldValue('groupEndDate', calcEndDate(startDate, count, chitType));
-            };
+          const syncEndDate = async (
+            startDate: string,
+            installments: string,
+            chitType: string
+          ) => {
+            const count = toNumber(installments);
+            if (!startDate || !Number.isFinite(count) || count <= 0) return;
+            await setFieldValue('groupEndDate', calcEndDate(startDate, count, chitType));
+          };
 
-            const saveDraft = async (thenContinue = false) => {
-              if (readOnly) return;
-              const softErrors = softDraftValid(values);
-              if (softErrors.length) {
-                setStatus(softErrors.join('. '));
-                scrollToSection('section-a');
+          const saveDraft = async (options?: { navigateOnCreate?: boolean; stayWithToast?: boolean }) => {
+            if (readOnly) return;
+            const softErrors = softDraftValid(values);
+            if (softErrors.length) {
+              setSuccessMessage(null);
+              setStatus(softErrors.join('. '));
+              setActiveTab('general');
+              return;
+            }
+            setStatus(null);
+            setSuccessMessage(null);
+            setSubmitting(true);
+            try {
+              const id = await persist(values, 'Draft', setFieldValue);
+              if (options?.stayWithToast) {
+                setSuccessMessage('Chit group saved as draft.');
                 return;
               }
+              if (mode === 'create' && !groupId && options?.navigateOnCreate) {
+                navigate(`/masters/chit-group-management/${id}/edit`, { replace: true });
+                return;
+              }
+              setSuccessMessage('Chit group saved as draft.');
+            } catch (err: unknown) {
+              setSuccessMessage(null);
+              setStatus(apiErrorMessage(err, 'Unable to save draft.'));
+            } finally {
+              setSubmitting(false);
+            }
+          };
+
+          const submitForApproval = async () => {
+            if (readOnly) return;
+            setStatus(null);
+            setSuccessMessage(null);
+            try {
+              await submitSchema.validate(values, { abortEarly: false });
+              setErrors({});
+            } catch (validationError) {
+              if (validationError instanceof Yup.ValidationError) {
+                const formErrors: Record<string, string> = {};
+                validationError.inner.forEach((item) => {
+                  if (item.path && !formErrors[item.path]) formErrors[item.path] = item.message;
+                });
+                setErrors(formErrors);
+                setStatus('Please fix validation errors before submitting for approval.');
+                const firstKey = Object.keys(formErrors)[0];
+                if (firstKey) setActiveTab(tabForField(firstKey));
+                return;
+              }
+            }
+
+            setSubmitting(true);
+            try {
+              const id = await persist(values, 'Pending Approval', setFieldValue);
+              navigate(
+                mode === 'create'
+                  ? `/masters/chit-group-management/${id}/edit`
+                  : LIST_PATH
+              );
+            } catch (err: unknown) {
+              setStatus(apiErrorMessage(err, 'Unable to submit for approval.'));
+            } finally {
+              setSubmitting(false);
+            }
+          };
+
+          const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              void setFieldValue('supportingDocuments', String(reader.result ?? ''));
+            };
+            reader.readAsDataURL(file);
+          };
+
+          const handleCancel = () => {
+            if (!readOnly && mode === 'edit' && detail) {
+              setValues(detailToChitGroupForm(detail));
+              setErrors({});
               setStatus(null);
-              setSubmitting(true);
-              try {
-                const id = await persist(values, 'Draft', setFieldValue);
-                if (mode === 'create' && !groupId) {
-                  navigate(`/masters/chit-group-management/${id}/edit`, { replace: true });
-                  return;
-                }
-                if (thenContinue) {
-                  const next = firstIncompleteSection({ ...values, groupStatus: 'Draft' });
-                  scrollToSection(next ?? 'section-f');
-                }
-              } catch (err: unknown) {
-                setStatus(apiErrorMessage(err, 'Unable to save draft.'));
-              } finally {
-                setSubmitting(false);
-              }
-            };
+              setSuccessMessage(null);
+            }
+            navigate(LIST_PATH);
+          };
 
-            const submitForApproval = async () => {
-              if (readOnly) return;
-              setStatus(null);
-              try {
-                await submitSchema.validate(values, { abortEarly: false });
-                setErrors({});
-              } catch (validationError) {
-                if (validationError instanceof Yup.ValidationError) {
-                  const formErrors: Record<string, string> = {};
-                  validationError.inner.forEach((item) => {
-                    if (item.path && !formErrors[item.path]) formErrors[item.path] = item.message;
-                  });
-                  setErrors(formErrors);
-                  setStatus('Please fix validation errors before submitting for approval.');
-                  const firstKey = Object.keys(formErrors)[0];
-                  const section =
-                    firstKey?.includes('Account') ||
-                      [
-                        'collectionAccountId',
-                        'liabilityAccountId',
-                        'commissionIncomeAccountId',
-                        'penaltyIncomeAccountId',
-                        'dividendPayableAccountId',
-                        'auctionPrizePayableAccountId',
-                      ].includes(firstKey)
-                      ? 'section-e'
-                      : firstKey?.startsWith('enrollment') || firstKey === 'maximumMembers'
-                        ? 'section-d'
-                        : firstKey?.startsWith('auction') ||
-                          firstKey === 'dividendDistribution' ||
-                          firstKey === 'minimumBid' ||
-                          firstKey === 'maximumBid' ||
-                          firstKey === 'bidIncrementAmount'
-                          ? 'section-c'
-                          : [
-                            'totalChitValue',
-                            'chitDurationMonths',
-                            'monthlySubscriptionAmount',
-                            'commissionPercentage',
-                            'minimumBidPercentage',
-                            'maximumBidPercentage',
-                          ].includes(firstKey ?? '')
-                            ? 'section-b'
-                            : 'section-a';
-                  scrollToSection(section);
-                  return;
-                }
-              }
+          const statusOptions: ChitGroupStatus[] =
+            mode === 'create'
+              ? ['Draft', 'Pending Approval']
+              : detail
+                ? [detail.groupStatus]
+                : ['Draft', 'Pending Approval', 'Active', 'Completed', 'Closed'];
 
-              setSubmitting(true);
-              try {
-                const id = await persist(values, 'Pending Approval', setFieldValue);
-                navigate(
-                  mode === 'create'
-                    ? `/masters/chit-group-management/${id}/edit`
-                    : LIST_PATH
-                );
-              } catch (err: unknown) {
-                setStatus(apiErrorMessage(err, 'Unable to submit for approval.'));
-              } finally {
-                setSubmitting(false);
-              }
-            };
+          const locked = readOnly || financialLocked;
 
-            const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              const reader = new FileReader();
-              reader.onload = () => {
-                void setFieldValue('supportingDocuments', String(reader.result ?? ''));
-              };
-              reader.readAsDataURL(file);
-            };
-
-            const statusOptions: ChitGroupStatus[] =
-              mode === 'create'
-                ? ['Draft', 'Pending Approval']
-                : detail
-                  ? [detail.groupStatus]
-                  : ['Draft', 'Pending Approval', 'Active', 'Completed', 'Closed'];
-
-            return (
-              <Form>
-                {status && <div className="alert alert-danger py-2">{status}</div>}
-                {financialLocked && (
-                  <div className="alert alert-warning py-2">
-                    Financial settings are locked because transactions already exist for this group.
+          return (
+            <Form>
+              <div className="emp-form-shell">
+                <aside className="emp-form-aside">
+                  <div className="emp-form-aside-title">
+                    <span>
+                      <Building2 size={16} />
+                    </span>
+                    Group Information
                   </div>
-                )}
-
-                <section id="section-a" className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">A. Basic Group Details</h6>
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Group Code</label>
-                      <Field
-                        name="groupCode"
-                        className="form-control"
-                        placeholder="Auto on create"
-                        disabled
-                      />
-                    </div>
-                    <div className="col-md-8">
-                      <label className="form-label branch-form-label">
-                        Group Name <span className="req">*</span>
-                      </label>
-                      <Field name="groupName" className="form-control" disabled={readOnly} />
-                      <FieldError name="groupName" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Branch <span className="req">*</span>
-                      </label>
-                      <Field as="select" name="branchId" className="form-select" disabled={readOnly}>
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="branchId" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Chit Type <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="chitType"
-                        className="form-select"
-                        disabled={readOnly}
-                        onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
-                          const nextType = event.target.value;
-                          await setFieldValue('chitType', nextType);
-                          await syncEndDate(
-                            values.groupStartDate,
-                            values.chitDurationMonths,
-                            nextType
-                          );
-                        }}
-                      >
-                        <option value="Monthly">Monthly</option>
-                        <option value="Weekly">Weekly</option>
-                        <option value="Daily">Daily</option>
-                      </Field>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Group Category <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="groupCategory"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="Regular Chit">Regular Chit</option>
-                        <option value="Special Chit">Special Chit</option>
-                      </Field>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Number of Members <span className="req">*</span>
-                      </label>
-                      <Field
-                        name="numberOfMembers"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                          const next = event.target.value;
-                          await setFieldValue('numberOfMembers', next);
-                          if (!values.maximumMembers) {
-                            await setFieldValue('maximumMembers', next);
-                          }
-                          await syncInstallment(values.totalChitValue, next);
-                        }}
-                      />
-                      <FieldError name="numberOfMembers" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Group Start Date <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="date"
-                        name="groupStartDate"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                          const next = event.target.value;
-                          await setFieldValue('groupStartDate', next);
-                          await syncEndDate(
-                            next,
-                            values.chitDurationMonths,
-                            values.chitType
-                          );
-                        }}
-                      />
-                      <FieldError name="groupStartDate" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Group End Date</label>
-                      <Field type="date" name="groupEndDate" className="form-control" disabled />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Group Status</label>
-                      <Field
-                        as="select"
-                        name="groupStatus"
-                        className="form-select"
-                        disabled
-                      >
-                        {statusOptions.map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))}
-                      </Field>
-                      <small className="text-muted">
-                        Controlled by Save as Draft / Submit for Approval
-                      </small>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label branch-form-label">Description</label>
-                      <Field
-                        as="textarea"
-                        name="description"
-                        className="form-control"
-                        rows={2}
-                        disabled={readOnly}
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                <section id="section-b" className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">B. Financial Details</h6>
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Total Chit Value <span className="req">*</span>
-                      </label>
-                      <Field
-                        name="totalChitValue"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                        onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                          const next = event.target.value;
-                          await setFieldValue('totalChitValue', next);
-                          await syncInstallment(next, values.numberOfMembers);
-                        }}
-                      />
-                      <FieldError name="totalChitValue" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Number of Installments <span className="req">*</span>
-                      </label>
-                      <Field
-                        name="chitDurationMonths"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                        onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                          const next = event.target.value;
-                          await setFieldValue('chitDurationMonths', next);
-                          await syncEndDate(values.groupStartDate, next, values.chitType);
-                        }}
-                      />
-                      <FieldError name="chitDurationMonths" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Installment Amount</label>
-                      <Field
-                        name="monthlySubscriptionAmount"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                      <small className="text-muted">Auto-calculated; editable</small>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Foreman Commission (%) <span className="req">*</span>
-                      </label>
-                      <Field
-                        name="commissionPercentage"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                      <FieldError name="commissionPercentage" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">GST (%)</label>
-                      <Field
-                        name="gstPercentage"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Minimum Bid (%)</label>
-                      <Field
-                        name="minimumBidPercentage"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                      <FieldError name="minimumBidPercentage" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Maximum Bid (%)</label>
-                      <Field
-                        name="maximumBidPercentage"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                      <FieldError name="maximumBidPercentage" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Late Payment Penalty</label>
-                      <Field
-                        name="latePaymentPenalty"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly || financialLocked}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Penalty Type</label>
-                      <Field
-                        as="select"
-                        name="latePaymentPenaltyType"
-                        className="form-select"
-                        disabled={readOnly || financialLocked}
-                      >
-                        <option value="Fixed">Fixed</option>
-                        <option value="Percentage">Percentage</option>
-                      </Field>
-                    </div>
-                  </div>
-                </section>
-
-                <section id="section-c" className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">C. Auction Details</h6>
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Auction Type <span className="req">*</span>
-                      </label>
-                      <Field as="select" name="auctionType" className="form-select" disabled={readOnly}>
-                        <option value="Open">Open</option>
-                        <option value="Closed">Closed</option>
-                        <option value="Online">Online</option>
-                      </Field>
-                      <FieldError name="auctionType" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Auction Frequency <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="auctionFrequency"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="Monthly">Monthly</option>
-                        <option value="Weekly">Weekly</option>
-                      </Field>
-                      <FieldError name="auctionFrequency" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Auction Day <span className="req">*</span>
-                      </label>
-                      <Field as="select" name="auctionDay" className="form-select" disabled={readOnly}>
-                        {DAYS.map((day) => (
-                          <option key={day} value={day}>
-                            {day}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="auctionDay" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Auction Time</label>
-                      <Field
-                        type="time"
-                        name="auctionTime"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-8">
-                      <label className="form-label branch-form-label">Auction Location</label>
-                      <Field name="auctionLocation" className="form-control" disabled={readOnly} />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Minimum Bid</label>
-                      <Field
-                        type="number"
-                        name="minimumBid"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Maximum Bid</label>
-                      <Field
-                        type="number"
-                        name="maximumBid"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Bid Increment</label>
-                      <Field
-                        type="number"
-                        name="bidIncrementAmount"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">
-                        Dividend Distribution <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="dividendDistribution"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="equal">Equal</option>
-                        <option value="proportional">Proportional</option>
-                      </Field>
-                      <FieldError name="dividendDistribution" />
-                    </div>
-                  </div>
-                </section>
-
-                <section id="section-d" className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">D. Enrollment Settings</h6>
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Enrollment Start Date <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="date"
-                        name="enrollmentStartDate"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                      <FieldError name="enrollmentStartDate" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Enrollment End Date <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="date"
-                        name="enrollmentEndDate"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                      <FieldError name="enrollmentEndDate" />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">
-                        Maximum Members <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="number"
-                        name="maximumMembers"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                      <FieldError name="maximumMembers" />
-                    </div>
-                    {(
-                      [
-                        ['allowNewEnrollment', 'Allow New Enrollment'],
-                        ['requireKyc', 'KYC Required'],
-                        ['requireGuarantor', 'Guarantor Required'],
-                        ['allowMemberTransfer', 'Allow Member Transfer'],
-                      ] as const
-                    ).map(([name, label]) => (
-                      <div className="col-md-6" key={name}>
-                        <label className="branch-status-card form-check form-switch mb-0">
-                          <span className="branch-status-copy">
-                            <strong>{label}</strong>
+                  <div className="emp-tab-list">
+                    {SECTIONS.map((section, index) => {
+                      const Icon = section.icon;
+                      const complete = sectionComplete(section.id, values);
+                      return (
+                        <button
+                          key={section.id}
+                          type="button"
+                          className={`emp-tab-btn${activeTab === section.id ? ' active' : ''}`}
+                          onClick={() => setActiveTab(section.id)}
+                        >
+                          <span className="emp-tab-index">
+                            {String(index + 1).padStart(2, '0')}
                           </span>
-                          <input
-                            type="checkbox"
-                            className="form-check-input m-0"
-                            checked={Boolean(values[name])}
+                          <span className="emp-tab-meta">
+                            <span className="emp-tab-meta-label">
+                              <Icon size={15} />
+                              <span>{section.label}</span>
+                            </span>
+                            <small>
+                              {complete ? 'Complete' : 'In progress'} · {section.description}
+                            </small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </aside>
+
+                <section className="emp-form-main">
+                  <div className="emp-form-header">
+                    <ActiveSectionIcon size={18} className="text-primary" />
+                    <h2>{SECTIONS[activeSectionIndex]?.label ?? 'Section'}</h2>
+                  </div>
+
+                  <div className="emp-stepper">
+                    {SECTIONS.map((section, index) => (
+                      <div
+                        key={section.id}
+                        className={`emp-step${activeSectionIndex === index ? ' active' : ''}${
+                          activeSectionIndex > index ? ' done' : ''
+                        }`}
+                      >
+                        <div className="emp-step-circle">{index + 1}</div>
+                        {index < SECTIONS.length - 1 && <div className="emp-step-line" />}
+                      </div>
+                    ))}
+                  </div>
+
+                  {successMessage && (
+                    <div className="alert alert-success py-2">{successMessage}</div>
+                  )}
+                  {status && <div className="alert alert-danger py-2">{status}</div>}
+                  {financialLocked && (
+                    <div className="alert alert-warning py-2">
+                      Financial settings are locked because transactions already exist for this
+                      group.
+                    </div>
+                  )}
+
+                  <div className="emp-form-body">
+                    {activeTab === 'general' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Group Name <span className="req">*</span>
+                          </label>
+                          <Field name="groupName" className="form-control" disabled={readOnly} />
+                          <FieldError name="groupName" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Branch <span className="req">*</span>
+                          </label>
+                          <Field
+                            as="select"
+                            name="branchId"
+                            className="form-select"
                             disabled={readOnly}
-                            onChange={(event) => {
-                              void setFieldValue(name, event.target.checked);
+                          >
+                            <option value="">Select branch</option>
+                            {branches.map((branch) => (
+                              <option key={branch.branchID} value={String(branch.branchID)}>
+                                {branch.branchName}
+                              </option>
+                            ))}
+                          </Field>
+                          <FieldError name="branchId" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Chit Amount <span className="req">*</span>
+                          </label>
+                          <Field
+                            name="totalChitValue"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('totalChitValue', next);
+                              await syncInstallment(next, values.numberOfMembers);
                             }}
                           />
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                <section id="section-e" className="branch-form-section mb-3">
-                  <h6 className="branch-form-section-title">E. Accounting Details</h6>
-                  <div className="row g-3">
-                    {(
-                      [
-                        ['collectionAccountId', 'Chit Collection Account'],
-                        ['liabilityAccountId', 'Chit Liability Account'],
-                        ['commissionIncomeAccountId', 'Commission Income Account'],
-                        ['penaltyIncomeAccountId', 'Penalty Income Account'],
-                        ['dividendPayableAccountId', 'Dividend Payable Account'],
-                        ['auctionPrizePayableAccountId', 'Auction Prize Payable Account'],
-                      ] as const
-                    ).map(([name, label]) => (
-                      <div className="col-md-6" key={name}>
-                        <label className="form-label branch-form-label">
-                          {label} <span className="req">*</span>
-                        </label>
-                        <Field as="select" name={name} className="form-select" disabled={readOnly}>
-                          <option value="">Select account</option>
-                          {accounts.map((account) => (
-                            <option key={account.accountId} value={String(account.accountId)}>
-                              {account.accountName} ({account.accountCode})
-                            </option>
-                          ))}
-                        </Field>
-                        <FieldError name={name} />
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                <section id="section-f" className="branch-form-section mb-0">
-                  <h6 className="branch-form-section-title">F. Additional Details</h6>
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Group Manager</label>
-                      <Field
-                        as="select"
-                        name="groupManagerId"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="">Select employee</option>
-                        {employees.map((employee) => (
-                          <option key={employee.userID} value={String(employee.userID)}>
-                            {employee.fullName ||
-                              [employee.firstName, employee.lastName].filter(Boolean).join(' ') ||
-                              employee.employeeCode ||
-                              `Employee #${employee.userID}`}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Assigned Agent</label>
-                      <Field
-                        as="select"
-                        name="assignedAgentId"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="">Select agent</option>
-                        {agents.map((agent) => (
-                          <option key={agent.agentId} value={String(agent.agentId)}>
-                            {agent.agentName} ({agent.agentCode})
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label branch-form-label">Remarks</label>
-                      <Field
-                        as="textarea"
-                        name="remarks"
-                        className="form-control"
-                        rows={2}
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-8">
-                      <label className="form-label branch-form-label">Supporting Documents</label>
-                      <input
-                        type="file"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={onFileChange}
-                      />
-                      {values.supportingDocuments ? (
-                        <small className="text-muted d-block mt-1">
-                          Document attached
-                          {!readOnly && (
-                            <button
-                              type="button"
-                              className="btn btn-link btn-sm p-0 ms-2"
-                              onClick={() => {
-                                void setFieldValue('supportingDocuments', '');
-                              }}
-                            >
-                              Clear
-                            </button>
-                          )}
-                        </small>
-                      ) : null}
-                    </div>
-                  </div>
-                </section>
-
-                <div className="d-flex flex-wrap justify-content-end gap-2 border-top pt-3 mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    <X size={16} className="me-1" />
-                    {readOnly ? 'Close' : 'Cancel'}
-                  </button>
-                  {!readOnly && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          setValues(detail ? detailToChitGroupForm(detail) : emptyChitGroupForm());
-                          setErrors({});
-                          setStatus(null);
-                        }}
-                      >
-                        <RotateCcw size={16} className="me-1" />
-                        Reset
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          setPreviewValues(values);
-                          setPreviewOpen(true);
-                        }}
-                      >
-                        <Eye size={16} className="me-1" />
-                        Preview
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          void saveDraft(false);
-                        }}
-                      >
-                        <Save size={16} className="me-1" />
-                        {isSubmitting ? 'Saving...' : 'Save as Draft'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          void saveDraft(true);
-                        }}
-                      >
-                        <FileText size={16} className="me-1" />
-                        Save & Continue
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          void submitForApproval();
-                        }}
-                      >
-                        <Send size={16} className="me-1" />
-                        {isSubmitting ? 'Submitting...' : 'Submit for Approval'}
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {previewOpen && previewValues && (
-                  <div
-                    className="modal fade show d-block"
-                    tabIndex={-1}
-                    role="dialog"
-                    style={{ background: 'rgba(0,0,0,0.45)' }}
-                  >
-                    <div className="modal-dialog modal-lg modal-dialog-scrollable">
-                      <div className="modal-content">
-                        <div className="modal-header">
-                          <h5 className="modal-title">Group Preview</h5>
-                          <button
-                            type="button"
-                            className="btn-close"
-                            aria-label="Close"
-                            onClick={() => setPreviewOpen(false)}
+                          <FieldError name="totalChitValue" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            No. Of Instalments <span className="req">*</span>
+                          </label>
+                          <Field
+                            name="chitDurationMonths"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('chitDurationMonths', next);
+                              await syncEndDate(
+                                values.groupStartDate,
+                                next,
+                                values.chitType
+                              );
+                            }}
+                          />
+                          <FieldError name="chitDurationMonths" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Number of Members <span className="req">*</span>
+                          </label>
+                          <Field
+                            name="numberOfMembers"
+                            type="number"
+                            className="form-control"
+                            disabled={readOnly}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('numberOfMembers', next);
+                              if (!values.maximumMembers) {
+                                await setFieldValue('maximumMembers', next);
+                              }
+                              await syncInstallment(values.totalChitValue, next);
+                            }}
+                          />
+                          <FieldError name="numberOfMembers" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auction Type</label>
+                          <Field
+                            as="select"
+                            name="chitType"
+                            className="form-select"
+                            disabled={readOnly}
+                            onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                              const nextType = event.target.value;
+                              await setFieldValue('chitType', nextType);
+                              await syncEndDate(
+                                values.groupStartDate,
+                                values.chitDurationMonths,
+                                nextType
+                              );
+                            }}
+                          >
+                            <option value="Monthly">Monthly</option>
+                            <option value="Weekly">Weekly</option>
+                            <option value="Daily">Daily</option>
+                          </Field>
+                          <small className="text-muted">Chit frequency (Monthly default)</small>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Group Code</label>
+                          <Field
+                            name="groupCode"
+                            className="form-control"
+                            placeholder="Auto on create"
+                            disabled
                           />
                         </div>
-                        <div className="modal-body">
-                          <div className="row g-3">
-                            <div className="col-md-6">
-                              <div className="text-muted small">Group Name</div>
-                              <div className="fw-semibold">{previewValues.groupName || '-'}</div>
-                            </div>
-                            <div className="col-md-6">
-                              <div className="text-muted small">Branch</div>
-                              <div className="fw-semibold">
-                                {branches.find(
-                                  (b) => String(b.branchID) === previewValues.branchId
-                                )?.branchName || '-'}
-                              </div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Chit Type</div>
-                              <div className="fw-semibold">{previewValues.chitType}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Category</div>
-                              <div className="fw-semibold">{previewValues.groupCategory}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Status</div>
-                              <div className="fw-semibold">{previewValues.groupStatus}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Members</div>
-                              <div className="fw-semibold">{previewValues.numberOfMembers || '-'}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Start Date</div>
-                              <div className="fw-semibold">{previewValues.groupStartDate || '-'}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">End Date</div>
-                              <div className="fw-semibold">{previewValues.groupEndDate || '-'}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Total Chit Value</div>
-                              <div className="fw-semibold">{money(previewValues.totalChitValue)}</div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Installments</div>
-                              <div className="fw-semibold">
-                                {previewValues.chitDurationMonths || '-'}
-                              </div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Installment Amount</div>
-                              <div className="fw-semibold">
-                                {money(previewValues.monthlySubscriptionAmount)}
-                              </div>
-                            </div>
-                            <div className="col-md-4">
-                              <div className="text-muted small">Auction</div>
-                              <div className="fw-semibold">
-                                {previewValues.auctionType} / {previewValues.auctionFrequency} /{' '}
-                                {previewValues.auctionDay}
-                              </div>
-                            </div>
-                            <div className="col-md-8">
-                              <div className="text-muted small">Enrollment</div>
-                              <div className="fw-semibold">
-                                {previewValues.enrollmentStartDate || '-'} →{' '}
-                                {previewValues.enrollmentEndDate || '-'} (max{' '}
-                                {previewValues.maximumMembers || '-'})
-                              </div>
-                            </div>
-                          </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Reg. Number</label>
+                          <Field name="regNumber" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="modal-footer">
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            onClick={() => setPreviewOpen(false)}
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Reg. Date</label>
+                          <Field
+                            type="date"
+                            name="regDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Commencing Date <span className="req">*</span>
+                          </label>
+                          <Field
+                            type="date"
+                            name="groupStartDate"
+                            className="form-control"
+                            disabled={readOnly}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('groupStartDate', next);
+                              await syncEndDate(next, values.chitDurationMonths, values.chitType);
+                            }}
+                          />
+                          <FieldError name="groupStartDate" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Termination Date</label>
+                          <Field type="date" name="groupEndDate" className="form-control" disabled />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Chit Series</label>
+                          <Field name="chitSeries" className="form-control" disabled={readOnly} />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Chit No.</label>
+                          <Field name="chitNo" className="form-control" disabled={readOnly} />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">PSO Number</label>
+                          <Field name="psoNumber" className="form-control" disabled={readOnly} />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">PSO Date</label>
+                          <Field
+                            type="date"
+                            name="psoDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Group Category</label>
+                          <Field
+                            as="select"
+                            name="groupCategory"
+                            className="form-select"
+                            disabled={readOnly}
                           >
-                            Close
-                          </button>
+                            <option value="Regular Chit">Regular Chit</option>
+                            <option value="Special Chit">Special Chit</option>
+                          </Field>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Group Status</label>
+                          <Field as="select" name="groupStatus" className="form-select" disabled>
+                            {statusOptions.map((item) => (
+                              <option key={item} value={item}>
+                                {item}
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                        <div className="col-12">
+                          <label className="form-label branch-form-label">Description</label>
+                          <Field
+                            as="textarea"
+                            name="description"
+                            className="form-control"
+                            rows={2}
+                            disabled={readOnly}
+                          />
                         </div>
                       </div>
-                    </div>
+                    )}
+
+                    {activeTab === 'company' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Company Chit No.</label>
+                          <Field name="companyChitNo" className="form-control" disabled={readOnly} />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            No Auction Instalment
+                          </label>
+                          <Field
+                            name="noAuctionInstalment"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Company Commission % <span className="req">*</span>
+                          </label>
+                          <Field
+                            name="commissionPercentage"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                          <FieldError name="commissionPercentage" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Max Ceiling %</label>
+                          <Field
+                            name="maxCeilingPercent"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('maxCeilingPercent', next);
+                              await setFieldValue('maximumBidPercentage', next);
+                            }}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Penalty NPS %</label>
+                          <Field
+                            name="penaltyNpsPercent"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                              const next = event.target.value;
+                              await setFieldValue('penaltyNpsPercent', next);
+                              await setFieldValue('latePaymentPenalty', next);
+                            }}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Penalty PS %</label>
+                          <Field
+                            name="penaltyPsPercent"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Inst. Amount</label>
+                          <Field
+                            name="monthlySubscriptionAmount"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                          <small className="text-muted">Auto-calculated; editable</small>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">GST (%)</label>
+                          <Field
+                            name="gstPercentage"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                        </div>
+                        <ToggleRow
+                          label="Round Dividend"
+                          checked={Boolean(values.roundDividend)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('roundDividend', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Account Posting — All"
+                          checked={Boolean(values.accountPostingAll)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('accountPostingAll', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Account Posting — Auction"
+                          checked={Boolean(values.accountPostingAuction)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('accountPostingAuction', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Account Posting — Payments"
+                          checked={Boolean(values.accountPostingPayments)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('accountPostingPayments', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Account Posting — Receipts"
+                          checked={Boolean(values.accountPostingReceipts)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('accountPostingReceipts', next);
+                          }}
+                        />
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Minimum Bid (%)</label>
+                          <Field
+                            name="minimumBidPercentage"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                          <FieldError name="minimumBidPercentage" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Maximum Bid (%)</label>
+                          <Field
+                            name="maximumBidPercentage"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                          <FieldError name="maximumBidPercentage" />
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'auction' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auctions Per Month</label>
+                          <Field
+                            name="auctionsPerMonth"
+                            type="number"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Inst. Amount</label>
+                          <Field
+                            name="monthlySubscriptionAmount"
+                            type="number"
+                            className="form-control"
+                            disabled={locked}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Auction Day <span className="req">*</span>
+                          </label>
+                          <Field
+                            as="select"
+                            name="auctionDay"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            {DAYS.map((day) => (
+                              <option key={day} value={day}>
+                                {day}
+                              </option>
+                            ))}
+                          </Field>
+                          <FieldError name="auctionDay" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auction Week No.</label>
+                          <Field
+                            as="select"
+                            name="auctionWeekNo"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            {[1, 2, 3, 4, 5].map((week) => (
+                              <option key={week} value={String(week)}>
+                                Week {week}
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auction Time From</label>
+                          <Field
+                            type="time"
+                            name="auctionTime"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auction Time To</label>
+                          <Field
+                            type="time"
+                            name="auctionTimeTo"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Auction Type <span className="req">*</span>
+                          </label>
+                          <Field
+                            as="select"
+                            name="auctionType"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="Open">Open</option>
+                            <option value="Closed">Closed</option>
+                            <option value="Online">Online</option>
+                          </Field>
+                          <FieldError name="auctionType" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Auction Frequency <span className="req">*</span>
+                          </label>
+                          <Field
+                            as="select"
+                            name="auctionFrequency"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="Monthly">Monthly</option>
+                            <option value="Weekly">Weekly</option>
+                          </Field>
+                          <FieldError name="auctionFrequency" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Auction Location</label>
+                          <Field
+                            name="auctionLocation"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Dividend Distribution <span className="req">*</span>
+                          </label>
+                          <Field
+                            as="select"
+                            name="dividendDistribution"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="equal">Equal</option>
+                            <option value="proportional">Proportional</option>
+                          </Field>
+                          <FieldError name="dividendDistribution" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Minimum Bid</label>
+                          <Field
+                            type="number"
+                            name="minimumBid"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Maximum Bid</label>
+                          <Field
+                            type="number"
+                            name="maximumBid"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Bid Increment</label>
+                          <Field
+                            type="number"
+                            name="bidIncrementAmount"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'fdr' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">F.D.R Number</label>
+                          <Field name="fdrNumber" className="form-control" disabled={readOnly} />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">F.D.R Date</label>
+                          <Field
+                            type="date"
+                            name="fdrDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">F.D.R Amount</label>
+                          <Field
+                            name="fdrAmount"
+                            type="number"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Maturity Amount</label>
+                          <Field
+                            name="fdrMaturityAmount"
+                            type="number"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Maturity Date</label>
+                          <Field
+                            type="date"
+                            name="fdrMaturityDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Interest Period</label>
+                          <Field
+                            as="select"
+                            name="fdrInterestPeriod"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="Monthly">Monthly</option>
+                            <option value="Quarterly">Quarterly</option>
+                            <option value="Half-Yearly">Half-Yearly</option>
+                            <option value="Yearly">Yearly</option>
+                          </Field>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Rate of Interest %</label>
+                          <Field
+                            name="fdrRateOfInterest"
+                            type="number"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Bank Name</label>
+                          <Field name="fdrBankName" className="form-control" disabled={readOnly} />
+                        </div>
+                        <ToggleRow
+                          label="Send SMS"
+                          checked={Boolean(values.sendSms)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('sendSms', next);
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {activeTab === 'enrollment' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Enrollment Start Date <span className="req">*</span>
+                          </label>
+                          <Field
+                            type="date"
+                            name="enrollmentStartDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                          <FieldError name="enrollmentStartDate" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Enrollment End Date <span className="req">*</span>
+                          </label>
+                          <Field
+                            type="date"
+                            name="enrollmentEndDate"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                          <FieldError name="enrollmentEndDate" />
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">
+                            Maximum Members <span className="req">*</span>
+                          </label>
+                          <Field
+                            type="number"
+                            name="maximumMembers"
+                            className="form-control"
+                            disabled={readOnly}
+                          />
+                          <FieldError name="maximumMembers" />
+                        </div>
+                        <ToggleRow
+                          label="Allow New Enrollment"
+                          checked={Boolean(values.allowNewEnrollment)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('allowNewEnrollment', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Guarantor Required"
+                          checked={Boolean(values.requireGuarantor)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('requireGuarantor', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="KYC Required"
+                          checked={Boolean(values.requireKyc)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('requireKyc', next);
+                          }}
+                        />
+                        <ToggleRow
+                          label="Allow Member Transfer"
+                          checked={Boolean(values.allowMemberTransfer)}
+                          disabled={readOnly}
+                          onChange={(next) => {
+                            void setFieldValue('allowMemberTransfer', next);
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {activeTab === 'accounts' && (
+                      <div className="row g-3">
+                        {(
+                          [
+                            ['collectionAccountId', 'Chit Collection Account'],
+                            ['liabilityAccountId', 'Chit Liability Account'],
+                            ['commissionIncomeAccountId', 'Commission Income Account'],
+                            ['penaltyIncomeAccountId', 'Penalty Income Account'],
+                            ['dividendPayableAccountId', 'Dividend Payable Account'],
+                            ['auctionPrizePayableAccountId', 'Auction Prize Payable Account'],
+                          ] as const
+                        ).map(([name, label]) => (
+                          <div className="col-md-6" key={name}>
+                            <label className="form-label branch-form-label">
+                              {label} <span className="req">*</span>
+                            </label>
+                            <Field
+                              as="select"
+                              name={name}
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="">Select account</option>
+                              {accounts.map((account) => (
+                                <option key={account.accountId} value={String(account.accountId)}>
+                                  {account.accountName} ({account.accountCode})
+                                </option>
+                              ))}
+                            </Field>
+                            <FieldError name={name} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {activeTab === 'additional' && (
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Group Manager</label>
+                          <Field
+                            as="select"
+                            name="groupManagerId"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="">Select employee</option>
+                            {employees.map((employee) => (
+                              <option key={employee.userID} value={String(employee.userID)}>
+                                {employee.fullName ||
+                                  [employee.firstName, employee.lastName]
+                                    .filter(Boolean)
+                                    .join(' ') ||
+                                  employee.employeeCode ||
+                                  `Employee #${employee.userID}`}
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label branch-form-label">Assigned Agent</label>
+                          <Field
+                            as="select"
+                            name="assignedAgentId"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="">Select agent</option>
+                            {agents.map((agent) => (
+                              <option key={agent.agentId} value={String(agent.agentId)}>
+                                {agent.agentName} ({agent.agentCode})
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                        <div className="col-12">
+                          <label className="form-label branch-form-label">Remarks</label>
+                          <Field
+                            as="textarea"
+                            name="remarks"
+                            className="form-control"
+                            rows={2}
+                            disabled={readOnly}
+                          />
+                          <small className="text-muted">User notes only (meta stored separately)</small>
+                        </div>
+                        <div className="col-md-8">
+                          <label className="form-label branch-form-label">Supporting Documents</label>
+                          <input
+                            type="file"
+                            className="form-control"
+                            disabled={readOnly}
+                            onChange={onFileChange}
+                          />
+                          {values.supportingDocuments ? (
+                            <small className="text-muted d-block mt-1">
+                              Document attached
+                              {!readOnly && (
+                                <button
+                                  type="button"
+                                  className="btn btn-link btn-sm p-0 ms-2"
+                                  onClick={() => {
+                                    void setFieldValue('supportingDocuments', '');
+                                  }}
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </small>
+                          ) : null}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </Form>
-            );
-          }}
-        </Formik>
-      </div>
+
+                  <div className="emp-form-actions">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => handleCancel()}
+                    >
+                      <X size={16} className="me-1" />
+                      {readOnly ? 'Close' : 'Cancel'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      onClick={() => navigate(LIST_PATH)}
+                    >
+                      <List size={16} className="me-1" />
+                      Go To List
+                    </button>
+                    {!readOnly && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary"
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            void saveDraft({ navigateOnCreate: true });
+                          }}
+                        >
+                          <Save size={16} className="me-1" />
+                          {isSubmitting ? 'Saving...' : 'Save as Draft'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            void saveDraft({ stayWithToast: true });
+                          }}
+                        >
+                          <Save size={16} className="me-1" />
+                          {isSubmitting ? 'Saving...' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={isSubmitting}
+                          onClick={() => {
+                            void submitForApproval();
+                          }}
+                        >
+                          <Send size={16} className="me-1" />
+                          {isSubmitting ? 'Submitting...' : 'Submit for Approval'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            </Form>
+          );
+        }}
+      </Formik>
     </div>
   );
 }

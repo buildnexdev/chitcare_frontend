@@ -6,6 +6,8 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './index.css';
 import './styles/layout.css';
+import './styles/section-hub.css';
+import './styles/ui.css';
 import App from './App';
 import { setupApiInterceptors } from './services/apiClient';
 import { store } from './stores';

@@ -17,6 +17,8 @@ export type MemberListRecord = {
   kycStatus: string;
   chitGroups: number;
   status: string;
+  fatherHusbandName?: string | null;
+  place?: string | null;
 };
 
 export type MemberDetail = MemberListRecord & {
@@ -84,15 +86,100 @@ export type MemberDetail = MemberListRecord & {
   }>;
 };
 
+export type NamePrefix = 'Mr.' | 'Mrs.' | 'Ms.' | 'Dr.' | '';
+export type RelationType = 'S/o' | 'D/o' | 'W/o' | '';
+
+export const MEMBER_OCCUPATION_OPTIONS = [
+  'Business',
+  'Salaried',
+  'Professional',
+  'Student',
+  'Homemaker',
+  'Agriculturist',
+  'Retired',
+  'Other',
+] as const;
+
+const META_START = '---MEMBER_META---';
+const META_END = '---END_MEMBER_META---';
+const MAX_MEDIA_META_CHARS = 100 * 1024;
+
+export type MemberRemarksMeta = {
+  namePrefix?: NamePrefix;
+  relationType?: RelationType;
+  age?: string;
+  passwordSet?: boolean;
+  occupationOther?: string;
+  photoDataUrl?: string;
+  photoFileName?: string;
+  signatureDataUrl?: string;
+  signatureFileName?: string;
+  introducedAsAll?: boolean;
+  introducedAsMember?: boolean;
+  introducedAsAgent?: boolean;
+  introducedAsGuarantor?: boolean;
+  introducedAsStaff?: boolean;
+  resDoorNo?: string;
+  resStreetName?: string;
+  resPhone?: string;
+  offDoorNo?: string;
+  offStreetName?: string;
+  officeAddressLine1?: string;
+  officeCity?: string;
+  officeDistrict?: string;
+  officeState?: string;
+  officeCountry?: string;
+  officePincode?: string;
+  officePhone?: string;
+  officeMobile?: string;
+  officeFax?: string;
+  copyResToOffice?: boolean;
+  copyResToCorrespond?: boolean;
+  copyOffToCorrespond?: boolean;
+  corrDoorNo?: string;
+  corrStreetName?: string;
+  correspondAddressLine1?: string;
+  correspondCity?: string;
+  correspondDistrict?: string;
+  correspondState?: string;
+  correspondCountry?: string;
+  correspondPincode?: string;
+  correspondPhone?: string;
+  correspondMobile?: string;
+  organization?: string;
+  department?: string;
+  designation?: string;
+  pfNumber?: string;
+  dateOfJoining?: string;
+  retirementDate?: string;
+  basicSalary?: string;
+  hra?: string;
+  da?: string;
+  othersAllowance?: string;
+  deductions?: string;
+  netSalary?: string;
+  itPan?: string;
+  tanNumber?: string;
+  firmName?: string;
+  businessNature?: string;
+  businessCapital?: string;
+  businessIncome?: string;
+  businessItPan?: string;
+};
+
 export type MemberFormValues = {
   memberCode: string;
   memberType: string;
   memberName: string;
+  namePrefix: NamePrefix;
+  relationType: RelationType;
   fatherHusbandName: string;
   gender: string;
   dateOfBirth: string;
+  age: string;
   maritalStatus: string;
   occupation: string;
+  occupationOther: string;
   mobileNumber: string;
   alternateMobile: string;
   email: string;
@@ -103,12 +190,73 @@ export type MemberFormValues = {
   registrationDate: string;
   status: string;
   remarks: string;
+  password: string;
+  confirmPassword: string;
+  passwordSet: boolean;
+  photoDataUrl: string;
+  photoFileName: string;
+  signatureDataUrl: string;
+  signatureFileName: string;
+  introducedAsAll: boolean;
+  introducedAsMember: boolean;
+  introducedAsAgent: boolean;
+  introducedAsGuarantor: boolean;
+  introducedAsStaff: boolean;
+  resDoorNo: string;
+  resStreetName: string;
+  resPhone: string;
   currentAddressLine1: string;
   currentAddressLine2: string;
   currentCity: string;
   currentDistrict: string;
   currentState: string;
+  currentCountry: string;
   currentPincode: string;
+  copyResToOffice: boolean;
+  copyResToCorrespond: boolean;
+  copyOffToCorrespond: boolean;
+  offDoorNo: string;
+  offStreetName: string;
+  officeAddressLine1: string;
+  officeAddressLine2: string;
+  officeCity: string;
+  officeDistrict: string;
+  officeState: string;
+  officeCountry: string;
+  officePincode: string;
+  officePhone: string;
+  officeMobile: string;
+  officeFax: string;
+  corrDoorNo: string;
+  corrStreetName: string;
+  correspondAddressLine1: string;
+  correspondAddressLine2: string;
+  correspondCity: string;
+  correspondDistrict: string;
+  correspondState: string;
+  correspondCountry: string;
+  correspondPincode: string;
+  correspondPhone: string;
+  correspondMobile: string;
+  organization: string;
+  department: string;
+  designation: string;
+  pfNumber: string;
+  dateOfJoining: string;
+  retirementDate: string;
+  basicSalary: string;
+  hra: string;
+  da: string;
+  othersAllowance: string;
+  deductions: string;
+  netSalary: string;
+  itPan: string;
+  tanNumber: string;
+  firmName: string;
+  businessNature: string;
+  businessCapital: string;
+  businessIncome: string;
+  businessItPan: string;
   panNumber: string;
   aadhaarNumber: string;
   kycStatus: string;
@@ -123,15 +271,160 @@ export type MemberFormValues = {
   nomineeMobile: string;
 };
 
+const emptyMemberMeta = (): Required<MemberRemarksMeta> => ({
+  namePrefix: '',
+  relationType: '',
+  age: '',
+  passwordSet: false,
+  occupationOther: '',
+  photoDataUrl: '',
+  photoFileName: '',
+  signatureDataUrl: '',
+  signatureFileName: '',
+  introducedAsAll: false,
+  introducedAsMember: false,
+  introducedAsAgent: false,
+  introducedAsGuarantor: false,
+  introducedAsStaff: false,
+  resDoorNo: '',
+  resStreetName: '',
+  resPhone: '',
+  offDoorNo: '',
+  offStreetName: '',
+  officeAddressLine1: '',
+  officeCity: '',
+  officeDistrict: '',
+  officeState: '',
+  officeCountry: 'India',
+  officePincode: '',
+  officePhone: '',
+  officeMobile: '',
+  officeFax: '',
+  copyResToOffice: false,
+  copyResToCorrespond: false,
+  copyOffToCorrespond: false,
+  corrDoorNo: '',
+  corrStreetName: '',
+  correspondAddressLine1: '',
+  correspondCity: '',
+  correspondDistrict: '',
+  correspondState: '',
+  correspondCountry: 'India',
+  correspondPincode: '',
+  correspondPhone: '',
+  correspondMobile: '',
+  organization: '',
+  department: '',
+  designation: '',
+  pfNumber: '',
+  dateOfJoining: '',
+  retirementDate: '',
+  basicSalary: '',
+  hra: '',
+  da: '',
+  othersAllowance: '',
+  deductions: '',
+  netSalary: '',
+  itPan: '',
+  tanNumber: '',
+  firmName: '',
+  businessNature: '',
+  businessCapital: '',
+  businessIncome: '',
+  businessItPan: '',
+});
+
+export const parseMemberRemarksMeta = (
+  remarks: string | null | undefined
+): { notes: string; meta: Required<MemberRemarksMeta> } => {
+  const text = remarks ?? '';
+  const start = text.indexOf(META_START);
+  const end = text.indexOf(META_END);
+  if (start === -1 || end === -1 || end <= start) {
+    return { notes: text, meta: emptyMemberMeta() };
+  }
+  const json = text.slice(start + META_START.length, end).trim();
+  const notes = `${text.slice(0, start)}${text.slice(end + META_END.length)}`.trim();
+  try {
+    const parsed = JSON.parse(json) as MemberRemarksMeta;
+    return { notes, meta: { ...emptyMemberMeta(), ...parsed } };
+  } catch {
+    return { notes: text, meta: emptyMemberMeta() };
+  }
+};
+
+export const encodeMemberRemarksMeta = (notes: string, meta: MemberRemarksMeta) => {
+  const payload = `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
+  const trimmed = notes.trim();
+  return trimmed ? `${trimmed}\n${payload}` : payload;
+};
+
+export const computeAgeFromDob = (dateOfBirth: string): string => {
+  if (!dateOfBirth) return '';
+  const dob = new Date(`${dateOfBirth}T00:00:00`);
+  if (Number.isNaN(dob.getTime())) return '';
+  const today = new Date();
+  let years = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    years -= 1;
+  }
+  return years >= 0 ? String(years) : '';
+};
+
+const parseNum = (value: string): number => {
+  const n = Number.parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+export const computeNetSalary = (values: Pick<
+  MemberFormValues,
+  'basicSalary' | 'hra' | 'da' | 'othersAllowance' | 'deductions'
+>): string => {
+  const total =
+    parseNum(values.basicSalary) +
+    parseNum(values.hra) +
+    parseNum(values.da) +
+    parseNum(values.othersAllowance) -
+    parseNum(values.deductions);
+  return total ? String(total) : '';
+};
+
+export const generateMemberCode = () => `MEM-${Date.now().toString().slice(-8)}`;
+
+const mediaForMeta = (dataUrl: string, fileName: string) => {
+  if (!dataUrl.trim()) {
+    return { dataUrl: '', fileName: '' };
+  }
+  if (dataUrl.length > MAX_MEDIA_META_CHARS) {
+    return { dataUrl: '', fileName: fileName.trim() || 'upload.bin' };
+  }
+  return { dataUrl, fileName: fileName.trim() };
+};
+
+const splitOccupation = (occupation: string | null | undefined) => {
+  const raw = (occupation ?? '').trim();
+  if (!raw) return { occupation: '', occupationOther: '' };
+  if ((MEMBER_OCCUPATION_OPTIONS as readonly string[]).includes(raw) && raw !== 'Other') {
+    return { occupation: raw, occupationOther: '' };
+  }
+  if (raw === 'Other') return { occupation: 'Other', occupationOther: '' };
+  return { occupation: 'Other', occupationOther: raw };
+};
+
 export const emptyMemberForm = (): MemberFormValues => ({
   memberCode: '',
   memberType: 'Individual',
   memberName: '',
+  namePrefix: '',
+  relationType: '',
   fatherHusbandName: '',
   gender: '',
   dateOfBirth: '',
+  age: '',
   maritalStatus: '',
   occupation: '',
+  occupationOther: '',
   mobileNumber: '',
   alternateMobile: '',
   email: '',
@@ -142,12 +435,73 @@ export const emptyMemberForm = (): MemberFormValues => ({
   registrationDate: new Date().toISOString().slice(0, 10),
   status: 'Active',
   remarks: '',
+  password: '',
+  confirmPassword: '',
+  passwordSet: false,
+  photoDataUrl: '',
+  photoFileName: '',
+  signatureDataUrl: '',
+  signatureFileName: '',
+  introducedAsAll: false,
+  introducedAsMember: true,
+  introducedAsAgent: false,
+  introducedAsGuarantor: false,
+  introducedAsStaff: false,
+  resDoorNo: '',
+  resStreetName: '',
+  resPhone: '',
   currentAddressLine1: '',
   currentAddressLine2: '',
   currentCity: '',
   currentDistrict: '',
   currentState: '',
+  currentCountry: 'India',
   currentPincode: '',
+  copyResToOffice: false,
+  copyResToCorrespond: false,
+  copyOffToCorrespond: false,
+  offDoorNo: '',
+  offStreetName: '',
+  officeAddressLine1: '',
+  officeAddressLine2: '',
+  officeCity: '',
+  officeDistrict: '',
+  officeState: '',
+  officeCountry: 'India',
+  officePincode: '',
+  officePhone: '',
+  officeMobile: '',
+  officeFax: '',
+  corrDoorNo: '',
+  corrStreetName: '',
+  correspondAddressLine1: '',
+  correspondAddressLine2: '',
+  correspondCity: '',
+  correspondDistrict: '',
+  correspondState: '',
+  correspondCountry: 'India',
+  correspondPincode: '',
+  correspondPhone: '',
+  correspondMobile: '',
+  organization: '',
+  department: '',
+  designation: '',
+  pfNumber: '',
+  dateOfJoining: '',
+  retirementDate: '',
+  basicSalary: '',
+  hra: '',
+  da: '',
+  othersAllowance: '',
+  deductions: '',
+  netSalary: '',
+  itPan: '',
+  tanNumber: '',
+  firmName: '',
+  businessNature: '',
+  businessCapital: '',
+  businessIncome: '',
+  businessItPan: '',
   panNumber: '',
   aadhaarNumber: '',
   kycStatus: 'Pending',
@@ -161,6 +515,257 @@ export const emptyMemberForm = (): MemberFormValues => ({
   nomineeRelationship: '',
   nomineeMobile: '',
 });
+
+const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
+  const photo = mediaForMeta(values.photoDataUrl, values.photoFileName);
+  const signature = mediaForMeta(values.signatureDataUrl, values.signatureFileName);
+  const passwordSet = Boolean(values.password.trim()) || values.passwordSet;
+
+  return {
+    namePrefix: values.namePrefix,
+    relationType: values.relationType,
+    age: values.age || computeAgeFromDob(values.dateOfBirth),
+    passwordSet,
+    occupationOther: values.occupation === 'Other' ? values.occupationOther.trim() : '',
+    photoDataUrl: photo.dataUrl,
+    photoFileName: photo.fileName,
+    signatureDataUrl: signature.dataUrl,
+    signatureFileName: signature.fileName,
+    introducedAsAll: values.introducedAsAll,
+    introducedAsMember: values.introducedAsMember,
+    introducedAsAgent: values.introducedAsAgent,
+    introducedAsGuarantor: values.introducedAsGuarantor,
+    introducedAsStaff: values.introducedAsStaff,
+    resDoorNo: values.resDoorNo,
+    resStreetName: values.resStreetName,
+    resPhone: values.resPhone,
+    offDoorNo: values.offDoorNo,
+    offStreetName: values.offStreetName,
+    officeAddressLine1: values.officeAddressLine1,
+    officeCity: values.officeCity,
+    officeDistrict: values.officeDistrict,
+    officeState: values.officeState,
+    officeCountry: values.officeCountry,
+    officePincode: values.officePincode,
+    officePhone: values.officePhone,
+    officeMobile: values.officeMobile,
+    officeFax: values.officeFax,
+    copyResToOffice: values.copyResToOffice,
+    copyResToCorrespond: values.copyResToCorrespond,
+    copyOffToCorrespond: values.copyOffToCorrespond,
+    corrDoorNo: values.corrDoorNo,
+    corrStreetName: values.corrStreetName,
+    correspondAddressLine1: values.correspondAddressLine1,
+    correspondCity: values.correspondCity,
+    correspondDistrict: values.correspondDistrict,
+    correspondState: values.correspondState,
+    correspondCountry: values.correspondCountry,
+    correspondPincode: values.correspondPincode,
+    correspondPhone: values.correspondPhone,
+    correspondMobile: values.correspondMobile,
+    organization: values.organization,
+    department: values.department,
+    designation: values.designation,
+    pfNumber: values.pfNumber,
+    dateOfJoining: values.dateOfJoining,
+    retirementDate: values.retirementDate,
+    basicSalary: values.basicSalary,
+    hra: values.hra,
+    da: values.da,
+    othersAllowance: values.othersAllowance,
+    deductions: values.deductions,
+    netSalary: computeNetSalary(values) || values.netSalary,
+    itPan: values.itPan,
+    tanNumber: values.tanNumber,
+    firmName: values.firmName,
+    businessNature: values.businessNature,
+    businessCapital: values.businessCapital,
+    businessIncome: values.businessIncome,
+    businessItPan: values.businessItPan,
+  };
+};
+
+export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
+  const { notes, meta } = parseMemberRemarksMeta(detail.remarks);
+  const current =
+    detail.addresses.find((item) => item.addressType === 'Current') ?? detail.addresses[0];
+  const bank = detail.bankAccounts[0];
+  const nominee = detail.nominees[0];
+  const age = meta.age || computeAgeFromDob(detail.dateOfBirth ?? '');
+  const { occupation, occupationOther } = splitOccupation(detail.occupation);
+  const resolvedOccupationOther = occupationOther || meta.occupationOther || '';
+
+  return {
+    ...emptyMemberForm(),
+    memberCode: detail.memberCode ?? '',
+    memberType: detail.memberType ?? 'Individual',
+    memberName: detail.memberName ?? '',
+    namePrefix: meta.namePrefix,
+    relationType: meta.relationType,
+    fatherHusbandName: detail.fatherHusbandName ?? '',
+    gender: detail.gender ?? '',
+    dateOfBirth: detail.dateOfBirth ?? '',
+    age,
+    maritalStatus: detail.maritalStatus ?? '',
+    occupation,
+    occupationOther: resolvedOccupationOther,
+    mobileNumber: detail.mobileNumber ?? '',
+    alternateMobile: detail.alternateMobile ?? '',
+    email: detail.email ?? '',
+    branchId: detail.branchId ? String(detail.branchId) : '',
+    areaId: detail.areaId ? String(detail.areaId) : '',
+    agentId: detail.agentId ? String(detail.agentId) : '',
+    routeId: detail.routeId ? String(detail.routeId) : '',
+    registrationDate: detail.registrationDate ?? '',
+    status: detail.status ?? 'Active',
+    remarks: notes,
+    password: '',
+    confirmPassword: '',
+    passwordSet: meta.passwordSet,
+    photoDataUrl: meta.photoDataUrl,
+    photoFileName: meta.photoFileName,
+    signatureDataUrl: meta.signatureDataUrl,
+    signatureFileName: meta.signatureFileName,
+    introducedAsAll: meta.introducedAsAll,
+    introducedAsMember: meta.introducedAsMember,
+    introducedAsAgent: meta.introducedAsAgent,
+    introducedAsGuarantor: meta.introducedAsGuarantor,
+    introducedAsStaff: meta.introducedAsStaff,
+    resDoorNo: meta.resDoorNo,
+    resStreetName: meta.resStreetName,
+    resPhone: meta.resPhone,
+    currentAddressLine1: current?.addressLine1 ?? '',
+    currentAddressLine2: current?.addressLine2 ?? '',
+    currentCity: current?.city ?? '',
+    currentDistrict: current?.district ?? '',
+    currentState: current?.state ?? '',
+    currentCountry: current?.country ?? 'India',
+    currentPincode: current?.pincode ?? '',
+    copyResToOffice: meta.copyResToOffice,
+    copyResToCorrespond: meta.copyResToCorrespond,
+    copyOffToCorrespond: meta.copyOffToCorrespond,
+    offDoorNo: meta.offDoorNo,
+    offStreetName: meta.offStreetName,
+    officeAddressLine1: meta.officeAddressLine1,
+    officeAddressLine2: '',
+    officeCity: meta.officeCity,
+    officeDistrict: meta.officeDistrict,
+    officeState: meta.officeState,
+    officeCountry: meta.officeCountry || 'India',
+    officePincode: meta.officePincode,
+    officePhone: meta.officePhone,
+    officeMobile: meta.officeMobile,
+    officeFax: meta.officeFax,
+    corrDoorNo: meta.corrDoorNo,
+    corrStreetName: meta.corrStreetName,
+    correspondAddressLine1: meta.correspondAddressLine1,
+    correspondAddressLine2: '',
+    correspondCity: meta.correspondCity,
+    correspondDistrict: meta.correspondDistrict,
+    correspondState: meta.correspondState,
+    correspondCountry: meta.correspondCountry || 'India',
+    correspondPincode: meta.correspondPincode,
+    correspondPhone: meta.correspondPhone,
+    correspondMobile: meta.correspondMobile,
+    organization: meta.organization,
+    department: meta.department,
+    designation: meta.designation,
+    pfNumber: meta.pfNumber,
+    dateOfJoining: meta.dateOfJoining,
+    retirementDate: meta.retirementDate,
+    basicSalary: meta.basicSalary,
+    hra: meta.hra,
+    da: meta.da,
+    othersAllowance: meta.othersAllowance,
+    deductions: meta.deductions,
+    netSalary:
+      meta.netSalary ||
+      computeNetSalary({
+        basicSalary: meta.basicSalary,
+        hra: meta.hra,
+        da: meta.da,
+        othersAllowance: meta.othersAllowance,
+        deductions: meta.deductions,
+      }),
+    itPan: meta.itPan,
+    tanNumber: meta.tanNumber,
+    firmName: meta.firmName,
+    businessNature: meta.businessNature,
+    businessCapital: meta.businessCapital,
+    businessIncome: meta.businessIncome,
+    businessItPan: meta.businessItPan,
+    panNumber: '',
+    aadhaarNumber: '',
+    kycStatus: detail.kyc?.verificationStatus ?? 'Pending',
+    accountHolderName: bank?.accountHolderName ?? '',
+    bankName: bank?.bankName ?? '',
+    bankBranchName: bank?.branchName ?? '',
+    ifsc: bank?.ifsc ?? '',
+    accountNumber: '',
+    accountType: bank?.accountType ?? 'Savings',
+    nomineeName: nominee?.nomineeName ?? '',
+    nomineeRelationship: nominee?.relationship ?? '',
+    nomineeMobile: nominee?.mobile ?? '',
+  };
+};
+
+export const buildMemberPayload = (values: MemberFormValues): Record<string, unknown> => {
+  const memberCode = values.memberCode.trim() || generateMemberCode();
+  const occupationValue =
+    values.occupation === 'Other'
+      ? values.occupationOther.trim() || 'Other'
+      : values.occupation.trim();
+  const panForKyc =
+    values.itPan.trim() || values.businessItPan.trim() || values.panNumber.trim() || null;
+
+  return {
+    memberCode,
+    memberType: values.memberType.trim() || 'Individual',
+    memberName: values.memberName.trim(),
+    fatherHusbandName: values.fatherHusbandName.trim() || null,
+    gender: values.gender.trim() || null,
+    dateOfBirth: values.dateOfBirth || null,
+    maritalStatus: values.maritalStatus.trim() || null,
+    occupation: occupationValue || null,
+    mobileNumber: values.mobileNumber.trim(),
+    alternateMobile: values.alternateMobile.trim() || null,
+    email: values.email.trim() || null,
+    branchId: Number(values.branchId),
+    areaId: values.areaId ? Number(values.areaId) : null,
+    agentId: values.agentId ? Number(values.agentId) : null,
+    routeId: values.routeId ? Number(values.routeId) : null,
+    registrationDate: values.registrationDate || null,
+    status: values.status,
+    remarks: encodeMemberRemarksMeta(values.remarks, metaFromValues(values)),
+    currentAddress: {
+      addressLine1: values.currentAddressLine1.trim() || null,
+      addressLine2: values.currentAddressLine2.trim() || null,
+      city: values.currentCity.trim() || null,
+      district: values.currentDistrict.trim() || null,
+      state: values.currentState.trim() || null,
+      pincode: values.currentPincode.trim() || null,
+      country: values.currentCountry.trim() || 'India',
+    },
+    kyc: {
+      panNumber: panForKyc,
+      aadhaarNumber: values.aadhaarNumber.trim() || null,
+      verificationStatus: values.kycStatus || 'Pending',
+    },
+    bankAccount: {
+      accountHolderName: values.accountHolderName.trim() || null,
+      bankName: values.bankName.trim() || null,
+      branchName: values.bankBranchName.trim() || null,
+      ifsc: values.ifsc.trim() || null,
+      accountNumber: values.accountNumber.trim() || null,
+      accountType: values.accountType.trim() || null,
+    },
+    nominee: {
+      nomineeName: values.nomineeName.trim() || null,
+      relationship: values.nomineeRelationship.trim() || null,
+      mobile: values.nomineeMobile.trim() || null,
+    },
+  };
+};
 
 export type MemberListFilters = {
   page?: number;
@@ -208,4 +813,11 @@ export const memberApi = {
       .then((response) =>
         unwrapApiData<{ memberId: number; status: string }>(response.data)
       ),
+
+  activate: async (memberId: number) => {
+    const detail = await memberApi.get(memberId);
+    const values = detailToMemberForm(detail);
+    values.status = 'Active';
+    return memberApi.update(memberId, buildMemberPayload(values));
+  },
 };

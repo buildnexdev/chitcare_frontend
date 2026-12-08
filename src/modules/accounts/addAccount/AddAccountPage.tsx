@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom';
+import AccountFormPage from '../AccountFormPage';
 
 export default function AddAccountPage() {
-  return <Navigate to="/masters/accounts" replace state={{ openCreate: true }} />;
+  return <AccountFormPage mode="create" />;
 }

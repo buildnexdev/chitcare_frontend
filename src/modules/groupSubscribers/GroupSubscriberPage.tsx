@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -379,39 +380,36 @@ export default function GroupSubscriberPage() {
 
   return (
     <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">Group Subscribers</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Enroll and manage subscribers against a chit group
-          </p>
-        </div>
-        <div className="page-header-actions d-flex gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={exportCsv}
-            disabled={!records.length}
-            title="Export Excel (CSV)"
-          >
-            <Download size={16} className="me-1" />
-            Export Excel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!selectedGroupId}
-            onClick={() =>
-              navigate(`${LIST_PATH}/add?groupId=${encodeURIComponent(selectedGroupId)}`)
-            }
-            title="Add Subscriber"
-          >
-            <Plus size={16} className="me-1" />
-            Add Subscriber
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Group Subscribers"
+        description="Enroll and manage subscribers against a chit group"
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={exportCsv}
+              disabled={!records.length}
+              title="Export Excel (CSV)"
+            >
+              <Download size={16} className="me-1" />
+              Export Excel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!selectedGroupId}
+              onClick={() =>
+                navigate(`${LIST_PATH}/add?groupId=${encodeURIComponent(selectedGroupId)}`)
+              }
+              title="Add Subscriber"
+            >
+              <Plus size={16} className="me-1" />
+              Add Subscriber
+            </button>
+          </>
+        }
+      />
 
       <div className="role-table-wrap p-3 mb-3">
         <div className="d-flex align-items-center gap-2 mb-3">

@@ -1,24 +1,49 @@
-import {
-  CheckSquare,
-  ChevronDown,
-  ChevronRight,
-  RotateCcw,
-  Save,
-  Shield,
-  Square,
-  UnfoldHorizontal,
-  FoldHorizontal,
-} from 'lucide-react';
+import { Save, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PageHeader } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   accessControlApi,
+  type PermissionAction,
   type PermissionModule,
+  type PermissionPage,
 } from '../../services/accessControlService';
-import '../../styles/employee-form.css';
+import { resolveBackNavigation } from '../../utils/backNavigation';
 import '../../styles/employee-list.css';
 
-type RoleOption = { roleId: number; roleCode: string; roleName: string; isActive: boolean };
+const LIST_PATH = '/user-access/user-access-control';
+
+type ActionColumn = 'add' | 'edit' | 'cancel' | 'delete' | 'view';
+
+const COLUMN_LABELS: Record<ActionColumn, string> = {
+  add: 'Add',
+  edit: 'Edit',
+  cancel: 'Cancel',
+  delete: 'Delete',
+  view: 'View',
+};
+
+const mapActionColumn = (actionKey: string): ActionColumn | null => {
+  const key = actionKey.trim().toLowerCase();
+  if (key === 'add' || key === 'create') return 'add';
+  if (key === 'edit' || key === 'update') return 'edit';
+  if (key === 'cancel') return 'cancel';
+  if (key === 'delete' || key === 'remove') return 'delete';
+  if (key === 'view' || key === 'read' || key === 'list') return 'view';
+  return null;
+};
+
+const titleCase = (value: string) =>
+  value
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const deriveSubModule = (page: PermissionPage, module: PermissionModule) => {
+  const segment = page.pageKey.split('-')[0];
+  if (segment && segment !== page.pageKey) return titleCase(segment);
+  return module.moduleName;
+};
 
 const collectAllowedIds = (tree: PermissionModule[]) => {
   const ids: number[] = [];
@@ -27,16 +52,6 @@ const collectAllowedIds = (tree: PermissionModule[]) => {
       for (const action of page.actions) {
         if (action.allowed) ids.push(action.permissionId);
       }
-    }
-  }
-  return ids;
-};
-
-const allPermissionIds = (tree: PermissionModule[]) => {
-  const ids: number[] = [];
-  for (const module of tree) {
-    for (const page of module.pages) {
-      for (const action of page.actions) ids.push(action.permissionId);
     }
   }
   return ids;
@@ -54,54 +69,120 @@ const applyAllowedSet = (tree: PermissionModule[], allowed: Set<number>): Permis
     })),
   }));
 
+const findActionForColumn = (
+  page: PermissionPage,
+  column: ActionColumn
+): PermissionAction | undefined =>
+  page.actions.find((action) => mapActionColumn(action.actionKey) === column);
+
+type MatrixRow = {
+  key: string;
+  moduleName: string;
+  subModuleName: string;
+  screenName: string;
+  page: PermissionPage;
+};
+
 export default function UserAccessControlPage() {
-  const [roles, setRoles] = useState<RoleOption[]>([]);
-  const [roleId, setRoleId] = useState<number | ''>('');
+  const navigate = useNavigate();
+  const nav = resolveBackNavigation(LIST_PATH);
+
+  const [roles, setRoles] = useState<
+    Array<{ roleId: number; roleCode: string; roleName: string; isActive: boolean }>
+  >([]);
   const [tree, setTree] = useState<PermissionModule[]>([]);
   const [baselineIds, setBaselineIds] = useState<number[]>([]);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
+  const [filterRoleId, setFilterRoleId] = useState('');
+  const [filterModuleKey, setFilterModuleKey] = useState('');
+  const [filterSubModule, setFilterSubModule] = useState('');
+  const [applied, setApplied] = useState({
+    roleId: '',
+    moduleKey: '',
+    subModule: '',
+  });
+  const [matrixVisible, setMatrixVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadMatrix = useCallback(async (selectedRoleId?: number) => {
+  const loadMatrix = useCallback(async (roleId: number) => {
     setLoading(true);
     setError(null);
     setSuccess(null);
     try {
-      const result = await accessControlApi.getMatrix(selectedRoleId);
+      const result = await accessControlApi.getMatrix(roleId);
       setRoles(result.roles);
       setTree(result.tree);
       setBaselineIds(collectAllowedIds(result.tree));
-      const nextRole =
-        selectedRoleId ??
-        result.selectedRoleId ??
-        (result.roles[0] ? result.roles[0].roleId : '');
-      setRoleId(nextRole || '');
-      setExpanded(new Set(result.tree.map((module) => module.moduleKey)));
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to load permission matrix.'));
+      setTree([]);
+      setBaselineIds([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadMatrix();
-  }, [loadMatrix]);
+    void (async () => {
+      try {
+        const result = await accessControlApi.getMatrix();
+        setRoles(result.roles);
+      } catch {
+        setRoles([]);
+      }
+    })();
+  }, []);
 
-  const selectedCount = useMemo(() => collectAllowedIds(tree).length, [tree]);
-  const totalCount = useMemo(() => allPermissionIds(tree).length, [tree]);
+  useEffect(() => {
+    if (!filterRoleId) {
+      setTree([]);
+      setFilterModuleKey('');
+      setFilterSubModule('');
+      setMatrixVisible(false);
+      return;
+    }
+    setMatrixVisible(false);
+    void loadMatrix(Number(filterRoleId));
+  }, [filterRoleId, loadMatrix]);
 
-  const toggleModule = (moduleKey: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(moduleKey)) next.delete(moduleKey);
-      else next.add(moduleKey);
-      return next;
-    });
-  };
+  const selectedModule = useMemo(
+    () => tree.find((module) => module.moduleKey === filterModuleKey) ?? null,
+    [tree, filterModuleKey]
+  );
+
+  const subModuleOptions = useMemo(() => {
+    if (!selectedModule) return [];
+    const values = new Set<string>();
+    for (const page of selectedModule.pages) {
+      values.add(deriveSubModule(page, selectedModule));
+    }
+    return Array.from(values).sort((a, b) => a.localeCompare(b));
+  }, [selectedModule]);
+
+  useEffect(() => {
+    if (filterSubModule && !subModuleOptions.includes(filterSubModule)) {
+      setFilterSubModule('');
+    }
+  }, [filterSubModule, subModuleOptions]);
+
+  const matrixRows = useMemo((): MatrixRow[] => {
+    if (!matrixVisible || !applied.roleId) return [];
+    const module =
+      tree.find((item) => item.moduleKey === applied.moduleKey) ?? null;
+    if (!module) return [];
+
+    return module.pages
+      .filter((page) => deriveSubModule(page, module) === applied.subModule)
+      .map((page) => ({
+        key: `${module.moduleKey}:${page.pageKey}`,
+        moduleName: module.moduleName,
+        subModuleName: deriveSubModule(page, module),
+        screenName: page.pageName,
+        page,
+      }));
+  }, [applied, matrixVisible, tree]);
 
   const setActionAllowed = (permissionId: number, allowed: boolean) => {
     setTree((prev) =>
@@ -117,21 +198,77 @@ export default function UserAccessControlPage() {
     );
   };
 
-  const selectAll = () => setTree((prev) => applyAllowedSet(prev, new Set(allPermissionIds(prev))));
-  const clearAll = () => setTree((prev) => applyAllowedSet(prev, new Set()));
-  const expandAll = () => setExpanded(new Set(tree.map((module) => module.moduleKey)));
-  const collapseAll = () => setExpanded(new Set());
-  const resetPermissions = () => setTree((prev) => applyAllowedSet(prev, new Set(baselineIds)));
+  const toggleColumnAll = (column: ActionColumn, checked: boolean) => {
+    const ids = matrixRows
+      .map((row) => findActionForColumn(row.page, column)?.permissionId)
+      .filter((id): id is number => typeof id === 'number');
+    if (ids.length === 0) return;
+    setTree((prev) => {
+      const allowed = new Set(collectAllowedIds(prev));
+      for (const id of ids) {
+        if (checked) allowed.add(id);
+        else allowed.delete(id);
+      }
+      return applyAllowedSet(prev, allowed);
+    });
+  };
 
-  const handleRoleChange = (value: string) => {
-    const next = value ? Number(value) : '';
-    setRoleId(next);
-    if (next) void loadMatrix(next);
+  const columnAllChecked = (column: ActionColumn) => {
+    const actions = matrixRows
+      .map((row) => findActionForColumn(row.page, column))
+      .filter((action): action is PermissionAction => Boolean(action));
+    return actions.length > 0 && actions.every((action) => action.allowed);
+  };
+
+  const columnHasAny = (column: ActionColumn) =>
+    matrixRows.some((row) => findActionForColumn(row.page, column));
+
+  const handleView = () => {
+    if (!filterRoleId) {
+      setError('Role is required.');
+      return;
+    }
+    if (!filterModuleKey) {
+      setError('Module is required.');
+      return;
+    }
+    if (!filterSubModule) {
+      setError('Sub Module is required.');
+      return;
+    }
+    setError(null);
+    setApplied({
+      roleId: filterRoleId,
+      moduleKey: filterModuleKey,
+      subModule: filterSubModule,
+    });
+    setMatrixVisible(true);
+  };
+
+  const handleBack = () => {
+    if (nav?.backTo) {
+      navigate(nav.backTo);
+      return;
+    }
+    setMatrixVisible(false);
+    setFilterRoleId('');
+    setFilterModuleKey('');
+    setFilterSubModule('');
+    setApplied({ roleId: '', moduleKey: '', subModule: '' });
+    setTree([]);
+    setError(null);
+    setSuccess(null);
+  };
+
+  const handleCancel = () => {
+    setTree((prev) => applyAllowedSet(prev, new Set(baselineIds)));
+    setSuccess(null);
+    setError(null);
   };
 
   const handleSave = async () => {
-    if (!roleId) {
-      setError('Select a role before saving permissions.');
+    if (!applied.roleId) {
+      setError('Select a role before saving.');
       return;
     }
     setSaving(true);
@@ -139,9 +276,9 @@ export default function UserAccessControlPage() {
     setSuccess(null);
     try {
       const permissionIds = collectAllowedIds(tree);
-      await accessControlApi.saveMatrix(Number(roleId), permissionIds);
+      await accessControlApi.saveMatrix(Number(applied.roleId), permissionIds);
       setBaselineIds(permissionIds);
-      setSuccess('Permissions saved successfully.');
+      setSuccess('Role permissions saved successfully.');
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to save permissions.'));
     } finally {
@@ -150,149 +287,196 @@ export default function UserAccessControlPage() {
   };
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">User Access Control</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Assign module and page permissions by role
-          </p>
-        </div>
-        <div className="page-header-actions">
-          <span className="text-muted small align-self-center">
-            {selectedCount} / {totalCount} selected
-          </span>
-        </div>
-      </div>
+    <div className="emp-list-page">
+      <PageHeader
+        title="Role Permissions List"
+        description="Security → Roles → Role Permission Entry"
+        backTo={nav?.backTo}
+        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      />
 
-      {error && <div className="alert alert-danger py-2">{error}</div>}
-      {success && <div className="alert alert-success py-2">{success}</div>}
+      <div className="role-table-wrap p-3 mb-3">
+        <h3 className="h6 mb-3 text-uppercase fw-bold">Role Permissions List</h3>
 
-      <div className="card border-0 shadow-sm mb-3">
-        <div className="card-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-md-4">
-              <label className="form-label branch-form-label">Role</label>
-              <div className="input-group branch-input-group">
-                <span className="input-group-text">
-                  <Shield size={16} />
-                </span>
-                <select
-                  className="form-select"
-                  value={roleId === '' ? '' : String(roleId)}
-                  onChange={(event) => handleRoleChange(event.target.value)}
-                >
-                  <option value="">Select role</option>
-                  {roles.map((role) => (
-                    <option key={role.roleId} value={String(role.roleId)}>
-                      {role.roleName} ({role.roleCode})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="col-md-8">
-              <div className="d-flex flex-wrap gap-2 justify-content-md-end">
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={selectAll}>
-                  <CheckSquare size={14} className="me-1" />
-                  Select All
-                </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={clearAll}>
-                  <Square size={14} className="me-1" />
-                  Clear All
-                </button>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={expandAll}>
-                  <UnfoldHorizontal size={14} className="me-1" />
-                  Expand All
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm"
-                  onClick={collapseAll}
-                >
-                  <FoldHorizontal size={14} className="me-1" />
-                  Collapse All
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-warning btn-sm"
-                  onClick={resetPermissions}
-                >
-                  <RotateCcw size={14} className="me-1" />
-                  Reset Permissions
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={saving || !roleId}
-                  onClick={() => void handleSave()}
-                >
-                  <Save size={14} className="me-1" />
-                  {saving ? 'Saving...' : 'Save Permissions'}
-                </button>
-              </div>
-            </div>
+        <div className="row g-2 align-items-end mb-3">
+          <div className="col-md-3">
+            <label className="form-label small mb-1">
+              <span className="text-danger">*</span> Role
+            </label>
+            <select
+              className="form-select"
+              value={filterRoleId}
+              onChange={(event) => setFilterRoleId(event.target.value)}
+            >
+              <option value="">--Select--</option>
+              {roles.map((role) => (
+                <option key={role.roleId} value={String(role.roleId)}>
+                  {role.roleName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-3">
+            <label className="form-label small mb-1">Module</label>
+            <select
+              className="form-select"
+              value={filterModuleKey}
+              onChange={(event) => {
+                setFilterModuleKey(event.target.value);
+                setFilterSubModule('');
+              }}
+              disabled={!filterRoleId}
+            >
+              <option value="">--Select--</option>
+              {tree.map((module) => (
+                <option key={module.moduleKey} value={module.moduleKey}>
+                  {module.moduleName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-3">
+            <label className="form-label small mb-1">Sub Module</label>
+            <select
+              className="form-select"
+              value={filterSubModule}
+              onChange={(event) => setFilterSubModule(event.target.value)}
+              disabled={!filterModuleKey}
+            >
+              <option value="">--Select--</option>
+              {subModuleOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-auto d-flex gap-2">
+            <button type="button" className="btn btn-success" onClick={handleView}>
+              View
+            </button>
+            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
+              Back
+            </button>
           </div>
         </div>
-      </div>
 
-      {loading ? (
-        <div className="emp-row-empty">Loading permission matrix...</div>
-      ) : tree.length === 0 ? (
-        <div className="emp-row-empty">No permissions found in catalog.</div>
-      ) : (
-        <div className="d-flex flex-column gap-2">
-          {tree.map((module) => {
-            const isOpen = expanded.has(module.moduleKey);
-            return (
-              <div key={module.moduleKey} className="card border shadow-sm">
-                <button
-                  type="button"
-                  className="btn btn-light text-start d-flex align-items-center gap-2 rounded-0 border-0 border-bottom px-3 py-2"
-                  onClick={() => toggleModule(module.moduleKey)}
-                >
-                  {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                  <span className="fw-semibold">{module.moduleName}</span>
-                  <span className="text-muted small ms-auto">
-                    {module.pages.length} page{module.pages.length === 1 ? '' : 's'}
-                  </span>
-                </button>
-                {isOpen ? (
-                  <div className="card-body py-2">
-                    {module.pages.map((page) => (
-                      <div key={page.pageKey} className="mb-3">
-                        <div className="fw-semibold small mb-2">{page.pageName}</div>
-                        <div className="d-flex flex-wrap gap-3 ps-2">
-                          {page.actions.map((action) => (
-                            <div className="form-check" key={action.permissionId}>
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                id={`perm-${action.permissionId}`}
-                                checked={action.allowed}
-                                onChange={(event) =>
-                                  setActionAllowed(action.permissionId, event.target.checked)
-                                }
-                              />
-                              <label
-                                className="form-check-label"
-                                htmlFor={`perm-${action.permissionId}`}
-                              >
-                                {action.actionName}
-                              </label>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {success ? <div className="alert alert-success py-2">{success}</div> : null}
+
+        {matrixVisible ? (
+          <>
+            <div className="table-responsive">
+              <table className="table table-sm table-bordered align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Module</th>
+                    <th>Sub Module</th>
+                    <th>Screen</th>
+                    {(Object.keys(COLUMN_LABELS) as ActionColumn[]).map((column) => (
+                      <th key={column} className="text-center" style={{ width: 72 }}>
+                        {COLUMN_LABELS[column]}
+                      </th>
                     ))}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  </tr>
+                  <tr>
+                    <th colSpan={3} className="small text-muted">
+                      Select all
+                    </th>
+                    {(Object.keys(COLUMN_LABELS) as ActionColumn[]).map((column) => (
+                      <th key={`all-${column}`} className="text-center">
+                        {columnHasAny(column) ? (
+                          <input
+                            type="checkbox"
+                            className="form-check-input"
+                            checked={columnAllChecked(column)}
+                            onChange={(event) => toggleColumnAll(column, event.target.checked)}
+                            aria-label={`Select all ${COLUMN_LABELS[column]}`}
+                          />
+                        ) : null}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-muted py-4">
+                        Loading permissions…
+                      </td>
+                    </tr>
+                  ) : matrixRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-muted py-4">
+                        No screens found for the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    matrixRows.map((row) => (
+                      <tr key={row.key}>
+                        <td>{row.moduleName}</td>
+                        <td>{row.subModuleName}</td>
+                        <td>{row.screenName}</td>
+                        {(Object.keys(COLUMN_LABELS) as ActionColumn[]).map((column) => {
+                          const action = findActionForColumn(row.page, column);
+                          return (
+                            <td key={`${row.key}-${column}`} className="text-center">
+                              {action ? (
+                                <input
+                                  type="checkbox"
+                                  className="form-check-input"
+                                  checked={action.allowed}
+                                  onChange={(event) =>
+                                    setActionAllowed(action.permissionId, event.target.checked)
+                                  }
+                                  aria-label={`${row.screenName} ${COLUMN_LABELS[column]}`}
+                                />
+                              ) : (
+                                <input
+                                  type="checkbox"
+                                  className="form-check-input"
+                                  disabled
+                                  checked={false}
+                                  aria-hidden
+                                  tabIndex={-1}
+                                />
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+              <button
+                type="button"
+                className="btn btn-primary d-inline-flex align-items-center gap-2"
+                disabled={saving || !applied.roleId}
+                onClick={() => void handleSave()}
+              >
+                <Save size={15} />
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                onClick={handleCancel}
+              >
+                <X size={15} />
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="text-muted small py-3">
+            Select role, module, and sub module, then click View to manage permissions.
+          </div>
+        )}
+      </div>
     </div>
   );
 }

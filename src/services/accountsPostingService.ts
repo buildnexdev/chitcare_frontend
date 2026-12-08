@@ -90,4 +90,14 @@ export const accountsPostingApi = {
       .then((response) =>
         unwrapApiData<{ postingId: number; status: string }>(response.data)
       ),
+
+  monthlyPost: (payload: {
+    branchId: number;
+    month: number;
+    year: number;
+    postingType: 'Auction' | 'PettyCash';
+  }) =>
+    api
+      .post('/accounts-posting/monthly', payload)
+      .then((response) => unwrapApiData(response.data)),
 };

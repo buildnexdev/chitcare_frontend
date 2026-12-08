@@ -183,7 +183,7 @@ export const defaultEmployeeFormValues = (): EmployeeFormValues => ({
   experience: [emptyExperience()],
   official: {
     employeeID: '',
-    companyName: 'buildnexdev chitcare',
+    companyName: 'Chit Solution',
     branch: '',
     department: '',
     designation: '',
