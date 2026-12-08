@@ -22,6 +22,12 @@ export type BranchRecord = {
   managerCode: string | null;
   isActive: boolean;
   isPublish: boolean;
+  createdBy?: number | null;
+  updatedBy?: number | null;
+  createdByName?: string | null;
+  updatedByName?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export type BranchManager = {
@@ -32,6 +38,26 @@ export type BranchManager = {
   email: string | null;
   department: string | null;
   designation: string | null;
+};
+
+export type BranchAccountOption = {
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  accountType: string | null;
+  groupName: string | null;
+  isBankAccount: boolean;
+  label: string;
+};
+
+export type BranchPincodeLookup = {
+  pincode: string;
+  city: string;
+  district: string;
+  state: string;
+  country: string;
+  area: string;
+  block: string;
 };
 
 export type BranchFormValues = {
@@ -47,12 +73,18 @@ export type BranchFormValues = {
   branchState: string;
   branchCountry: string;
   branchDistrict: string;
-  branchAccount: string;
-  bankAccount: string;
+  branchAccountIds: string[];
+  bankAccountIds: string[];
   branchManagerID: string;
   isActive: boolean;
   isPublish: boolean;
 };
+
+const splitCsv = (value: string | null | undefined) =>
+  String(value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 export const emptyBranchForm = (): BranchFormValues => ({
   branchCode: '',
@@ -67,17 +99,51 @@ export const emptyBranchForm = (): BranchFormValues => ({
   branchState: '',
   branchCountry: 'India',
   branchDistrict: '',
-  branchAccount: '',
-  bankAccount: 'Default Bank A/c',
+  branchAccountIds: [],
+  bankAccountIds: [],
   branchManagerID: '',
   isActive: true,
-  isPublish: false,
+  isPublish: true, // always published on Branches List
+});
+
+export const branchRecordToForm = (record: BranchRecord): BranchFormValues => ({
+  branchCode: record.branchCode ?? '',
+  branchName: record.branchName ?? '',
+  branchPhoneNumber: record.branchPhoneNumber ?? '',
+  branchMailId: record.branchMailId ?? '',
+  branchAddressLine1: record.branchAddressLine1 ?? '',
+  branchAddressLine2: record.branchAddressLine2 ?? '',
+  branchAddressLine3: record.branchAddressLine3 ?? '',
+  branchPincode: record.branchPincode ?? '',
+  branchCity: record.branchCity ?? '',
+  branchState: record.branchState ?? '',
+  branchCountry: record.branchCountry ?? 'India',
+  branchDistrict: record.branchDistrict ?? '',
+  branchAccountIds: splitCsv(record.branchAccount),
+  bankAccountIds: splitCsv(record.bankAccount),
+  branchManagerID: record.branchManagerID ? String(record.branchManagerID) : '',
+  isActive: Boolean(record.isActive),
+  isPublish: Boolean(record.isPublish),
 });
 
 export const branchApi = {
-  list: (options: { page?: number; pageSize?: number; search?: string } = {}) =>
+  list: (
+    options: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      includeUnpublished?: boolean;
+    } = {}
+  ) =>
     api
-      .get('/branches', { params: options })
+      .get('/branches', {
+        params: {
+          page: options.page,
+          pageSize: options.pageSize,
+          search: options.search,
+          includeUnpublished: options.includeUnpublished ? '1' : undefined,
+        },
+      })
       .then(
         (response) =>
           unwrapApiData<{
@@ -93,17 +159,19 @@ export const branchApi = {
       .get('/branches/managers')
       .then((response) => unwrapApiData<{ data: BranchManager[] }>(response.data)),
 
-  lookupPincode: (pincode: string) =>
-    api.get(`/branches/pincode/${pincode}`).then(
+  accountOptions: () =>
+    api.get('/branches/account-options').then(
       (response) =>
         unwrapApiData<{
-          pincode: string;
-          city: string;
-          state: string;
-          country: string;
-          area: string;
+          bankAccounts: BranchAccountOption[];
+          branchAccounts: BranchAccountOption[];
         }>(response.data)
     ),
+
+  lookupPincode: (pincode: string) =>
+    api
+      .get(`/branches/pincode/${pincode}`)
+      .then((response) => unwrapApiData<BranchPincodeLookup>(response.data)),
 
   create: (payload: Record<string, unknown>) =>
     api

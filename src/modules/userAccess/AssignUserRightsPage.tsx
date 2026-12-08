@@ -80,14 +80,16 @@ const assignmentSchema = Yup.object({
 const flattenCatalog = (tree: PermissionModule[]): PermissionCatalogItem[] => {
   const items: PermissionCatalogItem[] = [];
   for (const module of tree) {
-    for (const page of module.pages) {
-      for (const action of page.actions) {
-        items.push({
-          permissionId: action.permissionId,
-          moduleName: module.moduleName,
-          pageName: page.pageName,
-          actionName: action.actionName,
-        });
+    for (const subModule of module.subModules ?? []) {
+      for (const page of subModule.pages) {
+        for (const action of page.actions) {
+          items.push({
+            permissionId: action.permissionId,
+            moduleName: `${module.moduleName} / ${subModule.subModuleName}`,
+            pageName: page.pageName,
+            actionName: action.actionName,
+          });
+        }
       }
     }
   }
@@ -322,7 +324,7 @@ export default function AssignUserRightsPage() {
               <Form>
                 {status && <div className="alert alert-danger py-2">{status}</div>}
                 {detailLoading ? (
-                  <div className="text-muted mb-3">Loading assignment detail...</div>
+                  <div className="text-muted mb-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
                 ) : null}
 
                 <section className="branch-form-section mb-3">
@@ -514,16 +516,23 @@ export default function AssignUserRightsPage() {
                       {roleTree.map((module) => (
                         <div key={module.moduleKey} className="mb-2">
                           <div className="fw-semibold small">{module.moduleName}</div>
-                          {module.pages.map((page) => {
-                            const allowed = page.actions.filter((a) => a.allowed);
-                            if (!allowed.length) return null;
-                            return (
-                              <div key={page.pageKey} className="ps-2 small text-muted">
-                                {page.pageName}:{' '}
-                                {allowed.map((a) => a.actionName).join(', ')}
+                          {(module.subModules ?? []).map((subModule) => (
+                            <div key={`${module.moduleKey}:${subModule.subModuleKey}`} className="ps-1">
+                              <div className="small fw-semibold text-secondary">
+                                {subModule.subModuleName}
                               </div>
-                            );
-                          })}
+                              {subModule.pages.map((page) => {
+                                const allowed = page.actions.filter((a) => a.allowed);
+                                if (!allowed.length) return null;
+                                return (
+                                  <div key={page.pageKey} className="ps-2 small text-muted">
+                                    {page.pageName}:{' '}
+                                    {allowed.map((a) => a.actionName).join(', ')}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
@@ -602,7 +611,7 @@ export default function AssignUserRightsPage() {
       </div>
 
       {loading ? (
-        <div className="emp-row-empty">Loading assignments...</div>
+        <div className="emp-row-empty"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
       ) : assignments.length === 0 ? (
         <div className="emp-row-empty">No assignments found.</div>
       ) : (

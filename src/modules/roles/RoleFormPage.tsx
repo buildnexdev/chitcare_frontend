@@ -3,7 +3,7 @@ import { Save, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { emptyRoleForm, roleApi, type RoleFormValues } from '../../services/roleService';
 import '../../styles/employee-form.css';
@@ -37,7 +37,6 @@ export default function RoleFormPage() {
   const [initialValues, setInitialValues] = useState<RoleFormValues>(emptyRoleForm());
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [existingCode, setExistingCode] = useState('');
 
   useEffect(() => {
@@ -76,7 +75,7 @@ export default function RoleFormPage() {
     return (
       <div className="emp-page">
         <PageHeader title="New Role Entry" description="Loading…" />
-        <div className="text-muted p-3">Loading…</div>
+        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
       </div>
     );
   }
@@ -105,7 +104,6 @@ export default function RoleFormPage() {
         enableReinitialize
         validationSchema={schema}
         onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
           const roleCode = isEdit ? existingCode || slugCode(values.roleName) : slugCode(values.roleName);
           const payload = {
             roleCode,
@@ -116,12 +114,13 @@ export default function RoleFormPage() {
           try {
             if (isEdit && roleId) {
               await roleApi.update(roleId, payload);
-              setSuccessMessage('Role updated successfully.');
+              showNotification('Role updated', 'Role details saved successfully.', 'success');
               helpers.setSubmitting(false);
+              navigate(LIST_PATH);
               return;
             }
             await roleApi.create(payload);
-            setSuccessMessage('Role saved successfully.');
+            showNotification('Role saved', 'New role created successfully.', 'success');
             if (helpers.status === 'add-new') {
               helpers.resetForm({ values: emptyRoleForm() });
             } else {
@@ -129,7 +128,9 @@ export default function RoleFormPage() {
             }
             helpers.setSubmitting(false);
           } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save role.'));
+            const message = getApiMessage(err, 'Unable to save role.');
+            helpers.setStatus(message);
+            showNotification('Save failed', message, 'danger');
             helpers.setSubmitting(false);
           }
         }}
@@ -138,9 +139,6 @@ export default function RoleFormPage() {
           <Form className="member-receipt-form">
             {typeof status === 'string' && status && status !== 'add-new' ? (
               <div className="alert alert-danger py-2 mb-0">{status}</div>
-            ) : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
             ) : null}
 
             <div className="member-receipt-panel mb-3" style={{ maxWidth: 720, margin: '0 auto' }}>
@@ -195,7 +193,6 @@ export default function RoleFormPage() {
                 className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
                 onClick={() => {
                   resetForm({ values: emptyRoleForm() });
-                  setSuccessMessage(null);
                   navigate(LIST_PATH);
                 }}
               >

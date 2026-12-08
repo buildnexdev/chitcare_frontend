@@ -184,7 +184,7 @@ export default function BrsPage() {
             meta={`Branch: ${branchName}${bankAccountName ? ` | Bank: ${bankAccountName}` : ''} | As on ${formatDate(todayIso())}`}
           />
           {loading ? (
-            <div className="text-center py-3">Loading…</div>
+            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
           ) : (
             <>
               <div className="table-responsive">

@@ -1,4 +1,4 @@
-﻿import { Eye, Link2, Pencil, Plus, Power, PowerOff, Search, UserRound } from 'lucide-react';
+import { Eye, Link2, Pencil, Plus, Power, PowerOff, Search, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, StatusBadge } from '../../components/ui';
@@ -277,8 +277,7 @@ export default function AgentListPage() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center text-muted py-4">
-                    Loading Agents…
-                  </td>
+                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>

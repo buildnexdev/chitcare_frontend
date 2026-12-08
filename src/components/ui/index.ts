@@ -3,6 +3,20 @@ export { default as SummaryCard } from './SummaryCard';
 export { default as EmptyState } from './EmptyState';
 export { default as ErrorState } from './ErrorState';
 export { default as LoadingSkeleton } from './LoadingSkeleton';
+export { default as LoadingSpinner } from './LoadingSpinner';
+export { default as NotificationHost } from './NotificationHost';
+export { default as MultiSelectDropdown } from './MultiSelectDropdown';
+export type { MultiSelectOption } from './MultiSelectDropdown';
+export {
+  showNotification,
+  dismissNotification,
+  clearNotifications,
+  notifySuccess,
+  notifyError,
+  notifyInfo,
+  notifyWarning,
+} from '../../utils/notifications';
+export type { NotificationType, AppNotification } from '../../utils/notifications';
 export { default as StatusBadge } from './StatusBadge';
 export type { StatusBadgeTone } from './StatusBadge';
 export { default as FilterPanel } from './FilterPanel';

@@ -158,8 +158,7 @@ export default function StatePage() {
               {loading ? (
                 <tr>
                   <td colSpan={2} className="text-center text-muted py-4">
-                    Loading states…
-                  </td>
+                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>

@@ -287,7 +287,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
     return (
       <div className="emp-page">
         <PageHeader title={title} description="Loading receipt…" />
-        <div className="text-muted p-3">Loading…</div>
+        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
       </div>
     );
   }

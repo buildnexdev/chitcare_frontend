@@ -75,7 +75,7 @@ export default function AgentProfilePage() {
   }, [id]);
 
   if (loading) {
-    return <div className="text-muted p-4">Loading agent profile...</div>;
+    return <div className="text-muted p-4"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>;
   }
 
   if (error || !detail) {

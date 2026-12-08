@@ -90,7 +90,7 @@ export default function DayBookPage() {
             <div className="fw-semibold">Day Book</div>
             <div className="small">Branch: {branchName} | Date: {formatDate(uptoDate)}</div>
           </div>
-          {loading ? <div className="text-center py-3">Loading…</div> : (
+          {loading ? <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div> : (
             <div className="table-responsive">
               <table className="table table-bordered table-sm mb-0">
                 <thead>

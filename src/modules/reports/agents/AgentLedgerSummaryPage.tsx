@@ -113,7 +113,7 @@ export default function AgentLedgerSummaryPage() {
             Date: {formatDate(fromDate)} To {formatDate(toDate)}
           </div>
           {loading ? (
-            <div className="text-center py-3">Loading…</div>
+            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
           ) : (
             <div className="table-responsive">
               <table className="table table-bordered table-sm mb-0">

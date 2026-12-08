@@ -10,7 +10,7 @@ import {
   PieChart,
   BriefcaseBusiness,
   X,
-  Leaf,
+  IndianRupee,
   ChevronDown,
   Search,
   Star,
@@ -177,18 +177,18 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const renderLeafLink = (child: AppMenuLeaf, className: string) => {
     const isFav = favourites.includes(child.path);
+    const active = pathMatchesLeaf(location.pathname, child.path);
     return (
-      <div key={child.path} className="sidebar-leaf-row">
+      <div key={child.path} className={`sidebar-leaf-row${active ? ' is-active' : ''}`}>
         <NavLink
           to={child.path}
-          className={() =>
-            `${className}${pathMatchesLeaf(location.pathname, child.path) ? ' active' : ''}`
-          }
+          className={() => `${className}${active ? ' active' : ''}`}
           end={child.path.split('/').length <= 3}
           onClick={closeOnMobile}
           title={child.label}
         >
-          <span>{child.label}</span>
+          <span className="sidebar-leaf-dot" aria-hidden="true" />
+          <span className="sidebar-leaf-label">{child.label}</span>
         </NavLink>
         <button
           type="button"
@@ -204,20 +204,20 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   };
 
   return (
-    <aside className={`app-sidebar ${isOpen ? '' : 'is-collapsed'}`}>
+    <aside className={`app-sidebar ${isOpen ? '' : 'is-collapsed'}`} aria-label="Application menu">
       <div className="sidebar-brand">
-        <div>
-          <NavLink to="/dashboard/overview" className="sidebar-brand-mark" onClick={closeOnMobile}>
-            <span className="sidebar-brand-icon">
-              <Leaf size={18} strokeWidth={1.75} />
-            </span>
+        <NavLink to="/dashboard/overview" className="sidebar-brand-mark" onClick={closeOnMobile}>
+          <span className="sidebar-brand-icon" aria-hidden="true">
+            <IndianRupee size={18} strokeWidth={2.35} />
+          </span>
+          <div className="sidebar-brand-copy">
             <div className="sidebar-brand-name">
-              CHIT SOLUTION
+              Chit Solution
               <span>BuildNexDev</span>
             </div>
-          </NavLink>
-          <div className="sidebar-subtitle">Chit Fund ERP</div>
-        </div>
+            <div className="sidebar-subtitle">Chit Fund ERP</div>
+          </div>
+        </NavLink>
 
         <button
           type="button"
@@ -230,7 +230,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       </div>
 
       <div className="sidebar-search">
-        <Search size={14} aria-hidden="true" />
+        <Search size={15} aria-hidden="true" />
         <input
           type="search"
           value={menuQuery}
@@ -238,6 +238,16 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           placeholder="Search menu…"
           aria-label="Search menu"
         />
+        {menuQuery.trim() ? (
+          <button
+            type="button"
+            className="sidebar-search-clear"
+            onClick={() => setMenuQuery('')}
+            aria-label="Clear search"
+          >
+            <X size={12} />
+          </button>
+        ) : null}
       </div>
 
       <nav className="sidebar-nav" aria-label="Main">
@@ -252,14 +262,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
         ) : (
           <>
-            {favouriteLeaves.length > 0 && (
-              <div className="sidebar-group">
+            {favouriteLeaves.length > 0 ? (
+              <div className="sidebar-group sidebar-group--favs">
                 <div className="sidebar-section-label">Favourites</div>
                 <div className="sidebar-submenu is-static">
                   {favouriteLeaves.map((leaf) => renderLeafLink(leaf, 'sidebar-sublink'))}
                 </div>
               </div>
-            )}
+            ) : null}
 
             <div className="sidebar-section-label">Modules</div>
 
@@ -274,26 +284,37 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               const showChildren = sectionOpen && !soleLeaf;
 
               return (
-                <div key={section.id} className="sidebar-group">
+                <div
+                  key={section.id}
+                  className={`sidebar-group${sectionOpen ? ' is-open' : ''}${
+                    sectionActive ? ' is-current' : ''
+                  }`}
+                >
                   <button
                     type="button"
-                    className={`sidebar-group-toggle${sectionActive ? ' active' : ''}`}
+                    className={`sidebar-group-toggle${sectionActive ? ' active' : ''}${
+                      sectionOpen ? ' is-open' : ''
+                    }`}
                     onClick={() => toggleSection(section)}
                     aria-expanded={soleLeaf ? undefined : sectionOpen}
                     title={section.label}
                   >
                     <span className="sidebar-group-toggle-main">
-                      <Icon size={18} />
+                      <span className="sidebar-group-icon">
+                        <Icon size={16} />
+                      </span>
                       <span>{section.label}</span>
                     </span>
-                    <ChevronDown
-                      size={16}
-                      strokeWidth={2}
-                      className={`sidebar-chevron${showChildren ? ' is-open' : ''}`}
-                    />
+                    {!soleLeaf ? (
+                      <ChevronDown
+                        size={15}
+                        strokeWidth={2.2}
+                        className={`sidebar-chevron${showChildren ? ' is-open' : ''}`}
+                      />
+                    ) : null}
                   </button>
 
-                  {showChildren && (
+                  {showChildren ? (
                     <div className="sidebar-submenu">
                       {section.children.map((child) => {
                         if (isLeaf(child)) {
@@ -308,7 +329,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                         );
 
                         return (
-                          <div key={groupKey} className="sidebar-nested-group">
+                          <div
+                            key={groupKey}
+                            className={`sidebar-nested-group${groupOpen ? ' is-open' : ''}${
+                              groupActive ? ' is-current' : ''
+                            }`}
+                          >
                             <button
                               type="button"
                               className={`sidebar-nested-toggle${groupActive ? ' active' : ''}`}
@@ -322,7 +348,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                               />
                             </button>
 
-                            {groupOpen && (
+                            {groupOpen ? (
                               <div className="sidebar-nested-menu">
                                 {child.children.map((nested) =>
                                   isLeaf(nested)
@@ -330,18 +356,23 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                                     : null
                                 )}
                               </div>
-                            )}
+                            ) : null}
                           </div>
                         );
                       })}
                     </div>
-                  )}
+                  ) : null}
                 </div>
               );
             })}
           </>
         )}
       </nav>
+
+      <div className="sidebar-foot">
+        <span>{appMenu.length} modules</span>
+        <span>Menu</span>
+      </div>
     </aside>
   );
 }

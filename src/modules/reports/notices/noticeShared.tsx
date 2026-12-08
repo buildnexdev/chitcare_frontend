@@ -49,7 +49,7 @@ export function LetterPreview({
   emptyMessage?: string;
 }) {
   if (loading) {
-    return <div className="text-center py-3">Loading…</div>;
+    return <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>;
   }
   if (!letters.length) {
     return <div className="text-center text-muted py-3">{emptyMessage}</div>;

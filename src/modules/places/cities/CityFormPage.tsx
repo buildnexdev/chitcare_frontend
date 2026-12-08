@@ -77,7 +77,7 @@ export default function CityFormPage() {
 
   const title = readOnly ? 'View City' : isEdit ? 'Edit City' : 'Add City';
 
-  if (loadingRecord) return <div className="text-muted p-3">Loading…</div>;
+  if (loadingRecord) return <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>;
   if (loadError) {
     return (
       <div className="p-3">

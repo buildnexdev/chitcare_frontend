@@ -209,7 +209,7 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   if (loading) {
     return (
       <div className="emp-page">
-        <div className="role-table-wrap p-4 text-muted">Loading self chit…</div>
+        <div className="role-table-wrap p-4 text-muted"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
       </div>
     );
   }

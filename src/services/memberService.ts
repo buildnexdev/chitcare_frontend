@@ -104,12 +104,36 @@ const META_START = '---MEMBER_META---';
 const META_END = '---END_MEMBER_META---';
 const MAX_MEDIA_META_CHARS = 100 * 1024;
 
+export type EmergencyContact = {
+  id: string;
+  personName: string;
+  mobile: string;
+  relationship: string;
+};
+
+export type EmployeeDocument = {
+  id: string;
+  fileName: string;
+  dataUrl: string;
+};
+
 export type MemberRemarksMeta = {
   namePrefix?: NamePrefix;
   relationType?: RelationType;
   age?: string;
   passwordSet?: boolean;
   occupationOther?: string;
+  marriedDate?: string;
+  spouseName?: string;
+  drivingLicenseNumber?: string;
+  voterIdNumber?: string;
+  aadhaarNumber?: string;
+  panNumber?: string;
+  employeeType?: string;
+  employeeDetails?: string;
+  emergencyContacts?: EmergencyContact[];
+  employeeDocuments?: EmployeeDocument[];
+  sameAsCurrentAddress?: boolean;
   photoDataUrl?: string;
   photoFileName?: string;
   signatureDataUrl?: string;
@@ -178,11 +202,16 @@ export type MemberFormValues = {
   dateOfBirth: string;
   age: string;
   maritalStatus: string;
+  marriedDate: string;
+  spouseName: string;
   occupation: string;
   occupationOther: string;
   mobileNumber: string;
   alternateMobile: string;
   email: string;
+  emergencyContacts: EmergencyContact[];
+  currentPassword: string;
+  newPassword: string;
   branchId: string;
   areaId: string;
   agentId: string;
@@ -259,6 +288,12 @@ export type MemberFormValues = {
   businessItPan: string;
   panNumber: string;
   aadhaarNumber: string;
+  drivingLicenseNumber: string;
+  voterIdNumber: string;
+  employeeType: string;
+  employeeDetails: string;
+  employeeDocuments: EmployeeDocument[];
+  sameAsCurrentAddress: boolean;
   kycStatus: string;
   accountHolderName: string;
   bankName: string;
@@ -277,12 +312,23 @@ const emptyMemberMeta = (): Required<MemberRemarksMeta> => ({
   age: '',
   passwordSet: false,
   occupationOther: '',
+  marriedDate: '',
+  spouseName: '',
+  drivingLicenseNumber: '',
+  voterIdNumber: '',
+  aadhaarNumber: '',
+  panNumber: '',
+  employeeType: '',
+  employeeDetails: '',
+  emergencyContacts: [],
+  employeeDocuments: [],
+  sameAsCurrentAddress: false,
   photoDataUrl: '',
   photoFileName: '',
   signatureDataUrl: '',
   signatureFileName: '',
   introducedAsAll: false,
-  introducedAsMember: false,
+  introducedAsMember: true,
   introducedAsAgent: false,
   introducedAsGuarantor: false,
   introducedAsStaff: false,
@@ -390,7 +436,25 @@ export const computeNetSalary = (values: Pick<
   return total ? String(total) : '';
 };
 
-export const generateMemberCode = () => `MEM-${Date.now().toString().slice(-8)}`;
+export const generateMemberCode = (memberId?: number) => {
+  if (memberId && Number.isInteger(memberId) && memberId > 0) {
+    return `MEM-${String(memberId).padStart(6, '0')}`;
+  }
+  return '';
+};
+
+export const createEmergencyContact = (): EmergencyContact => ({
+  id: `ec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  personName: '',
+  mobile: '',
+  relationship: '',
+});
+
+export const createEmployeeDocument = (): EmployeeDocument => ({
+  id: `ed-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  fileName: '',
+  dataUrl: '',
+});
 
 const mediaForMeta = (dataUrl: string, fileName: string) => {
   if (!dataUrl.trim()) {
@@ -423,11 +487,16 @@ export const emptyMemberForm = (): MemberFormValues => ({
   dateOfBirth: '',
   age: '',
   maritalStatus: '',
+  marriedDate: '',
+  spouseName: '',
   occupation: '',
   occupationOther: '',
   mobileNumber: '',
   alternateMobile: '',
   email: '',
+  emergencyContacts: [createEmergencyContact()],
+  currentPassword: '',
+  newPassword: '',
   branchId: '',
   areaId: '',
   agentId: '',
@@ -504,6 +573,12 @@ export const emptyMemberForm = (): MemberFormValues => ({
   businessItPan: '',
   panNumber: '',
   aadhaarNumber: '',
+  drivingLicenseNumber: '',
+  voterIdNumber: '',
+  employeeType: '',
+  employeeDetails: '',
+  employeeDocuments: [],
+  sameAsCurrentAddress: false,
   kycStatus: 'Pending',
   accountHolderName: '',
   bankName: '',
@@ -527,15 +602,30 @@ const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
     age: values.age || computeAgeFromDob(values.dateOfBirth),
     passwordSet,
     occupationOther: values.occupation === 'Other' ? values.occupationOther.trim() : '',
+    marriedDate: values.marriedDate,
+    spouseName: values.spouseName,
+    drivingLicenseNumber: values.drivingLicenseNumber,
+    voterIdNumber: values.voterIdNumber,
+    aadhaarNumber: values.aadhaarNumber,
+    panNumber: values.panNumber,
+    employeeType: values.employeeType,
+    employeeDetails: values.employeeDetails,
+    emergencyContacts: values.emergencyContacts,
+    employeeDocuments: values.employeeDocuments.map((doc) => ({
+      id: doc.id,
+      fileName: doc.fileName,
+      dataUrl: doc.dataUrl.length > MAX_MEDIA_META_CHARS ? '' : doc.dataUrl,
+    })),
+    sameAsCurrentAddress: values.sameAsCurrentAddress,
     photoDataUrl: photo.dataUrl,
     photoFileName: photo.fileName,
     signatureDataUrl: signature.dataUrl,
     signatureFileName: signature.fileName,
-    introducedAsAll: values.introducedAsAll,
-    introducedAsMember: values.introducedAsMember,
-    introducedAsAgent: values.introducedAsAgent,
-    introducedAsGuarantor: values.introducedAsGuarantor,
-    introducedAsStaff: values.introducedAsStaff,
+    introducedAsAll: false,
+    introducedAsMember: true,
+    introducedAsAgent: false,
+    introducedAsGuarantor: false,
+    introducedAsStaff: false,
     resDoorNo: values.resDoorNo,
     resStreetName: values.resStreetName,
     resPhone: values.resPhone,
@@ -589,6 +679,7 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
   const { notes, meta } = parseMemberRemarksMeta(detail.remarks);
   const current =
     detail.addresses.find((item) => item.addressType === 'Current') ?? detail.addresses[0];
+  const permanent = detail.addresses.find((item) => item.addressType === 'Permanent');
   const bank = detail.bankAccounts[0];
   const nominee = detail.nominees[0];
   const age = meta.age || computeAgeFromDob(detail.dateOfBirth ?? '');
@@ -607,11 +698,17 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     dateOfBirth: detail.dateOfBirth ?? '',
     age,
     maritalStatus: detail.maritalStatus ?? '',
+    marriedDate: meta.marriedDate,
+    spouseName: meta.spouseName,
     occupation,
     occupationOther: resolvedOccupationOther,
     mobileNumber: detail.mobileNumber ?? '',
     alternateMobile: detail.alternateMobile ?? '',
     email: detail.email ?? '',
+    emergencyContacts:
+      meta.emergencyContacts?.length > 0 ? meta.emergencyContacts : [createEmergencyContact()],
+    currentPassword: '',
+    newPassword: '',
     branchId: detail.branchId ? String(detail.branchId) : '',
     areaId: detail.areaId ? String(detail.areaId) : '',
     agentId: detail.agentId ? String(detail.agentId) : '',
@@ -626,11 +723,12 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     photoFileName: meta.photoFileName,
     signatureDataUrl: meta.signatureDataUrl,
     signatureFileName: meta.signatureFileName,
-    introducedAsAll: meta.introducedAsAll,
-    introducedAsMember: meta.introducedAsMember,
-    introducedAsAgent: meta.introducedAsAgent,
-    introducedAsGuarantor: meta.introducedAsGuarantor,
-    introducedAsStaff: meta.introducedAsStaff,
+    introducedAsAll: false,
+    introducedAsMember: true,
+    introducedAsAgent: false,
+    introducedAsGuarantor: false,
+    introducedAsStaff: false,
+    sameAsCurrentAddress: meta.sameAsCurrentAddress,
     resDoorNo: meta.resDoorNo,
     resStreetName: meta.resStreetName,
     resPhone: meta.resPhone,
@@ -642,7 +740,7 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     currentCountry: current?.country ?? 'India',
     currentPincode: current?.pincode ?? '',
     copyResToOffice: meta.copyResToOffice,
-    copyResToCorrespond: meta.copyResToCorrespond,
+    copyResToCorrespond: meta.copyResToCorrespond || meta.sameAsCurrentAddress,
     copyOffToCorrespond: meta.copyOffToCorrespond,
     offDoorNo: meta.offDoorNo,
     offStreetName: meta.offStreetName,
@@ -658,13 +756,13 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     officeFax: meta.officeFax,
     corrDoorNo: meta.corrDoorNo,
     corrStreetName: meta.corrStreetName,
-    correspondAddressLine1: meta.correspondAddressLine1,
-    correspondAddressLine2: '',
-    correspondCity: meta.correspondCity,
-    correspondDistrict: meta.correspondDistrict,
-    correspondState: meta.correspondState,
-    correspondCountry: meta.correspondCountry || 'India',
-    correspondPincode: meta.correspondPincode,
+    correspondAddressLine1: permanent?.addressLine1 ?? meta.correspondAddressLine1,
+    correspondAddressLine2: permanent?.addressLine2 ?? '',
+    correspondCity: permanent?.city ?? meta.correspondCity,
+    correspondDistrict: permanent?.district ?? meta.correspondDistrict,
+    correspondState: permanent?.state ?? meta.correspondState,
+    correspondCountry: (permanent?.country ?? meta.correspondCountry) || 'India',
+    correspondPincode: permanent?.pincode ?? meta.correspondPincode,
     correspondPhone: meta.correspondPhone,
     correspondMobile: meta.correspondMobile,
     organization: meta.organization,
@@ -687,15 +785,20 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
         othersAllowance: meta.othersAllowance,
         deductions: meta.deductions,
       }),
-    itPan: meta.itPan,
+    itPan: meta.itPan || meta.panNumber,
     tanNumber: meta.tanNumber,
     firmName: meta.firmName,
     businessNature: meta.businessNature,
     businessCapital: meta.businessCapital,
     businessIncome: meta.businessIncome,
     businessItPan: meta.businessItPan,
-    panNumber: '',
-    aadhaarNumber: '',
+    panNumber: meta.panNumber || meta.itPan || '',
+    aadhaarNumber: meta.aadhaarNumber || '',
+    drivingLicenseNumber: meta.drivingLicenseNumber,
+    voterIdNumber: meta.voterIdNumber,
+    employeeType: meta.employeeType,
+    employeeDetails: meta.employeeDetails,
+    employeeDocuments: meta.employeeDocuments ?? [],
     kycStatus: detail.kyc?.verificationStatus ?? 'Pending',
     accountHolderName: bank?.accountHolderName ?? '',
     bankName: bank?.bankName ?? '',
@@ -710,16 +813,16 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
 };
 
 export const buildMemberPayload = (values: MemberFormValues): Record<string, unknown> => {
-  const memberCode = values.memberCode.trim() || generateMemberCode();
   const occupationValue =
     values.occupation === 'Other'
       ? values.occupationOther.trim() || 'Other'
       : values.occupation.trim();
   const panForKyc =
-    values.itPan.trim() || values.businessItPan.trim() || values.panNumber.trim() || null;
+    values.panNumber.trim() || values.itPan.trim() || values.businessItPan.trim() || null;
+  const passwordToSave = values.newPassword.trim() || values.password.trim();
 
   return {
-    memberCode,
+    memberCode: values.memberCode.trim() || undefined,
     memberType: values.memberType.trim() || 'Individual',
     memberName: values.memberName.trim(),
     fatherHusbandName: values.fatherHusbandName.trim() || null,
@@ -736,15 +839,32 @@ export const buildMemberPayload = (values: MemberFormValues): Record<string, unk
     routeId: values.routeId ? Number(values.routeId) : null,
     registrationDate: values.registrationDate || null,
     status: values.status,
-    remarks: encodeMemberRemarksMeta(values.remarks, metaFromValues(values)),
+    remarks: encodeMemberRemarksMeta(values.remarks, {
+      ...metaFromValues(values),
+      passwordSet: Boolean(passwordToSave) || values.passwordSet,
+      copyResToCorrespond: values.sameAsCurrentAddress,
+    }),
     currentAddress: {
-      addressLine1: values.currentAddressLine1.trim() || null,
+      addressLine1: [values.resDoorNo, values.resStreetName].filter(Boolean).join(', ') ||
+        values.currentAddressLine1.trim() ||
+        null,
       addressLine2: values.currentAddressLine2.trim() || null,
       city: values.currentCity.trim() || null,
       district: values.currentDistrict.trim() || null,
       state: values.currentState.trim() || null,
       pincode: values.currentPincode.trim() || null,
       country: values.currentCountry.trim() || 'India',
+    },
+    permanentAddress: {
+      addressLine1: [values.corrDoorNo, values.corrStreetName].filter(Boolean).join(', ') ||
+        values.correspondAddressLine1.trim() ||
+        null,
+      addressLine2: values.correspondAddressLine2.trim() || null,
+      city: values.correspondCity.trim() || null,
+      district: values.correspondDistrict.trim() || null,
+      state: values.correspondState.trim() || null,
+      pincode: values.correspondPincode.trim() || null,
+      country: values.correspondCountry.trim() || 'India',
     },
     kyc: {
       panNumber: panForKyc,
@@ -797,10 +917,34 @@ export const memberApi = {
   get: (memberId: number) =>
     api.get(`/members/${memberId}`).then((response) => unwrapApiData<MemberDetail>(response.data)),
 
+  nextCode: () =>
+    api
+      .get('/members/next-code')
+      .then(
+        (response) =>
+          unwrapApiData<{ memberCode: string; nextMemberId: number }>(response.data)
+      ),
+
+  checkMobile: (mobile: string, excludeMemberId?: number) =>
+    api
+      .get('/members/check-mobile', {
+        params: { mobile, excludeMemberId: excludeMemberId || undefined },
+      })
+      .then(
+        (response) =>
+          unwrapApiData<{
+            exists: boolean;
+            memberId: number | null;
+            memberCode: string | null;
+            memberName: string | null;
+            mobileNumber: string;
+          }>(response.data)
+      ),
+
   create: (payload: Record<string, unknown>) =>
     api
       .post('/members', payload)
-      .then((response) => unwrapApiData<{ memberId: number }>(response.data)),
+      .then((response) => unwrapApiData<{ memberId: number; memberCode?: string }>(response.data)),
 
   update: (memberId: number, payload: Record<string, unknown>) =>
     api

@@ -14,10 +14,17 @@ export type PermissionPage = {
   actions: PermissionAction[];
 };
 
+export type PermissionSubModule = {
+  subModuleKey: string;
+  subModuleName: string;
+  pageCount?: number;
+  pages: PermissionPage[];
+};
+
 export type PermissionModule = {
   moduleKey: string;
   moduleName: string;
-  pages: PermissionPage[];
+  subModules: PermissionSubModule[];
 };
 
 export type AccessAssignmentRecord = {

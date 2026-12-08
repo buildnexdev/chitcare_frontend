@@ -27,7 +27,14 @@ export function ReportActions({
   return (
     <div className="d-flex flex-wrap gap-2 justify-content-center my-3">
       <button type="button" className="btn btn-primary px-4" onClick={onGenerate} disabled={generating}>
-        {generating ? 'Generating…' : 'Generate'}
+        {generating ? (
+          <>
+            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+            Generating…
+          </>
+        ) : (
+          'Generate'
+        )}
       </button>
       <button type="button" className="btn btn-outline-secondary px-4" onClick={onBack}>
         Go To Back

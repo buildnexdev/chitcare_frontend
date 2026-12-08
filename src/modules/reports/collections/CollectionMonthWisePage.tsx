@@ -168,7 +168,7 @@ export default function CollectionMonthWisePage() {
                 {loading ? (
                   <tr>
                     <td colSpan={15} className="text-center py-3">
-                      Loading…
+                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (

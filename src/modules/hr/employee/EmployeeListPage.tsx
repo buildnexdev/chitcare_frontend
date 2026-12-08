@@ -141,7 +141,7 @@ export default function EmployeeListPage({
 
       <div className="emp-row-list">
         {loading ? (
-          <div className="emp-row-empty">Loading {entityLabel}...</div>
+          <div className="emp-row-empty"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
         ) : records.length === 0 ? (
           <div className="emp-row-empty">
             No {entityLabel} found. Click + to create one.

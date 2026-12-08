@@ -1,7 +1,7 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Download, LayoutGrid, Pencil, Plus, Shield, Table2, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { roleApi, type RoleRecord } from '../../services/roleService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
@@ -9,6 +9,35 @@ import '../../styles/employee-list.css';
 
 const LIST_PATH = '/user-access/role-management';
 const ENTRY_PATH = '/user-access/role-management/add';
+const PAGE_SIZES = [10, 25, 50, 100];
+const VIEW_KEY = 'chitsolution-role-view';
+
+type ViewMode = 'table' | 'grid';
+
+const escapeCsv = (value: unknown) => {
+  const text = value == null ? '' : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
+const downloadRolesExcel = (rows: RoleRecord[]) => {
+  const headers = ['Role Code', 'Role Name', 'Description'];
+  const lines = [
+    headers.join(','),
+    ...rows.map((row) =>
+      [row.roleCode, row.roleName, row.description].map(escapeCsv).join(',')
+    ),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join('\n')}`], {
+    type: 'application/vnd.ms-excel;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 10);
+  anchor.href = url;
+  anchor.download = `roles-list-${stamp}.xls`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+};
 
 export default function RolePage() {
   const navigate = useNavigate();
@@ -20,8 +49,16 @@ export default function RolePage() {
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    return saved === 'grid' || saved === 'table' ? saved : 'table';
+  });
+
+  useEffect(() => {
+    localStorage.setItem(VIEW_KEY, viewMode);
+  }, [viewMode]);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -30,7 +67,6 @@ export default function RolePage() {
       const result = await roleApi.list({ page, pageSize });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to load roles.'));
       setRecords([]);
@@ -38,40 +74,96 @@ export default function RolePage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, refreshKey]);
+  }, [page, pageSize]);
 
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.roleID === selectedId) ?? null;
+  const rangeLabel = useMemo(() => {
+    if (total === 0) return 'Showing 0 records';
+    const from = (page - 1) * pageSize + 1;
+    const to = Math.min(page * pageSize, total);
+    return `Showing ${from} to ${to} of ${total} records`;
+  }, [page, pageSize, total]);
 
-  const applyView = () => {
-    setPage(1);
-    setRefreshKey((value) => value + 1);
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    setPage(1);
-    setPageSize(10);
-    setRefreshKey((value) => value + 1);
-  };
-
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (!window.confirm(`Delete role "${selected.roleName}"?`)) return;
+  const exportExcel = async () => {
+    setExporting(true);
+    setError(null);
     try {
-      await roleApi.remove(selected.roleID);
-      setRefreshKey((value) => value + 1);
+      const exportPageSize = 100;
+      const first = await roleApi.list({ page: 1, pageSize: exportPageSize });
+      const allRows = [...(first.data ?? [])];
+      const exportTotal = first.total ?? allRows.length;
+      const pages = Math.max(1, Math.ceil(exportTotal / exportPageSize));
+
+      for (let current = 2; current <= pages; current += 1) {
+        const next = await roleApi.list({ page: current, pageSize: exportPageSize });
+        allRows.push(...(next.data ?? []));
+      }
+
+      if (!allRows.length) {
+        setError('No role records available to download.');
+        showNotification('Excel download', 'No role records available to download.', 'warning');
+        return;
+      }
+      downloadRolesExcel(allRows);
+      showNotification('Excel download', 'Roles exported successfully.', 'success');
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to delete role.'));
+      const message = getApiMessage(err, 'Unable to download Excel file.');
+      setError(message);
+      showNotification('Excel download failed', message, 'danger');
+    } finally {
+      setExporting(false);
     }
   };
+
+  const handleDelete = async (row: RoleRecord) => {
+    if (!window.confirm(`Delete role "${row.roleName}"?`)) return;
+    setDeletingId(row.roleID);
+    setError(null);
+    try {
+      await roleApi.remove(row.roleID);
+      await loadRecords();
+      showNotification('Role deleted', `${row.roleName} was deleted successfully.`, 'success');
+    } catch (err: unknown) {
+      const message = getApiMessage(err, 'Unable to delete role.');
+      setError(message);
+      showNotification('Delete failed', message, 'danger');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const renderEditButton = (row: RoleRecord) => (
+    <button
+      type="button"
+      className="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+      onClick={() => navigate(`${LIST_PATH}/${row.roleID}/edit`)}
+      title={`Edit ${row.roleName}`}
+    >
+      <Pencil size={14} />
+      Edit
+    </button>
+  );
+
+  const renderDeleteButton = (row: RoleRecord) => (
+    <button
+      type="button"
+      className="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+      onClick={() => void handleDelete(row)}
+      disabled={deletingId === row.roleID}
+      title={`Delete ${row.roleName}`}
+    >
+      {deletingId === row.roleID ? (
+        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+      ) : (
+        <Trash2 size={14} />
+      )}
+      Delete
+    </button>
+  );
 
   return (
     <div className="emp-list-page">
@@ -84,127 +176,149 @@ export default function RolePage() {
 
       <div className="role-table-wrap p-3 mb-3">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">Roles List</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <h3 className="h6 mb-0 text-uppercase fw-bold">Roles List</h3>
+            <span className="badge text-bg-primary-subtle border text-primary-emphasis px-2 py-1">
+              Total: {total}
+            </span>
           </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <div className="btn-group" role="group" aria-label="View mode">
+              <button
+                type="button"
+                className={`btn btn-outline-secondary btn-sm${viewMode === 'table' ? ' active' : ''}`}
+                onClick={() => setViewMode('table')}
+                title="Table view"
+                aria-label="Table view"
+                aria-pressed={viewMode === 'table'}
+              >
+                <Table2 size={15} />
+              </button>
+              <button
+                type="button"
+                className={`btn btn-outline-secondary btn-sm${viewMode === 'grid' ? ' active' : ''}`}
+                onClick={() => setViewMode('grid')}
+                title="Grid view"
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+              >
+                <LayoutGrid size={15} />
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline-success btn-sm d-inline-flex align-items-center gap-2"
+              onClick={() => void exportExcel()}
+              disabled={exporting || total === 0}
+              title="Download Excel"
             >
-              {[10, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyView}>
-              View
+              {exporting ? (
+                <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+              ) : (
+                <Download size={15} />
+              )}
+              Excel Download
             </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
+            <button
+              type="button"
+              className="btn btn-primary btn-sm d-inline-flex align-items-center gap-2"
+              onClick={() => navigate(ENTRY_PATH)}
+            >
+              <Plus size={15} />
+              Add Role
             </button>
           </div>
         </div>
 
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th style={{ width: 44 }} />
-                <th>Role</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+        {loading ? (
+          <div className="ui-inline-loader" role="status" aria-label="Loading">
+            <span className="ui-loading-spinner-ring" aria-hidden="true" />
+            <span>Loading…</span>
+          </div>
+        ) : records.length === 0 ? (
+          <div className="emp-row-empty">No roles found.</div>
+        ) : viewMode === 'table' ? (
+          <div className="table-responsive">
+            <table className="table table-bordered table-sm table-hover align-middle mb-0 branch-list-table">
+              <thead className="table-light">
                 <tr>
-                  <td colSpan={3} className="text-center text-muted py-4">
-                    Loading roles…
-                  </td>
+                  <th>Role Code</th>
+                  <th>Role</th>
+                  <th>Description</th>
+                  <th style={{ width: 180 }} className="text-center">
+                    Actions
+                  </th>
                 </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="text-center text-muted py-4">
-                    No roles found.
-                  </td>
-                </tr>
-              ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.roleID}
-                    className={selectedId === row.roleID ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.roleID)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-role"
-                        checked={selectedId === row.roleID}
-                        onChange={() => setSelectedId(row.roleID)}
-                        aria-label={`Select ${row.roleName}`}
-                      />
-                    </td>
+              </thead>
+              <tbody>
+                {records.map((row) => (
+                  <tr key={row.roleID}>
+                    <td className="fw-semibold">{row.roleCode}</td>
                     <td>{row.roleName}</td>
                     <td>{row.description || '—'}</td>
+                    <td className="text-center">
+                      <div className="d-inline-flex flex-wrap justify-content-center gap-1">
+                        {renderEditButton(row)}
+                        {renderDeleteButton(row)}
+                      </div>
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="branch-grid">
+            {records.map((row) => (
+              <article key={row.roleID} className="branch-grid-card">
+                <div className="branch-grid-card-top">
+                  <div className="branch-grid-icon" aria-hidden="true">
+                    <Shield size={18} />
+                  </div>
+                  <div className="branch-grid-actions">
+                    {renderEditButton(row)}
+                    {renderDeleteButton(row)}
+                  </div>
+                </div>
+                <div className="branch-grid-body">
+                  <div className="branch-grid-code">{row.roleCode}</div>
+                  <h3 className="branch-grid-name">{row.roleName}</h3>
+                  <p className="branch-grid-meta">
+                    <strong>Description:</strong> {row.description || '—'}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
 
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={() => navigate(ENTRY_PATH)}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() =>
-                selected && navigate(`${LIST_PATH}/${selected.roleID}/edit`)
-              }
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
+          <div className="small text-muted fw-semibold">{rangeLabel}</div>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <label className="small text-muted mb-0 d-inline-flex align-items-center gap-2">
+              Per page
+              <select
+                className="form-select form-select-sm"
+                style={{ width: 84 }}
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
+              disabled={page <= 1 || loading}
               onClick={() => setPage((value) => Math.max(1, value - 1))}
             >
               Prev
@@ -215,7 +329,7 @@ export default function RolePage() {
             <button
               type="button"
               className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
+              disabled={page >= totalPages || loading}
               onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
             >
               Next

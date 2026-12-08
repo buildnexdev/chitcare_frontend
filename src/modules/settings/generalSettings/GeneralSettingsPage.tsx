@@ -130,7 +130,7 @@ export default function GeneralSettingsPage() {
 
       {error ? <div className="alert alert-danger py-2">{error}</div> : null}
       {success ? <div className="alert alert-success py-2">{success}</div> : null}
-      {loading ? <div className="text-muted py-4">Loading settings…</div> : null}
+      {loading ? <div className="text-muted py-4"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div> : null}
 
       {!loading ? (
         <Formik

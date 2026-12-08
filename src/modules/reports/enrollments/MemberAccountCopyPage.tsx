@@ -244,7 +244,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
       {generated ? (
         <ReportCard title="Account Copy Result">
           {loading ? (
-            <div className="text-center py-3">Loading…</div>
+            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
           ) : !header ? (
             <div className="text-center text-muted py-3">No data.</div>
           ) : (

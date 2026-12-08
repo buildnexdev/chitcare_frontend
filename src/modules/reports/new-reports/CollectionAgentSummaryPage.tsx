@@ -176,7 +176,7 @@ export default function CollectionAgentSummaryPage() {
             Branch: {branchName} | {formatDate(fromDate)} to {formatDate(toDate)}
           </div>
           {loading ? (
-            <div className="text-center py-3">Loading…</div>
+            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
           ) : (
             <>
               {renderTable('Cash Collections', cashRows, cashTotals)}

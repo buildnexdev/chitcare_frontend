@@ -1264,8 +1264,6 @@ export const appMenu: AppMenuSection[] = [
       {
         label: 'Users',
         children: [
-          pathLeaf('/user-access/user-management', 'User Management', 'userManagement'),
-          pathLeaf('/user-access/assign-user-rights', 'Assign User Rights', 'assignUserRights'),
           pathLeaf('/user-access/login-history', 'Login History', 'loginHistory'),
           pathLeaf('/user-access/audit-logs', 'Audit Logs', 'auditLogs'),
         ],

@@ -7,6 +7,10 @@ export type RoleRecord = {
   roleName: string;
   description?: string;
   isActive: boolean;
+  createdBy?: number | null;
+  updatedBy?: number | null;
+  createdByName?: string | null;
+  updatedByName?: string | null;
 };
 
 export type RoleFormValues = {

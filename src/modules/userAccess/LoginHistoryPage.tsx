@@ -271,7 +271,7 @@ export default function LoginHistoryPage() {
       {error && <div className="alert alert-danger py-2">{error}</div>}
 
       {loading ? (
-        <div className="emp-row-empty">Loading login history...</div>
+        <div className="emp-row-empty"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
       ) : records.length === 0 ? (
         <div className="emp-row-empty">No login history found.</div>
       ) : (

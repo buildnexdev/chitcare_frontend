@@ -7,6 +7,7 @@ import {
   findMenuSection,
   getSectionById,
 } from '../../constants/appMenu';
+import { LoadingSpinner } from '../../components/ui';
 import { useAppSelector } from '../../stores/hooks';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import Footer from './Footer';
@@ -49,10 +50,17 @@ export default function AdminLayout() {
     const saved = localStorage.getItem(SIDEBAR_KEY);
     return saved !== null ? saved === 'true' : true;
   });
+  const [pageLoading, setPageLoading] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, String(sidebarOpen));
   }, [sidebarOpen]);
+
+  useEffect(() => {
+    setPageLoading(true);
+    const timer = window.setTimeout(() => setPageLoading(false), 450);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -114,6 +122,11 @@ export default function AdminLayout() {
 
         <div className="app-content">
           <div className={`content-panel${hubTrail ? ' content-panel--hub' : ''}`}>
+            {pageLoading ? (
+              <div className="ui-page-loading-overlay">
+                <LoadingSpinner label="Loading page…" />
+              </div>
+            ) : null}
             <Outlet />
           </div>
         </div>

@@ -183,8 +183,7 @@ export default function AgentOpeningBalancePage() {
               {loadingBalances ? (
                 <tr>
                   <td colSpan={3} className="text-center text-muted py-4">
-                    Loading branch balances…
-                  </td>
+                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>

@@ -281,7 +281,7 @@ export default function CancelMemberReceiptListPage() {
         {!applied.branchId ? (
           <div className="text-muted py-3">Select a branch and click View.</div>
         ) : loading ? (
-          <div className="text-muted py-3">Loading…</div>
+          <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
         ) : records.length === 0 ? (
           <div className="text-danger fw-semibold py-3">Sorry there are no Results</div>
         ) : (

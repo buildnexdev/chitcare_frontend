@@ -127,7 +127,7 @@ export default function PettyCashLedgerPage() {
             <div className="small">{company?.companyAddress}</div>
             <div className="small">Branch: {branchName} | Date: {formatDate(fromDate)} To {formatDate(toDate)}</div>
           </div>
-          {loading ? <div className="text-center py-3">Loading…</div> : groups.length ? (
+          {loading ? <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div> : groups.length ? (
             groups.map((group) => (
               <div key={group.accountName} className="mb-4">
                 <div className="fst-italic fw-semibold mb-1">{group.accountName}</div>
