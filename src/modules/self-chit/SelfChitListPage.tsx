@@ -1,12 +1,27 @@
-import { Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+} from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { selfChitApi, type SelfChitRecord } from '../../services/selfChitService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
 
 const LIST_PATH = '/masters/members/self-chit-entry-list';
 const ENTRY_PATH = '/masters/members/self-chit-entry';
@@ -26,9 +41,9 @@ export default function SelfChitListPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<SelfChitRecord | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [dateRange, setDateRange] = useState('current-year');
@@ -57,7 +72,6 @@ export default function SelfChitListPage() {
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const dates = dateParams(applied.dateRange);
       const result = await selfChitApi.list({
@@ -70,9 +84,8 @@ export default function SelfChitListPage() {
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load self chits.'));
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load self chits.'));
       setRecords([]);
       setTotal(0);
     } finally {
@@ -88,8 +101,10 @@ export default function SelfChitListPage() {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.selfChitId === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
@@ -100,76 +115,85 @@ export default function SelfChitListPage() {
     });
   };
 
-  const resetFilters = () => {
-    setFilterBranchId('');
-    setDateRange('current-year');
-    setSearch('');
-    setPage(1);
-    setApplied({
-      branchId: '',
-      dateRange: 'current-year',
-      search: '',
-    });
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    resetFilters();
-  };
-
   const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = (record: SelfChitRecord) => navigate(`${ENTRY_PATH}/${record.selfChitId}/edit`);
+  const openEdit = (record: SelfChitRecord) =>
+    navigate(`${ENTRY_PATH}/${record.selfChitId}/edit`);
 
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (
-      !window.confirm(
-        `Delete self chit for ${selected.primaryMemberName ?? 'selected person'}?`
-      )
-    ) {
-      return;
-    }
+  const requestDelete = (record: SelfChitRecord) => {
+    setPendingDelete(record);
+  };
+
+  const runDelete = async () => {
+    if (!pendingDelete) return;
     setDeleteBusy(true);
     try {
-      await selfChitApi.remove(selected.selfChitId);
+      await selfChitApi.remove(pendingDelete.selfChitId);
+      notifySuccess('Self chit deleted.');
+      setPendingDelete(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to delete self chit.'));
+      notifyError('Delete failed', getApiMessage(err, 'Unable to delete self chit.'));
     } finally {
       setDeleteBusy(false);
     }
   };
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Self Chit List"
-        description="View self chit persons and their linked subscribers. Select a row to edit or delete."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
+    <div className="cg-list-page">
+      <div className="cg-list-top">
+        {nav?.backTo ? (
+          <button
+            type="button"
+            className="cg-list-back"
+            onClick={() => navigate(nav.backTo)}
+          >
+            ← Back to {nav.backLabel}
+          </button>
+        ) : null}
+      </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 d-flex align-items-center gap-2 text-uppercase fw-bold">
-            <Users size={16} className="text-primary" />
-            Self Chits List
-          </h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <h2 className="cg-list-title">Self Chit List</h2>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Self chit person name"
+                  aria-label="Search self chits"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              New Self Chit
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-3">
-            <label className="form-label small mb-1">
-              Branch <span className="text-danger">*</span>
-            </label>
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => setFilterBranchId(event.target.value)}
             >
@@ -180,194 +204,191 @@ export default function SelfChitListPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
-            >
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Date Range</span>
+            <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
               <option value="current-year">Current Year</option>
               <option value="last-year">Last Year</option>
               <option value="all">All Years</option>
             </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">First Name</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Self chit person name"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[15, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          </label>
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
             </button>
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap">
+          <table className="cg-table enr-table">
+            <thead>
               <tr>
-                <th style={{ width: 56 }}>Edit</th>
-                <th style={{ width: 70 }}>Delete</th>
+                <th className="is-center">S.No</th>
                 <th>Name</th>
                 <th>S/o D/o</th>
                 <th>Mobile</th>
-                <th>No.Of.Persons</th>
+                <th className="is-center">No. Of Persons</th>
                 <th>Names</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={8} className="cg-table-state">
+                    <LoadingSpinner label="Loading self chits…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
+                  <td colSpan={8} className="cg-table-state">
                     No self chits found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.selfChitId}
-                    className={selectedId === row.selfChitId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.selfChitId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-self-chit-edit"
-                        checked={selectedId === row.selfChitId}
-                        onChange={() => setSelectedId(row.selfChitId)}
-                        aria-label={`Select ${row.primaryMemberName} for edit`}
-                      />
-                    </td>
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-self-chit-delete"
-                        checked={selectedId === row.selfChitId}
-                        onChange={() => setSelectedId(row.selfChitId)}
-                        aria-label={`Select ${row.primaryMemberName} for delete`}
-                      />
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{row.primaryMemberName ?? '—'}</div>
-                      <div className="text-muted small">{row.primaryMemberCode}</div>
-                    </td>
-                    <td>{row.fatherHusbandName ?? '—'}</td>
-                    <td>{row.mobileNumber ?? '—'}</td>
-                    <td>{row.personCount}</td>
-                    <td>
-                      {(row.persons ?? []).length ? (
-                        <ul className="mb-0 ps-3">
-                          {row.persons.map((person) => (
-                            <li key={person.memberId}>{person.memberName ?? '—'}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                ))
+                records.map((row, index) => {
+                  const serial = (safePage - 1) * pageSize + index + 1;
+                  return (
+                    <tr key={row.selfChitId}>
+                      <td className="is-center">{serial}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">
+                            {row.primaryMemberName ?? '—'}
+                          </span>
+                          <span className="enr-stack-sub">{row.primaryMemberCode || '—'}</span>
+                        </div>
+                      </td>
+                      <td>{row.fatherHusbandName ?? '—'}</td>
+                      <td>{row.mobileNumber ?? '—'}</td>
+                      <td className="is-center">{row.personCount}</td>
+                      <td>
+                        {(row.persons ?? []).length
+                          ? (row.persons ?? [])
+                              .map((person) => person.memberName ?? '—')
+                              .join(', ')
+                          : '—'}
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-delete"
+                          title="Delete"
+                          disabled={deleteBusy}
+                          onClick={() => requestDelete(row)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && openEdit(selected)}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected || deleteBusy}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
           </div>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete self chit"
+        message={
+          pendingDelete
+            ? `Delete self chit for "${pendingDelete.primaryMemberName ?? 'selected person'}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        danger
+        busy={deleteBusy}
+        onCancel={() => {
+          if (!deleteBusy) setPendingDelete(null);
+        }}
+        onConfirm={() => {
+          void runDelete();
+        }}
+      />
     </div>
   );
 }

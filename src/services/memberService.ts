@@ -113,6 +113,7 @@ export type EmergencyContact = {
 
 export type EmployeeDocument = {
   id: string;
+  documentLabel: string;
   fileName: string;
   dataUrl: string;
 };
@@ -450,8 +451,11 @@ export const createEmergencyContact = (): EmergencyContact => ({
   relationship: '',
 });
 
-export const createEmployeeDocument = (): EmployeeDocument => ({
+export const createEmployeeDocument = (
+  documentLabel = ''
+): EmployeeDocument => ({
   id: `ed-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  documentLabel,
   fileName: '',
   dataUrl: '',
 });
@@ -613,6 +617,7 @@ const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
     emergencyContacts: values.emergencyContacts,
     employeeDocuments: values.employeeDocuments.map((doc) => ({
       id: doc.id,
+      documentLabel: doc.documentLabel || '',
       fileName: doc.fileName,
       dataUrl: doc.dataUrl.length > MAX_MEDIA_META_CHARS ? '' : doc.dataUrl,
     })),
@@ -798,7 +803,12 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     voterIdNumber: meta.voterIdNumber,
     employeeType: meta.employeeType,
     employeeDetails: meta.employeeDetails,
-    employeeDocuments: meta.employeeDocuments ?? [],
+    employeeDocuments: (meta.employeeDocuments ?? []).map((doc) => ({
+      id: doc.id || `ed-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      documentLabel: doc.documentLabel || '',
+      fileName: doc.fileName || '',
+      dataUrl: doc.dataUrl || '',
+    })),
     kycStatus: detail.kyc?.verificationStatus ?? 'Pending',
     accountHolderName: bank?.accountHolderName ?? '',
     bankName: bank?.bankName ?? '',
@@ -964,4 +974,9 @@ export const memberApi = {
     values.status = 'Active';
     return memberApi.update(memberId, buildMemberPayload(values));
   },
+
+  remove: (memberId: number) =>
+    api
+      .delete(`/members/${memberId}`)
+      .then((response) => unwrapApiData<{ memberId: number }>(response.data)),
 };

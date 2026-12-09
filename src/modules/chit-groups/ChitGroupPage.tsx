@@ -161,7 +161,7 @@ const apiErrorMessage = (err: unknown, fallback: string) =>
   fallback;
 
 const isRunning = (status: ChitGroupStatus) =>
-  status === 'Active' || status === 'Pending Approval';
+  status === 'running' || status === 'Active' || status === 'Pending Approval';
 
 export default function ChitGroupPage() {
   const navigate = useNavigate();
@@ -178,7 +178,7 @@ export default function ChitGroupPage() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [filterBranchId, setFilterBranchId] = useState('');
-  const [filterGroups, setFilterGroups] = useState<GroupFilter>('running');
+  const [filterGroups, setFilterGroups] = useState<GroupFilter>('all');
   const [filterSeries, setFilterSeries] = useState('');
   const [dateRange, setDateRange] = useState<DateRangeKey>('this-month');
   const [customFrom, setCustomFrom] = useState('');
@@ -187,7 +187,7 @@ export default function ChitGroupPage() {
 
   const [applied, setApplied] = useState({
     branchId: '',
-    groups: 'running' as GroupFilter,
+    groups: 'all' as GroupFilter,
     series: '',
     dateRange: 'this-month' as DateRangeKey,
     customFrom: '',
@@ -196,7 +196,7 @@ export default function ChitGroupPage() {
   });
 
   const statusForApi = (groups: GroupFilter): string | undefined => {
-    if (groups === 'running') return 'Active';
+    if (groups === 'running') return 'running';
     if (groups === 'draft') return 'Draft';
     if (groups === 'closed') return 'Closed';
     if (groups === 'completed') return 'Completed';

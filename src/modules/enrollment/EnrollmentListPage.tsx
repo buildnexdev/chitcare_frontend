@@ -1,7 +1,22 @@
-import { Pencil, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader, StatusBadge } from '../../components/ui';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+  notifyWarning,
+} from '../../components/ui';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -10,7 +25,8 @@ import {
   paymentModeFromRecord,
   type GroupSubscriberRecord,
 } from '../../services/groupSubscriberService';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
 
 const LIST_PATH = '/masters/members/enrolment-entry-list';
 const ENTRY_PATH = '/masters/members/enrolment-entry';
@@ -34,6 +50,14 @@ const groupRunning = (groups: ChitGroupListRecord[], groupId: number) => {
   return group?.groupStatus === 'Active';
 };
 
+const statusClass = (status: string) => {
+  const key = status.trim().toLowerCase();
+  if (key === 'active') return 'is-active';
+  if (key === 'inactive' || key === 'withdrawn') return 'is-inactive';
+  if (key === 'pending') return 'is-pending';
+  return 'is-default';
+};
+
 export default function EnrollmentListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(LIST_PATH);
@@ -45,9 +69,9 @@ export default function EnrollmentListPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<GroupSubscriberRecord | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
@@ -83,7 +107,6 @@ export default function EnrollmentListPage() {
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const dates = dateParams(applied.dateRange);
       const result = await groupSubscriberApi.list({
@@ -97,9 +120,8 @@ export default function EnrollmentListPage() {
       });
       setRecords(result.data);
       setTotal(result.total);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to load enrollments.'));
+      notifyError('Unable to load', apiErrorMessage(err, 'Unable to load enrollments.'));
       setRecords([]);
       setTotal(0);
     } finally {
@@ -115,8 +137,10 @@ export default function EnrollmentListPage() {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.groupMemberId === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
@@ -128,90 +152,113 @@ export default function EnrollmentListPage() {
     });
   };
 
-  const resetFilters = () => {
-    setFilterBranchId('');
-    setFilterGroupId('');
-    setDateRange('current-year');
-    setSearch('');
-    setPage(1);
-    setApplied({
-      branchId: '',
-      groupId: '',
-      dateRange: 'current-year',
-      search: '',
-    });
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    resetFilters();
-  };
-
   const openCreate = () => navigate(ENTRY_PATH);
   const openEdit = (record: GroupSubscriberRecord) =>
     navigate(`${ENTRY_PATH}/${record.groupMemberId}/edit`);
 
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (selected.memberStatus === 'Withdrawn') {
-      window.alert('This enrollment is already withdrawn.');
+  const requestDelete = (record: GroupSubscriberRecord) => {
+    if (record.memberStatus === 'Withdrawn') {
+      notifyWarning('Already withdrawn', 'This enrollment is already withdrawn.');
       return;
     }
-    if (
-      selected.memberStatus === 'Active' &&
-      groupRunning(groups, selected.groupId)
-    ) {
-      window.alert(
+    if (record.memberStatus === 'Active' && groupRunning(groups, record.groupId)) {
+      notifyWarning(
+        'Cannot withdraw',
         'Cannot withdraw an Active enrollment while the chit group is running.'
       );
       return;
     }
-    if (selected.memberStatus !== 'Pending' && selected.memberStatus !== 'Active') {
-      window.alert('Only Pending or Active enrollments can be withdrawn from this list.');
+    if (record.memberStatus !== 'Pending' && record.memberStatus !== 'Active') {
+      notifyWarning(
+        'Not allowed',
+        'Only Pending or Active enrollments can be withdrawn from this list.'
+      );
       return;
     }
-    if (!window.confirm(`Withdraw enrollment for ${selected.memberName ?? 'subscriber'}?`)) return;
+    setPendingDelete(record);
+  };
+
+  const runDelete = async () => {
+    if (!pendingDelete) return;
     setDeleteBusy(true);
     try {
-      await groupSubscriberApi.withdraw(selected.groupMemberId, 'Withdrawn from enrollment list');
+      await groupSubscriberApi.withdraw(
+        pendingDelete.groupMemberId,
+        'Withdrawn from enrollment list'
+      );
+      notifySuccess('Enrollment withdrawn.');
+      setPendingDelete(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to withdraw enrollment.'));
+      notifyError('Withdraw failed', apiErrorMessage(err, 'Unable to withdraw enrollment.'));
     } finally {
       setDeleteBusy(false);
     }
   };
 
-  const underDev = (label: string) => () => window.alert(`${label} is under development.`);
+  const underDev = (label: string) => () =>
+    notifyWarning('Coming soon', `${label} is under development.`);
+
+  const filteredGroups = filterBranchId
+    ? groups.filter((group) => String(group.branchId) === filterBranchId)
+    : groups;
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Active Enrollments List"
-        description="Filter enrollments by branch, group, and date. Select a row to edit or withdraw."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
+    <div className="cg-list-page">
+      <div className="cg-list-top">
+        {nav?.backTo ? (
+          <button
+            type="button"
+            className="cg-list-back"
+            onClick={() => navigate(nav.backTo)}
+          >
+            ← Back to {nav.backLabel}
+          </button>
+        ) : null}
+      </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 d-flex align-items-center gap-2 text-uppercase fw-bold">
-            <UserRound size={16} className="text-primary" />
-            Enrollment List
-          </h3>
-          <div className="text-muted small">
-            Page {page} of {totalPages} · Total: {total}
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <h2 className="cg-list-title">Active Enrollments List</h2>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Subscriber name or code"
+                  aria-label="Search enrollments"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              New Enrollment
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => {
                 setFilterBranchId(event.target.value);
@@ -225,211 +272,235 @@ export default function EnrollmentListPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Groups</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Groups</span>
             <select
-              className="form-select"
               value={filterGroupId}
               onChange={(event) => setFilterGroupId(event.target.value)}
             >
               <option value="">All Groups</option>
-              {(filterBranchId
-                ? groups.filter((g) => String(g.branchId) === filterBranchId)
-                : groups
-              ).map((group) => (
+              {filteredGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>
                   {group.groupCode} — {group.groupName}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
-            >
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Date Range</span>
+            <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
               <option value="current-year">Current Year</option>
               <option value="last-year">Last Year</option>
               <option value="all">All Years</option>
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[15, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Name</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Subscriber name or code"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          </label>
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
             </button>
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap">
+          <table className="cg-table enr-table">
+            <thead>
               <tr>
-                <th style={{ width: 44 }} />
+                <th className="is-center">S.No</th>
                 <th>Group</th>
-                <th>Tkt</th>
+                <th className="is-center">Tkt</th>
                 <th>Subscriber</th>
-                <th>PymtType</th>
+                <th>Pymt Type</th>
                 <th>Enrol Date</th>
                 <th>Collection Agent</th>
                 <th>Status</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Adj.Ins</th>
+                <th className="is-center">FORM-B</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={12} className="cg-table-state">
+                    <LoadingSpinner label="Loading enrollments…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4">
+                  <td colSpan={12} className="cg-table-state">
                     No enrollments found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.groupMemberId}
-                    className={selectedId === row.groupMemberId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.groupMemberId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-enrollment"
-                        checked={selectedId === row.groupMemberId}
-                        onChange={() => setSelectedId(row.groupMemberId)}
-                        aria-label={`Select ${row.memberName}`}
-                      />
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{row.groupName ?? row.groupCode ?? '—'}</div>
-                      <div className="text-muted small">{row.groupCode}</div>
-                    </td>
-                    <td>{row.ticketNumber ?? '—'}</td>
-                    <td>
-                      <div className="fw-semibold">{row.memberName ?? '—'}</div>
-                      <div className="text-muted small">{row.memberCode}</div>
-                    </td>
-                    <td>{paymentModeFromRecord(row)}</td>
-                    <td>{formatDate(row.enrollmentDate)}</td>
-                    <td>{row.agentName ?? '—'}</td>
-                    <td>
-                      <StatusBadge>{row.memberStatus}</StatusBadge>
-                    </td>
-                  </tr>
-                ))
+                records.map((row, index) => {
+                  const serial = (safePage - 1) * pageSize + index + 1;
+                  return (
+                    <tr key={row.groupMemberId}>
+                      <td className="is-center">{serial}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">
+                            {row.groupName ?? row.groupCode ?? '—'}
+                          </span>
+                          <span className="enr-stack-sub">{row.groupCode || '—'}</span>
+                        </div>
+                      </td>
+                      <td className="is-center">{row.ticketNumber ?? '—'}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{row.memberName ?? '—'}</span>
+                          <span className="enr-stack-sub">{row.memberCode || '—'}</span>
+                        </div>
+                      </td>
+                      <td>{paymentModeFromRecord(row)}</td>
+                      <td>{formatDate(row.enrollmentDate)}</td>
+                      <td>{row.agentName ?? '—'}</td>
+                      <td>
+                        <span className={`enr-status ${statusClass(row.memberStatus)}`}>
+                          {row.memberStatus || '—'}
+                        </span>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-adj"
+                          title="Adj.Ins"
+                          onClick={underDev('Adj.Ins')}
+                        >
+                          Adj
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-form"
+                          title="FORM-B"
+                          onClick={underDev('FORM-B')}
+                        >
+                          B
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-delete"
+                          title="Delete"
+                          disabled={deleteBusy}
+                          onClick={() => requestDelete(row)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && openEdit(selected)}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={underDev('Adj.Ins')}
-            >
-              Adj.Ins
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={underDev('FORM-B')}>
-              FORM-B
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected || deleteBusy}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
           </div>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Withdraw enrollment"
+        message={
+          pendingDelete
+            ? `Withdraw enrollment for "${pendingDelete.memberName ?? 'subscriber'}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        danger
+        busy={deleteBusy}
+        onCancel={() => {
+          if (!deleteBusy) setPendingDelete(null);
+        }}
+        onConfirm={() => {
+          void runDelete();
+        }}
+      />
     </div>
   );
 }

@@ -1,0 +1,101 @@
+/* Enrollment list extras on chit-group-list.css */
+
+.enr-table.cg-table th,
+.enr-table.cg-table td {
+  border: 0;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.enr-table.cg-table thead th {
+  border-bottom: 0;
+}
+
+.enr-table.cg-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.enr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.enr-stack-title {
+  font-weight: 700;
+  color: #0b1d37;
+}
+
+.enr-stack-sub {
+  color: #94a3b8;
+  font-size: 0.74rem;
+}
+
+.enr-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.enr-status.is-active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.enr-status.is-inactive,
+.enr-status.is-withdrawn {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.enr-status.is-pending {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.enr-status.is-default {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.enr-table .cg-action-btn {
+  min-width: 30px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.enr-table .cg-action-btn.is-edit {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+.enr-table .cg-action-btn.is-edit:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+.enr-table .cg-action-btn.is-delete {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+
+.enr-table .cg-action-btn.is-delete:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+
+.enr-table .cg-action-btn.is-adj:hover:not(:disabled),
+.enr-table .cg-action-btn.is-form:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}

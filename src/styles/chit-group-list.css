@@ -215,6 +215,29 @@
   min-width: 88px;
 }
 
+.cg-status-select {
+  min-width: 110px;
+  height: 32px;
+  border: 1px solid #d7e0ec;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0 8px;
+  outline: none;
+}
+
+.cg-status-select:focus {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.cg-status-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .cg-view-btn:hover {
   background: #166534;
 }

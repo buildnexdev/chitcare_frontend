@@ -2,6 +2,7 @@ import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export type ChitGroupStatus =
+  | 'running'
   | 'Draft'
   | 'Pending Approval'
   | 'Active'
@@ -22,6 +23,10 @@ export type ChitGroupListRecord = {
   groupStartDate: string;
   groupEndDate: string;
   groupStatus: ChitGroupStatus;
+  isActive?: boolean;
+  isPublish?: boolean;
+  createdon?: string | null;
+  createdby?: number | null;
   totalChitValue: number | null;
   monthlySubscriptionAmount: number | null;
   chitDurationMonths: number | null;
@@ -262,7 +267,7 @@ export const emptyChitGroupForm = (): ChitGroupFormValues => ({
   numberOfMembers: '',
   groupStartDate: '',
   groupEndDate: '',
-  groupStatus: 'Draft',
+  groupStatus: 'running',
   description: '',
   totalChitValue: '',
   monthlySubscriptionAmount: '',
@@ -535,6 +540,18 @@ export const chitGroupApi = {
           total: number;
         }>(response.data)
     ),
+
+  uploadSupportingDocument: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api
+      .post('/chit-groups/supporting-document', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((response) =>
+        unwrapApiData<{ fileName: string; filePath: string }>(response.data)
+      );
+  },
 
   get: (groupId: number) =>
     api

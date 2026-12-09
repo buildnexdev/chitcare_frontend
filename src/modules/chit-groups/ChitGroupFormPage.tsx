@@ -499,9 +499,13 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             setSuccessMessage(null);
             setSubmitting(true);
             try {
-              const id = await persist(synced, 'Draft', setFieldValue);
-              notifySuccess('Chit group saved as draft.');
-              setSuccessMessage('Chit group saved as draft.');
+              const id = await persist(
+                synced,
+                synced.groupStatus || 'running',
+                setFieldValue
+              );
+              notifySuccess('Chit group saved successfully.');
+              setSuccessMessage('Chit group saved successfully.');
               return id;
             } catch (err: unknown) {
               setSuccessMessage(null);
@@ -523,19 +527,27 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
               setActiveTab(SECTIONS[nextIndex].id);
               return;
             }
-            if (mode === 'create' && !groupId) {
-              navigate(`/masters/chit-group-management/${id}/edit`, { replace: true });
-            }
+            navigate(LIST_PATH, { replace: true });
           };
 
           const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
             const file = event.target.files?.[0];
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-              void setFieldValue('supportingDocuments', String(reader.result ?? ''));
-            };
-            reader.readAsDataURL(file);
+            void (async () => {
+              try {
+                setStatus(null);
+                const uploaded = await chitGroupApi.uploadSupportingDocument(file);
+                await setFieldValue('supportingDocuments', uploaded.filePath);
+                notifySuccess('Supporting document uploaded.');
+              } catch (err: unknown) {
+                await setFieldValue('supportingDocuments', '');
+                const message = apiErrorMessage(err, 'Unable to upload supporting document.');
+                setStatus(message);
+                notifyError(message);
+              } finally {
+                event.target.value = '';
+              }
+            })();
           };
 
           const handleCancel = () => {
@@ -548,12 +560,14 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             navigate(LIST_PATH);
           };
 
-          const statusOptions: ChitGroupStatus[] =
-            mode === 'create'
-              ? ['Draft', 'Pending Approval']
-              : detail
-                ? [detail.groupStatus]
-                : ['Draft', 'Pending Approval', 'Active', 'Completed', 'Closed'];
+          const statusOptions: ChitGroupStatus[] = [
+            'running',
+            'Draft',
+            'Pending Approval',
+            'Active',
+            'Completed',
+            'Closed',
+          ];
 
           const locked = readOnly || financialLocked;
 
@@ -798,10 +812,15 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Group Status</label>
-                          <Field as="select" name="groupStatus" className="form-select" disabled>
+                          <Field
+                            as="select"
+                            name="groupStatus"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
                             {statusOptions.map((item) => (
                               <option key={item} value={item}>
-                                {item}
+                                {item === 'running' ? 'Running' : item}
                               </option>
                             ))}
                           </Field>
@@ -1364,7 +1383,9 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           {values.supportingDocuments ? (
                             <small className="text-muted d-block mt-1">
-                              Document attached
+                              {values.supportingDocuments.startsWith('/uploads/')
+                                ? values.supportingDocuments.split('/').pop()
+                                : 'Document attached'}
                               {!readOnly && (
                                 <button
                                   type="button"

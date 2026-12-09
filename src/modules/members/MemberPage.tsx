@@ -1,28 +1,53 @@
 import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   Layers3,
   Pencil,
   Plus,
-  Power,
   Search,
-  UserRound,
+  Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader, StatusBadge } from '../../components/ui';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+  notifyWarning,
+} from '../../components/ui';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberListRecord } from '../../services/memberService';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/member-list.css';
 
 const LIST_PATH = '/masters/member-management';
 const ENTRY_PATH = '/masters/member-management/add';
 
+type StatusFilter = 'all' | 'Active' | 'Inactive';
+type DateRangeKey = 'current-year' | 'last-year' | 'this-month' | 'all' | 'custom';
+
+type ConfirmState =
+  | { type: 'activate' | 'deactivate' | 'delete'; record: MemberListRecord }
+  | null;
+
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+};
+
+const monthRange = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDay = new Date(year, now.getMonth() + 1, 0).getDate();
   return {
-    from: `${year}-01-01`,
-    to: `${year}-12-31`,
+    from: `${year}-${month}-01`,
+    to: `${year}-${month}-${String(lastDay).padStart(2, '0')}`,
   };
 };
 
@@ -44,45 +69,53 @@ export default function MemberPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmState>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [filterBranchId, setFilterBranchId] = useState('');
-  const [dateRange, setDateRange] = useState('current-year');
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('all');
+  const [dateRange, setDateRange] = useState<DateRangeKey>('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [search, setSearch] = useState('');
 
   const [applied, setApplied] = useState({
     branchId: '',
-    dateRange: 'current-year',
+    status: 'all' as StatusFilter,
+    dateRange: 'all' as DateRangeKey,
+    customFrom: '',
+    customTo: '',
     search: '',
   });
 
-  const dateParams = (range: string) => {
+  const dateParams = (range: DateRangeKey, from?: string, to?: string) => {
     if (range === 'current-year') return yearRange(0);
     if (range === 'last-year') return yearRange(-1);
+    if (range === 'this-month') return monthRange();
+    if (range === 'custom') return { from: from || undefined, to: to || undefined };
     return { from: undefined as string | undefined, to: undefined as string | undefined };
   };
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const dates = dateParams(applied.dateRange);
+      const dates = dateParams(applied.dateRange, applied.customFrom, applied.customTo);
       const result = await memberApi.list({
         page,
         pageSize,
         search: applied.search || undefined,
         branchId: applied.branchId ? Number(applied.branchId) : undefined,
+        status: applied.status === 'all' ? undefined : applied.status,
         registrationDateFrom: dates.from,
         registrationDateTo: dates.to,
       });
       setRecords(result.data);
       setTotal(result.total);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to load members.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', apiErrorMessage(err, 'Unable to load members.'));
     } finally {
       setLoading(false);
     }
@@ -103,27 +136,35 @@ export default function MemberPage() {
     })();
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.memberId === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
+
+  const listTitle =
+    applied.status === 'Active'
+      ? 'Active Members List'
+      : applied.status === 'Inactive'
+        ? 'Inactive Members List'
+        : 'Members Registration List';
 
   const applyFilters = () => {
+    if (search.trim().length > 80) {
+      notifyWarning('Validation', 'Search text must be 80 characters or less.');
+      return;
+    }
+    if (dateRange === 'custom' && customFrom && customTo && customFrom > customTo) {
+      notifyWarning('Validation', 'From date cannot be after To date.');
+      return;
+    }
     setPage(1);
     setApplied({
       branchId: filterBranchId,
+      status: filterStatus,
       dateRange,
+      customFrom,
+      customTo,
       search: search.trim(),
-    });
-  };
-
-  const resetFilters = () => {
-    setFilterBranchId('');
-    setDateRange('current-year');
-    setSearch('');
-    setPage(1);
-    setApplied({
-      branchId: '',
-      dateRange: 'current-year',
-      search: '',
     });
   };
 
@@ -133,28 +174,6 @@ export default function MemberPage() {
   const openView = (record: MemberListRecord) =>
     navigate(`${LIST_PATH}/${record.memberId}/view`);
 
-  const handleDeactivate = async (record: MemberListRecord) => {
-    if (record.status === 'Inactive') return;
-    if (!window.confirm(`Deactivate member "${record.memberName}"?`)) return;
-    try {
-      await memberApi.deactivate(record.memberId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to deactivate member.'));
-    }
-  };
-
-  const handleActivate = async (record: MemberListRecord) => {
-    if (record.status === 'Active') return;
-    if (!window.confirm(`Activate member "${record.memberName}"?`)) return;
-    try {
-      await memberApi.activate(record.memberId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to activate member.'));
-    }
-  };
-
   const handleGroups = (record: MemberListRecord) => {
     if (record.chitGroups > 0) {
       navigate('/chit-group/group-subscribers', {
@@ -162,52 +181,117 @@ export default function MemberPage() {
       });
       return;
     }
-    window.alert(`${record.memberName} is not enrolled in any chit group yet.`);
+    notifyWarning('No groups', `${record.memberName} is not enrolled in any chit group yet.`);
   };
 
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
+  const requestDelete = (record: MemberListRecord) => {
+    if (record.chitGroups > 0) {
+      notifyWarning(
+        'Cannot delete',
+        `${record.memberName} is enrolled in chit groups. Deactivate instead.`
+      );
       return;
     }
-    resetFilters();
+    setConfirm({ type: 'delete', record });
+  };
+
+  const changeStatus = async (record: MemberListRecord, nextStatus: string) => {
+    if (record.status === nextStatus) return;
+    if (nextStatus === 'Active') {
+      setConfirm({ type: 'activate', record });
+      return;
+    }
+    if (nextStatus === 'Inactive') {
+      setConfirm({ type: 'deactivate', record });
+    }
+  };
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    const { type, record } = confirm;
+    setBusyId(record.memberId);
+    try {
+      if (type === 'activate') {
+        await memberApi.activate(record.memberId);
+        notifySuccess('Member activated.');
+      } else if (type === 'deactivate') {
+        await memberApi.deactivate(record.memberId);
+        notifySuccess('Member deactivated.');
+      } else {
+        await memberApi.remove(record.memberId);
+        notifySuccess('Member deleted.');
+      }
+      setConfirm(null);
+      await loadRecords();
+    } catch (err: unknown) {
+      notifyError(
+        type === 'delete' ? 'Delete failed' : 'Status update failed',
+        apiErrorMessage(
+          err,
+          type === 'delete' ? 'Unable to delete member.' : 'Unable to update member status.'
+        )
+      );
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Members Registration List"
-        description="Search and manage registered members. Select a row to edit, view, activate, or review group enrollment."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-        actions={
+    <div className="cg-list-page">
+      <div className="cg-list-top">
+        {nav?.backTo ? (
           <button
             type="button"
-            className="btn btn-primary d-inline-flex align-items-center gap-2"
-            onClick={openCreate}
+            className="cg-list-back"
+            onClick={() => navigate(nav.backTo)}
           >
-            <Plus size={16} />
-            New
+            ← Back to {nav.backLabel}
           </button>
-        }
-      />
+        ) : null}
+      </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 d-flex align-items-center gap-2 text-uppercase fw-bold">
-            <UserRound size={16} className="text-primary" />
-            Member List
-          </h3>
-          <div className="text-muted small">
-            Showing page {page} of {totalPages} · Total record(s): {total}
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <h2 className="cg-list-title">{listTitle}</h2>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name / mobile"
+                  aria-label="Search members"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Add Member
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => setFilterBranchId(event.target.value)}
             >
@@ -218,222 +302,286 @@ export default function MemberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Status</span>
             <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
+              value={filterStatus}
+              onChange={(event) => setFilterStatus(event.target.value as StatusFilter)}
             >
+              <option value="all">All Members</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Date Range</span>
+            <select
+              value={dateRange}
+              onChange={(event) => setDateRange(event.target.value as DateRangeKey)}
+            >
+              <option value="all">All Years</option>
+              <option value="this-month">This Month</option>
               <option value="current-year">Current Year</option>
               <option value="last-year">Last Year</option>
-              <option value="all">All Years</option>
+              <option value="custom">Custom Date Range</option>
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[15, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Name / Mobile</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search members"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          </label>
+
+          {dateRange === 'custom' ? (
+            <>
+              <label className="cg-filter-field">
+                <span>From Date</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  max={customTo || undefined}
+                  onChange={(event) => setCustomFrom(event.target.value)}
+                />
+              </label>
+              <label className="cg-filter-field">
+                <span>To Date</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  min={customFrom || undefined}
+                  onChange={(event) => setCustomTo(event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
             </button>
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap">
+          <table className="cg-table mm-table">
+            <thead>
               <tr>
-                <th style={{ width: 44 }} />
+                <th className="is-center">S.No</th>
                 <th>Name</th>
-                <th>S/O · D/O</th>
+                <th>Member Code</th>
+                <th>S/O - D/O</th>
                 <th>Place</th>
                 <th>Phone</th>
+                <th className="is-center">Groups</th>
                 <th>Status</th>
-                <th className="text-center">Groups</th>
-                <th style={{ width: 56 }} />
+                <th className="is-center">Edit</th>
+                <th className="is-center">View</th>
+                <th className="is-center">Group</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={12} className="cg-table-state">
+                    <LoadingSpinner label="Loading members…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4">
+                  <td colSpan={12} className="cg-table-state">
                     No members found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.memberId}
-                    className={selectedId === row.memberId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.memberId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-member"
-                        checked={selectedId === row.memberId}
-                        onChange={() => setSelectedId(row.memberId)}
-                        aria-label={`Select ${row.memberName}`}
-                      />
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{row.memberName}</div>
-                      <div className="text-muted small">{row.memberCode}</div>
-                    </td>
-                    <td>{displayRelation(row)}</td>
-                    <td>{row.place?.trim() || '—'}</td>
-                    <td>{row.mobileNumber}</td>
-                    <td>
-                      <StatusBadge>{row.status}</StatusBadge>
-                    </td>
-                    <td className="text-center">{row.chitGroups}</td>
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary"
-                        title="View member"
-                        onClick={() => openView(row)}
-                      >
-                        <Eye size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                records.map((row, index) => {
+                  const serial = (safePage - 1) * pageSize + index + 1;
+                  const active = row.status === 'Active';
+                  return (
+                    <tr key={row.memberId}>
+                      <td className="is-center">{serial}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="mm-name-btn"
+                          onClick={() => openEdit(row)}
+                        >
+                          {row.memberName}
+                        </button>
+                      </td>
+                      <td>{row.memberCode || '—'}</td>
+                      <td>{displayRelation(row)}</td>
+                      <td>{row.place?.trim() || '—'}</td>
+                      <td>{row.mobileNumber || '—'}</td>
+                      <td className="is-center">{row.chitGroups}</td>
+                      <td>
+                        <select
+                          className={`mm-status-select${active ? ' is-active' : ' is-inactive'}`}
+                          value={row.status}
+                          disabled={busyId === row.memberId}
+                          onChange={(event) => {
+                            void changeStatus(row, event.target.value);
+                          }}
+                          aria-label={`Change status for ${row.memberName}`}
+                        >
+                          <option value="Active">Active</option>
+                          <option value="Inactive">Inactive</option>
+                        </select>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-view"
+                          title="View"
+                          onClick={() => openView(row)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-groups"
+                          title="Groups"
+                          onClick={() => handleGroups(row)}
+                        >
+                          <Layers3 size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-delete"
+                          title={
+                            row.chitGroups > 0
+                              ? 'Members in groups cannot be deleted'
+                              : 'Delete'
+                          }
+                          disabled={busyId === row.memberId}
+                          onClick={() => requestDelete(row)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && openEdit(selected)}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-success d-inline-flex align-items-center gap-2"
-              disabled={!selected || selected.status === 'Active'}
-              onClick={() => selected && void handleActivate(selected)}
-            >
-              <Power size={15} />
-              Activate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-warning d-inline-flex align-items-center gap-2"
-              disabled={!selected || selected.status === 'Inactive'}
-              onClick={() => selected && void handleDeactivate(selected)}
-            >
-              <Power size={15} />
-              Deactivate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && openView(selected)}
-            >
-              <Eye size={15} />
-              View
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && handleGroups(selected)}
-            >
-              <Layers3 size={15} />
-              Groups
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
           </div>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <div className="text-muted small mt-3">
-          <strong>New</strong> — register a member · <strong>Edit</strong> — update selected ·{' '}
-          <strong>Activate / Deactivate</strong> — change status · <strong>Groups</strong> — open
-          group subscribers when enrolled.
-        </div>
-      </div>
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={
+          confirm?.type === 'activate'
+            ? 'Activate member'
+            : confirm?.type === 'deactivate'
+              ? 'Deactivate member'
+              : 'Delete member'
+        }
+        message={
+          confirm
+            ? confirm.type === 'activate'
+              ? `Activate member "${confirm.record.memberName}"?`
+              : confirm.type === 'deactivate'
+                ? `Deactivate member "${confirm.record.memberName}"?`
+                : `Delete "${confirm.record.memberName}"? This cannot be undone.`
+            : ''
+        }
+        confirmLabel={
+          confirm?.type === 'activate'
+            ? 'Activate'
+            : confirm?.type === 'deactivate'
+              ? 'Deactivate'
+              : 'Delete'
+        }
+        danger={confirm?.type === 'deactivate' || confirm?.type === 'delete'}
+        busy={busyId !== null}
+        onCancel={() => {
+          if (busyId === null) setConfirm(null);
+        }}
+        onConfirm={() => {
+          void runConfirm();
+        }}
+      />
     </div>
   );
 }

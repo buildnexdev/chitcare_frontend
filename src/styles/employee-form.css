@@ -1341,3 +1341,67 @@
   padding: 12px;
   background: #f8fafc;
 }
+
+.member-password-field {
+  position: relative;
+}
+
+.member-password-field .form-control {
+  padding-right: 42px;
+}
+
+.member-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.member-password-toggle:hover:not(:disabled) {
+  color: #1d4ed8;
+}
+
+.member-password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.member-doc-row {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.member-doc-preview {
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  background: #fff;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.member-doc-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.member-doc-preview-frame {
+  width: 100%;
+  min-height: 360px;
+  border: 0;
+  border-radius: 8px;
+}
