@@ -1,45 +1,84 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CalendarDays,
+  ChevronDown,
+  CircleHelp,
   Clock3,
-  LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
+  UserRound,
 } from 'lucide-react';
+import BrandLogo from '../../components/brand/BrandLogo';
 import { useAppDispatch, useAppSelector } from '../../stores/hooks';
 import { logout } from '../../stores/slices/authSlice';
 import {
   fetchActiveFinancialYear,
   type FinancialYearLookup,
 } from '../../services/dashboardService';
+import { generalSettingsApi } from '../../services/generalSettingsService';
+import { resolveUploadUrl } from '../../services/groupSubscriberService';
 
 type HeaderProps = {
-  title: string;
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
+  hideSidebarToggle?: boolean;
 };
 
+type YearOption = {
+  financialYearId: number;
+  yearCode: string;
+  yearName: string;
+  label: string;
+};
+
+const FY_KEY = 'chitsolution-active-fy-id';
 let financialYearCache: FinancialYearLookup | null | undefined;
+let yearOptionsCache: YearOption[] | undefined;
+let companyNameCache: string | undefined;
+
+const formatFyLabel = (yearCode: string, yearName: string, start?: string | null, end?: string | null) => {
+  if (start && end) {
+    const fromYear = start.slice(0, 4);
+    const toYear = end.slice(0, 4);
+    if (fromYear && toYear) return `${fromYear} to ${toYear}`;
+  }
+  const code = yearCode || yearName;
+  const match = code.match(/(20\d{2})\s*[-/to]+\s*(20\d{2}|\d{2})/i);
+  if (match) {
+    const endYear = match[2].length === 2 ? `${match[1].slice(0, 2)}${match[2]}` : match[2];
+    return `${match[1]} to ${endYear}`;
+  }
+  return code || 'Financial Year';
+};
 
 export default function Header({
-  title,
   isSidebarOpen,
   onToggleSidebar,
+  hideSidebarToggle = false,
 }: HeaderProps) {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
   const [dateStr, setDateStr] = useState('');
   const [timeStr, setTimeStr] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [companyName, setCompanyName] = useState(companyNameCache ?? 'Chit Solution');
+  const [yearOptions, setYearOptions] = useState<YearOption[]>(yearOptionsCache ?? []);
+  const [selectedFyId, setSelectedFyId] = useState<string>(() => localStorage.getItem(FY_KEY) ?? '');
   const [financialYear, setFinancialYear] = useState<FinancialYearLookup | null>(
     financialYearCache === undefined ? null : financialYearCache
   );
   const profileRef = useRef<HTMLDivElement>(null);
+  const helpRef = useRef<HTMLDivElement>(null);
 
   const displayName = user?.fullName || user?.userName || 'Admin';
+  const roleLabel = user?.role || 'User';
   const initial = displayName.charAt(0).toUpperCase();
+  const photoUrl = resolveUploadUrl(user?.employeePhoto) || '';
 
   useEffect(() => {
     const tick = () => {
@@ -57,7 +96,7 @@ export default function Header({
           minute: '2-digit',
           second: '2-digit',
           hour12: true,
-        })
+        }).toLowerCase()
       );
     };
     tick();
@@ -66,20 +105,83 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if (financialYearCache !== undefined) {
-      setFinancialYear(financialYearCache);
-      return;
-    }
-
     let cancelled = false;
     void (async () => {
       try {
-        const fy = await fetchActiveFinancialYear();
-        financialYearCache = fy;
-        if (!cancelled) setFinancialYear(fy);
+        const [activeFy, settings, lookups] = await Promise.all([
+          financialYearCache === undefined
+            ? fetchActiveFinancialYear()
+            : Promise.resolve(financialYearCache),
+          companyNameCache === undefined
+            ? generalSettingsApi.get().catch(() => null)
+            : Promise.resolve(null),
+          yearOptionsCache === undefined
+            ? generalSettingsApi.lookups().catch(() => null)
+            : Promise.resolve(null),
+        ]);
+
+        if (cancelled) return;
+
+        if (financialYearCache === undefined) {
+          financialYearCache = activeFy;
+        }
+        setFinancialYear(financialYearCache ?? null);
+
+        if (settings?.company?.companyName) {
+          companyNameCache = settings.company.companyName;
+          setCompanyName(settings.company.companyName);
+        } else if (companyNameCache) {
+          setCompanyName(companyNameCache);
+        }
+
+        if (lookups?.financialYears) {
+          const options = lookups.financialYears.map((item) => ({
+            financialYearId: item.financialYearId,
+            yearCode: item.yearCode,
+            yearName: item.yearName,
+            label: formatFyLabel(item.yearCode, item.yearName),
+          }));
+          yearOptionsCache = options;
+          setYearOptions(options);
+          setSelectedFyId((prev) => {
+            if (prev) return prev;
+            const defaultId = String(
+              settings?.defaults?.defaultFinancialYearId ||
+                activeFy?.financialYearId ||
+                options[0]?.financialYearId ||
+                ''
+            );
+            if (defaultId) localStorage.setItem(FY_KEY, defaultId);
+            return defaultId;
+          });
+        } else if (yearOptionsCache) {
+          setYearOptions(yearOptionsCache);
+        } else if (activeFy?.financialYearId) {
+          const option = {
+            financialYearId: activeFy.financialYearId,
+            yearCode: activeFy.yearCode ?? '',
+            yearName: activeFy.yearName ?? '',
+            label: formatFyLabel(
+              activeFy.yearCode ?? '',
+              activeFy.yearName ?? '',
+              activeFy.startDate,
+              activeFy.endDate
+            ),
+          };
+          yearOptionsCache = [option];
+          setYearOptions([option]);
+          setSelectedFyId((prev) => {
+            if (prev) return prev;
+            const id = String(option.financialYearId);
+            localStorage.setItem(FY_KEY, id);
+            return id;
+          });
+        }
       } catch {
-        financialYearCache = null;
-        if (!cancelled) setFinancialYear(null);
+        if (!cancelled && financialYearCache === undefined) {
+          financialYearCache = null;
+          setFinancialYear(null);
+        }
       }
     })();
 
@@ -90,98 +192,189 @@ export default function Header({
 
   useEffect(() => {
     const onDocClick = (event: MouseEvent) => {
-      if (!profileRef.current?.contains(event.target as Node)) {
-        setProfileOpen(false);
-      }
+      const target = event.target as Node;
+      if (!profileRef.current?.contains(target)) setProfileOpen(false);
+      if (!helpRef.current?.contains(target)) setHelpOpen(false);
     };
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const fyLabel =
-    financialYear?.yearCode || financialYear?.yearName
-      ? financialYear.yearCode || financialYear.yearName
-      : null;
+  const onFyChange = (value: string) => {
+    setSelectedFyId(value);
+    localStorage.setItem(FY_KEY, value);
+    const selected = yearOptions.find((item) => String(item.financialYearId) === value);
+    if (selected) {
+      setFinancialYear({
+        financialYearId: selected.financialYearId,
+        yearCode: selected.yearCode,
+        yearName: selected.yearName,
+        startDate: null,
+        endDate: null,
+        status: 'Active',
+      });
+    }
+  };
+
+  const selectedFyLabel =
+    yearOptions.find((item) => String(item.financialYearId) === selectedFyId)?.label ||
+    (financialYear
+      ? formatFyLabel(
+          financialYear.yearCode ?? '',
+          financialYear.yearName ?? '',
+          financialYear.startDate,
+          financialYear.endDate
+        )
+      : 'Select year');
 
   return (
     <header className="app-header">
       <div className="header-left">
-        <button
-          type="button"
-          className="sidebar-toggle-btn"
-          onClick={onToggleSidebar}
-          aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-        >
-          {isSidebarOpen ? <PanelLeftClose size={18} /> : <Menu size={18} />}
-        </button>
+        {hideSidebarToggle ? null : (
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={onToggleSidebar}
+            aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+          >
+            {isSidebarOpen ? <PanelLeftClose size={18} /> : <Menu size={18} />}
+          </button>
+        )}
 
-        <div className="header-page-icon" aria-hidden="true">
-          <LayoutDashboard size={18} />
-        </div>
-
-        <div>
-          <h1 className="header-title">{title}</h1>
-        </div>
-
-        <div className="datetime-capsule ms-2">
-          <CalendarDays size={15} />
-          <span>{dateStr}</span>
-          <span className="divider" />
-          <span className="live-dot" />
-          <Clock3 size={15} />
-          <span>{timeStr}</span>
+        <div className="header-brand" aria-hidden="true">
+          <BrandLogo variant="mark" />
         </div>
       </div>
 
-      <div className="header-right">
-        {fyLabel ? (
-          <div className="fy-capsule" title={financialYear?.yearName ?? undefined}>
-            <span className="fy-label">FY</span>
-            <strong>{fyLabel}</strong>
-          </div>
-        ) : null}
+      <div className="header-center">
+        <div className="header-company" title={companyName}>
+          <span className="header-company-label">Login company</span>
+          <strong className="header-company-name">{companyName}</strong>
+        </div>
 
-        <button type="button" className="header-icon-btn" title="Notifications">
-          <Bell size={16} />
-          <span className="notif-dot" />
-        </button>
+        <label className="header-fy">
+          <span className="header-fy-label">FY</span>
+          <span className="header-fy-control">
+            <select
+              className="header-fy-select"
+              value={selectedFyId}
+              onChange={(event) => onFyChange(event.target.value)}
+              aria-label="Financial year filter"
+            >
+              {yearOptions.length === 0 ? (
+                <option value="">{selectedFyLabel}</option>
+              ) : (
+                yearOptions.map((item) => (
+                  <option key={item.financialYearId} value={String(item.financialYearId)}>
+                    {item.label}
+                  </option>
+                ))
+              )}
+            </select>
+            <ChevronDown size={14} className="header-fy-chevron" aria-hidden="true" />
+          </span>
+        </label>
+      </div>
+
+      <div className="header-right">
+        <div className="header-datetime" aria-live="polite">
+          <CalendarDays size={14} />
+          <span>{dateStr}</span>
+          <span className="header-datetime-sep">,</span>
+          <Clock3 size={14} />
+          <span>{timeStr}</span>
+        </div>
+
+        <div className="header-actions">
+          <div className="header-help-wrap" ref={helpRef}>
+            <button
+              type="button"
+              className="header-icon-btn"
+              title="Help and Support"
+              aria-expanded={helpOpen}
+              onClick={() => {
+                setHelpOpen((open) => !open);
+                setProfileOpen(false);
+              }}
+            >
+              <CircleHelp size={16} />
+            </button>
+            {helpOpen ? (
+              <div className="header-help-menu" role="menu">
+                <div className="header-help-title">Help &amp; Support</div>
+                <p className="header-help-text">
+                  Need assistance with Chit Solution? Reach your branch admin or support desk.
+                </p>
+                <a className="header-help-link" href="mailto:support@chitsolution.local">
+                  Email support
+                </a>
+                <Link
+                  to="/settings/general-settings"
+                  className="header-help-link"
+                  onClick={() => setHelpOpen(false)}
+                >
+                  Open settings
+                </Link>
+              </div>
+            ) : null}
+          </div>
+
+          <button type="button" className="header-icon-btn" title="Notifications">
+            <Bell size={16} />
+            <span className="notif-dot" />
+          </button>
+        </div>
 
         <div className="profile-wrap" ref={profileRef}>
           <button
             type="button"
-            className="profile-pill"
-            onClick={() => setProfileOpen((open) => !open)}
+            className={`profile-trigger${profileOpen ? ' is-open' : ''}`}
+            onClick={() => {
+              setProfileOpen((open) => !open);
+              setHelpOpen(false);
+            }}
             aria-expanded={profileOpen}
+            aria-label={`${displayName}, ${roleLabel}`}
           >
-            <span className="profile-avatar">{initial}</span>
-            <span className="profile-meta">
-              <strong>{displayName}</strong>
-              <span>{user?.role || 'User'}</span>
-            </span>
+            {photoUrl ? (
+              <img src={photoUrl} alt="" className="profile-avatar-img" />
+            ) : (
+              <span className="profile-avatar">{initial}</span>
+            )}
           </button>
 
-          {profileOpen && (
+          {profileOpen ? (
             <div className="profile-menu" role="menu">
               <div className="profile-menu-head">
-                <span className="profile-avatar">{initial}</span>
-                <div>
-                  <strong>{displayName}</strong>
-                  <div className="text-muted small">{user?.role || 'User'}</div>
-                </div>
+                <strong>{displayName}</strong>
+                <span className="profile-menu-role">{roleLabel}</span>
               </div>
-              <button
-                type="button"
-                className="profile-logout"
-                onClick={() => {
-                  setProfileOpen(false);
-                  void dispatch(logout());
-                }}
-              >
-                <LogOut size={16} />
-                Logout
-              </button>
+              <div className="profile-menu-list">
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    navigate('/settings/general-settings');
+                  }}
+                >
+                  <UserRound size={16} />
+                  Profile
+                </button>
+                <button
+                  type="button"
+                  className="profile-menu-item profile-menu-item--danger"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    void dispatch(logout());
+                  }}
+                >
+                  <LogOut size={16} />
+                  Sign out
+                </button>
+              </div>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </header>

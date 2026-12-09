@@ -79,7 +79,67 @@ export const fetchDashboardSummary = async (): Promise<DashboardSummary> => {
   };
 };
 
+export type DashboardPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
+
+export type BusinessCollectionPoint = {
+  key: string;
+  label: string;
+  collection: number;
+  business: number;
+  receipts: number;
+};
+
+export type BusinessCollectionReport = {
+  period: DashboardPeriod;
+  from: string;
+  to: string;
+  bucket: 'hour' | 'day' | 'week' | 'month';
+  collectionTotal: number;
+  businessTotal: number;
+  receiptCount: number;
+  newMembers: number;
+  newGroups: number;
+  averageTicket: number;
+  series: BusinessCollectionPoint[];
+};
+
 export const fetchActiveFinancialYear = async (): Promise<FinancialYearLookup | null> => {
   const response = await api.get('/dashboard/lookups/financial-year');
   return unwrapApiData<FinancialYearLookup | null>(response.data);
+};
+
+export const fetchBusinessCollection = async (options: {
+  period: DashboardPeriod;
+  from?: string;
+  to?: string;
+}): Promise<BusinessCollectionReport> => {
+  const response = await api.get('/dashboard/business-collection', {
+    params: {
+      period: options.period,
+      from: options.from || undefined,
+      to: options.to || undefined,
+    },
+  });
+  const data = unwrapApiData<Partial<BusinessCollectionReport>>(response.data);
+  return {
+    period: (data.period as DashboardPeriod) || options.period,
+    from: String(data.from ?? options.from ?? ''),
+    to: String(data.to ?? options.to ?? ''),
+    bucket: (data.bucket as BusinessCollectionReport['bucket']) || 'day',
+    collectionTotal: Number(data.collectionTotal ?? 0),
+    businessTotal: Number(data.businessTotal ?? 0),
+    receiptCount: Number(data.receiptCount ?? 0),
+    newMembers: Number(data.newMembers ?? 0),
+    newGroups: Number(data.newGroups ?? 0),
+    averageTicket: Number(data.averageTicket ?? 0),
+    series: Array.isArray(data.series)
+      ? data.series.map((item) => ({
+          key: String(item.key ?? ''),
+          label: String(item.label ?? ''),
+          collection: Number(item.collection ?? 0),
+          business: Number(item.business ?? 0),
+          receipts: Number(item.receipts ?? 0),
+        }))
+      : [],
+  };
 };

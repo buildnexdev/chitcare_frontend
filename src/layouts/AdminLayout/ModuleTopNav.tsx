@@ -61,7 +61,11 @@ const topItems: NavItem[] = [
   }),
 ];
 
-export default function ModuleTopNav() {
+type ModuleTopNavProps = {
+  onNavigate?: () => void;
+};
+
+export default function ModuleTopNav({ onNavigate }: ModuleTopNavProps) {
   const location = useLocation();
   const activeSection = findMenuSection(location.pathname);
   const hubMatch = location.pathname.match(/^\/hub\/([^/]+)/);
@@ -82,6 +86,7 @@ export default function ModuleTopNav() {
               to={item.to}
               className={() => `module-top-nav-item${active ? ' is-active' : ''}`}
               title={item.label}
+              onClick={() => onNavigate?.()}
             >
               <item.Icon size={15} strokeWidth={1.75} />
               <span>{item.label}</span>

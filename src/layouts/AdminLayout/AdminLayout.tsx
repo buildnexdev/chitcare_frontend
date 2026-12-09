@@ -18,6 +18,11 @@ import SubHeader from './SubHeader';
 
 const SIDEBAR_KEY = 'chitsolution-sidebar-open';
 
+const isOverallDashboard = (pathname: string) =>
+  pathname === '/dashboard' ||
+  pathname === '/dashboard/overview' ||
+  pathname.startsWith('/dashboard/overview/');
+
 function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: string } | null {
   const hubMatch = pathname.match(/^\/hub\/([^/]+)(?:\/([^/]+))?/);
   if (!hubMatch) return null;
@@ -46,15 +51,28 @@ function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: strin
 export default function AdminLayout() {
   const { token } = useAppSelector((state) => state.auth);
   const location = useLocation();
+  const overallDashboard = isOverallDashboard(location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window !== 'undefined' && isOverallDashboard(window.location.pathname)) {
+      return false;
+    }
     const saved = localStorage.getItem(SIDEBAR_KEY);
     return saved !== null ? saved === 'true' : true;
   });
   const [pageLoading, setPageLoading] = useState(false);
 
   useEffect(() => {
+    if (overallDashboard) return;
     localStorage.setItem(SIDEBAR_KEY, String(sidebarOpen));
-  }, [sidebarOpen]);
+  }, [sidebarOpen, overallDashboard]);
+
+  useEffect(() => {
+    if (overallDashboard) {
+      setSidebarOpen(false);
+      return;
+    }
+    setSidebarOpen(true);
+  }, [overallDashboard]);
 
   useEffect(() => {
     setPageLoading(true);
@@ -91,26 +109,31 @@ export default function AdminLayout() {
   const nav = resolveBackNavigation(location.pathname);
 
   return (
-    <div className="app-shell">
-      {sidebarOpen && (
+    <div className={`app-shell${overallDashboard ? ' is-overall-dashboard' : ''}`}>
+      {!overallDashboard && sidebarOpen ? (
         <button
           type="button"
           className="app-sidebar-backdrop d-lg-none border-0"
           aria-label="Close sidebar overlay"
           onClick={() => setSidebarOpen(false)}
         />
-      )}
+      ) : null}
 
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      {overallDashboard ? null : (
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      )}
 
       <div className="app-main">
         <Header
-          title={title}
-          isSidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((open) => !open)}
+          isSidebarOpen={overallDashboard ? false : sidebarOpen}
+          onToggleSidebar={() => {
+            if (overallDashboard) return;
+            setSidebarOpen((open) => !open);
+          }}
+          hideSidebarToggle={overallDashboard}
         />
 
-        <ModuleTopNav />
+        <ModuleTopNav onNavigate={() => setSidebarOpen(true)} />
 
         <SubHeader
           sectionLabel={sectionLabel}

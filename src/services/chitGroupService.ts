@@ -381,24 +381,50 @@ export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormVal
   };
 };
 
-const optionalNumber = (value: string) => {
-  const trimmed = value.trim();
+const optionalNumber = (value: string | null | undefined) => {
+  const trimmed = String(value ?? '').trim();
   if (!trimmed) return null;
   const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
 };
 
+const toSqlTime = (value: string | null | undefined) => {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+
+  const twentyFour = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (twentyFour) {
+    const hours = Number(twentyFour[1]);
+    const minutes = Number(twentyFour[2]);
+    const seconds = Number(twentyFour[3] ?? '0');
+    if (hours > 23 || minutes > 59 || seconds > 59) return null;
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  const twelve = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (twelve) {
+    let hours = Number(twelve[1]) % 12;
+    if (twelve[4].toUpperCase() === 'PM') hours += 12;
+    const minutes = Number(twelve[2]);
+    const seconds = Number(twelve[3] ?? '0');
+    if (minutes > 59 || seconds > 59) return null;
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  return null;
+};
+
 export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
-  groupCode: values.groupCode.trim() || null,
-  groupName: values.groupName.trim(),
+  groupCode: String(values.groupCode ?? '').trim() || null,
+  groupName: String(values.groupName ?? '').trim(),
   branchId: Number(values.branchId),
   chitType: values.chitType,
-  groupCategory: values.groupCategory.trim() || null,
+  groupCategory: String(values.groupCategory ?? '').trim() || null,
   numberOfMembers: Number(values.numberOfMembers),
   groupStartDate: values.groupStartDate,
   groupStatus: values.groupStatus,
-  description: values.description.trim() || null,
-  remarks: encodeRemarksMeta(values.remarks, {
+  description: String(values.description ?? '').trim() || null,
+  remarks: encodeRemarksMeta(String(values.remarks ?? ''), {
     regNumber: values.regNumber,
     regDate: values.regDate,
     chitSeries: values.chitSeries,
@@ -417,7 +443,7 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
     accountPostingReceipts: values.accountPostingReceipts,
     auctionsPerMonth: values.auctionsPerMonth,
     auctionWeekNo: values.auctionWeekNo,
-    auctionTimeTo: values.auctionTimeTo,
+    auctionTimeTo: toSqlTime(values.auctionTimeTo) ?? values.auctionTimeTo,
     fdrNumber: values.fdrNumber,
     fdrDate: values.fdrDate,
     fdrAmount: values.fdrAmount,
@@ -449,8 +475,8 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
     auctionType: values.auctionType || null,
     auctionFrequency: values.auctionFrequency || null,
     auctionDay: values.auctionDay || null,
-    auctionTime: values.auctionTime || null,
-    auctionLocation: values.auctionLocation.trim() || null,
+    auctionTime: toSqlTime(values.auctionTime),
+    auctionLocation: String(values.auctionLocation ?? '').trim() || null,
     minimumBid: optionalNumber(values.minimumBid),
     maximumBid: optionalNumber(values.maximumBid),
     bidIncrementAmount: optionalNumber(values.bidIncrementAmount),

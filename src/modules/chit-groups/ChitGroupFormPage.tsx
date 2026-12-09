@@ -6,10 +6,7 @@ import {
   ClipboardList,
   Gavel,
   Landmark,
-  Layers3,
-  List,
   Save,
-  Send,
   Users,
   X,
 } from 'lucide-react';
@@ -23,6 +20,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
+import { notifyError, notifySuccess } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -128,69 +126,6 @@ const DAYS = [
   'Saturday',
 ] as const;
 
-const submitSchema = Yup.object({
-  groupName: Yup.string().trim().required('Group name is required'),
-  branchId: Yup.string().required('Branch is required'),
-  numberOfMembers: Yup.number()
-    .typeError('Enter members')
-    .required('Required')
-    .min(1, 'Members must be greater than 0'),
-  totalChitValue: Yup.number()
-    .typeError('Enter value')
-    .required('Required')
-    .min(1, 'Total chit value must be greater than 0'),
-  chitDurationMonths: Yup.number()
-    .typeError('Enter installments')
-    .required('Required')
-    .min(1, 'Installments must be greater than 0'),
-  groupStartDate: Yup.string().required('Start date is required'),
-  commissionPercentage: Yup.number().typeError('Enter %').required('Required').min(0),
-  auctionType: Yup.string().required('Auction type is required'),
-  auctionFrequency: Yup.string().required('Auction frequency is required'),
-  auctionDay: Yup.string().required('Auction day is required'),
-  dividendDistribution: Yup.string().required('Dividend distribution is required'),
-  enrollmentStartDate: Yup.string().required('Enrollment start is required'),
-  enrollmentEndDate: Yup.string().required('Enrollment end is required'),
-  maximumMembers: Yup.number()
-    .typeError('Enter max members')
-    .required('Required')
-    .min(1)
-    .test(
-      'max-vs-members',
-      'Maximum members cannot exceed number of members',
-      function (value) {
-        const members = Number(this.parent.numberOfMembers);
-        if (!value || !Number.isFinite(members)) return true;
-        return value <= members;
-      }
-    ),
-  minimumBidPercentage: Yup.number()
-    .transform((v, o) => (o === '' || o === null || o === undefined ? undefined : v))
-    .nullable()
-    .notRequired(),
-  maximumBidPercentage: Yup.number()
-    .transform((v, o) => (o === '' || o === null || o === undefined ? undefined : v))
-    .nullable()
-    .notRequired()
-    .test('min-max-bid', 'Minimum bid % cannot exceed maximum bid %', function (value) {
-      const min = this.parent.minimumBidPercentage;
-      if (min === '' || min === null || min === undefined) return true;
-      if (value === null || value === undefined) return true;
-      const minNum = Number(min);
-      const maxNum = Number(value);
-      if (!Number.isFinite(minNum) || !Number.isFinite(maxNum)) return true;
-      return minNum <= maxNum;
-    }),
-  collectionAccountId: Yup.string().required('Collection account is required'),
-  liabilityAccountId: Yup.string().required('Liability account is required'),
-  commissionIncomeAccountId: Yup.string().required('Commission income account is required'),
-  penaltyIncomeAccountId: Yup.string().required('Penalty income account is required'),
-  dividendPayableAccountId: Yup.string().required('Dividend payable account is required'),
-  auctionPrizePayableAccountId: Yup.string().required(
-    'Auction prize payable account is required'
-  ),
-});
-
 const toNumber = (value: string) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : NaN;
@@ -227,7 +162,7 @@ const calcInstallment = (totalChitValue: string, numberOfMembers: string) => {
   if (!Number.isFinite(total) || !Number.isFinite(members) || members <= 0 || total <= 0) {
     return '';
   }
-  return String(Math.round((total / members) * 100) / 100);
+  return (total / members).toFixed(2);
 };
 
 const softDraftValid = (values: ChitGroupFormValues) => {
@@ -324,11 +259,15 @@ const tabForField = (fieldKey: string): TabId => {
   return 'general';
 };
 
-const apiErrorMessage = (err: unknown, fallback: string) =>
-  ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
-    ?.message ??
-    (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
-  fallback;
+const apiErrorMessage = (err: unknown, fallback: string) => {
+  const responseData = (
+    err as { response?: { data?: { message?: string; error?: string } } }
+  )?.response?.data;
+  const fromApi = responseData?.message || responseData?.error;
+  if (fromApi) return fromApi;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+};
 
 function FieldError({ name }: { name: string }) {
   return (
@@ -350,7 +289,7 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="col-md-6">
+    <div className="col-12 col-md-6 col-xl-4">
       <label className="branch-status-card form-check form-switch mb-0">
         <span className="branch-status-copy">
           <strong>{label}</strong>
@@ -495,21 +434,6 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
   return (
     <div className="emp-page">
-      <div className="emp-page-header">
-        <div>
-          <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-            ← Back to chit groups
-          </Link>
-          <h2 className="h4 mb-0 mt-1 d-flex align-items-center gap-2">
-            <Layers3 size={22} />
-            {title}
-          </h2>
-          <p className="text-muted small mb-0 mt-1">
-            Enter group, company, auction, F.D.R, enrollment, and accounting details
-          </p>
-        </div>
-      </div>
-
       <Formik
         initialValues={initialValues}
         enableReinitialize
@@ -542,70 +466,65 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             await setFieldValue('groupEndDate', calcEndDate(startDate, count, chitType));
           };
 
-          const saveDraft = async (options?: { navigateOnCreate?: boolean; stayWithToast?: boolean }) => {
-            if (readOnly) return;
+          const saveDraft = async (): Promise<number | null> => {
+            if (readOnly) return null;
             const softErrors = softDraftValid(values);
             if (softErrors.length) {
               setSuccessMessage(null);
-              setStatus(softErrors.join('. '));
+              const message = softErrors.join('. ');
+              setStatus(message);
+              notifyError(message);
               setActiveTab('general');
-              return;
+              return null;
             }
+
+            const synced = { ...values };
+            const installment = calcInstallment(
+              synced.totalChitValue,
+              synced.numberOfMembers
+            );
+            if (installment) {
+              synced.monthlySubscriptionAmount = installment;
+              await setFieldValue('monthlySubscriptionAmount', installment);
+            }
+            if (
+              !(toNumber(synced.maximumMembers) > 0) &&
+              toNumber(synced.numberOfMembers) > 0
+            ) {
+              synced.maximumMembers = synced.numberOfMembers;
+              await setFieldValue('maximumMembers', synced.numberOfMembers);
+            }
+
             setStatus(null);
             setSuccessMessage(null);
             setSubmitting(true);
             try {
-              const id = await persist(values, 'Draft', setFieldValue);
-              if (options?.stayWithToast) {
-                setSuccessMessage('Chit group saved as draft.');
-                return;
-              }
-              if (mode === 'create' && !groupId && options?.navigateOnCreate) {
-                navigate(`/masters/chit-group-management/${id}/edit`, { replace: true });
-                return;
-              }
+              const id = await persist(synced, 'Draft', setFieldValue);
+              notifySuccess('Chit group saved as draft.');
               setSuccessMessage('Chit group saved as draft.');
+              return id;
             } catch (err: unknown) {
               setSuccessMessage(null);
-              setStatus(apiErrorMessage(err, 'Unable to save draft.'));
+              const message = apiErrorMessage(err, 'Unable to save draft.');
+              setStatus(message);
+              notifyError(message);
+              return null;
             } finally {
               setSubmitting(false);
             }
           };
 
-          const submitForApproval = async () => {
-            if (readOnly) return;
-            setStatus(null);
-            setSuccessMessage(null);
-            try {
-              await submitSchema.validate(values, { abortEarly: false });
-              setErrors({});
-            } catch (validationError) {
-              if (validationError instanceof Yup.ValidationError) {
-                const formErrors: Record<string, string> = {};
-                validationError.inner.forEach((item) => {
-                  if (item.path && !formErrors[item.path]) formErrors[item.path] = item.message;
-                });
-                setErrors(formErrors);
-                setStatus('Please fix validation errors before submitting for approval.');
-                const firstKey = Object.keys(formErrors)[0];
-                if (firstKey) setActiveTab(tabForField(firstKey));
-                return;
-              }
+          const saveAndNext = async () => {
+            const id = await saveDraft();
+            if (id == null) return;
+            const nextIndex = activeSectionIndex + 1;
+            if (nextIndex < SECTIONS.length) {
+              setSuccessMessage(null);
+              setActiveTab(SECTIONS[nextIndex].id);
+              return;
             }
-
-            setSubmitting(true);
-            try {
-              const id = await persist(values, 'Pending Approval', setFieldValue);
-              navigate(
-                mode === 'create'
-                  ? `/masters/chit-group-management/${id}/edit`
-                  : LIST_PATH
-              );
-            } catch (err: unknown) {
-              setStatus(apiErrorMessage(err, 'Unable to submit for approval.'));
-            } finally {
-              setSubmitting(false);
+            if (mode === 'create' && !groupId) {
+              navigate(`/masters/chit-group-management/${id}/edit`, { replace: true });
             }
           };
 
@@ -640,61 +559,44 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
           return (
             <Form>
-              <div className="emp-form-shell">
-                <aside className="emp-form-aside">
-                  <div className="emp-form-aside-title">
-                    <span>
-                      <Building2 size={16} />
-                    </span>
-                    Group Information
+              <div className="emp-form-shell emp-form-shell--single">
+                <section className="emp-form-main">
+                  <div className="emp-form-header">
+                    <ActiveSectionIcon size={18} className="text-primary" />
+                    <div className="emp-form-header-copy">
+                      <h2>{SECTIONS[activeSectionIndex]?.label ?? 'Section'}</h2>
+                      <p>
+                        Step {activeSectionIndex + 1} of {SECTIONS.length}
+                        {SECTIONS[activeSectionIndex]?.description
+                          ? ` · ${SECTIONS[activeSectionIndex].description}`
+                          : ''}
+                      </p>
+                    </div>
                   </div>
-                  <div className="emp-tab-list">
+
+                  <div className="emp-stepper emp-stepper--clickable" role="tablist" aria-label="Form sections">
                     {SECTIONS.map((section, index) => {
-                      const Icon = section.icon;
                       const complete = sectionComplete(section.id, values);
                       return (
                         <button
                           key={section.id}
                           type="button"
-                          className={`emp-tab-btn${activeTab === section.id ? ' active' : ''}`}
+                          role="tab"
+                          aria-selected={activeSectionIndex === index}
+                          className={`emp-step emp-step-btn${
+                            activeSectionIndex === index ? ' active' : ''
+                          }${activeSectionIndex > index || complete ? ' done' : ''}`}
                           onClick={() => setActiveTab(section.id)}
+                          title={section.label}
                         >
-                          <span className="emp-tab-index">
-                            {String(index + 1).padStart(2, '0')}
-                          </span>
-                          <span className="emp-tab-meta">
-                            <span className="emp-tab-meta-label">
-                              <Icon size={15} />
-                              <span>{section.label}</span>
-                            </span>
-                            <small>
-                              {complete ? 'Complete' : 'In progress'} · {section.description}
-                            </small>
-                          </span>
+                          <span className="emp-step-circle">{index + 1}</span>
+                          <span className="emp-step-label">{section.label}</span>
+                          {index < SECTIONS.length - 1 ? (
+                            <span className="emp-step-line" aria-hidden="true" />
+                          ) : null}
                         </button>
                       );
                     })}
-                  </div>
-                </aside>
-
-                <section className="emp-form-main">
-                  <div className="emp-form-header">
-                    <ActiveSectionIcon size={18} className="text-primary" />
-                    <h2>{SECTIONS[activeSectionIndex]?.label ?? 'Section'}</h2>
-                  </div>
-
-                  <div className="emp-stepper">
-                    {SECTIONS.map((section, index) => (
-                      <div
-                        key={section.id}
-                        className={`emp-step${activeSectionIndex === index ? ' active' : ''}${
-                          activeSectionIndex > index ? ' done' : ''
-                        }`}
-                      >
-                        <div className="emp-step-circle">{index + 1}</div>
-                        {index < SECTIONS.length - 1 && <div className="emp-step-line" />}
-                      </div>
-                    ))}
                   </div>
 
                   {successMessage && (
@@ -711,14 +613,14 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                   <div className="emp-form-body">
                     {activeTab === 'general' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Group Name <span className="req">*</span>
                           </label>
                           <Field name="groupName" className="form-control" disabled={readOnly} />
                           <FieldError name="groupName" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Branch <span className="req">*</span>
                           </label>
@@ -737,7 +639,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <FieldError name="branchId" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Chit Amount <span className="req">*</span>
                           </label>
@@ -754,7 +656,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="totalChitValue" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             No. Of Instalments <span className="req">*</span>
                           </label>
@@ -775,7 +677,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="chitDurationMonths" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Number of Members <span className="req">*</span>
                           </label>
@@ -795,7 +697,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="numberOfMembers" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auction Type</label>
                           <Field
                             as="select"
@@ -818,7 +720,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <small className="text-muted">Chit frequency (Monthly default)</small>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Group Code</label>
                           <Field
                             name="groupCode"
@@ -827,11 +729,11 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Reg. Number</label>
                           <Field name="regNumber" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Reg. Date</label>
                           <Field
                             type="date"
@@ -840,7 +742,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Commencing Date <span className="req">*</span>
                           </label>
@@ -857,23 +759,23 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="groupStartDate" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Termination Date</label>
                           <Field type="date" name="groupEndDate" className="form-control" disabled />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Chit Series</label>
                           <Field name="chitSeries" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Chit No.</label>
                           <Field name="chitNo" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">PSO Number</label>
                           <Field name="psoNumber" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">PSO Date</label>
                           <Field
                             type="date"
@@ -882,7 +784,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Group Category</label>
                           <Field
                             as="select"
@@ -894,7 +796,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             <option value="Special Chit">Special Chit</option>
                           </Field>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Group Status</label>
                           <Field as="select" name="groupStatus" className="form-select" disabled>
                             {statusOptions.map((item) => (
@@ -919,11 +821,11 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
                     {activeTab === 'company' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Company Chit No.</label>
                           <Field name="companyChitNo" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             No Auction Instalment
                           </label>
@@ -933,7 +835,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Company Commission % <span className="req">*</span>
                           </label>
@@ -945,21 +847,16 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="commissionPercentage" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Max Ceiling %</label>
                           <Field
                             name="maxCeilingPercent"
                             type="number"
                             className="form-control"
                             disabled={locked}
-                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                              const next = event.target.value;
-                              await setFieldValue('maxCeilingPercent', next);
-                              await setFieldValue('maximumBidPercentage', next);
-                            }}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Penalty NPS %</label>
                           <Field
                             name="penaltyNpsPercent"
@@ -973,7 +870,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             }}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Penalty PS %</label>
                           <Field
                             name="penaltyPsPercent"
@@ -982,7 +879,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={locked}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Inst. Amount</label>
                           <Field
                             name="monthlySubscriptionAmount"
@@ -992,7 +889,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <small className="text-muted">Auto-calculated; editable</small>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">GST (%)</label>
                           <Field
                             name="gstPercentage"
@@ -1041,7 +938,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             void setFieldValue('accountPostingReceipts', next);
                           }}
                         />
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Minimum Bid (%)</label>
                           <Field
                             name="minimumBidPercentage"
@@ -1051,7 +948,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="minimumBidPercentage" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Maximum Bid (%)</label>
                           <Field
                             name="maximumBidPercentage"
@@ -1066,7 +963,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
                     {activeTab === 'auction' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auctions Per Month</label>
                           <Field
                             name="auctionsPerMonth"
@@ -1075,7 +972,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Inst. Amount</label>
                           <Field
                             name="monthlySubscriptionAmount"
@@ -1084,7 +981,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={locked}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Auction Day <span className="req">*</span>
                           </label>
@@ -1102,7 +999,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <FieldError name="auctionDay" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auction Week No.</label>
                           <Field
                             as="select"
@@ -1117,7 +1014,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             ))}
                           </Field>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auction Time From</label>
                           <Field
                             type="time"
@@ -1126,7 +1023,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auction Time To</label>
                           <Field
                             type="time"
@@ -1135,7 +1032,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Auction Type <span className="req">*</span>
                           </label>
@@ -1151,7 +1048,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <FieldError name="auctionType" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Auction Frequency <span className="req">*</span>
                           </label>
@@ -1166,7 +1063,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <FieldError name="auctionFrequency" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Auction Location</label>
                           <Field
                             name="auctionLocation"
@@ -1174,7 +1071,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Dividend Distribution <span className="req">*</span>
                           </label>
@@ -1189,7 +1086,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </Field>
                           <FieldError name="dividendDistribution" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Minimum Bid</label>
                           <Field
                             type="number"
@@ -1198,7 +1095,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Maximum Bid</label>
                           <Field
                             type="number"
@@ -1207,7 +1104,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Bid Increment</label>
                           <Field
                             type="number"
@@ -1221,11 +1118,11 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
                     {activeTab === 'fdr' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">F.D.R Number</label>
                           <Field name="fdrNumber" className="form-control" disabled={readOnly} />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">F.D.R Date</label>
                           <Field
                             type="date"
@@ -1234,7 +1131,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">F.D.R Amount</label>
                           <Field
                             name="fdrAmount"
@@ -1243,7 +1140,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Maturity Amount</label>
                           <Field
                             name="fdrMaturityAmount"
@@ -1252,7 +1149,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Maturity Date</label>
                           <Field
                             type="date"
@@ -1261,7 +1158,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Interest Period</label>
                           <Field
                             as="select"
@@ -1275,7 +1172,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             <option value="Yearly">Yearly</option>
                           </Field>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Rate of Interest %</label>
                           <Field
                             name="fdrRateOfInterest"
@@ -1284,7 +1181,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             disabled={readOnly}
                           />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Bank Name</label>
                           <Field name="fdrBankName" className="form-control" disabled={readOnly} />
                         </div>
@@ -1301,7 +1198,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
                     {activeTab === 'enrollment' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Enrollment Start Date <span className="req">*</span>
                           </label>
@@ -1313,7 +1210,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="enrollmentStartDate" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Enrollment End Date <span className="req">*</span>
                           </label>
@@ -1325,7 +1222,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <FieldError name="enrollmentEndDate" />
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">
                             Maximum Members <span className="req">*</span>
                           </label>
@@ -1384,7 +1281,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             ['auctionPrizePayableAccountId', 'Auction Prize Payable Account'],
                           ] as const
                         ).map(([name, label]) => (
-                          <div className="col-md-6" key={name}>
+                          <div className="col-12 col-md-6 col-xl-4" key={name}>
                             <label className="form-label branch-form-label">
                               {label} <span className="req">*</span>
                             </label>
@@ -1409,7 +1306,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
 
                     {activeTab === 'additional' && (
                       <div className="row g-3">
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Group Manager</label>
                           <Field
                             as="select"
@@ -1430,7 +1327,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             ))}
                           </Field>
                         </div>
-                        <div className="col-md-6">
+                        <div className="col-12 col-md-6 col-xl-4">
                           <label className="form-label branch-form-label">Assigned Agent</label>
                           <Field
                             as="select"
@@ -1457,7 +1354,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           />
                           <small className="text-muted">User notes only (meta stored separately)</small>
                         </div>
-                        <div className="col-md-8">
+                        <div className="col-12">
                           <label className="form-label branch-form-label">Supporting Documents</label>
                           <input
                             type="file"
@@ -1486,60 +1383,65 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                     )}
                   </div>
 
-                  <div className="emp-form-actions">
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary"
-                      onClick={() => handleCancel()}
-                    >
-                      <X size={16} className="me-1" />
-                      {readOnly ? 'Close' : 'Cancel'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary"
-                      onClick={() => navigate(LIST_PATH)}
-                    >
-                      <List size={16} className="me-1" />
-                      Go To List
-                    </button>
-                    {!readOnly && (
-                      <>
+                  <div className="emp-form-footer">
+                    <div className="emp-form-footer-col emp-form-footer-col--start">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        disabled={activeSectionIndex <= 0}
+                        onClick={() =>
+                          setActiveTab(SECTIONS[Math.max(0, activeSectionIndex - 1)].id)
+                        }
+                      >
+                        Previous
+                      </button>
+                    </div>
+
+                    <div className="emp-form-footer-col emp-form-footer-col--center">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() => handleCancel()}
+                      >
+                        <X size={16} className="me-1" />
+                        {readOnly ? 'Close' : 'Cancel'}
+                      </button>
+                    </div>
+
+                    <div className="emp-form-footer-col emp-form-footer-col--end">
+                      {readOnly ? (
                         <button
                           type="button"
                           className="btn btn-outline-primary"
-                          disabled={isSubmitting}
-                          onClick={() => {
-                            void saveDraft({ navigateOnCreate: true });
-                          }}
+                          disabled={activeSectionIndex >= SECTIONS.length - 1}
+                          onClick={() =>
+                            setActiveTab(
+                              SECTIONS[
+                                Math.min(SECTIONS.length - 1, activeSectionIndex + 1)
+                              ].id
+                            )
+                          }
                         >
-                          <Save size={16} className="me-1" />
-                          {isSubmitting ? 'Saving...' : 'Save as Draft'}
+                          Next
                         </button>
+                      ) : (
                         <button
                           type="button"
                           className="btn btn-primary"
                           disabled={isSubmitting}
                           onClick={() => {
-                            void saveDraft({ stayWithToast: true });
+                            void saveAndNext();
                           }}
                         >
                           <Save size={16} className="me-1" />
-                          {isSubmitting ? 'Saving...' : 'Save'}
+                          {isSubmitting
+                            ? 'Saving...'
+                            : activeSectionIndex >= SECTIONS.length - 1
+                              ? 'Save'
+                              : 'Save & Next'}
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={isSubmitting}
-                          onClick={() => {
-                            void submitForApproval();
-                          }}
-                        >
-                          <Send size={16} className="me-1" />
-                          {isSubmitting ? 'Submitting...' : 'Submit for Approval'}
-                        </button>
-                      </>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </section>
               </div>

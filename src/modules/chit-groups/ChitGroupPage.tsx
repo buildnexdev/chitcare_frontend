@@ -1,7 +1,9 @@
 import {
   Ban,
-  Eye,
-  Layers3,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
   Pencil,
   Plus,
   Search,
@@ -9,7 +11,14 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader, StatusBadge } from '../../components/ui';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+  notifyWarning,
+  StatusBadge,
+} from '../../components/ui';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -18,16 +27,33 @@ import {
   type ChitGroupListRecord,
   type ChitGroupStatus,
 } from '../../services/chitGroupService';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
 
 const LIST_PATH = '/masters/chit-group-management';
 const ENTRY_PATH = '/masters/chit-group-management/add';
 
 type GroupFilter = 'all' | 'running' | 'draft' | 'closed' | 'completed';
 
+type DateRangeKey =
+  | 'today'
+  | 'yesterday'
+  | 'this-week'
+  | 'previous-week'
+  | 'this-month'
+  | 'previous-month'
+  | 'current-year'
+  | 'last-year'
+  | 'custom'
+  | 'all';
+
+type ConfirmState =
+  | { type: 'close'; record: ChitGroupListRecord }
+  | { type: 'delete'; record: ChitGroupListRecord }
+  | null;
+
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
-    ? '-'
+    ? '—'
     : value.toLocaleString('en-IN', {
         style: 'currency',
         currency: 'INR',
@@ -35,18 +61,97 @@ const money = (value: number | null | undefined) =>
       });
 
 const formatDate = (value: string | null | undefined) => {
-  if (!value) return '-';
+  if (!value) return '—';
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString('en-GB');
 };
 
-const yearRange = (offset = 0) => {
-  const year = new Date().getFullYear() + offset;
-  return {
-    from: `${year}-01-01`,
-    to: `${year}-12-31`,
-  };
+const toIsoDate = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+const startOfWeek = (date: Date) => {
+  const copy = startOfDay(date);
+  const day = copy.getDay();
+  const diff = day === 0 ? -6 : 1 - day; // Monday start
+  copy.setDate(copy.getDate() + diff);
+  return copy;
+};
+
+const endOfWeek = (date: Date) => {
+  const start = startOfWeek(date);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return end;
+};
+
+const resolveDateRange = (
+  range: DateRangeKey,
+  customFrom?: string,
+  customTo?: string
+): { from?: string; to?: string } => {
+  const today = startOfDay(new Date());
+
+  if (range === 'today') {
+    const value = toIsoDate(today);
+    return { from: value, to: value };
+  }
+
+  if (range === 'yesterday') {
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const value = toIsoDate(yesterday);
+    return { from: value, to: value };
+  }
+
+  if (range === 'this-week') {
+    return { from: toIsoDate(startOfWeek(today)), to: toIsoDate(endOfWeek(today)) };
+  }
+
+  if (range === 'previous-week') {
+    const anchor = new Date(today);
+    anchor.setDate(today.getDate() - 7);
+    return { from: toIsoDate(startOfWeek(anchor)), to: toIsoDate(endOfWeek(anchor)) };
+  }
+
+  if (range === 'this-month') {
+    const from = new Date(today.getFullYear(), today.getMonth(), 1);
+    const to = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    return { from: toIsoDate(from), to: toIsoDate(to) };
+  }
+
+  if (range === 'previous-month') {
+    const from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const to = new Date(today.getFullYear(), today.getMonth(), 0);
+    return { from: toIsoDate(from), to: toIsoDate(to) };
+  }
+
+  if (range === 'current-year') {
+    return {
+      from: `${today.getFullYear()}-01-01`,
+      to: `${today.getFullYear()}-12-31`,
+    };
+  }
+
+  if (range === 'last-year') {
+    const year = today.getFullYear() - 1;
+    return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
+
+  if (range === 'custom') {
+    return {
+      from: customFrom || undefined,
+      to: customTo || undefined,
+    };
+  }
+
+  return { from: undefined, to: undefined };
 };
 
 const apiErrorMessage = (err: unknown, fallback: string) =>
@@ -68,20 +173,25 @@ export default function ChitGroupPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmState>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroups, setFilterGroups] = useState<GroupFilter>('running');
   const [filterSeries, setFilterSeries] = useState('');
-  const [dateRange, setDateRange] = useState('current-year');
+  const [dateRange, setDateRange] = useState<DateRangeKey>('this-month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [search, setSearch] = useState('');
 
   const [applied, setApplied] = useState({
     branchId: '',
     groups: 'running' as GroupFilter,
     series: '',
-    dateRange: 'current-year',
+    dateRange: 'this-month' as DateRangeKey,
+    customFrom: '',
+    customTo: '',
     search: '',
   });
 
@@ -93,17 +203,10 @@ export default function ChitGroupPage() {
     return undefined;
   };
 
-  const dateParams = (range: string) => {
-    if (range === 'current-year') return yearRange(0);
-    if (range === 'last-year') return yearRange(-1);
-    return { from: undefined as string | undefined, to: undefined as string | undefined };
-  };
-
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const dates = dateParams(applied.dateRange);
+      const dates = resolveDateRange(applied.dateRange, applied.customFrom, applied.customTo);
       const result = await chitGroupApi.list({
         page,
         pageSize,
@@ -115,11 +218,10 @@ export default function ChitGroupPage() {
       });
       setRecords(result.data);
       setTotal(result.total);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to load chit groups.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', apiErrorMessage(err, 'Unable to load chit groups.'));
     } finally {
       setLoading(false);
     }
@@ -136,6 +238,7 @@ export default function ChitGroupPage() {
         setBranches(result.data);
       } catch {
         setBranches([]);
+        notifyWarning('Branches', 'Unable to load branch filter options.');
       }
     })();
   }, []);
@@ -146,8 +249,8 @@ export default function ChitGroupPage() {
         const { meta } = parseRemarksMeta(record.remarks);
         return {
           ...record,
-          series: meta.chitSeries || '-',
-          blNo: meta.regNumber || '-',
+          series: meta.chitSeries || '—',
+          blNo: meta.regNumber || '—',
           blDate: meta.regDate || '',
         };
       }),
@@ -160,66 +263,10 @@ export default function ChitGroupPage() {
     return enriched.filter((row) => row.series.toLowerCase().includes(series));
   }, [enriched, applied.series]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = visibleRows.find((row) => row.groupId === selectedId) ?? null;
-
-  const applyFilters = () => {
-    setPage(1);
-    setApplied({
-      branchId: filterBranchId,
-      groups: filterGroups,
-      series: filterSeries.trim(),
-      dateRange,
-      search: search.trim(),
-    });
-  };
-
-  const resetFilters = () => {
-    setFilterBranchId('');
-    setFilterGroups('running');
-    setFilterSeries('');
-    setDateRange('current-year');
-    setSearch('');
-    setPage(1);
-    setApplied({
-      branchId: '',
-      groups: 'running',
-      series: '',
-      dateRange: 'current-year',
-      search: '',
-    });
-  };
-
-  const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = (record: ChitGroupListRecord) =>
-    navigate(`${LIST_PATH}/${record.groupId}/edit`);
-  const openView = (record: ChitGroupListRecord) =>
-    navigate(`${LIST_PATH}/${record.groupId}/view`);
-
-  const handleClose = async (record: ChitGroupListRecord) => {
-    if (record.groupStatus === 'Closed') return;
-    if (!window.confirm(`Close chit group "${record.groupName}"?`)) return;
-    try {
-      await chitGroupApi.deactivate(record.groupId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to close chit group.'));
-    }
-  };
-
-  const handleDelete = async (record: ChitGroupListRecord) => {
-    if (isRunning(record.groupStatus) || record.hasTransactions) {
-      setError('Running groups with members or transactions cannot be deleted. Close the group instead.');
-      return;
-    }
-    if (!window.confirm(`Delete chit group "${record.groupName}"? This cannot be undone.`)) return;
-    try {
-      await chitGroupApi.remove(record.groupId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(apiErrorMessage(err, 'Unable to delete chit group.'));
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
 
   const listTitle =
     applied.groups === 'running'
@@ -228,39 +275,146 @@ export default function ChitGroupPage() {
         ? 'Closed Groups List'
         : applied.groups === 'draft'
           ? 'Draft Groups List'
-          : 'Chit Group Entry List';
+          : applied.groups === 'completed'
+            ? 'Completed Groups List'
+            : 'Chit Group Entry List';
+
+  const applyFilters = () => {
+    if (filterSeries.trim().length > 40) {
+      notifyWarning('Validation', 'Chit series filter must be 40 characters or less.');
+      return;
+    }
+    if (search.trim().length > 80) {
+      notifyWarning('Validation', 'Search text must be 80 characters or less.');
+      return;
+    }
+    if (dateRange === 'custom') {
+      if (!customFrom || !customTo) {
+        notifyWarning('Validation', 'Select both From and To dates for a custom range.');
+        return;
+      }
+      if (customFrom > customTo) {
+        notifyWarning('Validation', 'From date cannot be after To date.');
+        return;
+      }
+    }
+    setPage(1);
+    setApplied({
+      branchId: filterBranchId,
+      groups: filterGroups,
+      series: filterSeries.trim(),
+      dateRange,
+      customFrom,
+      customTo,
+      search: search.trim(),
+    });
+  };
+
+  const openCreate = () => navigate(ENTRY_PATH);
+  const openEdit = (record: ChitGroupListRecord) =>
+    navigate(`${LIST_PATH}/${record.groupId}/edit`);
+
+  const requestClose = (record: ChitGroupListRecord) => {
+    if (record.groupStatus === 'Closed') {
+      notifyWarning('Already closed', `"${record.groupName}" is already closed.`);
+      return;
+    }
+    setConfirm({ type: 'close', record });
+  };
+
+  const requestDelete = (record: ChitGroupListRecord) => {
+    if (isRunning(record.groupStatus) || record.hasTransactions) {
+      notifyWarning(
+        'Delete blocked',
+        'Running groups with members or transactions cannot be deleted. Close the group instead.'
+      );
+      return;
+    }
+    setConfirm({ type: 'delete', record });
+  };
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    setActionBusy(true);
+    try {
+      if (confirm.type === 'close') {
+        await chitGroupApi.deactivate(confirm.record.groupId);
+        notifySuccess('Group closed', `"${confirm.record.groupName}" was closed successfully.`);
+      } else {
+        await chitGroupApi.remove(confirm.record.groupId);
+        notifySuccess('Group deleted', `"${confirm.record.groupName}" was deleted successfully.`);
+      }
+      setConfirm(null);
+      await loadRecords();
+    } catch (err: unknown) {
+      notifyError(
+        confirm.type === 'close' ? 'Close failed' : 'Delete failed',
+        apiErrorMessage(
+          err,
+          confirm.type === 'close' ? 'Unable to close chit group.' : 'Unable to delete chit group.'
+        )
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Chit Group Entry List"
-        description="View complete group information for a branch. Edit, close, or delete groups as permitted."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-        actions={
-          <button type="button" className="btn btn-primary d-inline-flex align-items-center gap-2" onClick={openCreate}>
-            <Plus size={16} />
-            New
+    <div className="cg-list-page">
+      <div className="cg-list-top">
+        {nav?.backTo ? (
+          <button
+            type="button"
+            className="cg-list-back"
+            onClick={() => navigate(nav.backTo)}
+          >
+            ← Back to {nav.backLabel}
           </button>
-        }
-      />
+        ) : null}
+      </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 d-flex align-items-center gap-2 text-uppercase fw-bold">
-            <Layers3 size={16} className="text-primary" />
-            {listTitle}
-          </h3>
-          <div className="text-muted small">
-            Showing page {page} of {totalPages} · Total record(s): {total}
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <h2 className="cg-list-title">{listTitle}</h2>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Group name / code"
+                  aria-label="Search chit groups"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Add Chit Group
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => setFilterBranchId(event.target.value)}
             >
@@ -271,11 +425,11 @@ export default function ChitGroupPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Groups</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Groups</span>
             <select
-              className="form-select"
               value={filterGroups}
               onChange={(event) => setFilterGroups(event.target.value as GroupFilter)}
             >
@@ -285,173 +439,150 @@ export default function ChitGroupPage() {
               <option value="completed">Completed</option>
               <option value="closed">Closed</option>
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Chit Series</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Chit Series</span>
             <input
-              className="form-control"
               value={filterSeries}
               onChange={(event) => setFilterSeries(event.target.value)}
               placeholder="Series"
+              maxLength={40}
             />
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Date Range</span>
             <select
-              className="form-select"
               value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
+              onChange={(event) => setDateRange(event.target.value as DateRangeKey)}
             >
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="this-week">This Week</option>
+              <option value="previous-week">Previous Week</option>
+              <option value="this-month">This Month</option>
+              <option value="previous-month">Previous Month</option>
               <option value="current-year">Current Year</option>
               <option value="last-year">Last Year</option>
+              <option value="custom">Custom Date Range</option>
               <option value="all">All Years</option>
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Search</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Group / code"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          </label>
+
+          {dateRange === 'custom' ? (
+            <>
+              <label className="cg-filter-field">
+                <span>From Date</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  max={customTo || undefined}
+                  onChange={(event) => setCustomFrom(event.target.value)}
+                />
+              </label>
+              <label className="cg-filter-field">
+                <span>To Date</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  min={customFrom || undefined}
+                  onChange={(event) => setCustomTo(event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={resetFilters}>
-              Back
             </button>
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap">
+          <table className="cg-table">
+            <thead>
               <tr>
-                <th style={{ width: 44 }}>Edit</th>
-                <th style={{ width: 56 }}>Close</th>
-                <th style={{ width: 56 }}>Delete</th>
-                <th>Group</th>
-                <th className="text-center">Members</th>
+                <th className="is-center">S.No</th>
+                <th>Group Name</th>
+                <th>Group Code</th>
+                <th className="is-center">Members</th>
                 <th>Series</th>
-                <th>Comm Date</th>
                 <th>Term Date</th>
-                <th>B.L. No.</th>
+                <th>B.L. No</th>
                 <th>B.L. Date</th>
-                <th className="text-end">Chit Amt</th>
+                <th className="is-end">Chit Amount</th>
                 <th>Status</th>
-                <th style={{ width: 56 }} />
+                <th className="is-center">Edit</th>
+                <th className="is-center">Close</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={13} className="cg-table-state">
+                    <LoadingSpinner label="Loading chit groups…" size="sm" />
+                  </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
+                  <td colSpan={13} className="cg-table-state">
                     No chit groups found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                visibleRows.map((row) => {
+                visibleRows.map((row, index) => {
                   const running = isRunning(row.groupStatus);
                   const canDelete = !running && !row.hasTransactions;
+                  const serial = (safePage - 1) * pageSize + index + 1;
                   return (
-                    <tr
-                      key={row.groupId}
-                      className={selectedId === row.groupId ? 'table-primary' : undefined}
-                      onClick={() => setSelectedId(row.groupId)}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td onClick={(event) => event.stopPropagation()}>
-                        <input
-                          type="radio"
-                          name="selected-group"
-                          checked={selectedId === row.groupId}
-                          onChange={() => setSelectedId(row.groupId)}
-                          aria-label={`Select ${row.groupName}`}
-                        />
+                    <tr key={row.groupId}>
+                      <td className="is-center">{serial}</td>
+                      <td>
+                        <span className="cg-group-name">{row.groupName}</span>
                       </td>
-                      <td onClick={(event) => event.stopPropagation()}>
+                      <td>{row.groupCode || '—'}</td>
+                      <td className="is-center">{row.numberOfMembers}</td>
+                      <td>{row.series}</td>
+                      <td>{formatDate(row.groupEndDate)}</td>
+                      <td>{row.blNo}</td>
+                      <td>{formatDate(row.blDate)}</td>
+                      <td className="is-end cg-amount">{money(row.totalChitValue)}</td>
+                      <td>
+                        <StatusBadge>{row.groupStatus}</StatusBadge>
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-warning"
-                          title="Close group"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title="Close"
                           disabled={row.groupStatus === 'Closed'}
-                          onClick={() => void handleClose(row)}
+                          onClick={() => requestClose(row)}
                         >
                           <Ban size={14} />
                         </button>
                       </td>
-                      <td onClick={(event) => event.stopPropagation()}>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          title={
-                            running
-                              ? 'Running groups cannot be deleted'
-                              : 'Delete group'
-                          }
+                          className="cg-action-btn is-delete"
+                          title={running ? 'Running groups cannot be deleted' : 'Delete'}
                           disabled={!canDelete}
-                          onClick={() => void handleDelete(row)}
+                          onClick={() => requestDelete(row)}
                         >
                           <Trash2 size={14} />
-                        </button>
-                      </td>
-                      <td>
-                        <div className="fw-semibold">{row.groupName}</div>
-                        <div className="text-muted small">{row.groupCode}</div>
-                      </td>
-                      <td className="text-center">{row.numberOfMembers}</td>
-                      <td>{row.series}</td>
-                      <td>{formatDate(row.groupStartDate)}</td>
-                      <td>{formatDate(row.groupEndDate)}</td>
-                      <td>{row.blNo}</td>
-                      <td>{formatDate(row.blDate)}</td>
-                      <td className="text-end fw-semibold">{money(row.totalChitValue)}</td>
-                      <td>
-                        <StatusBadge>{row.groupStatus}</StatusBadge>
-                      </td>
-                      <td onClick={(event) => event.stopPropagation()}>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-secondary"
-                          title="View"
-                          onClick={() => openView(row)}
-                        >
-                          <Eye size={14} />
                         </button>
                       </td>
                     </tr>
@@ -462,74 +593,95 @@ export default function ChitGroupPage() {
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary d-inline-flex align-items-center gap-2" onClick={openCreate}>
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => selected && openEdit(selected)}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-warning d-inline-flex align-items-center gap-2"
-              disabled={!selected || selected.groupStatus === 'Closed'}
-              onClick={() => selected && void handleClose(selected)}
-            >
-              <Ban size={15} />
-              Close
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={
-                !selected ||
-                isRunning(selected.groupStatus) ||
-                selected.hasTransactions
-              }
-              onClick={() => selected && void handleDelete(selected)}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
           </div>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <div className="text-muted small mt-3">
-          <strong>New</strong> — create a group · <strong>Edit</strong> — update selected group ·{' '}
-          <strong>Close</strong> — close a running group · <strong>Delete</strong> — remove only when
-          no members/transactions (running groups blocked).
-        </div>
-      </div>
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.type === 'delete' ? 'Delete chit group' : 'Close chit group'}
+        message={
+          confirm
+            ? confirm.type === 'delete'
+              ? `Delete "${confirm.record.groupName}"? This cannot be undone.`
+              : `Close "${confirm.record.groupName}"? The group will be marked as closed.`
+            : ''
+        }
+        confirmLabel={confirm?.type === 'delete' ? 'Delete' : 'Close'}
+        danger={confirm?.type === 'delete'}
+        busy={actionBusy}
+        onCancel={() => {
+          if (!actionBusy) setConfirm(null);
+        }}
+        onConfirm={() => {
+          void runConfirm();
+        }}
+      />
     </div>
   );
 }

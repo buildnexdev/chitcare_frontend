@@ -1,8 +1,9 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Eye, EyeOff, LockKeyhole, ShieldCheck, UserRound, WalletCards } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import * as Yup from 'yup';
+import BrandLogo from '../../components/brand/BrandLogo';
 import { useAppDispatch, useAppSelector } from '../../stores/hooks';
 import { clearError, login } from '../../stores/slices/authSlice';
 import '../../styles/login.css';
@@ -33,13 +34,7 @@ export default function LoginPage() {
       <div className="login-content">
         <section className="login-brand-copy" aria-label="Chit Solution">
           <div className="login-brand-mark">
-            <div className="login-brand-icon">
-              <WalletCards size={22} />
-            </div>
-            <div className="login-brand-word">
-              <strong>Chit Solution</strong>
-              <span>BuildNexDev</span>
-            </div>
+            <BrandLogo variant="full" className="login-brand-logo" />
           </div>
 
           <h1>
@@ -64,10 +59,7 @@ export default function LoginPage() {
         <section className="login-form-panel">
           <div className="login-form-wrap">
             <div className="login-mobile-brand">
-              <span className="dot">
-                <WalletCards size={16} />
-              </span>
-              <strong>Chit Solution</strong>
+              <BrandLogo variant="mark" className="login-mobile-logo" />
             </div>
 
             <h2>Welcome back</h2>

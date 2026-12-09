@@ -10,19 +10,34 @@ import {
   PieChart,
   BriefcaseBusiness,
   X,
-  IndianRupee,
   ChevronDown,
-  Search,
   Star,
+  Users,
+  UserCheck,
+  UserRound,
+  Wallet,
+  Building2,
+  FolderOpen,
+  MapPin,
+  Landmark,
 } from 'lucide-react';
+import BrandLogo from '../../components/brand/BrandLogo';
 import {
   appMenu,
+  findMenuSection,
   flattenMenuLeaves,
+  getSectionById,
   pathMatchesLeaf,
+  slugify,
   type AppMenuLeaf,
   type AppMenuNode,
   type AppMenuSection,
 } from '../../constants/appMenu';
+import {
+  FAV_EVENT,
+  readFavouritePaths,
+  toggleFavouritePath,
+} from '../../utils/menuFavourites';
 
 type SidebarProps = {
   isOpen: boolean;
@@ -31,7 +46,6 @@ type SidebarProps = {
 
 const SECTIONS_KEY = 'chitsolution-sidebar-sections';
 const GROUPS_KEY = 'chitsolution-sidebar-groups';
-const FAV_KEY = 'chitsolution-menu-favourites';
 
 const sectionIcons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -44,6 +58,17 @@ const sectionIcons: Record<string, ComponentType<{ size?: number; className?: st
   hr: BriefcaseBusiness,
 };
 
+const groupIcons: Record<string, ComponentType<{ size?: number; className?: string }>> = {
+  members: Users,
+  guarantors: UserCheck,
+  agent: UserRound,
+  accounts: Wallet,
+  staff: BriefcaseBusiness,
+  'suite-file': FolderOpen,
+  places: MapPin,
+  banks: Landmark,
+};
+
 const isLeaf = (node: AppMenuLeaf | AppMenuNode): node is AppMenuLeaf => 'path' in node;
 
 const sectionHasPath = (section: AppMenuSection, pathname: string) => {
@@ -53,6 +78,9 @@ const sectionHasPath = (section: AppMenuSection, pathname: string) => {
     );
   return walk(section.children);
 };
+
+const groupHasPath = (group: AppMenuNode, pathname: string) =>
+  group.children.some((nested) => isLeaf(nested) && pathMatchesLeaf(pathname, nested.path));
 
 const isMobileViewport = () =>
   typeof window !== 'undefined' && window.matchMedia('(max-width: 991.98px)').matches;
@@ -67,6 +95,18 @@ const readJson = <T,>(key: string, fallback: T): T => {
   }
 };
 
+const isFavouritesRoute = (pathname: string) =>
+  pathname === '/hub/favourites' || pathname.startsWith('/hub/favourites/');
+
+const resolveFocusedSectionId = (pathname: string): string | undefined => {
+  if (isFavouritesRoute(pathname)) return undefined;
+  const hubMatch = pathname.match(/^\/hub\/([^/]+)/);
+  if (hubMatch?.[1] && hubMatch[1] !== 'favourites') {
+    return hubMatch[1];
+  }
+  return findMenuSection(pathname)?.id;
+};
+
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,21 +114,48 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     if (isMobileViewport()) onClose();
   };
 
-  const activeSectionId = useMemo(
-    () => appMenu.find((section) => sectionHasPath(section, location.pathname))?.id,
+  const moduleSections = useMemo(
+    () => appMenu.filter((section) => section.id !== 'dashboard'),
+    []
+  );
+
+  const favouritesMode = useMemo(
+    () => isFavouritesRoute(location.pathname),
     [location.pathname]
+  );
+
+  const focusedSectionId = useMemo(
+    () => resolveFocusedSectionId(location.pathname),
+    [location.pathname]
+  );
+
+  const focusedSection = useMemo(() => {
+    if (!focusedSectionId || focusedSectionId === 'dashboard') return undefined;
+    return getSectionById(focusedSectionId);
+  }, [focusedSectionId]);
+
+  const hubGroupSlug = useMemo(() => {
+    const match = location.pathname.match(/^\/hub\/[^/]+\/([^/]+)/);
+    return match?.[1] ?? null;
+  }, [location.pathname]);
+
+  const activeSectionId = useMemo(
+    () =>
+      focusedSectionId && focusedSectionId !== 'dashboard'
+        ? focusedSectionId
+        : moduleSections.find((section) => sectionHasPath(section, location.pathname))?.id,
+    [focusedSectionId, location.pathname, moduleSections]
   );
 
   const allLeaves = useMemo(() => flattenMenuLeaves(), []);
 
-  const [menuQuery, setMenuQuery] = useState('');
-  const [favourites, setFavourites] = useState<string[]>(() => readJson(FAV_KEY, []));
+  const [favourites, setFavourites] = useState<string[]>(() => readFavouritePaths());
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const saved = readJson<Record<string, boolean>>(SECTIONS_KEY, {});
     return {
-      ...Object.fromEntries(appMenu.map((section) => [section.id, false])),
+      ...Object.fromEntries(moduleSections.map((section) => [section.id, false])),
       ...saved,
-      [activeSectionId ?? 'dashboard']: true,
+      ...(activeSectionId ? { [activeSectionId]: true } : {}),
     };
   });
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
@@ -104,8 +171,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   }, [openGroups]);
 
   useEffect(() => {
-    localStorage.setItem(FAV_KEY, JSON.stringify(favourites));
-  }, [favourites]);
+    const syncFavourites = (event: Event) => {
+      const detail = (event as CustomEvent<string[]>).detail;
+      setFavourites(Array.isArray(detail) ? detail : readFavouritePaths());
+    };
+    window.addEventListener(FAV_EVENT, syncFavourites);
+    return () => window.removeEventListener(FAV_EVENT, syncFavourites);
+  }, []);
 
   useEffect(() => {
     if (!activeSectionId) return;
@@ -114,16 +186,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       [activeSectionId]: true,
     }));
 
-    const section = appMenu.find((item) => item.id === activeSectionId);
+    const section = getSectionById(activeSectionId);
     if (!section) return;
 
     for (const child of section.children) {
       if (!isLeaf(child)) {
         const groupKey = `${section.id}:${child.label}`;
-        const matches = child.children.some(
-          (nested) => isLeaf(nested) && pathMatchesLeaf(location.pathname, nested.path)
-        );
-        if (matches) {
+        if (groupHasPath(child, location.pathname)) {
           setOpenGroups((current) => ({ ...current, [groupKey]: true }));
         }
       }
@@ -154,9 +223,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   };
 
   const toggleFavourite = (path: string) => {
-    setFavourites((current) =>
-      current.includes(path) ? current.filter((item) => item !== path) : [...current, path]
-    );
+    setFavourites(toggleFavouritePath(path));
   };
 
   const favouriteLeaves = useMemo(
@@ -166,14 +233,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf)),
     [favourites, allLeaves]
   );
-
-  const searchResults = useMemo(() => {
-    const q = menuQuery.trim().toLowerCase();
-    if (!q) return [];
-    return allLeaves
-      .filter((leaf) => leaf.label.toLowerCase().includes(q) || leaf.path.toLowerCase().includes(q))
-      .slice(0, 40);
-  }, [menuQuery, allLeaves]);
 
   const renderLeafLink = (child: AppMenuLeaf, className: string) => {
     const isFav = favourites.includes(child.path);
@@ -203,20 +262,170 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     );
   };
 
+  const renderFocusedModuleTabs = (section: AppMenuSection) => (
+    <>
+      <div className="sidebar-section-label">{section.label}</div>
+      {section.children.map((child) => {
+        if (isLeaf(child)) {
+          const Icon = sectionIcons[section.id] ?? Database;
+          const active = pathMatchesLeaf(location.pathname, child.path);
+          return (
+            <div
+              key={child.path}
+              className={`sidebar-group${active ? ' is-current' : ''}`}
+            >
+              <NavLink
+                to={child.path}
+                className={() => `sidebar-group-toggle${active ? ' active' : ''}`}
+                end={child.path.split('/').length <= 3}
+                onClick={closeOnMobile}
+                title={child.label}
+              >
+                <span className="sidebar-group-toggle-main">
+                  <span className="sidebar-group-icon">
+                    <Icon size={16} />
+                  </span>
+                  <span>{child.label}</span>
+                </span>
+              </NavLink>
+            </div>
+          );
+        }
+
+        const slug = slugify(child.label);
+        const to = `/hub/${section.id}/${slug}`;
+        const Icon = groupIcons[slug] ?? Building2;
+        const active = hubGroupSlug === slug || groupHasPath(child, location.pathname);
+
+        return (
+          <div
+            key={`${section.id}:${child.label}`}
+            className={`sidebar-group${active ? ' is-current' : ''}`}
+          >
+            <NavLink
+              to={to}
+              className={() => `sidebar-group-toggle${active ? ' active' : ''}`}
+              onClick={closeOnMobile}
+              title={child.label}
+            >
+              <span className="sidebar-group-toggle-main">
+                <span className="sidebar-group-icon">
+                  <Icon size={16} />
+                </span>
+                <span>{child.label}</span>
+              </span>
+            </NavLink>
+          </div>
+        );
+      })}
+    </>
+  );
+
+  const renderAllModules = () => (
+    <>
+      <div className="sidebar-section-label">Modules</div>
+      {moduleSections.map((section) => {
+        const Icon = sectionIcons[section.id] ?? Database;
+        const sectionOpen = Boolean(openSections[section.id]);
+        const sectionActive = activeSectionId === section.id;
+        const soleLeaf =
+          section.children.length === 1 && isLeaf(section.children[0])
+            ? section.children[0]
+            : null;
+        const showChildren = sectionOpen && !soleLeaf;
+
+        return (
+          <div
+            key={section.id}
+            className={`sidebar-group${sectionOpen ? ' is-open' : ''}${
+              sectionActive ? ' is-current' : ''
+            }`}
+          >
+            <button
+              type="button"
+              className={`sidebar-group-toggle${sectionActive ? ' active' : ''}${
+                sectionOpen ? ' is-open' : ''
+              }`}
+              onClick={() => toggleSection(section)}
+              aria-expanded={soleLeaf ? undefined : sectionOpen}
+              title={section.label}
+            >
+              <span className="sidebar-group-toggle-main">
+                <span className="sidebar-group-icon">
+                  <Icon size={16} />
+                </span>
+                <span>{section.label}</span>
+              </span>
+              {!soleLeaf ? (
+                <ChevronDown
+                  size={15}
+                  strokeWidth={2.2}
+                  className={`sidebar-chevron${showChildren ? ' is-open' : ''}`}
+                />
+              ) : null}
+            </button>
+
+            {showChildren ? (
+              <div className="sidebar-submenu">
+                {section.children.map((child) => {
+                  if (isLeaf(child)) {
+                    return renderLeafLink(child, 'sidebar-sublink');
+                  }
+
+                  const groupKey = `${section.id}:${child.label}`;
+                  const groupOpen = Boolean(openGroups[groupKey]);
+                  const groupActive = groupHasPath(child, location.pathname);
+
+                  return (
+                    <div
+                      key={groupKey}
+                      className={`sidebar-nested-group${groupOpen ? ' is-open' : ''}${
+                        groupActive ? ' is-current' : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className={`sidebar-nested-toggle${groupActive ? ' active' : ''}`}
+                        onClick={() => toggleGroup(groupKey)}
+                        aria-expanded={groupOpen}
+                      >
+                        <span>{child.label}</span>
+                        <ChevronDown
+                          size={14}
+                          className={`sidebar-chevron${groupOpen ? ' is-open' : ''}`}
+                        />
+                      </button>
+
+                      {groupOpen ? (
+                        <div className="sidebar-nested-menu">
+                          {child.children.map((nested) =>
+                            isLeaf(nested)
+                              ? renderLeafLink(nested, 'sidebar-nested-link')
+                              : null
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </>
+  );
+
   return (
     <aside className={`app-sidebar ${isOpen ? '' : 'is-collapsed'}`} aria-label="Application menu">
       <div className="sidebar-brand">
-        <NavLink to="/dashboard/overview" className="sidebar-brand-mark" onClick={closeOnMobile}>
-          <span className="sidebar-brand-icon" aria-hidden="true">
-            <IndianRupee size={18} strokeWidth={2.35} />
-          </span>
-          <div className="sidebar-brand-copy">
-            <div className="sidebar-brand-name">
-              Chit Solution
-              <span>BuildNexDev</span>
-            </div>
-            <div className="sidebar-subtitle">Chit Fund ERP</div>
-          </div>
+        <NavLink
+          to="/dashboard/overview"
+          className="sidebar-brand-mark"
+          onClick={closeOnMobile}
+          aria-label="Chit Solution — Overall Dashboard"
+        >
+          <BrandLogo variant="lockup" />
         </NavLink>
 
         <button
@@ -229,148 +438,35 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         </button>
       </div>
 
-      <div className="sidebar-search">
-        <Search size={15} aria-hidden="true" />
-        <input
-          type="search"
-          value={menuQuery}
-          onChange={(event) => setMenuQuery(event.target.value)}
-          placeholder="Search menu…"
-          aria-label="Search menu"
-        />
-        {menuQuery.trim() ? (
-          <button
-            type="button"
-            className="sidebar-search-clear"
-            onClick={() => setMenuQuery('')}
-            aria-label="Clear search"
-          >
-            <X size={12} />
-          </button>
-        ) : null}
-      </div>
-
       <nav className="sidebar-nav" aria-label="Main">
-        {menuQuery.trim() ? (
-          <div className="sidebar-search-results">
-            <div className="sidebar-section-label">Search results</div>
-            {searchResults.length === 0 ? (
-              <div className="sidebar-empty-hint">No matching pages</div>
+        {favouritesMode ? (
+          <div className="sidebar-group sidebar-group--favs">
+            <div className="sidebar-section-label">Favourites</div>
+            {favouriteLeaves.length > 0 ? (
+              <div className="sidebar-submenu is-static">
+                {favouriteLeaves.map((leaf) => renderLeafLink(leaf, 'sidebar-sublink'))}
+              </div>
             ) : (
-              searchResults.map((leaf) => renderLeafLink(leaf, 'sidebar-sublink'))
+              <p className="sidebar-fav-empty">
+                No favourites yet. Star pages from other modules to pin them here.
+              </p>
             )}
           </div>
+        ) : focusedSection ? (
+          renderFocusedModuleTabs(focusedSection)
         ) : (
-          <>
-            {favouriteLeaves.length > 0 ? (
-              <div className="sidebar-group sidebar-group--favs">
-                <div className="sidebar-section-label">Favourites</div>
-                <div className="sidebar-submenu is-static">
-                  {favouriteLeaves.map((leaf) => renderLeafLink(leaf, 'sidebar-sublink'))}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="sidebar-section-label">Modules</div>
-
-            {appMenu.map((section) => {
-              const Icon = sectionIcons[section.id] ?? Database;
-              const sectionOpen = Boolean(openSections[section.id]);
-              const sectionActive = activeSectionId === section.id;
-              const soleLeaf =
-                section.children.length === 1 && isLeaf(section.children[0])
-                  ? section.children[0]
-                  : null;
-              const showChildren = sectionOpen && !soleLeaf;
-
-              return (
-                <div
-                  key={section.id}
-                  className={`sidebar-group${sectionOpen ? ' is-open' : ''}${
-                    sectionActive ? ' is-current' : ''
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className={`sidebar-group-toggle${sectionActive ? ' active' : ''}${
-                      sectionOpen ? ' is-open' : ''
-                    }`}
-                    onClick={() => toggleSection(section)}
-                    aria-expanded={soleLeaf ? undefined : sectionOpen}
-                    title={section.label}
-                  >
-                    <span className="sidebar-group-toggle-main">
-                      <span className="sidebar-group-icon">
-                        <Icon size={16} />
-                      </span>
-                      <span>{section.label}</span>
-                    </span>
-                    {!soleLeaf ? (
-                      <ChevronDown
-                        size={15}
-                        strokeWidth={2.2}
-                        className={`sidebar-chevron${showChildren ? ' is-open' : ''}`}
-                      />
-                    ) : null}
-                  </button>
-
-                  {showChildren ? (
-                    <div className="sidebar-submenu">
-                      {section.children.map((child) => {
-                        if (isLeaf(child)) {
-                          return renderLeafLink(child, 'sidebar-sublink');
-                        }
-
-                        const groupKey = `${section.id}:${child.label}`;
-                        const groupOpen = Boolean(openGroups[groupKey]);
-                        const groupActive = child.children.some(
-                          (nested) =>
-                            isLeaf(nested) && pathMatchesLeaf(location.pathname, nested.path)
-                        );
-
-                        return (
-                          <div
-                            key={groupKey}
-                            className={`sidebar-nested-group${groupOpen ? ' is-open' : ''}${
-                              groupActive ? ' is-current' : ''
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              className={`sidebar-nested-toggle${groupActive ? ' active' : ''}`}
-                              onClick={() => toggleGroup(groupKey)}
-                              aria-expanded={groupOpen}
-                            >
-                              <span>{child.label}</span>
-                              <ChevronDown
-                                size={14}
-                                className={`sidebar-chevron${groupOpen ? ' is-open' : ''}`}
-                              />
-                            </button>
-
-                            {groupOpen ? (
-                              <div className="sidebar-nested-menu">
-                                {child.children.map((nested) =>
-                                  isLeaf(nested)
-                                    ? renderLeafLink(nested, 'sidebar-nested-link')
-                                    : null
-                                )}
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </>
+          renderAllModules()
         )}
       </nav>
 
       <div className="sidebar-foot">
-        <span>{appMenu.length} modules</span>
+        <span>
+          {favouritesMode
+            ? `${favouriteLeaves.length} favourites`
+            : focusedSection
+              ? `${focusedSection.children.length} tabs`
+              : `${moduleSections.length} modules`}
+        </span>
         <span>Menu</span>
       </div>
     </aside>

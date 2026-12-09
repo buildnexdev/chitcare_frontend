@@ -14,6 +14,8 @@ export type AuthUser = {
   phoneNumber?: string | null;
   role: string;
   branchId?: number | null;
+  employeeCode?: string | null;
+  employeePhoto?: string | null;
 };
 
 type AuthState = {

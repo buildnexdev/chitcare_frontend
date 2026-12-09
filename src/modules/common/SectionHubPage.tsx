@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -36,6 +36,14 @@ import {
   type AppMenuNode,
 } from '../../constants/appMenu';
 import { resolveBackNavigation } from '../../utils/backNavigation';
+import {
+  FAV_EVENT,
+  readFavouritePaths,
+  toggleFavouritePath,
+} from '../../utils/menuFavourites';
+import DashboardPage, {
+  type DashboardVariant,
+} from '../dashboard/DashboardPage';
 
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
 
@@ -123,31 +131,8 @@ const labelIcon = (label: string): IconComp => {
 };
 
 type HubItem =
-  | { kind: 'leaf'; leaf: AppMenuLeaf }
+  | { kind: 'leaf'; leaf: AppMenuLeaf; description?: string }
   | { kind: 'group'; group: AppMenuNode; href: string; count: number };
-
-const FAV_KEY = 'chitsolution-menu-favourites';
-
-const countLeaves = (node: AppMenuNode): number => {
-  let total = 0;
-  for (const child of node.children) {
-    if (isMenuLeaf(child)) total += 1;
-    else total += countLeaves(child);
-  }
-  return total;
-};
-
-const readFavourites = (): AppMenuLeaf[] => {
-  try {
-    const raw = localStorage.getItem(FAV_KEY);
-    const paths = raw ? (JSON.parse(raw) as string[]) : [];
-    return paths
-      .map((path) => menuLeaves.find((leaf) => leaf.path === path))
-      .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf));
-  } catch {
-    return [];
-  }
-};
 
 const leafSubtitle = (leaf: AppMenuLeaf) => {
   if (!leaf.page || leaf.page === 'module') {
@@ -156,15 +141,127 @@ const leafSubtitle = (leaf: AppMenuLeaf) => {
   return 'Ready to open';
 };
 
+const pickLeaf = (
+  leaves: AppMenuLeaf[],
+  matcher: (leaf: AppMenuLeaf) => boolean,
+  preferList = true
+): AppMenuLeaf | undefined => {
+  const matches = leaves.filter(matcher);
+  if (!matches.length) return undefined;
+  if (!preferList) return matches[0];
+  const list = matches.find(
+    (leaf) =>
+      /list$/i.test(leaf.label) ||
+      (!leaf.path.endsWith('/add') && !leaf.path.endsWith('/new') && !/entry$/i.test(leaf.label))
+  );
+  return list ?? matches[0];
+};
+
+/** Members hub: show feature tiles (Chit Group, Member, Enrolment, …) instead of every Entry/List row. */
+const buildMembersHubItems = (group: AppMenuNode): HubItem[] => {
+  const leaves = group.children.filter(isMenuLeaf);
+  const features: Array<{ label: string; description: string; leaf?: AppMenuLeaf }> = [
+    {
+      label: 'Chit Group',
+      description: 'Create and manage chit groups',
+      leaf: pickLeaf(leaves, (leaf) => /chit group/i.test(leaf.label)),
+    },
+    {
+      label: 'Member',
+      description: 'Member registration and list',
+      leaf: pickLeaf(leaves, (leaf) => /member registration/i.test(leaf.label)),
+    },
+    {
+      label: 'Enrolment',
+      description: 'Enrol members into groups',
+      leaf: pickLeaf(leaves, (leaf) => /enrol/i.test(leaf.label)),
+    },
+    {
+      label: 'Self Chit',
+      description: 'Self chit entry and list',
+      leaf: pickLeaf(leaves, (leaf) => /self chit/i.test(leaf.label)),
+    },
+    {
+      label: 'PSO',
+      description: 'PSO information',
+      leaf: pickLeaf(leaves, (leaf) => /\bpso\b/i.test(leaf.label)),
+    },
+    {
+      label: 'FD / FDR',
+      description: 'FDR information',
+      leaf: pickLeaf(leaves, (leaf) => /fdr|fixed deposit|\bfd\b/i.test(leaf.label)),
+    },
+    {
+      label: 'Group Commencement',
+      description: 'Start group operations',
+      leaf: pickLeaf(leaves, (leaf) => /commencement/i.test(leaf.label)),
+    },
+    {
+      label: 'Group Subscribers',
+      description: 'Group subscriber records',
+      leaf: pickLeaf(leaves, (leaf) => /subscriber/i.test(leaf.label)),
+    },
+    {
+      label: 'Group Account Statement',
+      description: 'Group account statements',
+      leaf: pickLeaf(leaves, (leaf) => /account statement/i.test(leaf.label)),
+    },
+  ];
+
+  return features
+    .filter((item): item is { label: string; description: string; leaf: AppMenuLeaf } =>
+      Boolean(item.leaf)
+    )
+    .map((item) => ({
+      kind: 'leaf' as const,
+      leaf: {
+        ...item.leaf,
+        label: item.label,
+      },
+      description: item.description,
+    }));
+};
+
+const buildGroupHubItems = (group: AppMenuNode, groupSlug: string): HubItem[] => {
+  if (groupSlug === 'members') {
+    return buildMembersHubItems(group);
+  }
+  return group.children.map((child) =>
+    isMenuLeaf(child)
+      ? { kind: 'leaf' as const, leaf: child }
+      : {
+          kind: 'group' as const,
+          group: child,
+          href: `#`,
+          count: child.children.length,
+        }
+  );
+};
+
 export default function SectionHubPage() {
   const { sectionId = '', groupSlug } = useParams<{
     sectionId: string;
     groupSlug?: string;
   }>();
+  const [favouritePaths, setFavouritePaths] = useState<string[]>(() => readFavouritePaths());
+
+  useEffect(() => {
+    const syncFavourites = (event: Event) => {
+      const detail = (event as CustomEvent<string[]>).detail;
+      setFavouritePaths(Array.isArray(detail) ? detail : readFavouritePaths());
+    };
+    window.addEventListener(FAV_EVENT, syncFavourites);
+    return () => window.removeEventListener(FAV_EVENT, syncFavourites);
+  }, []);
 
   const favouriteLeaves = useMemo(
-    () => (sectionId === 'favourites' ? readFavourites() : []),
-    [sectionId]
+    () =>
+      sectionId === 'favourites'
+        ? favouritePaths
+            .map((path) => menuLeaves.find((leaf) => leaf.path === path))
+            .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf))
+        : [],
+    [favouritePaths, sectionId]
   );
 
   if (sectionId === 'favourites') {
@@ -173,66 +270,55 @@ export default function SectionHubPage() {
         heading="Favourites"
         sectionId="favourites"
         items={favouriteLeaves.map((leaf) => ({ kind: 'leaf' as const, leaf }))}
-        emptyHint="Star pages from the sidebar to pin them here for quick access."
+        emptyHint="Star pages from hub cards or the sidebar to pin them here for quick access."
       />
     );
   }
 
   const section = getSectionById(sectionId);
   if (!section) {
-    return <Navigate to="/dashboard/overview" replace />;
+    return <Navigate to="/hub/masters" replace />;
   }
 
-  let items: HubItem[] = [];
-  let heading = section.label;
-  let parentHref: string | undefined;
-
+  // Group hub (e.g. Masters > Members): show feature tiles on the right.
   if (groupSlug) {
     const group = findGroupInSection(section, groupSlug);
     if (!group) {
       return <Navigate to={`/hub/${sectionId}`} replace />;
     }
-    heading = group.label;
-    parentHref = `/hub/${sectionId}`;
-    items = group.children.map((child) =>
-      isMenuLeaf(child)
-        ? { kind: 'leaf' as const, leaf: child }
-        : {
-            kind: 'group' as const,
-            group: child,
-            href: `/hub/${sectionId}/${slugify(child.label)}`,
-            count: countLeaves(child),
-          }
+    return (
+      <HubLayout
+        heading={group.label}
+        sectionId={section.id}
+        items={buildGroupHubItems(group, groupSlug)}
+        parentHref={`/hub/${sectionId}`}
+        parentLabel={section.label}
+        emptyHint={`No pages under ${group.label} yet.`}
+      />
     );
-  } else {
-    const onlyLeaves = section.children.every(isMenuLeaf);
-    if (onlyLeaves) {
-      items = flattenMenuLeaves([section]).map((leaf) => ({
-        kind: 'leaf' as const,
-        leaf,
-      }));
-    } else {
-      items = section.children.map((child) =>
-        isMenuLeaf(child)
-          ? { kind: 'leaf' as const, leaf: child }
-          : {
-              kind: 'group' as const,
-              group: child,
-              href: `/hub/${sectionId}/${slugify(child.label)}`,
-              count: countLeaves(child),
-            }
-      );
+  }
+
+  // Section hub (e.g. Masters): show module dashboard (pages stay in left sidebar).
+  const onlyLeaves = section.children.every(isMenuLeaf);
+  if (onlyLeaves) {
+    const firstLeaf = flattenMenuLeaves([section])[0];
+    if (firstLeaf) {
+      return <Navigate to={firstLeaf.path} replace />;
     }
   }
 
+  const variant = (
+    ['masters', 'transactions', 'utilities', 'reports', 'consolidation', 'security', 'hr'].includes(
+      section.id
+    )
+      ? section.id
+      : 'overall'
+  ) as DashboardVariant;
+
   return (
-    <HubLayout
-      heading={heading}
-      sectionId={section.id}
-      items={items}
-      parentHref={parentHref}
-      parentLabel={section.label}
-    />
+    <div className="section-hub section-hub--dashboard">
+      <DashboardPage variant={variant} />
+    </div>
   );
 }
 
@@ -251,6 +337,7 @@ function HubLayout({
   parentHref?: string;
   parentLabel?: string;
 }) {
+  const [favourites, setFavourites] = useState<string[]>(() => readFavouritePaths());
   const meta = sectionMeta[sectionId] ?? {
     Icon: Database,
     description: 'Select a page to continue.',
@@ -269,6 +356,21 @@ function HubLayout({
     : nav
       ? `Back to ${nav.backLabel}`
       : 'Back to Dashboard';
+
+  useEffect(() => {
+    const syncFavourites = (event: Event) => {
+      const detail = (event as CustomEvent<string[]>).detail;
+      setFavourites(Array.isArray(detail) ? detail : readFavouritePaths());
+    };
+    window.addEventListener(FAV_EVENT, syncFavourites);
+    return () => window.removeEventListener(FAV_EVENT, syncFavourites);
+  }, []);
+
+  const onToggleFavourite = (event: MouseEvent, path: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setFavourites(toggleFavouritePath(path));
+  };
 
   return (
     <div className="section-hub">
@@ -311,7 +413,7 @@ function HubLayout({
       {items.length === 0 ? (
         <div className="section-hub-empty-box">
           <Star size={22} />
-          <h3>No favourites yet</h3>
+          <h3>{sectionId === 'favourites' ? 'No favourites yet' : `No ${heading} pages`}</h3>
           <p>{emptyHint ?? 'No pages in this module yet.'}</p>
         </div>
       ) : (
@@ -337,19 +439,29 @@ function HubLayout({
             }
 
             const Icon = labelIcon(item.leaf.label);
-            const ready = Boolean(item.leaf.page && item.leaf.page !== 'module');
+            const isFav = favourites.includes(item.leaf.path);
             return (
-              <Link key={item.leaf.path} to={item.leaf.path} className="section-hub-card">
+              <Link
+                key={`${item.leaf.path}-${item.leaf.label}`}
+                to={item.leaf.path}
+                className={`section-hub-card${isFav ? ' is-favourite' : ''}`}
+              >
                 <span className="section-hub-icon" style={{ background: color }}>
                   <Icon size={18} strokeWidth={1.75} />
                 </span>
                 <span className="section-hub-copy">
                   <strong>{item.leaf.label}</strong>
-                  <span>{leafSubtitle(item.leaf)}</span>
+                  <span>{item.description ?? leafSubtitle(item.leaf)}</span>
                 </span>
-                <span className={`section-hub-badge${ready ? ' is-ready' : ''}`}>
-                  {ready ? 'Ready' : 'Soon'}
-                </span>
+                <button
+                  type="button"
+                  className={`section-hub-fav-btn${isFav ? ' is-active' : ''}`}
+                  title={isFav ? 'Remove favourite' : 'Save favourite'}
+                  aria-label={isFav ? 'Remove favourite' : 'Save favourite'}
+                  onClick={(event) => onToggleFavourite(event, item.leaf.path)}
+                >
+                  <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
+                </button>
               </Link>
             );
           })}

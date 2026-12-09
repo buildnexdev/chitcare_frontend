@@ -550,7 +550,7 @@ const EXPLICIT_MENU_PATHS = new Set([
 const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
   switch (page) {
     case 'dashboard':
-      return <DashboardPage />;
+      return <DashboardPage variant="overall" />;
     case 'branch':
       return <BranchPage />;
     case 'department':
@@ -1058,7 +1058,7 @@ export default function AppRoutes() {
 
       <Route element={<AdminLayout />}>
         <Route path="/dashboard" element={<Navigate to="/dashboard/overview" replace />} />
-        <Route path="/dashboard/overview" element={<DashboardPage />} />
+        <Route path="/dashboard/overview" element={<DashboardPage variant="overall" />} />
 
         <Route path="/hub/:sectionId" element={<SectionHubPage />} />
         <Route path="/hub/:sectionId/:groupSlug" element={<SectionHubPage />} />

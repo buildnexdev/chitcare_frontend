@@ -58,6 +58,24 @@
   margin-bottom: 28px;
 }
 
+.login-brand-logo {
+  width: min(240px, 70vw);
+  height: auto;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.login-mobile-logo {
+  width: 72px;
+  height: auto;
+  border-radius: 0;
+  object-fit: contain;
+  object-position: center;
+  box-shadow: none;
+  background: transparent;
+}
+
 .login-brand-icon {
   width: 48px;
   height: 48px;
