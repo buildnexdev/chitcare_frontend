@@ -1,6 +1,6 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { List, Save } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { PageHeader } from '../../../components/ui';
@@ -41,6 +41,7 @@ export default function CancelMemberReceiptFormPage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const submitModeRef = useRef<'save' | 'save-new'>('save');
 
   const schema = useMemo(
     () =>
@@ -101,9 +102,10 @@ export default function CancelMemberReceiptFormPage() {
               cancellationStatus: 'Cancelled',
             });
             setSuccessMessage('data saved successfully');
-            if (helpers.status === 'save-new') {
+            if (submitModeRef.current === 'save-new') {
               helpers.resetForm({ values: emptyForm() });
             }
+            submitModeRef.current = 'save';
             helpers.setSubmitting(false);
           } catch (err: unknown) {
             helpers.setStatus(getApiMessage(err, 'Unable to save cancellation.'));
@@ -224,7 +226,8 @@ export default function CancelMemberReceiptFormPage() {
                 className="btn btn-primary d-inline-flex align-items-center gap-2"
                 disabled={isSubmitting}
                 onClick={() => {
-                  setStatus('save-new');
+                  submitModeRef.current = 'save-new';
+                  setStatus(undefined);
                   void submitForm();
                 }}
               >
@@ -236,6 +239,7 @@ export default function CancelMemberReceiptFormPage() {
                 className="btn btn-success d-inline-flex align-items-center gap-2"
                 disabled={isSubmitting}
                 onClick={() => {
+                  submitModeRef.current = 'save';
                   setStatus(undefined);
                   void submitForm();
                 }}
