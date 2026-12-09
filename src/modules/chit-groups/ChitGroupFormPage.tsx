@@ -22,7 +22,6 @@ import {
   type ComponentType,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import * as Yup from 'yup';
 import { IconField, notifyError, notifySuccess } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -109,15 +108,6 @@ const SECTIONS: {
     icon: ClipboardList,
   },
 ];
-
-const ACCOUNT_FIELD_NAMES = [
-  'collectionAccountId',
-  'liabilityAccountId',
-  'commissionIncomeAccountId',
-  'penaltyIncomeAccountId',
-  'dividendPayableAccountId',
-  'auctionPrizePayableAccountId',
-] as const;
 
 const DAYS = [
   'Sunday',
@@ -225,41 +215,6 @@ const sectionComplete = (id: TabId, values: ChitGroupFormValues) => {
     default:
       return true;
   }
-};
-
-const tabForField = (fieldKey: string): TabId => {
-  if (
-    fieldKey.includes('Account') ||
-    (ACCOUNT_FIELD_NAMES as readonly string[]).includes(fieldKey)
-  ) {
-    return 'accounts';
-  }
-  if (fieldKey.startsWith('enrollment') || fieldKey === 'maximumMembers') return 'enrollment';
-  if (
-    fieldKey.startsWith('auction') ||
-    fieldKey === 'dividendDistribution' ||
-    fieldKey === 'minimumBid' ||
-    fieldKey === 'maximumBid' ||
-    fieldKey === 'bidIncrementAmount'
-  ) {
-    return 'auction';
-  }
-  if (
-    fieldKey === 'commissionPercentage' ||
-    fieldKey === 'maxCeilingPercent' ||
-    fieldKey === 'monthlySubscriptionAmount' ||
-    fieldKey === 'minimumBidPercentage' ||
-    fieldKey === 'maximumBidPercentage' ||
-    fieldKey.startsWith('penalty') ||
-    fieldKey.startsWith('accountPosting') ||
-    fieldKey === 'companyChitNo' ||
-    fieldKey === 'noAuctionInstalment' ||
-    fieldKey === 'roundDividend'
-  ) {
-    return 'company';
-  }
-  if (fieldKey.startsWith('fdr') || fieldKey === 'sendSms') return 'fdr';
-  return 'general';
 };
 
 const apiErrorMessage = (err: unknown, fallback: string) => {
