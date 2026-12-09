@@ -12,7 +12,6 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LoadingSpinner, notifyError } from '../../components/ui';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -42,7 +41,6 @@ const canEdit = (status: string) => status !== 'Commenced';
 
 export default function GroupCommencementPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [records, setRecords] = useState<GroupCommencementRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -140,18 +138,6 @@ export default function GroupCommencementPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">

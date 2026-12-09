@@ -1,15 +1,26 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Layers3, List, Save, UserRound, Users, X } from 'lucide-react';
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-} from 'react';
+  Banknote,
+  Briefcase,
+  Building2,
+  Calendar,
+  Hash,
+  Home,
+  Layers3,
+  List,
+  MapPin,
+  Phone,
+  Save,
+  Send,
+  Ticket,
+  UserRound,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
+import { IconField } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { areaApi, type AreaRecord } from '../../services/areaService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -339,498 +350,543 @@ export default function EnrollmentFormPage({ mode, enrollmentId }: EnrollmentFor
 
   if (loadError) {
     return (
-      <div className="emp-page">
-        <FormPageHeader title={title} />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
+      <div className="emp-page emp-page--flat">
+        <div className="emp-form-shell emp-form-shell--single member-form--dense">
+          <section className="emp-form-main">
+            <div className="emp-form-header emp-form-header--inline">
+              <UserRound size={16} className="text-primary" />
+              <div className="emp-form-header-copy">
+                <h2>{title}</h2>
+              </div>
+            </div>
+            <div className="alert alert-danger">{loadError}</div>
+            <Link to={LIST_PATH} className="btn btn-sm btn-outline-primary">
+              Go List
+            </Link>
+          </section>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly || locked) return;
-            try {
-              const formData = buildEnrollmentFormData(values);
-              if (mode === 'edit' && groupMemberId) {
-                await groupSubscriberApi.update(groupMemberId, formData);
-              } else {
-                await groupSubscriberApi.create(formData);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(apiErrorMessage(err, 'Unable to save enrollment.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="emp-page emp-page--flat">
+      <Formik
+        initialValues={initialValues}
+        validationSchema={schema}
+        enableReinitialize
+        onSubmit={async (values, helpers) => {
+          if (readOnly || locked) return;
+          try {
+            const formData = buildEnrollmentFormData(values);
+            if (mode === 'edit' && groupMemberId) {
+              await groupSubscriberApi.update(groupMemberId, formData);
+            } else {
+              await groupSubscriberApi.create(formData);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => {
-            const branchGroups = filteredGroups(values.enrollBranchId);
-            const selectableTickets = ticketOptions.length
-              ? ticketOptions
-              : values.ticketNumber
-                ? [values.ticketNumber]
-                : [];
+            navigate(LIST_PATH);
+          } catch (err: unknown) {
+            helpers.setStatus(apiErrorMessage(err, 'Unable to save enrollment.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status }) => {
+          const branchGroups = filteredGroups(values.enrollBranchId);
+          const selectableTickets = ticketOptions.length
+            ? ticketOptions
+            : values.ticketNumber
+              ? [values.ticketNumber]
+              : [];
 
-            return (
-              <Form>
-                {status ? <div className="alert alert-danger py-2">{status}</div> : null}
-                {locked ? (
-                  <div className="alert alert-warning py-2">
-                    This enrollment has been withdrawn and cannot be edited.
+          return (
+            <Form>
+              <div className="emp-form-shell emp-form-shell--single member-form--dense">
+                <section className="emp-form-main">
+                  <div className="emp-form-header emp-form-header--inline">
+                    <UserRound size={16} className="text-primary" />
+                    <div className="emp-form-header-copy">
+                      <h2>{title}</h2>
+                      <p>Branch, group, ticket &amp; nominee in one form.</p>
+                    </div>
                   </div>
-                ) : null}
 
-                <section className="branch-form-section">
-                  <h6 className="branch-form-section-title">General Information</h6>
-                  <FormSectionHint
-                    icon={<Layers3 size={18} />}
-                    subtitle="Branch, chit group, ticket, and subscriber details"
-                  />
-                  <div className="row g-3">
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">
-                        Enrl Branch <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="enrollBranchId"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          const branchId = event.target.value;
-                          void setFieldValue('enrollBranchId', branchId);
-                          void setFieldValue('groupId', '');
-                          void setFieldValue('ticketNumber', '');
-                          setTicketOptions([]);
-                          setGroupSummary(null);
-                        }}
-                      >
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="enrollBranchId" />
+                  {status ? <div className="alert alert-danger py-2">{status}</div> : null}
+                  {locked ? (
+                    <div className="alert alert-warning py-2">
+                      This enrollment has been withdrawn and cannot be edited.
                     </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">
-                        Enroll Date <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="date"
-                        name="enrollmentDate"
-                        className="form-control"
-                        disabled={fieldsDisabled}
-                      />
-                      <FieldError name="enrollmentDate" />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Branch (group)</label>
-                      <Field name="branchName" className="form-control" disabled />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">
-                        Group <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="groupId"
-                        className="form-select"
-                        disabled={fieldsDisabled || mode === 'edit'}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void handleGroupChange(
-                            event.target.value,
-                            setFieldValue,
-                            values.enrollBranchId
-                          );
-                        }}
-                      >
-                        <option value="">Select group</option>
-                        {branchGroups.map((group) => (
-                          <option key={group.groupId} value={String(group.groupId)}>
-                            {group.groupCode ? `${group.groupCode} — ` : ''}
-                            {group.groupName}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="groupId" />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">
-                        Ticket <span className="req">*</span>
-                      </label>
-                      <Field as="select" name="ticketNumber" className="form-select" disabled={fieldsDisabled}>
-                        <option value="">Select ticket</option>
-                        {selectableTickets.map((ticket) => (
-                          <option key={ticket} value={ticket}>
-                            {ticket}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="ticketNumber" />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Payment Mode</label>
-                      <Field as="select" name="paymentMode" className="form-select" disabled={fieldsDisabled}>
-                        <option value="Monthly">Monthly</option>
-                        <option value="Weekly">Weekly</option>
-                        <option value="Daily">Daily</option>
-                      </Field>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">
-                        Sub Name <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="memberId"
-                        className="form-select"
-                        disabled={fieldsDisabled || mode === 'edit'}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void applyMemberDefaults(event.target.value, setFieldValue);
-                        }}
-                      >
-                        <option value="">Select member</option>
-                        {members.map((member) => (
-                          <option key={member.memberId} value={String(member.memberId)}>
-                            {member.memberCode} — {member.memberName}
-                          </option>
-                        ))}
-                      </Field>
-                      <FieldError name="memberId" />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Mobile</label>
-                      <Field name="mobileNumber" className="form-control" disabled />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Business Agent</label>
-                      <Field
-                        as="select"
-                        name="businessAgentId"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          const agentId = event.target.value;
-                          void setFieldValue('businessAgentId', agentId);
-                          if (agentId) {
-                            void setFieldValue('businessType', 'Agent');
-                          }
-                        }}
-                      >
-                        <option value="">Select agent</option>
-                        {agents.map((agent) => (
-                          <option key={agent.agentId} value={String(agent.agentId)}>
-                            {agent.agentCode} — {agent.agentName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Business Type</label>
-                      <Field name="businessType" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Collection Agent</label>
-                      <Field as="select" name="collectionAgentId" className="form-select" disabled={fieldsDisabled}>
-                        <option value="">Select agent</option>
-                        {agents.map((agent) => (
-                          <option key={agent.agentId} value={String(agent.agentId)}>
-                            {agent.agentCode} — {agent.agentName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Address Corr</label>
-                      <div className="d-flex gap-3 pt-2">
-                        <label className="form-check">
-                          <Field
-                            type="radio"
-                            name="addressCorr"
-                            value="Home"
-                            className="form-check-input"
-                            disabled={fieldsDisabled}
-                          />
-                          <span className="form-check-label">Home</span>
-                        </label>
-                        <label className="form-check">
-                          <Field
-                            type="radio"
-                            name="addressCorr"
-                            value="Office"
-                            className="form-check-input"
-                            disabled={fieldsDisabled}
-                          />
-                          <span className="form-check-label">Office</span>
-                        </label>
+                  ) : null}
+
+                  <div className="emp-form-body emp-form-body--stacked">
+                    <div className="member-panel">
+                      <h6 className="member-panel-title">General Information</h6>
+                      <div className="row g-1 align-items-end">
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Building2} label="Enrl Branch" required>
+                            <Field
+                              as="select"
+                              name="enrollBranchId"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                                const branchId = event.target.value;
+                                void setFieldValue('enrollBranchId', branchId);
+                                void setFieldValue('groupId', '');
+                                void setFieldValue('ticketNumber', '');
+                                setTicketOptions([]);
+                                setGroupSummary(null);
+                              }}
+                            >
+                              <option value="">Select branch</option>
+                              {branches.map((branch) => (
+                                <option key={branch.branchID} value={String(branch.branchID)}>
+                                  {branch.branchName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                          <FieldError name="enrollBranchId" />
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Calendar} label="Enroll Date" required>
+                            <Field
+                              type="date"
+                              name="enrollmentDate"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                          <FieldError name="enrollmentDate" />
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Building2} label="Branch (group)">
+                            <Field name="branchName" className="form-control" disabled />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Layers3} label="Group" required>
+                            <Field
+                              as="select"
+                              name="groupId"
+                              className="form-select"
+                              disabled={fieldsDisabled || mode === 'edit'}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                                void handleGroupChange(
+                                  event.target.value,
+                                  setFieldValue,
+                                  values.enrollBranchId
+                                );
+                              }}
+                            >
+                              <option value="">Select group</option>
+                              {branchGroups.map((group) => (
+                                <option key={group.groupId} value={String(group.groupId)}>
+                                  {group.groupCode ? `${group.groupCode} — ` : ''}
+                                  {group.groupName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                          <FieldError name="groupId" />
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Ticket} label="Ticket" required>
+                            <Field
+                              as="select"
+                              name="ticketNumber"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                            >
+                              <option value="">Select ticket</option>
+                              {selectableTickets.map((ticket) => (
+                                <option key={ticket} value={ticket}>
+                                  {ticket}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                          <FieldError name="ticketNumber" />
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Banknote} label="Payment Mode">
+                            <Field
+                              as="select"
+                              name="paymentMode"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                            >
+                              <option value="Monthly">Monthly</option>
+                              <option value="Weekly">Weekly</option>
+                              <option value="Daily">Daily</option>
+                            </Field>
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField icon={UserRound} label="Sub Name" required>
+                            <Field
+                              as="select"
+                              name="memberId"
+                              className="form-select"
+                              disabled={fieldsDisabled || mode === 'edit'}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                                void applyMemberDefaults(event.target.value, setFieldValue);
+                              }}
+                            >
+                              <option value="">Select member</option>
+                              {members.map((member) => (
+                                <option key={member.memberId} value={String(member.memberId)}>
+                                  {member.memberCode} — {member.memberName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                          <FieldError name="memberId" />
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Phone} label="Mobile">
+                            <Field name="mobileNumber" className="form-control" disabled />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Users} label="Business Agent">
+                            <Field
+                              as="select"
+                              name="businessAgentId"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                                const agentId = event.target.value;
+                                void setFieldValue('businessAgentId', agentId);
+                                if (agentId) {
+                                  void setFieldValue('businessType', 'Agent');
+                                }
+                              }}
+                            >
+                              <option value="">Select agent</option>
+                              {agents.map((agent) => (
+                                <option key={agent.agentId} value={String(agent.agentId)}>
+                                  {agent.agentCode} — {agent.agentName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Briefcase} label="Business Type">
+                            <Field name="businessType" className="form-control" disabled={fieldsDisabled} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Users} label="Collection Agent">
+                            <Field
+                              as="select"
+                              name="collectionAgentId"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                            >
+                              <option value="">Select agent</option>
+                              {agents.map((agent) => (
+                                <option key={agent.agentId} value={String(agent.agentId)}>
+                                  {agent.agentCode} — {agent.agentName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Home} label="Address Corr">
+                            <Field
+                              as="select"
+                              name="addressCorr"
+                              className="form-select"
+                              disabled={fieldsDisabled}
+                            >
+                              <option value="Home">Home</option>
+                              <option value="Office">Office</option>
+                            </Field>
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={MapPin} label="Area">
+                            <Field as="select" name="areaId" className="form-select" disabled={fieldsDisabled}>
+                              <option value="">Select area</option>
+                              {areas.map((area) => (
+                                <option key={area.areaId} value={String(area.areaId)}>
+                                  {area.areaName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Banknote} label="Subscription Amount">
+                            <Field
+                              type="number"
+                              name="subscriptionAmount"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                          <FieldError name="subscriptionAmount" />
+                        </div>
+                        <div className="col-12 col-lg-4">
+                          <IconField icon={MapPin} label="Address">
+                            <Field
+                              as="textarea"
+                              name="addressText"
+                              className="form-control form-control--inline"
+                              rows={1}
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2 d-flex align-items-end pb-1">
+                          <label className="form-check mb-0">
+                            <Field
+                              type="checkbox"
+                              name="subscriberEligible"
+                              className="form-check-input"
+                              disabled={fieldsDisabled}
+                            />
+                            <span className="form-check-label">Subscriber Eligible</span>
+                          </label>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2 d-flex align-items-end pb-1">
+                          <label className="form-check mb-0">
+                            <Field
+                              type="checkbox"
+                              name="passBookIssued"
+                              className="form-check-input"
+                              disabled={fieldsDisabled}
+                            />
+                            <span className="form-check-label">Pass Book Issued</span>
+                          </label>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Calendar} label="Pass Book Date">
+                            <Field
+                              type="date"
+                              name="passBookDate"
+                              className="form-control"
+                              disabled={fieldsDisabled || !values.passBookIssued}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2 d-flex align-items-end pb-1">
+                          <label className="form-check mb-0">
+                            <Field
+                              type="checkbox"
+                              name="chitAgreementReceived"
+                              className="form-check-input"
+                              disabled={fieldsDisabled}
+                            />
+                            <span className="form-check-label">Chit Agreement</span>
+                          </label>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Calendar} label="Agreement Date">
+                            <Field
+                              type="date"
+                              name="chitAgreementDate"
+                              className="form-control"
+                              disabled={fieldsDisabled || !values.chitAgreementReceived}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2 d-flex align-items-end pb-1">
+                          <label className="form-check mb-0">
+                            <Field
+                              type="checkbox"
+                              name="intimationCardSend"
+                              className="form-check-input"
+                              disabled={fieldsDisabled}
+                            />
+                            <span className="form-check-label">Intimation Card</span>
+                          </label>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Send} label="Intimation Mode">
+                            <Field
+                              as="select"
+                              name="intimationCardMode"
+                              className="form-select"
+                              disabled={fieldsDisabled || !values.intimationCardSend}
+                            >
+                              <option value="Post">Post</option>
+                              <option value="Hand">Hand</option>
+                              <option value="Courier">Courier</option>
+                            </Field>
+                          </IconField>
+                        </div>
                       </div>
                     </div>
-                    <div className="col-md-3 d-flex align-items-end">
-                      <label className="form-check">
-                        <Field
-                          type="checkbox"
-                          name="subscriberEligible"
-                          className="form-check-input"
-                          disabled={fieldsDisabled}
-                        />
-                        <span className="form-check-label">Subscriber Eligible</span>
-                      </label>
+
+                    <div className="member-panel">
+                      <h6 className="member-panel-title">Nominee Information</h6>
+                      <div className="row g-1 align-items-end">
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={UserRound} label="Nominee Name">
+                            <Field name="nomineeName" className="form-control" disabled={fieldsDisabled} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Hash} label="Age">
+                            <Field name="nomineeAge" className="form-control" disabled={fieldsDisabled} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Users} label="Relation">
+                            <Field
+                              name="nomineeRelation"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2 d-flex align-items-end pb-1">
+                          <label className="form-check mb-0">
+                            <Field
+                              type="checkbox"
+                              name="nomineeFillSubscriberAddress"
+                              className="form-check-input"
+                              disabled={fieldsDisabled}
+                              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                void setFieldValue(
+                                  'nomineeFillSubscriberAddress',
+                                  event.target.checked
+                                );
+                                if (event.target.checked && values.memberId) {
+                                  void applyNomineeFromSubscriber(
+                                    values.memberId,
+                                    values.addressCorr,
+                                    setFieldValue
+                                  );
+                                }
+                              }}
+                            />
+                            <span className="form-check-label">Fill Sub Address</span>
+                          </label>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Hash} label="Door No">
+                            <Field
+                              name="nomineeDoorNo"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={MapPin} label="Street">
+                            <Field
+                              name="nomineeStreet"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-lg-4">
+                          <IconField icon={MapPin} label="Address">
+                            <Field
+                              as="textarea"
+                              name="nomineeAddress"
+                              className="form-control form-control--inline"
+                              rows={1}
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Building2} label="City">
+                            <Field name="nomineeCity" className="form-control" disabled={fieldsDisabled} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={MapPin} label="District">
+                            <Field
+                              name="nomineeDistrict"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={MapPin} label="State">
+                            <Field
+                              name="nomineeState"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={MapPin} label="Country">
+                            <Field
+                              name="nomineeCountry"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Phone} label="Phone">
+                            <Field
+                              name="nomineePhone"
+                              className="form-control"
+                              disabled={fieldsDisabled}
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-2">
+                          <IconField icon={Hash} label="Pin Code">
+                            <Field name="nomineePin" className="form-control" disabled={fieldsDisabled} />
+                          </IconField>
+                        </div>
+                      </div>
                     </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Area</label>
-                      <Field as="select" name="areaId" className="form-select" disabled={fieldsDisabled}>
-                        <option value="">Select area</option>
-                        {areas.map((area) => (
-                          <option key={area.areaId} value={String(area.areaId)}>
-                            {area.areaName}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Address</label>
-                      <Field
-                        as="textarea"
-                        name="addressText"
-                        className="form-control"
-                        rows={2}
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
-                    <div className="col-md-3 d-flex align-items-end">
-                      <label className="form-check">
-                        <Field
-                          type="checkbox"
-                          name="passBookIssued"
-                          className="form-check-input"
-                          disabled={fieldsDisabled}
-                        />
-                        <span className="form-check-label">Pass Book Issued</span>
-                      </label>
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Pass Book Date</label>
-                      <Field
-                        type="date"
-                        name="passBookDate"
-                        className="form-control"
-                        disabled={fieldsDisabled || !values.passBookIssued}
-                      />
-                    </div>
-                    <div className="col-md-3 d-flex align-items-end">
-                      <label className="form-check">
-                        <Field
-                          type="checkbox"
-                          name="chitAgreementReceived"
-                          className="form-check-input"
-                          disabled={fieldsDisabled}
-                        />
-                        <span className="form-check-label">Chit Agreement Received</span>
-                      </label>
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Agreement Date</label>
-                      <Field
-                        type="date"
-                        name="chitAgreementDate"
-                        className="form-control"
-                        disabled={fieldsDisabled || !values.chitAgreementReceived}
-                      />
-                    </div>
-                    <div className="col-md-3 d-flex align-items-end">
-                      <label className="form-check">
-                        <Field
-                          type="checkbox"
-                          name="intimationCardSend"
-                          className="form-check-input"
-                          disabled={fieldsDisabled}
-                        />
-                        <span className="form-check-label">Intimation Card Send</span>
-                      </label>
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Intimation Mode</label>
-                      <Field
-                        as="select"
-                        name="intimationCardMode"
-                        className="form-select"
-                        disabled={fieldsDisabled || !values.intimationCardSend}
+                  </div>
+
+                  <div className="emp-form-footer">
+                    <div className="emp-form-footer-col emp-form-footer-col--start">
+                      <Link
+                        to={LIST_PATH}
+                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                       >
-                        <option value="Post">Post</option>
-                        <option value="Hand">Hand</option>
-                        <option value="Courier">Courier</option>
-                      </Field>
+                        <List size={13} />
+                        Go List
+                      </Link>
                     </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Subscription Amount</label>
-                      <Field
-                        type="number"
-                        name="subscriptionAmount"
-                        className="form-control"
-                        disabled={fieldsDisabled}
-                      />
-                      <FieldError name="subscriptionAmount" />
+                    <div className="emp-form-footer-col emp-form-footer-col--center">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                        onClick={() => navigate(LIST_PATH)}
+                      >
+                        <X size={13} />
+                        {readOnly ? 'Close' : 'Cancel'}
+                      </button>
                     </div>
-                  </div>
-                </section>
-
-                <section className="branch-form-section mt-4">
-                  <h6 className="branch-form-section-title">Nominee Information</h6>
-                  <FormSectionHint
-                    icon={<Users size={18} />}
-                    subtitle="Nominee contact and address"
-                  />
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Nominee Name</label>
-                      <Field name="nomineeName" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-2">
-                      <label className="form-label branch-form-label">Age</label>
-                      <Field name="nomineeAge" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Relation</label>
-                      <Field name="nomineeRelation" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3 d-flex align-items-end">
-                      <label className="form-check">
-                        <Field
-                          type="checkbox"
-                          name="nomineeFillSubscriberAddress"
-                          className="form-check-input"
-                          disabled={fieldsDisabled}
-                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                            void setFieldValue('nomineeFillSubscriberAddress', event.target.checked);
-                            if (event.target.checked && values.memberId) {
-                              void applyNomineeFromSubscriber(
-                                values.memberId,
-                                values.addressCorr,
-                                setFieldValue
-                              );
-                            }
-                          }}
-                        />
-                        <span className="form-check-label">Fill Subscriber Address</span>
-                      </label>
-                    </div>
-                    <div className="col-md-2">
-                      <label className="form-label branch-form-label">Door No</label>
-                      <Field name="nomineeDoorNo" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label branch-form-label">Street</label>
-                      <Field name="nomineeStreet" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label branch-form-label">Address</label>
-                      <Field
-                        as="textarea"
-                        name="nomineeAddress"
-                        className="form-control"
-                        rows={2}
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">City</label>
-                      <Field name="nomineeCity" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">District</label>
-                      <Field name="nomineeDistrict" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">State</label>
-                      <Field name="nomineeState" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Country</label>
-                      <Field name="nomineeCountry" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Phone</label>
-                      <Field name="nomineePhone" className="form-control" disabled={fieldsDisabled} />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label branch-form-label">Pin Code</label>
-                      <Field name="nomineePin" className="form-control" disabled={fieldsDisabled} />
+                    <div className="emp-form-footer-col emp-form-footer-col--end">
+                      {!readOnly && !locked ? (
+                        <button
+                          type="submit"
+                          className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                          disabled={isSubmitting}
+                        >
+                          <Save size={13} />
+                          {isSubmitting ? 'Saving…' : 'Save'}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </section>
-
-                <div className="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
-                  {!readOnly && !locked ? (
-                    <button
-                      type="submit"
-                      className="btn btn-primary d-inline-flex align-items-center gap-2"
-                      disabled={isSubmitting}
-                    >
-                      <Save size={16} />
-                      {isSubmitting ? 'Saving…' : 'Save'}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    <X size={16} />
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    <List size={16} />
-                    Go To List
-                  </button>
-                </div>
-              </Form>
-            );
-          }}
-        </Formik>
-      </div>
-    </div>
-  );
-}
-
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to enrollment list
-        </Link>
-        <h2 className="h4 mb-0 mt-1 d-flex align-items-center gap-2">
-          <UserRound size={22} className="text-primary" />
-          {title}
-        </h2>
-      </div>
-    </div>
-  );
-}
-
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+              </div>
+            </Form>
+          );
+        }}
+      </Formik>
     </div>
   );
 }

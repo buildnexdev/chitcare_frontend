@@ -5,15 +5,12 @@ import {
   Calendar,
   Eye,
   EyeOff,
-  FileText,
   Hash,
   Mail,
   MapPin,
   Phone,
   Plus,
   Save,
-  Shield,
-  Sparkles,
   Trash2,
   UserRound,
   X,
@@ -26,7 +23,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ComponentType,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useFormikContext } from 'formik';
@@ -80,78 +76,10 @@ const isValidEmail = (value: string) =>
 const isValidPan = (value: string) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.trim().toUpperCase());
 
 type FormMode = 'create' | 'edit' | 'view';
-type TabId =
-  | 'verify'
-  | 'personal'
-  | 'contact'
-  | 'security'
-  | 'address'
-  | 'kyc'
-  | 'employee'
-  | 'documents';
-
 type MemberFormPageProps = {
   mode: FormMode;
   memberId?: number;
 };
-
-const SECTIONS: {
-  id: TabId;
-  label: string;
-  description: string;
-  icon: ComponentType<{ size?: number; className?: string }>;
-  createOnly?: boolean;
-}[] = [
-  {
-    id: 'verify',
-    label: 'Mobile verification',
-    description: 'Phone + OTP check',
-    icon: Shield,
-    createOnly: true,
-  },
-  {
-    id: 'personal',
-    label: 'Personal details',
-    description: 'Profile, name, DOB, marital',
-    icon: UserRound,
-  },
-  {
-    id: 'contact',
-    label: 'Contact details',
-    description: 'Alt number, email, emergency',
-    icon: Hash,
-  },
-  {
-    id: 'security',
-    label: 'Security',
-    description: 'Password settings',
-    icon: Shield,
-  },
-  {
-    id: 'address',
-    label: 'Address details',
-    description: 'Current & permanent',
-    icon: MapPin,
-  },
-  {
-    id: 'kyc',
-    label: 'KYC details',
-    description: 'Aadhaar, PAN, DL, Voter ID',
-    icon: Building2,
-  },
-  {
-    id: 'employee',
-    label: 'Employee details',
-    description: 'Work profile',
-    icon: Briefcase,
-  },
-  {
-    id: 'documents',
-    label: 'Member documents',
-    description: 'Upload & preview files',
-    icon: FileText,
-  },
-];
 
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
@@ -251,8 +179,8 @@ const AddressBlock = ({
         <span>{title}</span>
       </div>
       <div className="member-address-card-body">
-        <div className="row g-2">
-          <div className="col-md-6">
+        <div className="row g-1">
+          <div className="col-12">
             <IconField icon={MapPin} label="Pin Code" required>
               <Field name={map.pin}>
                 {({ field }: { field: { name: string; value: string } }) => (
@@ -285,43 +213,41 @@ const AddressBlock = ({
               >
                 {pinMessage}
               </small>
-            ) : (
-              <small className="text-muted">Enter pincode to auto-fill location fields.</small>
-            )}
+            ) : null}
           </div>
-          <div className="col-md-6">
-            <IconField icon={Building2} label="City">
-              <Field name={map.city} className="form-control" disabled />
-            </IconField>
-          </div>
-          <div className="col-md-6">
-            <IconField icon={MapPin} label="District">
-              <Field name={map.district} className="form-control" disabled />
-            </IconField>
-          </div>
-          <div className="col-md-6">
-            <IconField icon={MapPin} label="State">
-              <Field name={map.state} className="form-control" disabled />
-            </IconField>
-          </div>
-          <div className="col-md-6">
-            <IconField icon={MapPin} label="Country">
-              <Field name={map.country} className="form-control" disabled />
-            </IconField>
-          </div>
-          <div className="col-md-6">
+          <div className="col-12">
             <IconField icon={Hash} label="Door No">
               <Field name={map.door} className="form-control" disabled={readOnly} />
             </IconField>
           </div>
-          <div className="col-md-6">
+          <div className="col-12">
             <IconField icon={MapPin} label="Street Name">
               <Field name={map.street} className="form-control" disabled={readOnly} />
             </IconField>
           </div>
-          <div className="col-md-6">
+          <div className="col-12">
             <IconField icon={MapPin} label="Area">
               <Field name={map.area} className="form-control" disabled={readOnly} />
+            </IconField>
+          </div>
+          <div className="col-12">
+            <IconField icon={Building2} label="City">
+              <Field name={map.city} className="form-control" disabled />
+            </IconField>
+          </div>
+          <div className="col-12">
+            <IconField icon={MapPin} label="District">
+              <Field name={map.district} className="form-control" disabled />
+            </IconField>
+          </div>
+          <div className="col-12">
+            <IconField icon={MapPin} label="State">
+              <Field name={map.state} className="form-control" disabled />
+            </IconField>
+          </div>
+          <div className="col-12">
+            <IconField icon={MapPin} label="Country">
+              <Field name={map.country} className="form-control" disabled />
             </IconField>
           </div>
         </div>
@@ -334,12 +260,6 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
-  const visibleSections = useMemo(
-    () => SECTIONS.filter((section) => (isEdit ? !section.createOnly : true)),
-    [isEdit]
-  );
-
-  const [activeTab, setActiveTab] = useState<TabId>(isEdit ? 'personal' : 'verify');
   const [detail, setDetail] = useState<MemberDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -353,19 +273,14 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
   const [otpSent, setOtpSent] = useState(isEdit);
   const [otpInput, setOtpInput] = useState('');
   const [otpVerified, setOtpVerified] = useState(isEdit);
+  const [otpModalOpen, setOtpModalOpen] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
   const [mobileStatus, setMobileStatus] = useState<'idle' | 'new' | 'exists'>('idle');
   const [mobileCheckMessage, setMobileCheckMessage] = useState<string | null>(null);
   const [checkingMobile, setCheckingMobile] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
-
-  const activeSectionIndex = Math.max(
-    0,
-    visibleSections.findIndex((section) => section.id === activeTab)
-  );
-  const ActiveSectionIcon = visibleSections[activeSectionIndex]?.icon ?? UserRound;
 
   const loadBranches = useCallback(async () => {
     try {
@@ -487,45 +402,6 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
             return null;
           };
 
-          const sectionComplete = (id: TabId) => {
-            switch (id) {
-              case 'verify':
-                return otpVerified && Boolean(values.mobileNumber.trim());
-              case 'personal':
-                return Boolean(
-                  values.namePrefix.trim() &&
-                    values.memberName.trim() &&
-                    values.fatherHusbandName.trim() &&
-                    values.gender &&
-                    values.dateOfBirth
-                );
-              case 'contact':
-                return Boolean(values.email.trim() || values.alternateMobile.trim());
-              case 'security':
-                return isEdit
-                  ? Boolean(values.newPassword.trim() && values.confirmPassword.trim()) ||
-                      values.passwordSet
-                  : Boolean(values.password.trim() && values.confirmPassword.trim());
-              case 'address':
-                return Boolean(values.resDoorNo.trim() || values.currentCity.trim());
-              case 'kyc':
-                return Boolean(
-                  values.aadhaarNumber.trim() ||
-                    values.panNumber.trim() ||
-                    values.drivingLicenseNumber.trim() ||
-                    values.voterIdNumber.trim()
-                );
-              case 'employee':
-                return Boolean(values.employeeType || values.organization.trim());
-              case 'documents':
-                return values.employeeDocuments.some(
-                  (doc) => Boolean(doc.documentLabel.trim() && (doc.fileName || doc.dataUrl))
-                );
-              default:
-                return false;
-            }
-          };
-
           const onDobChange = async (event: ChangeEvent<HTMLInputElement>) => {
             const dob = event.target.value;
             await setFieldValue('dateOfBirth', dob);
@@ -567,10 +443,12 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                 return;
               }
               setMobileStatus('new');
-              setMobileCheckMessage('New number — OTP sent. Use default OTP 000123.');
+              setMobileCheckMessage('OTP sent to this mobile number.');
               setOtpSent(true);
               setOtpInput('');
+              setOtpError(null);
               setOtpVerified(false);
+              setOtpModalOpen(true);
             } catch (err: unknown) {
               setStatus(apiErrorMessage(err, 'Unable to verify mobile number.'));
             } finally {
@@ -578,20 +456,30 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
             }
           };
 
+          const closeOtpModal = () => {
+            setOtpModalOpen(false);
+            setOtpError(null);
+          };
+
           const verifyOtp = () => {
             if (!otpSent) {
-              setStatus('Send OTP first.');
+              setOtpError('Send OTP first.');
+              return;
+            }
+            if (!otpInput.trim()) {
+              setOtpError('Enter the OTP.');
               return;
             }
             if (otpInput.trim() !== DEFAULT_OTP) {
-              setStatus('Invalid OTP. Default OTP is 000123.');
+              setOtpError('Invalid OTP. Please try again.');
               setOtpVerified(false);
               return;
             }
+            setOtpError(null);
             setStatus(null);
             setOtpVerified(true);
-            setSuccessMessage('Mobile verified. Continue with personal details.');
-            setActiveTab('personal');
+            setOtpModalOpen(false);
+            setSuccessMessage('Mobile verified. You can continue filling the form.');
           };
 
           const copyCurrentToPermanent = async (checked: boolean) => {
@@ -612,61 +500,35 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
             });
           };
 
-          const goToNextSection = () => {
-            const currentIndex = visibleSections.findIndex((section) => section.id === activeTab);
-            if (currentIndex < 0 || currentIndex >= visibleSections.length - 1) return;
-            setActiveTab(visibleSections[currentIndex + 1].id);
-          };
-
-          const saveMember = async (options?: { advance?: boolean }) => {
-            const advance = Boolean(options?.advance);
-
-            if (activeTab === 'verify' && mode === 'create') {
-              if (!otpVerified) {
-                setStatus('Verify mobile number with OTP before continuing.');
-                return;
-              }
-              if (advance) {
-                setStatus(null);
-                goToNextSection();
-              }
-              return;
-            }
-
+          const saveMember = async () => {
             if (!otpVerified && mode === 'create') {
               setStatus('Verify mobile number with OTP before saving.');
-              setActiveTab('verify');
               return;
             }
             if (!values.branchId) {
               setFieldError('branchId', 'Branch is required.');
               setStatus('Branch is required.');
-              setActiveTab('personal');
               return;
             }
             if (!values.namePrefix.trim()) {
               setFieldError('namePrefix', 'Prefix is required.');
               setStatus('Select a prefix.');
-              setActiveTab('personal');
               return;
             }
             const fullNameError = validatePersonName('Full name', values.memberName);
             if (fullNameError) {
               setFieldError('memberName', fullNameError);
               setStatus(fullNameError);
-              setActiveTab('personal');
               return;
             }
             const fatherNameError = validatePersonName('Father name', values.fatherHusbandName);
             if (fatherNameError) {
               setFieldError('fatherHusbandName', fatherNameError);
               setStatus(fatherNameError);
-              setActiveTab('personal');
               return;
             }
             if (!/^\d{10}$/.test(values.mobileNumber.replace(/\D/g, ''))) {
               setStatus('Mobile number must be 10 digits.');
-              setActiveTab('verify');
               return;
             }
             if (
@@ -674,12 +536,10 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
               !/^\d{10}$/.test(values.alternateMobile.replace(/\D/g, ''))
             ) {
               setStatus('Alternative number must be exactly 10 digits.');
-              setActiveTab('contact');
               return;
             }
             if (values.email.trim() && !isValidEmail(values.email)) {
               setStatus('Enter a valid email address.');
-              setActiveTab('contact');
               return;
             }
             for (const [index, contact] of values.emergencyContacts.entries()) {
@@ -690,17 +550,14 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
               );
               if (nameError) {
                 setStatus(nameError);
-                setActiveTab('contact');
                 return;
               }
               if (contact.mobile.trim() && !/^\d{10}$/.test(contact.mobile.replace(/\D/g, ''))) {
                 setStatus(`Emergency contact ${index + 1} number must be exactly 10 digits.`);
-                setActiveTab('contact');
                 return;
               }
               if (contact.personName.trim() && !contact.relationship.trim()) {
                 setStatus(`Select relationship for emergency contact ${index + 1}.`);
-                setActiveTab('contact');
                 return;
               }
             }
@@ -709,23 +566,13 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
               !/^\d{12}$/.test(values.aadhaarNumber.replace(/\D/g, ''))
             ) {
               setStatus('Aadhaar number must be exactly 12 digits.');
-              setActiveTab('kyc');
               return;
             }
             if (values.panNumber.trim() && !isValidPan(values.panNumber)) {
               setStatus('Enter a valid PAN (e.g. ABCDE1234F).');
-              setActiveTab('kyc');
               return;
             }
             const pwd = values.newPassword.trim() || values.password.trim();
-            const confirm = values.confirmPassword.trim();
-            if (pwd || confirm) {
-              if (pwd !== confirm) {
-                setStatus('Password and confirm password must match.');
-                setActiveTab('security');
-                return;
-              }
-            }
 
             setSubmitting(true);
             setStatus(null);
@@ -737,12 +584,10 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                 fatherHusbandName: values.fatherHusbandName.trim().replace(/\s+/g, ' '),
                 mobileNumber: values.mobileNumber.replace(/\D/g, '').slice(0, 10),
                 password: pwd,
-                confirmPassword: confirm,
+                confirmPassword: pwd,
                 itPan: values.panNumber || values.itPan,
               });
               const id = savedMemberId;
-              const isLastStep =
-                activeTab === visibleSections[visibleSections.length - 1]?.id;
               if (id) {
                 await memberApi.update(id, payload);
               } else {
@@ -753,11 +598,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                   setNextMemberCode(created.memberCode);
                 }
               }
-              if (advance && !isLastStep) {
-                setSuccessMessage('Saved. Continue with the next section.');
-                goToNextSection();
-                return;
-              }
+              setSuccessMessage('Member saved successfully.');
               navigate(LIST_PATH, { replace: true });
             } catch (err: unknown) {
               setSuccessMessage(null);
@@ -769,51 +610,38 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
 
           return (
             <Form>
-              <div className="emp-form-shell emp-form-shell--single">
+              <div className="emp-form-shell emp-form-shell--single member-form--dense">
                 <section className="emp-form-main">
-                  <div className="emp-form-header">
-                    <ActiveSectionIcon size={18} className="text-primary" />
+                  <div className="emp-form-header emp-form-header--inline">
+                    <UserRound size={16} className="text-primary" />
                     <div className="emp-form-header-copy">
-                      <h2>{visibleSections[activeSectionIndex]?.label ?? 'Section'}</h2>
-                      <p>
-                        Step {activeSectionIndex + 1} of {visibleSections.length}
-                        {visibleSections[activeSectionIndex]?.description
-                          ? ` · ${visibleSections[activeSectionIndex].description}`
-                          : ''}
-                      </p>
+                      <h2>
+                        {mode === 'create'
+                          ? 'New Member Entry'
+                          : mode === 'view'
+                            ? 'View Member'
+                            : 'Edit Member'}
+                      </h2>
+                      <p>Person, address &amp; employment in one compact screen.</p>
                     </div>
-                  </div>
-
-                  <div
-                    className="emp-stepper emp-stepper--clickable"
-                    role="tablist"
-                    aria-label="Member form sections"
-                  >
-                    {visibleSections.map((section, index) => {
-                      const complete = sectionComplete(section.id);
-                      const locked =
-                        section.id !== 'verify' && mode === 'create' && !otpVerified;
-                      return (
-                        <button
-                          key={section.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeSectionIndex === index}
-                          className={`emp-step emp-step-btn${
-                            activeSectionIndex === index ? ' active' : ''
-                          }${activeSectionIndex > index || complete ? ' done' : ''}`}
-                          disabled={locked}
-                          onClick={() => setActiveTab(section.id)}
-                          title={section.label}
-                        >
-                          <span className="emp-step-circle">{index + 1}</span>
-                          <span className="emp-step-label">{section.label}</span>
-                          {index < visibleSections.length - 1 ? (
-                            <span className="emp-step-line" aria-hidden="true" />
-                          ) : null}
-                        </button>
-                      );
-                    })}
+                    <div className="emp-form-header-aside">
+                      <label className="emp-form-header-code-label" htmlFor="member-unique-code">
+                        Member Code
+                      </label>
+                      <input
+                        id="member-unique-code"
+                        className="form-control emp-form-header-code-input"
+                        value={
+                          loadingCode
+                            ? 'Generating…'
+                            : values.memberCode || nextMemberCode || ''
+                        }
+                        placeholder="Auto on create"
+                        disabled
+                        readOnly
+                      />
+                      <Field type="hidden" name="memberCode" />
+                    </div>
                   </div>
 
                   {successMessage ? (
@@ -821,130 +649,24 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                   ) : null}
                   {status ? <div className="alert alert-danger py-2">{status}</div> : null}
 
-                  <div className="emp-form-body">
-                    {activeTab === 'verify' && mode === 'create' ? (
-                      <div className="member-panel">
-                        <h6 className="member-panel-title">Mobile verification</h6>
-                        <div className="row g-3">
-                          <div className="col-md-5">
-                            <IconField icon={Phone} label="Phone number" required>
-                              <Field name="mobileNumber">
-                                {({
-                                  field,
-                                }: {
-                                  field: { name: string; value: string };
-                                }) => (
-                                  <input
-                                    {...field}
-                                    className="form-control"
-                                    inputMode="numeric"
-                                    maxLength={10}
-                                    placeholder="10-digit mobile"
-                                    value={field.value ?? ''}
-                                    onChange={(event) => {
-                                      const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
-                                      void setFieldValue('mobileNumber', digits);
-                                      setOtpSent(false);
-                                      setOtpVerified(false);
-                                      setMobileStatus('idle');
-                                      setMobileCheckMessage(null);
-                                    }}
-                                  />
-                                )}
-                              </Field>
-                            </IconField>
-                          </div>
-                          <div className="col-md-7 d-flex align-items-end gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              className="btn btn-outline-primary"
-                              disabled={checkingMobile || readOnly}
-                              onClick={() => void sendOtp()}
-                            >
-                              {checkingMobile ? 'Checking…' : 'Get OTP'}
-                            </button>
-                            <div className="flex-grow-1" style={{ minWidth: 160 }}>
-                              <label className="form-label branch-form-label">Enter OTP</label>
-                              <input
-                                className="form-control"
-                                value={otpInput}
-                                disabled={!otpSent || readOnly}
-                                placeholder="Default: 000123"
-                                onChange={(event) => setOtpInput(event.target.value)}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              disabled={!otpSent || readOnly}
-                              onClick={verifyOtp}
-                            >
-                              Verify OTP
-                            </button>
-                          </div>
-                          {mobileCheckMessage ? (
-                            <div className="col-12">
-                              <div
-                                className={`alert py-2 mb-0 ${
-                                  mobileStatus === 'exists' ? 'alert-warning' : 'alert-info'
-                                }`}
-                              >
-                                {mobileCheckMessage}
-                              </div>
-                            </div>
-                          ) : null}
-                          {otpVerified ? (
-                            <div className="col-12">
-                              <div className="alert alert-success py-2 mb-0">
-                                OTP verified. Continue to personal details.
-                              </div>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {activeTab === 'personal' ? (
-                      <div className="row g-3">
-                        <div className="col-12">
-                          <div className="member-code-banner">
-                            <div className="member-code-banner-main">
-                              <span className="member-code-banner-icon" aria-hidden="true">
-                                <Hash size={18} />
-                              </span>
-                              <div>
-                                <div className="member-code-banner-label">User Code</div>
-                                <div className="member-code-banner-value">
-                                  {loadingCode
-                                    ? 'Generating…'
-                                    : values.memberCode || nextMemberCode || 'Assigns on save'}
-                                </div>
-                                <div className="member-code-banner-hint">
-                                  Auto-generated · unique · not editable
-                                </div>
-                              </div>
-                            </div>
-                            <span className="member-code-banner-badge">
-                              <Sparkles size={13} />
-                              Auto
-                            </span>
-                            <Field type="hidden" name="memberCode" />
-                          </div>
-                        </div>
-
+                  <div className="emp-form-body emp-form-body--stacked">
+                    {true ? (
+                      <div className="row g-1">
                         <div className="col-12">
                           <div className="member-panel">
-                            <h6 className="member-panel-title">Profile picture</h6>
-                            <div className="member-photo-preview-row">
-                              <div className="member-photo-preview">
-                                {values.photoDataUrl ? (
-                                  <img src={values.photoDataUrl} alt="Profile preview" />
-                                ) : (
-                                  <UserRound size={36} />
-                                )}
+                            <h6 className="member-panel-title">Person / contact information</h6>
+                            <div className="row g-1 align-items-end">
+                              <div className="col-auto">
+                                <div className="member-photo-preview member-photo-preview--sm">
+                                  {values.photoDataUrl ? (
+                                    <img src={values.photoDataUrl} alt="Profile preview" />
+                                  ) : (
+                                    <UserRound size={22} />
+                                  )}
+                                </div>
                               </div>
-                              <div className="flex-grow-1">
-                                <label className="form-label branch-form-label">Upload photo</label>
+                              <div className="col-12 col-sm-6 col-lg-2">
+                                <label className="form-label branch-form-label">Photo</label>
                                 <input
                                   type="file"
                                   accept="image/*"
@@ -952,31 +674,8 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   disabled={readOnly}
                                   onChange={(event) => void onPhotoPick(event)}
                                 />
-                                <div className="form-text">
-                                  {values.photoFileName || 'Clear preview appears after you choose a file'}
-                                </div>
-                                {values.photoDataUrl && !readOnly ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-secondary mt-2"
-                                    onClick={() => {
-                                      void setFieldValue('photoDataUrl', '');
-                                      void setFieldValue('photoFileName', '');
-                                    }}
-                                  >
-                                    Clear photo
-                                  </button>
-                                ) : null}
                               </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="col-12">
-                          <div className="member-panel">
-                            <h6 className="member-panel-title">Personal info</h6>
-                            <div className="row g-3">
-                              <div className="col-md-4">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={Building2} label="Branch" required>
                                   <Field
                                     as="select"
@@ -994,7 +693,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </IconField>
                                 <FieldError name="branchId" />
                               </div>
-                              <div className="col-md-2">
+                              <div className="col-6 col-lg-2">
                                 <IconField icon={UserRound} label="Prefix" required>
                                   <Field
                                     as="select"
@@ -1011,7 +710,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </IconField>
                                 <FieldError name="namePrefix" />
                               </div>
-                              <div className="col-md-6">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={UserRound} label="Full name" required>
                                   <Field
                                     name="memberName"
@@ -1023,7 +722,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </IconField>
                                 <FieldError name="memberName" />
                               </div>
-                              <div className="col-md-6">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={UserRound} label="Father name" required>
                                   <Field
                                     name="fatherHusbandName"
@@ -1035,24 +734,22 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </IconField>
                                 <FieldError name="fatherHusbandName" />
                               </div>
-                              <div className="col-md-6">
-                                <label className="form-label branch-form-label d-block">Gender</label>
-                                <div className="member-chip-group">
-                                  {['Male', 'Female', 'Transgender'].map((option) => (
-                                    <label key={option} className="member-chip">
-                                      <Field
-                                        type="radio"
-                                        name="gender"
-                                        value={option}
-                                        className="form-check-input"
-                                        disabled={readOnly}
-                                      />
-                                      <span>{option}</span>
-                                    </label>
-                                  ))}
-                                </div>
+                              <div className="col-12 col-sm-6 col-lg-2">
+                                <IconField icon={UserRound} label="Gender">
+                                  <Field
+                                    as="select"
+                                    name="gender"
+                                    className="form-select"
+                                    disabled={readOnly}
+                                  >
+                                    <option value="">Select</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Transgender">Transgender</option>
+                                  </Field>
+                                </IconField>
                               </div>
-                              <div className="col-md-4">
+                              <div className="col-6 col-lg-2">
                                 <IconField icon={Calendar} label="Date of birth">
                                   <Field
                                     name="dateOfBirth"
@@ -1063,7 +760,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   />
                                 </IconField>
                               </div>
-                              <div className="col-md-2">
+                              <div className="col-6 col-lg-1">
                                 <IconField icon={Hash} label="Age">
                                   <Field
                                     name="age"
@@ -1073,7 +770,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   />
                                 </IconField>
                               </div>
-                              <div className="col-md-4">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={Briefcase} label="Occupation">
                                   <Field
                                     as="select"
@@ -1091,7 +788,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </IconField>
                               </div>
                               {values.occupation === 'Other' ? (
-                                <div className="col-md-4">
+                                <div className="col-12 col-sm-6 col-lg-2">
                                   <IconField icon={Briefcase} label="Occupation (other)">
                                     <Field
                                       name="occupationOther"
@@ -1101,7 +798,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   </IconField>
                                 </div>
                               ) : null}
-                              <div className="col-md-4">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={UserRound} label="Marital status">
                                   <Field
                                     as="select"
@@ -1118,7 +815,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               </div>
                               {values.maritalStatus === 'Married' ? (
                                 <>
-                                  <div className="col-md-4">
+                                  <div className="col-12 col-sm-6 col-lg-2">
                                     <IconField icon={Calendar} label="Married date">
                                       <Field
                                         name="marriedDate"
@@ -1128,7 +825,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                       />
                                     </IconField>
                                   </div>
-                                  <div className="col-md-4">
+                                  <div className="col-12 col-sm-6 col-lg-2">
                                     <IconField icon={UserRound} label="Spouse name">
                                       <Field
                                         name="spouseName"
@@ -1139,29 +836,122 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   </div>
                                 </>
                               ) : null}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {activeTab === 'contact' ? (
-                      <div className="row g-3">
-                        <div className="col-12">
-                          <div className="member-panel">
-                            <h6 className="member-panel-title">Contact</h6>
-                            <div className="row g-3">
-                              <div className="col-md-4">
-                                <IconField icon={Phone} label="Mobile">
+                              {isEdit ? (
+                                <div className="col-12 col-sm-6 col-lg-2">
+                                  <label className="form-label branch-form-label">
+                                    Current password
+                                  </label>
+                                  <div className="member-password-field">
+                                    <Field
+                                      name="currentPassword"
+                                      type={showCurrentPassword ? 'text' : 'password'}
+                                      className="form-control"
+                                      disabled={readOnly}
+                                      autoComplete="current-password"
+                                    />
+                                    <button
+                                      type="button"
+                                      className="member-password-toggle"
+                                      disabled={readOnly}
+                                      onClick={() => setShowCurrentPassword((open) => !open)}
+                                      aria-label={
+                                        showCurrentPassword ? 'Hide password' : 'Show password'
+                                      }
+                                    >
+                                      {showCurrentPassword ? (
+                                        <EyeOff size={16} />
+                                      ) : (
+                                        <Eye size={16} />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : null}
+                              <div className="col-12 col-sm-6 col-lg-2">
+                                <label className="form-label branch-form-label">
+                                  {isEdit ? 'New password' : 'Password'}
+                                </label>
+                                <div className="member-password-field">
                                   <Field
-                                    name="mobileNumber"
-                                    className="form-control member-readonly-field"
-                                    readOnly
-                                    disabled
+                                    name={isEdit ? 'newPassword' : 'password'}
+                                    type={showPassword ? 'text' : 'password'}
+                                    className="form-control"
+                                    disabled={readOnly}
+                                    autoComplete="new-password"
                                   />
+                                  <button
+                                    type="button"
+                                    className="member-password-toggle"
+                                    disabled={readOnly}
+                                    onClick={() => setShowPassword((open) => !open)}
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                  >
+                                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="col-12 col-sm-6 col-lg-2">
+                                <IconField
+                                  icon={Phone}
+                                  label="Mobile number"
+                                  required={mode === 'create'}
+                                >
+                                  {mode === 'create' ? (
+                                    <Field name="mobileNumber">
+                                      {({
+                                        field,
+                                      }: {
+                                        field: { name: string; value: string };
+                                      }) => (
+                                        <input
+                                          {...field}
+                                          className="form-control"
+                                          inputMode="numeric"
+                                          maxLength={10}
+                                          placeholder="10-digit mobile"
+                                          value={field.value ?? ''}
+                                          disabled={otpVerified || readOnly}
+                                          onChange={(event) => {
+                                            const digits = event.target.value
+                                              .replace(/\D/g, '')
+                                              .slice(0, 10);
+                                            void setFieldValue('mobileNumber', digits);
+                                            setOtpSent(false);
+                                            setOtpVerified(false);
+                                            setOtpModalOpen(false);
+                                            setMobileStatus('idle');
+                                            setMobileCheckMessage(null);
+                                          }}
+                                        />
+                                      )}
+                                    </Field>
+                                  ) : (
+                                    <Field
+                                      name="mobileNumber"
+                                      className="form-control member-readonly-field"
+                                      readOnly
+                                      disabled
+                                    />
+                                  )}
                                 </IconField>
                               </div>
-                              <div className="col-md-4">
+                              {mode === 'create' ? (
+                                <div className="col-auto">
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-primary"
+                                    disabled={checkingMobile || readOnly || otpVerified}
+                                    onClick={() => void sendOtp()}
+                                  >
+                                    {checkingMobile
+                                      ? 'Checking…'
+                                      : otpVerified
+                                        ? 'Verified'
+                                        : 'Get OTP'}
+                                  </button>
+                                </div>
+                              ) : null}
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={Phone} label="Alternative number">
                                   <Field name="alternateMobile">
                                     {({ field }: { field: { name: string; value: string } }) => (
@@ -1184,7 +974,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   </Field>
                                 </IconField>
                               </div>
-                              <div className="col-md-4">
+                              <div className="col-12 col-sm-6 col-lg-2">
                                 <IconField icon={Mail} label="Mail ID">
                                   <Field
                                     name="email"
@@ -1204,6 +994,20 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 <FieldError name="email" />
                               </div>
                             </div>
+                            {mode === 'create' && mobileCheckMessage ? (
+                              <div
+                                className={`alert mt-2 mb-0 ${
+                                  mobileStatus === 'exists' ? 'alert-warning' : 'alert-info'
+                                }`}
+                              >
+                                {mobileCheckMessage}
+                              </div>
+                            ) : null}
+                            {mode === 'create' && otpVerified ? (
+                              <div className="alert alert-success mt-2 mb-0">
+                                Mobile verified successfully.
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                         <div className="col-12">
@@ -1228,12 +1032,12 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                             </div>
                             <FieldArray name="emergencyContacts">
                               {({ remove }) => (
-                                <div className="row g-3">
+                                <div className="row g-1">
                                   {values.emergencyContacts.map((item, index) => (
                                     <div className="col-12" key={item.id}>
                                       <div className="member-array-row">
                                         <div className="row g-2">
-                                          <div className="col-md-4">
+                                          <div className="col-12 col-sm-6 col-lg-2">
                                             <label className="form-label branch-form-label">
                                               Person name
                                             </label>
@@ -1335,119 +1139,41 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                       </div>
                     ) : null}
 
-                    {activeTab === 'security' ? (
-                      <div className="member-panel">
-                        <h6 className="member-panel-title">Security</h6>
-                        <div className="row g-3">
-                          {isEdit ? (
-                            <div className="col-md-4">
-                              <label className="form-label branch-form-label">Current password</label>
-                              <div className="member-password-field">
-                                <Field
-                                  name="currentPassword"
-                                  type={showCurrentPassword ? 'text' : 'password'}
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  autoComplete="current-password"
-                                />
-                                <button
-                                  type="button"
-                                  className="member-password-toggle"
-                                  disabled={readOnly}
-                                  onClick={() => setShowCurrentPassword((open) => !open)}
-                                  aria-label={
-                                    showCurrentPassword ? 'Hide password' : 'Show password'
-                                  }
-                                >
-                                  {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                                </button>
-                              </div>
-                            </div>
-                          ) : null}
-                          <div className="col-md-4">
-                            <label className="form-label branch-form-label">
-                              {isEdit ? 'New password' : 'Password'}
-                            </label>
-                            <div className="member-password-field">
-                              <Field
-                                name={isEdit ? 'newPassword' : 'password'}
-                                type={showPassword ? 'text' : 'password'}
-                                className="form-control"
-                                disabled={readOnly}
-                                autoComplete="new-password"
-                              />
-                              <button
-                                type="button"
-                                className="member-password-toggle"
-                                disabled={readOnly}
-                                onClick={() => setShowPassword((open) => !open)}
-                                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                              >
-                                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                              </button>
-                            </div>
-                          </div>
-                          <div className="col-md-4">
-                            <label className="form-label branch-form-label">Confirm password</label>
-                            <div className="member-password-field">
-                              <Field
-                                name="confirmPassword"
-                                type={showConfirmPassword ? 'text' : 'password'}
-                                className="form-control"
-                                disabled={readOnly}
-                                autoComplete="new-password"
-                              />
-                              <button
-                                type="button"
-                                className="member-password-toggle"
-                                disabled={readOnly}
-                                onClick={() => setShowConfirmPassword((open) => !open)}
-                                aria-label={
-                                  showConfirmPassword ? 'Hide password' : 'Show password'
-                                }
-                              >
-                                {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {activeTab === 'address' ? (
-                      <div className="row g-3">
-                        <div className="col-lg-6">
-                          <AddressBlock title="Current address" prefix="current" readOnly={readOnly} />
-                        </div>
-                        <div className="col-lg-6">
+                    {true ? (
+                      <div className="member-panel member-panel--addresses">
+                        <h6 className="member-panel-title">Address details</h6>
+                        <div className="member-address-grid">
                           <AddressBlock
-                            title="Permanent address"
+                            title="Residential address"
+                            prefix="current"
+                            readOnly={readOnly}
+                          />
+                          <AddressBlock
+                            title="Corresponding address"
                             prefix="permanent"
                             readOnly={readOnly || values.sameAsCurrentAddress}
                           />
                         </div>
-                        <div className="col-12">
-                          <label className="member-chip">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={values.sameAsCurrentAddress}
-                              disabled={readOnly}
-                              onChange={(event) => {
-                                void copyCurrentToPermanent(event.target.checked);
-                              }}
-                            />
-                            <span>Same as current address</span>
-                          </label>
-                        </div>
+                        <label className="member-chip member-chip--compact">
+                          <input
+                            type="checkbox"
+                            className="form-check-input"
+                            checked={values.sameAsCurrentAddress}
+                            disabled={readOnly}
+                            onChange={(event) => {
+                              void copyCurrentToPermanent(event.target.checked);
+                            }}
+                          />
+                          <span>Fill residential as corresponding</span>
+                        </label>
                       </div>
                     ) : null}
 
-                    {activeTab === 'kyc' ? (
+                    {true ? (
                       <div className="member-panel">
                         <h6 className="member-panel-title">KYC details</h6>
-                        <div className="row g-3">
-                          <div className="col-md-6">
+                        <div className="row g-1">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Aadhaar number</label>
                             <Field name="aadhaarNumber">
                               {({ field }: { field: { name: string; value: string } }) => (
@@ -1457,7 +1183,6 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   disabled={readOnly}
                                   inputMode="numeric"
                                   maxLength={12}
-                                  placeholder="12-digit Aadhaar"
                                   value={field.value ?? ''}
                                   onChange={(event) => {
                                     const digits = event.target.value
@@ -1469,7 +1194,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               )}
                             </Field>
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">PAN card no</label>
                             <Field name="panNumber">
                               {({ field }: { field: { name: string; value: string } }) => (
@@ -1478,7 +1203,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                   className="form-control text-uppercase"
                                   disabled={readOnly}
                                   maxLength={10}
-                                  placeholder="ABCDE1234F"
+                                  title="Format: 5 letters + 4 digits + 1 letter"
                                   value={field.value ?? ''}
                                   onChange={(event) => {
                                     const next = event.target.value
@@ -1496,9 +1221,8 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               )}
                             </Field>
                             <FieldError name="panNumber" />
-                            <small className="text-muted">Format: 5 letters + 4 digits + 1 letter</small>
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Driving licence no</label>
                             <Field
                               name="drivingLicenseNumber"
@@ -1506,7 +1230,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               disabled={readOnly}
                             />
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Voter ID no</label>
                             <Field name="voterIdNumber" className="form-control" disabled={readOnly} />
                           </div>
@@ -1514,38 +1238,25 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                       </div>
                     ) : null}
 
-                    {activeTab === 'employee' ? (
+                    {true ? (
                       <div className="member-panel">
                         <h6 className="member-panel-title">Employee details</h6>
-                        <div className="row g-3">
-                          <div className="col-md-6">
-                            <label className="form-label branch-form-label d-block">
-                              Employee type
-                            </label>
-                            <div className="member-chip-group">
-                              <label className="member-chip">
-                                <Field
-                                  type="radio"
-                                  name="employeeType"
-                                  value="employee"
-                                  className="form-check-input"
-                                  disabled={readOnly}
-                                />
-                                <span>Employee</span>
-                              </label>
-                              <label className="member-chip">
-                                <Field
-                                  type="radio"
-                                  name="employeeType"
-                                  value="self-employee"
-                                  className="form-check-input"
-                                  disabled={readOnly}
-                                />
-                                <span>Self-employee</span>
-                              </label>
-                            </div>
+                        <div className="row g-1 align-items-end">
+                          <div className="col-12 col-sm-6 col-lg-2">
+                            <IconField icon={Briefcase} label="Employee type">
+                              <Field
+                                as="select"
+                                name="employeeType"
+                                className="form-select"
+                                disabled={readOnly}
+                              >
+                                <option value="">Select</option>
+                                <option value="employee">Employee</option>
+                                <option value="self-employee">Self-employee</option>
+                              </Field>
+                            </IconField>
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Company name</label>
                             <Field
                               name="organization"
@@ -1553,11 +1264,11 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               disabled={readOnly}
                             />
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Department</label>
                             <Field name="department" className="form-control" disabled={readOnly} />
                           </div>
-                          <div className="col-md-6">
+                          <div className="col-12 col-sm-6 col-lg-2">
                             <label className="form-label branch-form-label">Date of joining</label>
                             <Field
                               name="dateOfJoining"
@@ -1566,13 +1277,11 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                               disabled={readOnly}
                             />
                           </div>
-                          <div className="col-12">
-                            <label className="form-label branch-form-label">Some details</label>
+                          <div className="col-12 col-sm-6 col-lg-2">
+                            <label className="form-label branch-form-label">Remarks</label>
                             <Field
-                              as="textarea"
                               name="employeeDetails"
                               className="form-control"
-                              rows={3}
                               disabled={readOnly}
                             />
                           </div>
@@ -1580,9 +1289,9 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                       </div>
                     ) : null}
 
-                    {activeTab === 'documents' ? (
+                    {true ? (
                       <div className="member-panel">
-                        <div className="d-flex justify-content-between align-items-center mb-3">
+                        <div className="member-panel-head">
                           <h6 className="member-panel-title mb-0">Member documents</h6>
                           {!readOnly ? (
                             <button
@@ -1601,155 +1310,160 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                           ) : null}
                         </div>
                         {values.employeeDocuments.length === 0 ? (
-                          <div className="text-muted small">
-                            No documents added. Use Add document for items like Aadhaar front/back.
-                          </div>
+                          <div className="text-muted small">No documents added yet.</div>
                         ) : (
-                          <div className="row g-3">
+                          <div className="member-doc-list">
                             {values.employeeDocuments.map((doc, index) => {
                               const previewOpen = previewDocId === doc.id;
+                              const isCustomLabel =
+                                doc.documentLabel === 'Other' ||
+                                (Boolean(doc.documentLabel) &&
+                                  !MEMBER_DOCUMENT_LABELS.includes(
+                                    doc.documentLabel as (typeof MEMBER_DOCUMENT_LABELS)[number]
+                                  ));
                               return (
-                                <div className="col-12" key={doc.id}>
-                                  <div className="member-doc-row">
-                                    <div className="row g-2 align-items-end">
-                                      <div className="col-md-4">
+                                <div className="member-doc-row" key={doc.id}>
+                                  <div className="member-doc-grid">
+                                    <div>
+                                      <label className="form-label branch-form-label">
+                                        Document name
+                                      </label>
+                                      <select
+                                        className="form-select"
+                                        disabled={readOnly}
+                                        value={
+                                          MEMBER_DOCUMENT_LABELS.includes(
+                                            doc.documentLabel as (typeof MEMBER_DOCUMENT_LABELS)[number]
+                                          )
+                                            ? doc.documentLabel
+                                            : doc.documentLabel
+                                              ? 'Other'
+                                              : ''
+                                        }
+                                        onChange={(event) => {
+                                          const next = [...values.employeeDocuments];
+                                          next[index] = {
+                                            ...next[index],
+                                            documentLabel: event.target.value,
+                                          };
+                                          void setFieldValue('employeeDocuments', next);
+                                        }}
+                                      >
+                                        <option value="">Select</option>
+                                        {MEMBER_DOCUMENT_LABELS.map((label) => (
+                                          <option key={label} value={label}>
+                                            {label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    {isCustomLabel ? (
+                                      <div>
                                         <label className="form-label branch-form-label">
-                                          Document name
+                                          Custom name
                                         </label>
-                                        <select
-                                          className="form-select"
+                                        <input
+                                          className="form-control"
                                           disabled={readOnly}
                                           value={
-                                            MEMBER_DOCUMENT_LABELS.includes(
-                                              doc.documentLabel as (typeof MEMBER_DOCUMENT_LABELS)[number]
-                                            )
-                                              ? doc.documentLabel
-                                              : doc.documentLabel
-                                                ? 'Other'
-                                                : ''
+                                            doc.documentLabel === 'Other' ? '' : doc.documentLabel
                                           }
                                           onChange={(event) => {
                                             const next = [...values.employeeDocuments];
                                             next[index] = {
                                               ...next[index],
-                                              documentLabel: event.target.value,
+                                              documentLabel: event.target.value || 'Other',
                                             };
                                             void setFieldValue('employeeDocuments', next);
                                           }}
-                                        >
-                                          <option value="">Select document type</option>
-                                          {MEMBER_DOCUMENT_LABELS.map((label) => (
-                                            <option key={label} value={label}>
-                                              {label}
-                                            </option>
-                                          ))}
-                                        </select>
-                                        {doc.documentLabel === 'Other' ||
-                                        (doc.documentLabel &&
-                                          !MEMBER_DOCUMENT_LABELS.includes(
-                                            doc.documentLabel as (typeof MEMBER_DOCUMENT_LABELS)[number]
-                                          )) ? (
-                                          <input
-                                            className="form-control mt-2"
-                                            disabled={readOnly}
-                                            placeholder="Enter document name"
-                                            value={
-                                              doc.documentLabel === 'Other' ? '' : doc.documentLabel
-                                            }
-                                            onChange={(event) => {
+                                        />
+                                      </div>
+                                    ) : null}
+                                    <div>
+                                      <label className="form-label branch-form-label">File</label>
+                                      {!readOnly ? (
+                                        <input
+                                          type="file"
+                                          className="form-control"
+                                          accept="image/*,.pdf"
+                                          onChange={(event) => {
+                                            const file = event.target.files?.[0];
+                                            if (!file) return;
+                                            const reader = new FileReader();
+                                            reader.onload = () => {
                                               const next = [...values.employeeDocuments];
                                               next[index] = {
                                                 ...next[index],
-                                                documentLabel: event.target.value || 'Other',
+                                                fileName: file.name,
+                                                dataUrl: String(reader.result ?? ''),
                                               };
                                               void setFieldValue('employeeDocuments', next);
-                                            }}
-                                          />
-                                        ) : null}
-                                      </div>
-                                      <div className="col-md-4">
-                                        <label className="form-label branch-form-label">
-                                          File
-                                        </label>
-                                        {!readOnly ? (
-                                          <input
-                                            type="file"
-                                            className="form-control"
-                                            accept="image/*,.pdf"
-                                            onChange={(event) => {
-                                              const file = event.target.files?.[0];
-                                              if (!file) return;
-                                              const reader = new FileReader();
-                                              reader.onload = () => {
-                                                const next = [...values.employeeDocuments];
-                                                next[index] = {
-                                                  ...next[index],
-                                                  fileName: file.name,
-                                                  dataUrl: String(reader.result ?? ''),
-                                                };
-                                                void setFieldValue('employeeDocuments', next);
-                                              };
-                                              reader.readAsDataURL(file);
-                                              event.target.value = '';
-                                            }}
-                                          />
-                                        ) : null}
-                                        <small className="text-muted d-block mt-1">
-                                          {doc.fileName || 'No file selected'}
-                                        </small>
-                                      </div>
-                                      <div className="col-md-4 d-flex gap-2">
+                                            };
+                                            reader.readAsDataURL(file);
+                                            event.target.value = '';
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className="form-control member-readonly-field">
+                                          {doc.fileName || '—'}
+                                        </div>
+                                      )}
+                                      <small className="text-muted d-block">
+                                        {doc.fileName || 'No file selected'}
+                                      </small>
+                                    </div>
+                                    <div className="member-doc-actions">
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-secondary btn-sm"
+                                        disabled={!doc.dataUrl}
+                                        onClick={() =>
+                                          setPreviewDocId((current) =>
+                                            current === doc.id ? null : doc.id
+                                          )
+                                        }
+                                      >
+                                        <Eye size={14} className="me-1" />
+                                        {previewOpen ? 'Hide' : 'Preview'}
+                                      </button>
+                                      {!readOnly ? (
                                         <button
                                           type="button"
-                                          className="btn btn-outline-secondary"
-                                          disabled={!doc.dataUrl}
-                                          onClick={() =>
-                                            setPreviewDocId((current) =>
-                                              current === doc.id ? null : doc.id
-                                            )
-                                          }
+                                          className="btn btn-outline-danger btn-sm"
+                                          title="Remove"
+                                          onClick={() => {
+                                            void setFieldValue(
+                                              'employeeDocuments',
+                                              values.employeeDocuments.filter(
+                                                (item) => item.id !== doc.id
+                                              )
+                                            );
+                                            if (previewDocId === doc.id) setPreviewDocId(null);
+                                          }}
                                         >
-                                          <Eye size={14} className="me-1" />
-                                          {previewOpen ? 'Hide' : 'Preview'}
+                                          <Trash2 size={14} />
                                         </button>
-                                        {!readOnly ? (
-                                          <button
-                                            type="button"
-                                            className="btn btn-outline-danger"
-                                            onClick={() => {
-                                              void setFieldValue(
-                                                'employeeDocuments',
-                                                values.employeeDocuments.filter(
-                                                  (item) => item.id !== doc.id
-                                                )
-                                              );
-                                              if (previewDocId === doc.id) setPreviewDocId(null);
-                                            }}
-                                          >
-                                            <Trash2 size={14} />
-                                          </button>
-                                        ) : null}
-                                      </div>
+                                      ) : null}
                                     </div>
-                                    {previewOpen && doc.dataUrl ? (
-                                      <div className="member-doc-preview mt-3">
-                                        {doc.dataUrl.startsWith('data:application/pdf') ||
-                                        doc.fileName.toLowerCase().endsWith('.pdf') ? (
-                                          <iframe
-                                            title={doc.documentLabel || doc.fileName}
-                                            src={doc.dataUrl}
-                                            className="member-doc-preview-frame"
-                                          />
-                                        ) : (
-                                          <img
-                                            src={doc.dataUrl}
-                                            alt={doc.documentLabel || doc.fileName}
-                                            className="member-doc-preview-image"
-                                          />
-                                        )}
-                                      </div>
-                                    ) : null}
                                   </div>
+                                  {previewOpen && doc.dataUrl ? (
+                                    <div className="member-doc-preview">
+                                      {doc.dataUrl.startsWith('data:application/pdf') ||
+                                      doc.fileName.toLowerCase().endsWith('.pdf') ? (
+                                        <iframe
+                                          title={doc.documentLabel || doc.fileName}
+                                          src={doc.dataUrl}
+                                          className="member-doc-preview-frame"
+                                        />
+                                      ) : (
+                                        <img
+                                          src={doc.dataUrl}
+                                          alt={doc.documentLabel || doc.fileName}
+                                          className="member-doc-preview-image"
+                                        />
+                                      )}
+                                    </div>
+                                  ) : null}
                                 </div>
                               );
                             })}
@@ -1761,69 +1475,111 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
 
                   <div className="emp-form-footer">
                     <div className="emp-form-footer-col emp-form-footer-col--start">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        disabled={activeSectionIndex <= 0}
-                        onClick={() =>
-                          setActiveTab(
-                            visibleSections[Math.max(0, activeSectionIndex - 1)].id
-                          )
-                        }
+                      <Link
+                        to={LIST_PATH}
+                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                       >
-                        Previous
-                      </button>
+                        Go List
+                      </Link>
                     </div>
 
                     <div className="emp-form-footer-col emp-form-footer-col--center">
                       <button
                         type="button"
-                        className="btn btn-outline-secondary"
+                        className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
                         onClick={() => navigate(LIST_PATH)}
                       >
-                        <X size={16} className="me-1" />
+                        <X size={13} />
                         {readOnly ? 'Close' : 'Cancel'}
                       </button>
                     </div>
 
                     <div className="emp-form-footer-col emp-form-footer-col--end">
-                      {readOnly ? (
+                      {readOnly ? null : (
                         <button
                           type="button"
-                          className="btn btn-outline-primary"
-                          disabled={activeSectionIndex >= visibleSections.length - 1}
-                          onClick={() =>
-                            setActiveTab(
-                              visibleSections[
-                                Math.min(visibleSections.length - 1, activeSectionIndex + 1)
-                              ].id
-                            )
-                          }
+                          className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
+                          disabled={isSubmitting || (mode === 'create' && !otpVerified)}
+                          onClick={() => void saveMember()}
                         >
-                          Next
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={
-                            isSubmitting ||
-                            (mode === 'create' && activeTab !== 'verify' && !otpVerified)
-                          }
-                          onClick={() => void saveMember({ advance: true })}
-                        >
-                          <Save size={16} className="me-1" />
-                          {isSubmitting
-                            ? 'Saving…'
-                            : activeTab === visibleSections[visibleSections.length - 1]?.id
-                              ? 'Save'
-                              : 'Save & Next'}
+                          <Save size={13} />
+                          {isSubmitting ? 'Saving…' : 'Save'}
                         </button>
                       )}
                     </div>
                   </div>
                 </section>
               </div>
+
+              {otpModalOpen ? (
+                <div
+                  className="ui-dialog-backdrop"
+                  role="presentation"
+                  onClick={closeOtpModal}
+                >
+                  <div
+                    className="ui-dialog member-otp-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="member-otp-title"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <h3 id="member-otp-title" className="ui-dialog-title">
+                      Enter OTP
+                    </h3>
+                    <p className="ui-dialog-message">
+                      OTP sent to{' '}
+                      <strong>
+                        {values.mobileNumber.replace(/\D/g, '').slice(0, 10) || '—'}
+                      </strong>
+                      . Enter the code to verify.
+                    </p>
+                    <div className="member-otp-dialog-field">
+                      <label className="form-label branch-form-label" htmlFor="member-otp-input">
+                        OTP
+                      </label>
+                      <input
+                        id="member-otp-input"
+                        className="form-control"
+                        value={otpInput}
+                        inputMode="numeric"
+                        autoFocus
+                        maxLength={8}
+                        placeholder="Enter OTP"
+                        onChange={(event) => {
+                          setOtpInput(event.target.value.replace(/\D/g, '').slice(0, 8));
+                          setOtpError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            verifyOtp();
+                          }
+                        }}
+                      />
+                      {otpError ? (
+                        <div className="text-danger small mt-1">{otpError}</div>
+                      ) : null}
+                    </div>
+                    <div className="ui-dialog-actions">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm"
+                        onClick={closeOtpModal}
+                      >
+                        Close
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={verifyOtp}
+                      >
+                        Verify OTP
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </Form>
           );
         }}

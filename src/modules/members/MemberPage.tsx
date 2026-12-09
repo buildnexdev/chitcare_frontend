@@ -19,7 +19,6 @@ import {
   notifySuccess,
   notifyWarning,
 } from '../../components/ui';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberListRecord } from '../../services/memberService';
 import '../../styles/chit-group-list.css';
@@ -61,7 +60,6 @@ const displayRelation = (record: MemberListRecord) => record.fatherHusbandName?.
 
 export default function MemberPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [records, setRecords] = useState<MemberListRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -238,18 +236,6 @@ export default function MemberPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">

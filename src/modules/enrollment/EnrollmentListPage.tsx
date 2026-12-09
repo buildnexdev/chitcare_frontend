@@ -17,7 +17,6 @@ import {
   notifySuccess,
   notifyWarning,
 } from '../../components/ui';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import {
@@ -60,7 +59,6 @@ const statusClass = (status: string) => {
 
 export default function EnrollmentListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
@@ -205,18 +203,6 @@ export default function EnrollmentListPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">

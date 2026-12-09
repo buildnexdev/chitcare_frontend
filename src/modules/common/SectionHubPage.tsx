@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowLeftRight,
   ArrowRight,
   BadgeIndianRupee,
   Banknote,
-  BarChart3,
   BookOpen,
   BriefcaseBusiness,
   Building2,
@@ -16,9 +13,7 @@ import {
   Gavel,
   Landmark,
   MapPinned,
-  PieChart,
   Scale,
-  Settings2,
   Shield,
   ShieldCheck,
   Star,
@@ -31,11 +26,9 @@ import {
   getSectionById,
   isMenuLeaf,
   menuLeaves,
-  slugify,
   type AppMenuLeaf,
   type AppMenuNode,
 } from '../../constants/appMenu';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import {
   FAV_EVENT,
   readFavouritePaths,
@@ -46,44 +39,6 @@ import DashboardPage, {
 } from '../dashboard/DashboardPage';
 
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
-
-const sectionMeta: Record<
-  string,
-  { Icon: IconComp; description: string }
-> = {
-  favourites: {
-    Icon: Star,
-    description: 'Quick access to pages you use most often.',
-  },
-  masters: {
-    Icon: Database,
-    description: 'Master data for members, agents, accounts, staff, places and banks.',
-  },
-  transactions: {
-    Icon: ArrowLeftRight,
-    description: 'Day-to-day receipts, payments, auctions and related vouchers.',
-  },
-  utilities: {
-    Icon: Settings2,
-    description: 'Branch setup, posting tools, footers and system utilities.',
-  },
-  reports: {
-    Icon: BarChart3,
-    description: 'Operational, financial and notice reports by category.',
-  },
-  consolidation: {
-    Icon: PieChart,
-    description: 'Branch and group consolidation statements.',
-  },
-  security: {
-    Icon: Shield,
-    description: 'Roles, permissions and user access control.',
-  },
-  hr: {
-    Icon: BriefcaseBusiness,
-    description: 'Employee, attendance, leave and payroll administration.',
-  },
-};
 
 const hubIconColors = [
   '#1d4ed8',
@@ -327,8 +282,6 @@ function HubLayout({
   sectionId,
   items,
   emptyHint,
-  parentHref,
-  parentLabel,
 }: {
   heading: string;
   sectionId: string;
@@ -338,24 +291,7 @@ function HubLayout({
   parentLabel?: string;
 }) {
   const [favourites, setFavourites] = useState<string[]>(() => readFavouritePaths());
-  const meta = sectionMeta[sectionId] ?? {
-    Icon: Database,
-    description: 'Select a page to continue.',
-  };
-  const SectionIcon = meta.Icon;
   const dense = items.length > 8;
-  const hubPath = parentHref
-    ? `${parentHref}/${slugify(heading)}`
-    : sectionId === 'favourites'
-      ? '/hub/favourites'
-      : `/hub/${sectionId}`;
-  const nav = resolveBackNavigation(hubPath);
-  const backTo = parentHref ?? nav?.backTo ?? '/dashboard/overview';
-  const backLabel = parentLabel
-    ? `Back to ${parentLabel}`
-    : nav
-      ? `Back to ${nav.backLabel}`
-      : 'Back to Dashboard';
 
   useEffect(() => {
     const syncFavourites = (event: Event) => {
@@ -374,42 +310,6 @@ function HubLayout({
 
   return (
     <div className="section-hub">
-      <header className="section-hub-header">
-        <div className="section-hub-header-main">
-          <span className="section-hub-header-icon" aria-hidden="true">
-            <SectionIcon size={20} strokeWidth={1.75} />
-          </span>
-          <div>
-            <Link to={backTo} className="section-hub-back">
-              <ArrowLeft size={14} strokeWidth={2.25} />
-              <span>{backLabel}</span>
-            </Link>
-            {parentHref && parentLabel ? (
-              <div className="section-hub-kicker">
-                <Link to={parentHref}>{parentLabel}</Link>
-                <span aria-hidden="true">/</span>
-                <span>{heading}</span>
-              </div>
-            ) : null}
-            <h2 className="section-hub-title">{heading}</h2>
-            <p className="section-hub-desc">
-              {parentHref
-                ? `Choose an entry or list screen under ${heading}.`
-                : meta.description}
-            </p>
-          </div>
-        </div>
-        <div className="section-hub-header-meta">
-          <span className="section-hub-count">
-            {items.length} {items.length === 1 ? 'item' : 'items'}
-          </span>
-          <Link to="/hub/favourites" className="section-hub-fav-link">
-            <Star size={14} />
-            Manage Favourites
-          </Link>
-        </div>
-      </header>
-
       {items.length === 0 ? (
         <div className="section-hub-empty-box">
           <Star size={22} />

@@ -9,6 +9,7 @@ import {
   Gavel,
   Hash,
   Landmark,
+  List,
   Save,
   Users,
   X,
@@ -19,7 +20,6 @@ import {
   useMemo,
   useState,
   type ChangeEvent,
-  type ComponentType,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconField, notifyError, notifySuccess } from '../../components/ui';
@@ -45,69 +45,10 @@ const LIST_PATH = '/masters/chit-group-management';
 
 type FormMode = 'create' | 'edit' | 'view';
 
-type TabId =
-  | 'general'
-  | 'company'
-  | 'auction'
-  | 'fdr'
-  | 'enrollment'
-  | 'accounts'
-  | 'additional';
-
 type ChitGroupFormPageProps = {
   mode: FormMode;
   groupId?: number;
 };
-
-const SECTIONS: {
-  id: TabId;
-  label: string;
-  description: string;
-  icon: ComponentType<{ size?: number; className?: string }>;
-}[] = [
-  {
-    id: 'general',
-    label: 'General Information',
-    description: 'Group identity & schedule',
-    icon: Building2,
-  },
-  {
-    id: 'company',
-    label: 'Company Information',
-    description: 'Commission & posting',
-    icon: Landmark,
-  },
-  {
-    id: 'auction',
-    label: 'Auction Information',
-    description: 'Auction rules & bids',
-    icon: Gavel,
-  },
-  {
-    id: 'fdr',
-    label: 'F.D.R Information',
-    description: 'Fixed deposit details',
-    icon: BadgeIndianRupee,
-  },
-  {
-    id: 'enrollment',
-    label: 'Enrollment',
-    description: 'Member enrollment window',
-    icon: Users,
-  },
-  {
-    id: 'accounts',
-    label: 'Accounting',
-    description: 'Ledger account mapping',
-    icon: BookOpen,
-  },
-  {
-    id: 'additional',
-    label: 'Additional',
-    description: 'Manager, agent & files',
-    icon: ClipboardList,
-  },
-];
 
 const DAYS = [
   'Sunday',
@@ -167,56 +108,6 @@ const softDraftValid = (values: ChitGroupFormValues) => {
   return errors;
 };
 
-const sectionComplete = (id: TabId, values: ChitGroupFormValues) => {
-  switch (id) {
-    case 'general':
-      return Boolean(
-        values.groupName.trim() &&
-          values.branchId &&
-          values.chitType &&
-          values.groupCategory &&
-          toNumber(values.numberOfMembers) > 0 &&
-          toNumber(values.totalChitValue) > 0 &&
-          toNumber(values.chitDurationMonths) > 0 &&
-          values.groupStartDate
-      );
-    case 'company':
-      return Boolean(
-        values.commissionPercentage !== '' &&
-          (toNumber(values.monthlySubscriptionAmount) > 0 ||
-            calcInstallment(values.totalChitValue, values.numberOfMembers) !== '')
-      );
-    case 'auction':
-      return Boolean(
-        values.auctionType &&
-          values.auctionFrequency &&
-          values.auctionDay &&
-          values.dividendDistribution
-      );
-    case 'fdr':
-      return true;
-    case 'enrollment':
-      return Boolean(
-        values.enrollmentStartDate &&
-          values.enrollmentEndDate &&
-          toNumber(values.maximumMembers) > 0
-      );
-    case 'accounts':
-      return Boolean(
-        values.collectionAccountId &&
-          values.liabilityAccountId &&
-          values.commissionIncomeAccountId &&
-          values.penaltyIncomeAccountId &&
-          values.dividendPayableAccountId &&
-          values.auctionPrizePayableAccountId
-      );
-    case 'additional':
-      return true;
-    default:
-      return true;
-  }
-};
-
 const apiErrorMessage = (err: unknown, fallback: string) => {
   const responseData = (
     err as { response?: { data?: { message?: string; error?: string } } }
@@ -247,19 +138,20 @@ function ToggleRow({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div className="col-12 col-md-6 col-xl-4">
-      <label className="branch-status-card form-check form-switch mb-0">
-        <span className="branch-status-copy">
-          <strong>{label}</strong>
-        </span>
-        <input
-          type="checkbox"
-          className="form-check-input m-0"
-          checked={checked}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-      </label>
+    <div className="col-12 col-sm-6 col-lg-4 col-xl-2-4 cg-toggle-col">
+      <div className="cg-toggle-field">
+        <span className="cg-toggle-label">{label}</span>
+        <label className="cg-toggle-switch form-check form-switch mb-0">
+          <input
+            type="checkbox"
+            className="form-check-input m-0"
+            checked={checked}
+            disabled={disabled}
+            onChange={(event) => onChange(event.target.checked)}
+            aria-label={label}
+          />
+        </label>
+      </div>
     </div>
   );
 }
@@ -269,7 +161,6 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
 
-  const [activeTab, setActiveTab] = useState<TabId>('general');
   const [detail, setDetail] = useState<ChitGroupDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -289,9 +180,6 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
       : mode === 'edit'
         ? 'Edit Chit Group'
         : 'Chit Group Entry';
-
-  const activeSectionIndex = SECTIONS.findIndex((section) => section.id === activeTab);
-  const ActiveSectionIcon = SECTIONS[activeSectionIndex]?.icon ?? Building2;
 
   const loadLookups = useCallback(async () => {
     try {
@@ -391,7 +279,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
   }
 
   return (
-    <div className="emp-page">
+    <div className="emp-page emp-page--flat">
       <Formik
         initialValues={initialValues}
         enableReinitialize
@@ -432,7 +320,6 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
               const message = softErrors.join('. ');
               setStatus(message);
               notifyError(message);
-              setActiveTab('general');
               return null;
             }
 
@@ -476,15 +363,9 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             }
           };
 
-          const saveAndNext = async () => {
+          const saveForm = async () => {
             const id = await saveDraft();
             if (id == null) return;
-            const nextIndex = activeSectionIndex + 1;
-            if (nextIndex < SECTIONS.length) {
-              setSuccessMessage(null);
-              setActiveTab(SECTIONS[nextIndex].id);
-              return;
-            }
             navigate(LIST_PATH, { replace: true });
           };
 
@@ -533,42 +414,24 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
             <Form>
               <div className="emp-form-shell emp-form-shell--single">
                 <section className="emp-form-main">
-                  <div className="emp-form-header">
-                    <ActiveSectionIcon size={18} className="text-primary" />
+                  <div className="emp-form-header emp-form-header--inline">
+                    <ClipboardList size={16} className="text-primary" />
                     <div className="emp-form-header-copy">
-                      <h2>{SECTIONS[activeSectionIndex]?.label ?? 'Section'}</h2>
-                      <p>
-                        Step {activeSectionIndex + 1} of {SECTIONS.length}
-                        {SECTIONS[activeSectionIndex]?.description
-                          ? ` · ${SECTIONS[activeSectionIndex].description}`
-                          : ''}
-                      </p>
+                      <h2>{title}</h2>
+                      <p>Complete all group details in one form.</p>
                     </div>
-                  </div>
-
-                  <div className="emp-stepper emp-stepper--clickable" role="tablist" aria-label="Form sections">
-                    {SECTIONS.map((section, index) => {
-                      const complete = sectionComplete(section.id, values);
-                      return (
-                        <button
-                          key={section.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeSectionIndex === index}
-                          className={`emp-step emp-step-btn${
-                            activeSectionIndex === index ? ' active' : ''
-                          }${activeSectionIndex > index || complete ? ' done' : ''}`}
-                          onClick={() => setActiveTab(section.id)}
-                          title={section.label}
-                        >
-                          <span className="emp-step-circle">{index + 1}</span>
-                          <span className="emp-step-label">{section.label}</span>
-                          {index < SECTIONS.length - 1 ? (
-                            <span className="emp-step-line" aria-hidden="true" />
-                          ) : null}
-                        </button>
-                      );
-                    })}
+                    <div className="emp-form-header-aside">
+                      <label className="emp-form-header-code-label" htmlFor="cg-group-code">
+                        Group Code
+                      </label>
+                      <Field
+                        id="cg-group-code"
+                        name="groupCode"
+                        className="form-control emp-form-header-code-input"
+                        placeholder="Auto on create"
+                        disabled
+                      />
+                    </div>
                   </div>
 
                   {successMessage && (
@@ -582,16 +445,23 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                     </div>
                   )}
 
-                  <div className="emp-form-body">
-                    {activeTab === 'general' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
+                  <div className="emp-form-body emp-form-body--stacked">
+                    <section className="emp-form-section" aria-labelledby="cg-section-general">
+                      <div className="emp-form-section-head">
+                        <Building2 size={16} />
+                        <div>
+                          <h3 id="cg-section-general">General Information</h3>
+                          <p>Group identity &amp; schedule</p>
+                        </div>
+                      </div>
+                      <div className="row g-2 cg-form-grid">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={ClipboardList} label="Group Name" required>
                             <Field name="groupName" className="form-control" disabled={readOnly} />
                           </IconField>
                           <FieldError name="groupName" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Building2} label="Branch" required>
                             <Field
                               as="select"
@@ -609,7 +479,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="branchId" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={BadgeIndianRupee} label="Chit Amount" required>
                             <Field
                               name="totalChitValue"
@@ -625,7 +495,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="totalChitValue" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Hash} label="No. Of Instalments" required>
                             <Field
                               name="chitDurationMonths"
@@ -645,7 +515,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="chitDurationMonths" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Users} label="Number of Members" required>
                             <Field
                               name="numberOfMembers"
@@ -664,7 +534,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="numberOfMembers" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Gavel} label="Auction Type">
                             <Field
                               as="select"
@@ -686,24 +556,13 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                               <option value="Daily">Daily</option>
                             </Field>
                           </IconField>
-                          <small className="text-muted">Chit frequency (Monthly default)</small>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <IconField icon={Hash} label="Group Code">
-                            <Field
-                              name="groupCode"
-                              className="form-control"
-                              placeholder="Auto on create"
-                              disabled
-                            />
-                          </IconField>
-                        </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={FileText} label="Reg. Number">
                             <Field name="regNumber" className="form-control" disabled={readOnly} />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="Reg. Date">
                             <Field
                               type="date"
@@ -713,7 +572,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="Commencing Date" required>
                             <Field
                               type="date"
@@ -729,7 +588,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="groupStartDate" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="Termination Date">
                             <Field
                               type="date"
@@ -739,22 +598,22 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Hash} label="Chit Series">
                             <Field name="chitSeries" className="form-control" disabled={readOnly} />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Hash} label="Chit No.">
                             <Field name="chitNo" className="form-control" disabled={readOnly} />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={FileText} label="PSO Number">
                             <Field name="psoNumber" className="form-control" disabled={readOnly} />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="PSO Date">
                             <Field
                               type="date"
@@ -764,7 +623,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             />
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={BookOpen} label="Group Category">
                             <Field
                               as="select"
@@ -777,7 +636,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             </Field>
                           </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-5 col-lg-3">
                           <IconField icon={ClipboardList} label="Group Status">
                             <Field
                               as="select"
@@ -793,62 +652,70 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             </Field>
                           </IconField>
                         </div>
-                        <div className="col-12">
-                          <label className="form-label branch-form-label">Description</label>
-                          <Field
+                        <div className="col-12 col-sm-7 col-lg-9">
+                          <IconField label="Description">
+                            <Field
                             as="textarea"
                             name="description"
-                            className="form-control"
-                            rows={2}
+                            placeholder=" " className="form-control form-control--inline"
+                            rows={1}
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
                       </div>
-                    )}
+                    </section>
 
-                    {activeTab === 'company' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Company Chit No.</label>
-                          <Field name="companyChitNo" className="form-control" disabled={readOnly} />
+                    <section className="emp-form-section" aria-labelledby="cg-section-company">
+                      <div className="emp-form-section-head">
+                        <Landmark size={16} />
+                        <div>
+                          <h3 id="cg-section-company">Company Information</h3>
+                          <p>Commission &amp; posting</p>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            No Auction Instalment
-                          </label>
-                          <Field
+                      </div>
+                      <div className="row g-2 cg-form-grid">
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Company Chit No.">
+                            <Field name="companyChitNo" placeholder=" " className="form-control" disabled={readOnly} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="No Auction Instalment">
+                            <Field
                             name="noAuctionInstalment"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Company Commission % <span className="req">*</span>
-                          </label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Company Commission %" required>
+                            <Field
                             name="commissionPercentage"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={locked}
                           />
+                          </IconField>
                           <FieldError name="commissionPercentage" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Max Ceiling %</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Max Ceiling %">
+                            <Field
                             name="maxCeilingPercent"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={locked}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Penalty NPS %</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Penalty NPS %">
+                            <Field
                             name="penaltyNpsPercent"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={locked}
                             onChange={async (event: ChangeEvent<HTMLInputElement>) => {
                               const next = event.target.value;
@@ -856,123 +723,146 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                               await setFieldValue('latePaymentPenalty', next);
                             }}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Penalty PS %</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Penalty PS %">
+                            <Field
                             name="penaltyPsPercent"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={locked}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Inst. Amount</label>
-                          <Field
-                            name="monthlySubscriptionAmount"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                          />
-                          <small className="text-muted">Auto-calculated; editable</small>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Inst. Amount">
+                            <Field
+                              name="monthlySubscriptionAmount"
+                              type="number"
+                              placeholder=" "
+                              className="form-control"
+                              disabled={locked}
+                              title="Auto-calculated; editable"
+                            />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">GST (%)</label>
-                          <Field
-                            name="gstPercentage"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="GST (%)">
+                            <Field
+                              name="gstPercentage"
+                              type="number"
+                              placeholder=" "
+                              className="form-control"
+                              disabled={locked}
+                            />
+                          </IconField>
                         </div>
-                        <ToggleRow
-                          label="Round Dividend"
-                          checked={Boolean(values.roundDividend)}
-                          disabled={readOnly}
-                          onChange={(next) => {
-                            void setFieldValue('roundDividend', next);
-                          }}
-                        />
-                        <ToggleRow
-                          label="Account Posting — All"
-                          checked={Boolean(values.accountPostingAll)}
-                          disabled={readOnly}
-                          onChange={(next) => {
-                            void setFieldValue('accountPostingAll', next);
-                          }}
-                        />
-                        <ToggleRow
-                          label="Account Posting — Auction"
-                          checked={Boolean(values.accountPostingAuction)}
-                          disabled={readOnly}
-                          onChange={(next) => {
-                            void setFieldValue('accountPostingAuction', next);
-                          }}
-                        />
-                        <ToggleRow
-                          label="Account Posting — Payments"
-                          checked={Boolean(values.accountPostingPayments)}
-                          disabled={readOnly}
-                          onChange={(next) => {
-                            void setFieldValue('accountPostingPayments', next);
-                          }}
-                        />
-                        <ToggleRow
-                          label="Account Posting — Receipts"
-                          checked={Boolean(values.accountPostingReceipts)}
-                          disabled={readOnly}
-                          onChange={(next) => {
-                            void setFieldValue('accountPostingReceipts', next);
-                          }}
-                        />
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Minimum Bid (%)</label>
-                          <Field
-                            name="minimumBidPercentage"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Minimum Bid (%)">
+                            <Field
+                              name="minimumBidPercentage"
+                              type="number"
+                              placeholder=" "
+                              className="form-control"
+                              disabled={locked}
+                            />
+                          </IconField>
                           <FieldError name="minimumBidPercentage" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Maximum Bid (%)</label>
-                          <Field
-                            name="maximumBidPercentage"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Maximum Bid (%)">
+                            <Field
+                              name="maximumBidPercentage"
+                              type="number"
+                              placeholder=" "
+                              className="form-control"
+                              disabled={locked}
+                            />
+                          </IconField>
                           <FieldError name="maximumBidPercentage" />
                         </div>
                       </div>
-                    )}
 
-                    {activeTab === 'auction' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auctions Per Month</label>
-                          <Field
+                      <div className="cg-toggle-panel">
+                        <div className="cg-toggle-panel-title">Posting Options</div>
+                        <div className="row g-2 cg-toggle-grid">
+                          <ToggleRow
+                            label="Round Dividend"
+                            checked={Boolean(values.roundDividend)}
+                            disabled={readOnly}
+                            onChange={(next) => {
+                              void setFieldValue('roundDividend', next);
+                            }}
+                          />
+                          <ToggleRow
+                            label="Account Posting — All"
+                            checked={Boolean(values.accountPostingAll)}
+                            disabled={readOnly}
+                            onChange={(next) => {
+                              void setFieldValue('accountPostingAll', next);
+                            }}
+                          />
+                          <ToggleRow
+                            label="Account Posting — Auction"
+                            checked={Boolean(values.accountPostingAuction)}
+                            disabled={readOnly}
+                            onChange={(next) => {
+                              void setFieldValue('accountPostingAuction', next);
+                            }}
+                          />
+                          <ToggleRow
+                            label="Account Posting — Payments"
+                            checked={Boolean(values.accountPostingPayments)}
+                            disabled={readOnly}
+                            onChange={(next) => {
+                              void setFieldValue('accountPostingPayments', next);
+                            }}
+                          />
+                          <ToggleRow
+                            label="Account Posting — Receipts"
+                            checked={Boolean(values.accountPostingReceipts)}
+                            disabled={readOnly}
+                            onChange={(next) => {
+                              void setFieldValue('accountPostingReceipts', next);
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="emp-form-section" aria-labelledby="cg-section-auction">
+                      <div className="emp-form-section-head">
+                        <Gavel size={16} />
+                        <div>
+                          <h3 id="cg-section-auction">Auction Information</h3>
+                          <p>Auction rules &amp; bids</p>
+                        </div>
+                      </div>
+                      <div className="row g-2 cg-form-grid">
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auctions Per Month">
+                            <Field
                             name="auctionsPerMonth"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Inst. Amount</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Inst. Amount">
+                            <Field
                             name="monthlySubscriptionAmount"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={locked}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Auction Day <span className="req">*</span>
-                          </label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Day" required>
+                            <Field
                             as="select"
                             name="auctionDay"
                             className="form-select"
@@ -984,46 +874,48 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                               </option>
                             ))}
                           </Field>
+                          </IconField>
                           <FieldError name="auctionDay" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auction Week No.</label>
-                          <Field
-                            as="select"
-                            name="auctionWeekNo"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            {[1, 2, 3, 4, 5].map((week) => (
-                              <option key={week} value={String(week)}>
-                                Week {week}
-                              </option>
-                            ))}
-                          </Field>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Week No.">
+                            <Field
+                              as="select"
+                              name="auctionWeekNo"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              {[1, 2, 3, 4, 5].map((week) => (
+                                <option key={week} value={String(week)}>
+                                  Week {week}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auction Time From</label>
-                          <Field
-                            type="time"
-                            name="auctionTime"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Time From">
+                            <Field
+                              type="time"
+                              name="auctionTime"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auction Time To</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Time To">
+                            <Field
                             type="time"
                             name="auctionTimeTo"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Auction Type <span className="req">*</span>
-                          </label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Type" required>
+                            <Field
                             as="select"
                             name="auctionType"
                             className="form-select"
@@ -1033,13 +925,12 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             <option value="Closed">Closed</option>
                             <option value="Online">Online</option>
                           </Field>
+                          </IconField>
                           <FieldError name="auctionType" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Auction Frequency <span className="req">*</span>
-                          </label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Frequency" required>
+                            <Field
                             as="select"
                             name="auctionFrequency"
                             className="form-select"
@@ -1048,21 +939,21 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             <option value="Monthly">Monthly</option>
                             <option value="Weekly">Weekly</option>
                           </Field>
+                          </IconField>
                           <FieldError name="auctionFrequency" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auction Location</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Auction Location">
+                            <Field
                             name="auctionLocation"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Dividend Distribution <span className="req">*</span>
-                          </label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Dividend Distribution" required>
+                            <Field
                             as="select"
                             name="dividendDistribution"
                             className="form-select"
@@ -1071,106 +962,126 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             <option value="equal">Equal</option>
                             <option value="proportional">Proportional</option>
                           </Field>
+                          </IconField>
                           <FieldError name="dividendDistribution" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Minimum Bid</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Minimum Bid">
+                            <Field
                             type="number"
                             name="minimumBid"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Maximum Bid</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Maximum Bid">
+                            <Field
                             type="number"
                             name="maximumBid"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Bid Increment</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Bid Increment">
+                            <Field
                             type="number"
                             name="bidIncrementAmount"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
                       </div>
-                    )}
+                    </section>
 
-                    {activeTab === 'fdr' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">F.D.R Number</label>
-                          <Field name="fdrNumber" className="form-control" disabled={readOnly} />
+                    <section className="emp-form-section" aria-labelledby="cg-section-fdr">
+                      <div className="emp-form-section-head">
+                        <BadgeIndianRupee size={16} />
+                        <div>
+                          <h3 id="cg-section-fdr">F.D.R Information</h3>
+                          <p>Fixed deposit details</p>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">F.D.R Date</label>
-                          <Field
+                      </div>
+                      <div className="row g-2 cg-form-grid">
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="F.D.R Number">
+                            <Field name="fdrNumber" placeholder=" " className="form-control" disabled={readOnly} />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="F.D.R Date">
+                            <Field
                             type="date"
                             name="fdrDate"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">F.D.R Amount</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="F.D.R Amount">
+                            <Field
                             name="fdrAmount"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Maturity Amount</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Maturity Amount">
+                            <Field
                             name="fdrMaturityAmount"
                             type="number"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Maturity Date</label>
-                          <Field
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Maturity Date">
+                            <Field
                             type="date"
                             name="fdrMaturityDate"
-                            className="form-control"
+                            placeholder=" " className="form-control"
                             disabled={readOnly}
                           />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Interest Period</label>
-                          <Field
-                            as="select"
-                            name="fdrInterestPeriod"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            <option value="Monthly">Monthly</option>
-                            <option value="Quarterly">Quarterly</option>
-                            <option value="Half-Yearly">Half-Yearly</option>
-                            <option value="Yearly">Yearly</option>
-                          </Field>
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Interest Period">
+                            <Field
+                              as="select"
+                              name="fdrInterestPeriod"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="Monthly">Monthly</option>
+                              <option value="Quarterly">Quarterly</option>
+                              <option value="Half-Yearly">Half-Yearly</option>
+                              <option value="Yearly">Yearly</option>
+                            </Field>
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Rate of Interest %</label>
-                          <Field
-                            name="fdrRateOfInterest"
-                            type="number"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Rate of Interest %">
+                            <Field
+                              name="fdrRateOfInterest"
+                              type="number"
+                              placeholder=" "
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Bank Name</label>
-                          <Field name="fdrBankName" className="form-control" disabled={readOnly} />
+                        <div className="col-12 col-sm-6 col-lg-4">
+                          <IconField label="Bank Name">
+                            <Field name="fdrBankName" placeholder=" " className="form-control" disabled={readOnly} />
+                          </IconField>
                         </div>
                         <ToggleRow
                           label="Send SMS"
@@ -1181,11 +1092,18 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           }}
                         />
                       </div>
-                    )}
+                    </section>
 
-                    {activeTab === 'enrollment' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
+                    <section className="emp-form-section" aria-labelledby="cg-section-enrollment">
+                      <div className="emp-form-section-head">
+                        <Users size={16} />
+                        <div>
+                          <h3 id="cg-section-enrollment">Enrollment</h3>
+                          <p>Member enrollment window</p>
+                        </div>
+                      </div>
+                      <div className="row g-2 cg-form-grid">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="Enrollment Start Date" required>
                             <Field
                               type="date"
@@ -1196,7 +1114,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="enrollmentStartDate" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Calendar} label="Enrollment End Date" required>
                             <Field
                               type="date"
@@ -1207,7 +1125,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           </IconField>
                           <FieldError name="enrollmentEndDate" />
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
+                        <div className="col-12 col-sm-6 col-lg-4">
                           <IconField icon={Users} label="Maximum Members" required>
                             <Field
                               type="number"
@@ -1251,10 +1169,17 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           }}
                         />
                       </div>
-                    )}
+                    </section>
 
-                    {activeTab === 'accounts' && (
-                      <div className="row g-3">
+                    <section className="emp-form-section" aria-labelledby="cg-section-accounts">
+                      <div className="emp-form-section-head">
+                        <BookOpen size={16} />
+                        <div>
+                          <h3 id="cg-section-accounts">Accounting</h3>
+                          <p>Ledger account mapping</p>
+                        </div>
+                      </div>
+                      <div className="row g-2 cg-form-grid">
                         {(
                           [
                             ['collectionAccountId', 'Chit Collection Account'],
@@ -1265,89 +1190,100 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                             ['auctionPrizePayableAccountId', 'Auction Prize Payable Account'],
                           ] as const
                         ).map(([name, label]) => (
-                          <div className="col-12 col-md-6 col-xl-4" key={name}>
-                            <label className="form-label branch-form-label">
-                              {label} <span className="req">*</span>
-                            </label>
-                            <Field
-                              as="select"
-                              name={name}
-                              className="form-select"
-                              disabled={readOnly}
-                            >
-                              <option value="">Select account</option>
-                              {accounts.map((account) => (
-                                <option key={account.accountId} value={String(account.accountId)}>
-                                  {account.accountName} ({account.accountCode})
-                                </option>
-                              ))}
-                            </Field>
+                          <div className="col-12 col-sm-6 col-lg-4" key={name}>
+                            <IconField label={label} required>
+                              <Field
+                                as="select"
+                                name={name}
+                                className="form-select"
+                                disabled={readOnly}
+                              >
+                                <option value="">Select account</option>
+                                {accounts.map((account) => (
+                                  <option key={account.accountId} value={String(account.accountId)}>
+                                    {account.accountName} ({account.accountCode})
+                                  </option>
+                                ))}
+                              </Field>
+                            </IconField>
                             <FieldError name={name} />
                           </div>
                         ))}
                       </div>
-                    )}
+                    </section>
 
-                    {activeTab === 'additional' && (
-                      <div className="row g-3">
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Group Manager</label>
-                          <Field
-                            as="select"
-                            name="groupManagerId"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            <option value="">Select employee</option>
-                            {employees.map((employee) => (
-                              <option key={employee.userID} value={String(employee.userID)}>
-                                {employee.fullName ||
-                                  [employee.firstName, employee.lastName]
-                                    .filter(Boolean)
-                                    .join(' ') ||
-                                  employee.employeeCode ||
-                                  `Employee #${employee.userID}`}
-                              </option>
-                            ))}
-                          </Field>
+                    <section className="emp-form-section" aria-labelledby="cg-section-additional">
+                      <div className="emp-form-section-head">
+                        <ClipboardList size={16} />
+                        <div>
+                          <h3 id="cg-section-additional">Additional</h3>
+                          <p>Manager, agent &amp; files</p>
                         </div>
-                        <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Assigned Agent</label>
-                          <Field
-                            as="select"
-                            name="assignedAgentId"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            <option value="">Select agent</option>
-                            {agents.map((agent) => (
-                              <option key={agent.agentId} value={String(agent.agentId)}>
-                                {agent.agentName} ({agent.agentCode})
-                              </option>
-                            ))}
-                          </Field>
+                      </div>
+                      <div className="row g-2 cg-form-grid cg-form-grid--additional">
+                        <div className="col-12 col-sm-6 col-lg-3">
+                          <IconField label="Group Manager">
+                            <Field
+                              as="select"
+                              name="groupManagerId"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="">Select employee</option>
+                              {employees.map((employee) => (
+                                <option key={employee.userID} value={String(employee.userID)}>
+                                  {employee.fullName ||
+                                    [employee.firstName, employee.lastName]
+                                      .filter(Boolean)
+                                      .join(' ') ||
+                                    employee.employeeCode ||
+                                    `Employee #${employee.userID}`}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
                         </div>
-                        <div className="col-12">
-                          <label className="form-label branch-form-label">Remarks</label>
-                          <Field
-                            as="textarea"
-                            name="remarks"
-                            className="form-control"
-                            rows={2}
-                            disabled={readOnly}
-                          />
-                          <small className="text-muted">User notes only (meta stored separately)</small>
+                        <div className="col-12 col-sm-6 col-lg-3">
+                          <IconField label="Assigned Agent">
+                            <Field
+                              as="select"
+                              name="assignedAgentId"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="">Select agent</option>
+                              {agents.map((agent) => (
+                                <option key={agent.agentId} value={String(agent.agentId)}>
+                                  {agent.agentName} ({agent.agentCode})
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
                         </div>
-                        <div className="col-12">
-                          <label className="form-label branch-form-label">Supporting Documents</label>
-                          <input
-                            type="file"
-                            className="form-control"
-                            disabled={readOnly}
-                            onChange={onFileChange}
-                          />
+                        <div className="col-12 col-sm-6 col-lg-3">
+                          <IconField label="Remarks">
+                            <Field
+                              as="textarea"
+                              name="remarks"
+                              placeholder=" "
+                              className="form-control form-control--inline"
+                              rows={1}
+                              disabled={readOnly}
+                              title="User notes only (meta stored separately)"
+                            />
+                          </IconField>
+                        </div>
+                        <div className="col-12 col-sm-6 col-lg-3">
+                          <IconField label="Supporting Documents">
+                            <input
+                              type="file"
+                              className="form-control"
+                              disabled={readOnly}
+                              onChange={onFileChange}
+                            />
+                          </IconField>
                           {values.supportingDocuments ? (
-                            <small className="text-muted d-block mt-1">
+                            <small className="text-muted d-block mt-1 text-truncate">
                               {values.supportingDocuments.startsWith('/uploads/')
                                 ? values.supportingDocuments.split('/').pop()
                                 : 'Document attached'}
@@ -1366,65 +1302,43 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                           ) : null}
                         </div>
                       </div>
-                    )}
+                    </section>
                   </div>
 
                   <div className="emp-form-footer">
                     <div className="emp-form-footer-col emp-form-footer-col--start">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        disabled={activeSectionIndex <= 0}
-                        onClick={() =>
-                          setActiveTab(SECTIONS[Math.max(0, activeSectionIndex - 1)].id)
-                        }
+                      <Link
+                        to={LIST_PATH}
+                        className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                       >
-                        Previous
-                      </button>
+                        <List size={13} />
+                        Go List
+                      </Link>
                     </div>
 
                     <div className="emp-form-footer-col emp-form-footer-col--center">
                       <button
                         type="button"
-                        className="btn btn-outline-secondary"
+                        className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
                         onClick={() => handleCancel()}
                       >
-                        <X size={16} className="me-1" />
+                        <X size={13} />
                         {readOnly ? 'Close' : 'Cancel'}
                       </button>
                     </div>
 
                     <div className="emp-form-footer-col emp-form-footer-col--end">
-                      {readOnly ? (
+                      {readOnly ? null : (
                         <button
                           type="button"
-                          className="btn btn-outline-primary"
-                          disabled={activeSectionIndex >= SECTIONS.length - 1}
-                          onClick={() =>
-                            setActiveTab(
-                              SECTIONS[
-                                Math.min(SECTIONS.length - 1, activeSectionIndex + 1)
-                              ].id
-                            )
-                          }
-                        >
-                          Next
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
+                          className="btn btn-sm btn-primary d-inline-flex align-items-center gap-1"
                           disabled={isSubmitting}
                           onClick={() => {
-                            void saveAndNext();
+                            void saveForm();
                           }}
                         >
-                          <Save size={16} className="me-1" />
-                          {isSubmitting
-                            ? 'Saving...'
-                            : activeSectionIndex >= SECTIONS.length - 1
-                              ? 'Save'
-                              : 'Save & Next'}
+                          <Save size={13} />
+                          {isSubmitting ? 'Saving...' : 'Save'}
                         </button>
                       )}
                     </div>

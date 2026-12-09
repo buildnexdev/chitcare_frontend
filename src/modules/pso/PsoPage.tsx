@@ -19,7 +19,6 @@ import {
   notifyError,
   notifySuccess,
 } from '../../components/ui';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -56,7 +55,6 @@ const statusClass = (status: string) => {
 
 export default function PsoPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [records, setRecords] = useState<PsoRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -178,18 +176,6 @@ export default function PsoPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">

@@ -34,9 +34,18 @@ type YearOption = {
   label: string;
 };
 
+type BranchOption = {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  label: string;
+};
+
 const FY_KEY = 'chitsolution-active-fy-id';
+const BRANCH_KEY = 'chitsolution-active-branch-id';
 let financialYearCache: FinancialYearLookup | null | undefined;
 let yearOptionsCache: YearOption[] | undefined;
+let branchOptionsCache: BranchOption[] | undefined;
 let companyNameCache: string | undefined;
 
 const formatFyLabel = (yearCode: string, yearName: string, start?: string | null, end?: string | null) => {
@@ -68,7 +77,11 @@ export default function Header({
   const [helpOpen, setHelpOpen] = useState(false);
   const [companyName, setCompanyName] = useState(companyNameCache ?? 'Chit Solution');
   const [yearOptions, setYearOptions] = useState<YearOption[]>(yearOptionsCache ?? []);
+  const [branchOptions, setBranchOptions] = useState<BranchOption[]>(branchOptionsCache ?? []);
   const [selectedFyId, setSelectedFyId] = useState<string>(() => localStorage.getItem(FY_KEY) ?? '');
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(
+    () => localStorage.getItem(BRANCH_KEY) ?? ''
+  );
   const [financialYear, setFinancialYear] = useState<FinancialYearLookup | null>(
     financialYearCache === undefined ? null : financialYearCache
   );
@@ -115,7 +128,7 @@ export default function Header({
           companyNameCache === undefined
             ? generalSettingsApi.get().catch(() => null)
             : Promise.resolve(null),
-          yearOptionsCache === undefined
+          yearOptionsCache === undefined || branchOptionsCache === undefined
             ? generalSettingsApi.lookups().catch(() => null)
             : Promise.resolve(null),
         ]);
@@ -132,6 +145,32 @@ export default function Header({
           setCompanyName(settings.company.companyName);
         } else if (companyNameCache) {
           setCompanyName(companyNameCache);
+        }
+
+        if (lookups?.branches) {
+          const options = lookups.branches.map((item) => ({
+            branchId: item.branchId,
+            branchCode: item.branchCode,
+            branchName: item.branchName,
+            label: item.branchCode
+              ? `${item.branchCode} - ${item.branchName}`
+              : item.branchName,
+          }));
+          branchOptionsCache = options;
+          setBranchOptions(options);
+          setSelectedBranchId((prev) => {
+            if (prev && options.some((item) => String(item.branchId) === prev)) return prev;
+            const defaultId = String(
+              settings?.defaults?.defaultBranchId ||
+                user?.branchId ||
+                options[0]?.branchId ||
+                ''
+            );
+            if (defaultId) localStorage.setItem(BRANCH_KEY, defaultId);
+            return defaultId;
+          });
+        } else if (branchOptionsCache) {
+          setBranchOptions(branchOptionsCache);
         }
 
         if (lookups?.financialYears) {
@@ -216,6 +255,11 @@ export default function Header({
     }
   };
 
+  const onBranchChange = (value: string) => {
+    setSelectedBranchId(value);
+    localStorage.setItem(BRANCH_KEY, value);
+  };
+
   const selectedFyLabel =
     yearOptions.find((item) => String(item.financialYearId) === selectedFyId)?.label ||
     (financialYear
@@ -227,6 +271,10 @@ export default function Header({
         )
       : 'Select year');
 
+  const selectedBranchLabel =
+    branchOptions.find((item) => String(item.branchId) === selectedBranchId)?.label ||
+    'Select branch';
+
   return (
     <header className="app-header">
       <div className="header-left">
@@ -237,7 +285,7 @@ export default function Header({
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
           >
-            {isSidebarOpen ? <PanelLeftClose size={18} /> : <Menu size={18} />}
+            {isSidebarOpen ? <PanelLeftClose size={16} /> : <Menu size={16} />}
           </button>
         )}
 
@@ -248,15 +296,37 @@ export default function Header({
 
       <div className="header-center">
         <div className="header-company" title={companyName}>
-          <span className="header-company-label">Login company</span>
           <strong className="header-company-name">{companyName}</strong>
         </div>
 
-        <label className="header-fy">
-          <span className="header-fy-label">FY</span>
-          <span className="header-fy-control">
+        <label className="header-select">
+          <span className="header-select-label">Branch</span>
+          <span className="header-select-control">
             <select
-              className="header-fy-select"
+              className="header-select-input"
+              value={selectedBranchId}
+              onChange={(event) => onBranchChange(event.target.value)}
+              aria-label="Branch filter"
+            >
+              {branchOptions.length === 0 ? (
+                <option value="">{selectedBranchLabel}</option>
+              ) : (
+                branchOptions.map((item) => (
+                  <option key={item.branchId} value={String(item.branchId)}>
+                    {item.label}
+                  </option>
+                ))
+              )}
+            </select>
+            <ChevronDown size={12} className="header-select-chevron" aria-hidden="true" />
+          </span>
+        </label>
+
+        <label className="header-select">
+          <span className="header-select-label">FY</span>
+          <span className="header-select-control">
+            <select
+              className="header-select-input header-select-input--fy"
               value={selectedFyId}
               onChange={(event) => onFyChange(event.target.value)}
               aria-label="Financial year filter"
@@ -271,7 +341,7 @@ export default function Header({
                 ))
               )}
             </select>
-            <ChevronDown size={14} className="header-fy-chevron" aria-hidden="true" />
+            <ChevronDown size={12} className="header-select-chevron" aria-hidden="true" />
           </span>
         </label>
       </div>
@@ -297,7 +367,7 @@ export default function Header({
                 setProfileOpen(false);
               }}
             >
-              <CircleHelp size={16} />
+              <CircleHelp size={14} />
             </button>
             {helpOpen ? (
               <div className="header-help-menu" role="menu">
@@ -320,7 +390,7 @@ export default function Header({
           </div>
 
           <button type="button" className="header-icon-btn" title="Notifications">
-            <Bell size={16} />
+            <Bell size={14} />
             <span className="notif-dot" />
           </button>
         </div>

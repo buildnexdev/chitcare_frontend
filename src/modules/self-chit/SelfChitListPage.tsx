@@ -19,7 +19,6 @@ import {
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { selfChitApi, type SelfChitRecord } from '../../services/selfChitService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 
@@ -33,7 +32,6 @@ const yearRange = (offset = 0) => {
 
 export default function SelfChitListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [records, setRecords] = useState<SelfChitRecord[]>([]);
@@ -140,18 +138,6 @@ export default function SelfChitListPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">

@@ -1,3 +1,8 @@
+/**
+ * Chit Group Page
+ * @description This page displays the list of chit groups.
+ * @returns {JSX.Element} The Chit Group Page component.
+ */
 import {
   Ban,
   ChevronFirst,
@@ -19,7 +24,6 @@ import {
   notifyWarning,
   StatusBadge,
 } from '../../components/ui';
-import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
   chitGroupApi,
@@ -165,7 +169,6 @@ const isRunning = (status: ChitGroupStatus) =>
 
 export default function ChitGroupPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
 
   const [records, setRecords] = useState<ChitGroupListRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -361,18 +364,6 @@ export default function ChitGroupPage() {
 
   return (
     <div className="cg-list-page">
-      <div className="cg-list-top">
-        {nav?.backTo ? (
-          <button
-            type="button"
-            className="cg-list-back"
-            onClick={() => navigate(nav.backTo)}
-          >
-            ← Back to {nav.backLabel}
-          </button>
-        ) : null}
-      </div>
-
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -501,7 +492,7 @@ export default function ChitGroupPage() {
         </div>
 
         <div className="cg-table-wrap">
-          <table className="cg-table">
+          <table className="cg-table cg-table--responsive">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -514,21 +505,19 @@ export default function ChitGroupPage() {
                 <th>B.L. Date</th>
                 <th className="is-end">Chit Amount</th>
                 <th>Status</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Close</th>
-                <th className="is-center">Delete</th>
+                <th className="is-center cg-col-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={13} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={11} className="cg-table-state">
                     <LoadingSpinner label="Loading chit groups…" size="sm" />
                   </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={11} className="cg-table-state">
                     No chit groups found for the selected filters.
                   </td>
                 </tr>
@@ -538,52 +527,56 @@ export default function ChitGroupPage() {
                   const canDelete = !running && !row.hasTransactions;
                   const serial = (safePage - 1) * pageSize + index + 1;
                   return (
-                    <tr key={row.groupId}>
-                      <td className="is-center">{serial}</td>
-                      <td>
+                    <tr key={row.groupId} className="cg-table-row">
+                      <td className="is-center" data-label="S.No">
+                        {serial}
+                      </td>
+                      <td data-label="Group Name">
                         <span className="cg-group-name">{row.groupName}</span>
                       </td>
-                      <td>{row.groupCode || '—'}</td>
-                      <td className="is-center">{row.numberOfMembers}</td>
-                      <td>{row.series}</td>
-                      <td>{formatDate(row.groupEndDate)}</td>
-                      <td>{row.blNo}</td>
-                      <td>{formatDate(row.blDate)}</td>
-                      <td className="is-end cg-amount">{money(row.totalChitValue)}</td>
-                      <td>
+                      <td data-label="Group Code">{row.groupCode || '—'}</td>
+                      <td className="is-center" data-label="Members">
+                        {row.numberOfMembers}
+                      </td>
+                      <td data-label="Series">{row.series}</td>
+                      <td data-label="Term Date">{formatDate(row.groupEndDate)}</td>
+                      <td data-label="B.L. No">{row.blNo}</td>
+                      <td data-label="B.L. Date">{formatDate(row.blDate)}</td>
+                      <td className="is-end cg-amount" data-label="Chit Amount">
+                        {money(row.totalChitValue)}
+                      </td>
+                      <td data-label="Status">
                         <StatusBadge>{row.groupStatus}</StatusBadge>
                       </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-close"
-                          title="Close"
-                          disabled={row.groupStatus === 'Closed'}
-                          onClick={() => requestClose(row)}
-                        >
-                          <Ban size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-delete"
-                          title={running ? 'Running groups cannot be deleted' : 'Delete'}
-                          disabled={!canDelete}
-                          onClick={() => requestDelete(row)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                      <td className="is-center cg-action-cell" data-label="Actions">
+                        <div className="cg-row-actions">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Edit"
+                            onClick={() => openEdit(row)}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cg-action-btn is-close"
+                            title="Close"
+                            disabled={row.groupStatus === 'Closed'}
+                            onClick={() => requestClose(row)}
+                          >
+                            <Ban size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cg-action-btn is-delete"
+                            title={running ? 'Running groups cannot be deleted' : 'Delete'}
+                            disabled={!canDelete}
+                            onClick={() => requestDelete(row)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

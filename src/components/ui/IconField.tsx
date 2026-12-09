@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 type IconFieldProps = {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   label?: ReactNode;
   required?: boolean;
   htmlFor?: string;
@@ -11,7 +11,8 @@ type IconFieldProps = {
 };
 
 /**
- * Label + left-icon input group. Pass Formik Field / input / select as children.
+ * Outer-label field: label sits above the control.
+ * Pass Formik Field / input / select / textarea as children.
  */
 export default function IconField({
   icon: Icon,
@@ -22,20 +23,19 @@ export default function IconField({
   children,
 }: IconFieldProps) {
   return (
-    <div className={`cc-icon-field-wrap ${className}`.trim()}>
+    <div className={`cc-outer-field ${className}`.trim()}>
       {label ? (
-        <label
-          className="form-label branch-form-label"
-          htmlFor={htmlFor}
-        >
+        <label className="cc-outer-field-label" htmlFor={htmlFor}>
           {label}
           {required ? <span className="req"> *</span> : null}
         </label>
       ) : null}
-      <div className="input-group branch-input-group cc-icon-field">
-        <span className="input-group-text" aria-hidden="true">
-          <Icon size={16} />
-        </span>
+      <div className={`cc-outer-field-control${Icon ? ' has-icon' : ''}`}>
+        {Icon ? (
+          <span className="cc-outer-field-icon" aria-hidden="true">
+            <Icon size={14} />
+          </span>
+        ) : null}
         {children}
       </div>
     </div>

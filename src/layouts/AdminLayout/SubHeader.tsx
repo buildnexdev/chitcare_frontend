@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
 import type { BreadcrumbItem } from '../../components/ui';
 
 type SubHeaderProps = {
@@ -13,8 +12,6 @@ type SubHeaderProps = {
 export default function SubHeader({
   sectionLabel,
   pageLabel,
-  backTo,
-  backLabel = 'Back',
   crumbs,
 }: SubHeaderProps) {
   const trail = pageLabel ? `${sectionLabel} > ${pageLabel}` : sectionLabel;
@@ -29,13 +26,6 @@ export default function SubHeader({
   return (
     <div className="app-subheader" aria-label="Breadcrumb">
       <div className="app-subheader-row">
-        {backTo ? (
-          <Link to={backTo} className="app-subheader-back" title={`Back to ${backLabel}`}>
-            <ArrowLeft size={14} strokeWidth={2.25} />
-            <span>Back</span>
-          </Link>
-        ) : null}
-
         <nav className="app-subheader-trail">
           {items.map((item, index) => {
             const isLast = index === items.length - 1;

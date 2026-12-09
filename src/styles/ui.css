@@ -1039,6 +1039,96 @@ textarea.form-control:focus {
   margin-bottom: 6px;
 }
 
+/* Outer label inputs (label above control) */
+.cc-outer-field {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cc-outer-field-label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #334155;
+}
+
+.cc-outer-field-label .req {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.cc-outer-field-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.cc-outer-field-control.has-icon > .cc-outer-field-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.cc-outer-field-control.has-icon:focus-within > .cc-outer-field-icon {
+  color: #2563eb;
+}
+
+.cc-outer-field-control > .form-control,
+.cc-outer-field-control > .form-select,
+.cc-outer-field-control > textarea.form-control,
+.cc-outer-field-control > input[type='file'].form-control {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid #d5dde8;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.cc-outer-field-control.has-icon > .form-control,
+.cc-outer-field-control.has-icon > .form-select,
+.cc-outer-field-control.has-icon > textarea.form-control {
+  padding-left: 32px;
+}
+
+.cc-outer-field-control > .form-control:focus,
+.cc-outer-field-control > .form-select:focus,
+.cc-outer-field-control > textarea.form-control:focus {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.cc-outer-field-control > .form-control:disabled,
+.cc-outer-field-control > .form-select:disabled,
+.cc-outer-field-control > textarea.form-control:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.cc-outer-field-control > textarea.form-control {
+  min-height: 36px;
+  resize: vertical;
+}
+
+.cc-outer-field-control > textarea.form-control.form-control--inline {
+  min-height: 36px;
+  height: 36px;
+}
+
 /* List filter / search radius alignment */
 .cg-filter-field select,
 .cg-filter-field input,

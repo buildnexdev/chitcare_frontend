@@ -52,7 +52,7 @@
 .section-hub {
   background: #f8fafc;
   min-height: calc(100vh - 220px);
-  padding: 16px 18px 28px;
+  padding: 10px 12px 20px;
 }
 
 .section-hub-header {

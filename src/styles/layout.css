@@ -690,14 +690,14 @@
 }
 
 .app-header {
-  --header-side: 280px;
-  height: 60px;
+  --header-side: 200px;
+  height: 38px;
   flex-shrink: 0;
   display: grid;
   grid-template-columns: minmax(var(--header-side), 1fr) auto minmax(var(--header-side), 1fr);
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
+  gap: 8px;
+  padding: 0 10px;
   background: #ffffff;
   border-bottom: 1px solid #e5e7eb;
   box-shadow: none;
@@ -794,7 +794,7 @@
 .header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -804,12 +804,12 @@
 
 .header-right {
   justify-content: flex-end;
-  gap: 10px;
+  gap: 6px;
 }
 
 .header-brand {
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -820,8 +820,8 @@
 }
 
 .header-brand .brand-logo--mark {
-  width: 32px;
-  height: 32px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
 }
 
@@ -829,62 +829,68 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 8px;
   min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .header-company {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
   min-width: 0;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .header-company-label {
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #64748b;
+  display: none;
 }
 
 .header-company-name {
-  font-size: 1.05rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: #0b1d37;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: min(280px, 30vw);
+  max-width: min(160px, 16vw);
 }
 
+.header-select,
 .header-fy {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin: 0;
-  min-height: 36px;
-  padding: 0 12px 0 12px;
+  min-height: 26px;
+  max-height: 26px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid #e5e7eb;
   background: #fff;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
+.header-select:hover,
 .header-fy:hover {
   border-color: #cbd5e1;
   background: #f8fafc;
 }
 
+.header-select-label,
 .header-fy-label {
-  font-size: 0.65rem;
+  font-size: 0.58rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   color: #64748b;
+  flex-shrink: 0;
 }
 
+.header-select-control,
 .header-fy-control {
   position: relative;
   display: inline-flex;
@@ -892,28 +898,36 @@
   min-width: 0;
 }
 
+.header-select-input,
 .header-fy-select {
   appearance: none;
   -webkit-appearance: none;
-  min-width: 118px;
-  max-width: 160px;
-  height: 28px;
+  min-width: 96px;
+  max-width: 140px;
+  height: 22px;
   border: 0;
   background: transparent;
   color: #0b1d37;
-  font-size: 0.84rem;
+  font-size: 0.74rem;
   font-weight: 700;
   line-height: 1.2;
-  padding: 0 18px 0 0;
+  padding: 0 14px 0 0;
   outline: none;
   cursor: pointer;
 }
 
+.header-select-input--fy {
+  min-width: 92px;
+  max-width: 120px;
+}
+
+.header-select-input option,
 .header-fy-select option {
   color: #0b1d37;
   background: #fff;
 }
 
+.header-select-chevron,
 .header-fy-chevron {
   position: absolute;
   right: 0;
@@ -926,14 +940,15 @@
 .header-datetime {
   display: none;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
+  gap: 4px;
+  min-height: 26px;
+  max-height: 26px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid #e5e7eb;
   background: #fff;
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -945,16 +960,24 @@
 .header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
+.app-header .sidebar-toggle-btn,
 .app-header .header-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   border: 1px solid #e5e7eb;
   background: #fff;
   color: #475569;
+}
+
+.app-header .sidebar-toggle-btn {
+  border-radius: 8px;
+  border-color: rgba(37, 99, 235, 0.16);
+  background: #eff6ff;
+  color: #1e3a8a;
 }
 
 .app-header .header-icon-btn:hover {
@@ -1011,8 +1034,8 @@
 
 .profile-avatar-img,
 .profile-avatar {
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -1028,7 +1051,7 @@
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.72rem;
   color: #fff;
   background: #0f766e;
 }
@@ -1160,10 +1183,10 @@
 
 .notif-dot {
   position: absolute;
-  top: 7px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #ef4444;
 }
@@ -1462,11 +1485,11 @@
 @media (max-width: 767.98px) {
   .app-header {
     height: auto;
-    min-height: 56px;
+    min-height: 36px;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 6px;
+    padding: 5px 8px;
   }
 
   .header-left,
