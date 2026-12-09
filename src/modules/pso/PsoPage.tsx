@@ -1,66 +1,85 @@
-import { Download, Eye, Pencil, Plus, Power, Search } from 'lucide-react';
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  FileText,
+  Pencil,
+  Plus,
+  Power,
+  Search,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+} from '../../components/ui';
+import { resolveBackNavigation } from '../../utils/backNavigation';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
+import { getApiMessage } from '../../services/apiEnvelope';
 import {
   PSO_STATUSES,
   psoApi,
   resolveUploadUrl,
   type PsoRecord,
 } from '../../services/psoService';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
 
 const LIST_PATH = '/chit-group/pso-information';
 
 const formatDate = (value: string | null | undefined) =>
-  value ? String(value).slice(0, 10) : '-';
+  value ? String(value).slice(0, 10) : '—';
 
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
-    ? '-'
+    ? '—'
     : value.toLocaleString('en-IN', {
         style: 'currency',
         currency: 'INR',
         maximumFractionDigits: 0,
       });
 
-const statusBadgeClass = (status: string) => {
-  switch (status) {
-    case 'Approved':
-      return 'text-bg-success';
-    case 'Rejected':
-      return 'text-bg-danger';
-    case 'Expired':
-      return 'text-bg-secondary';
-    default:
-      return 'text-bg-warning';
-  }
+const statusClass = (status: string) => {
+  const key = status.trim().toLowerCase();
+  if (key === 'approved' || key === 'active') return 'is-active';
+  if (key === 'rejected' || key === 'expired' || key === 'inactive') return 'is-inactive';
+  if (key === 'pending') return 'is-pending';
+  return 'is-default';
 };
 
 export default function PsoPage() {
   const navigate = useNavigate();
+  const nav = resolveBackNavigation(LIST_PATH);
+
   const [records, setRecords] = useState<PsoRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterActive, setFilterActive] = useState('');
   const [applied, setApplied] = useState({
+    search: '',
     branchId: '',
     groupId: '',
     status: '',
     isActive: '',
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const pageSize = 20;
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<PsoRecord | null>(null);
 
   const loadLookups = useCallback(async () => {
     try {
@@ -78,12 +97,11 @@ export default function PsoPage() {
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const result = await psoApi.list({
         page,
         pageSize,
-        search: query || undefined,
+        search: applied.search || undefined,
         branchId: applied.branchId ? Number(applied.branchId) : undefined,
         groupId: applied.groupId ? Number(applied.groupId) : undefined,
         psoStatus: applied.status || undefined,
@@ -92,14 +110,13 @@ export default function PsoPage() {
       setRecords(result.data);
       setTotal(result.total);
     } catch (err: unknown) {
-      setError(
-        ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-          'Unable to load PSO records.'
-      );
+      setRecords([]);
+      setTotal(0);
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load PSO records.'));
     } finally {
       setLoading(false);
     }
-  }, [page, query, applied]);
+  }, [page, pageSize, applied]);
 
   useEffect(() => {
     void loadLookups();
@@ -109,11 +126,15 @@ export default function PsoPage() {
     void loadRecords();
   }, [loadRecords]);
 
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
+
   const applyFilters = () => {
-    setError(null);
     setPage(1);
-    setQuery(search.trim());
     setApplied({
+      search: search.trim(),
       branchId: filterBranchId,
       groupId: filterGroupId,
       status: filterStatus,
@@ -121,114 +142,149 @@ export default function PsoPage() {
     });
   };
 
-  const handleToggleActive = async (record: PsoRecord) => {
-    const action = record.isActive ? 'Deactivate' : 'Activate';
-    if (!window.confirm(`${action} PSO "${record.psoNumber}"?`)) return;
+  const requestToggle = (record: PsoRecord) => {
+    setPendingToggle(record);
+  };
+
+  const runToggle = async () => {
+    if (!pendingToggle) return;
+    setBusyId(pendingToggle.psoId);
     try {
-      await psoApi.toggleStatus(record.psoId);
+      await psoApi.toggleStatus(pendingToggle.psoId);
+      notifySuccess(
+        pendingToggle.isActive ? 'PSO deactivated.' : 'PSO activated.'
+      );
+      setPendingToggle(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(
-        ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-          'Unable to update PSO status.'
-      );
+      notifyError('Status update failed', getApiMessage(err, 'Unable to update PSO status.'));
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const handleDownload = (record: PsoRecord) => {
+  const handlePreviewDocument = (record: PsoRecord) => {
     const url = resolveUploadUrl(record.documentFilePath);
-    if (!url) return;
+    if (!url) {
+      notifyError('No document', 'No PSO document is attached to this record.');
+      return;
+    }
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const filteredGroups = filterBranchId
+    ? groups.filter((group) => String(group.branchId) === filterBranchId)
+    : groups;
 
   return (
-    <div>
-      <PageHeader
-        title="PSO Information"
-        description="Prior Sanction Order records for chit groups"
-        actions={
+    <div className="cg-list-page">
+      <div className="cg-list-top">
+        {nav?.backTo ? (
           <button
             type="button"
-            className="btn btn-primary page-add-icon-btn"
-            onClick={() => navigate(`${LIST_PATH}/add`)}
-            title="Add PSO"
-            aria-label="Add PSO"
+            className="cg-list-back"
+            onClick={() => navigate(nav.backTo)}
           >
-            <Plus size={18} />
+            ← Back to {nav.backLabel}
           </button>
-        }
-      />
+        ) : null}
+      </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="row g-2 align-items-end">
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Search</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                placeholder="PSO number, group, registrar..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <h2 className="cg-list-title">PSO Information</h2>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
-            <select
-              className="form-select"
-              value={filterBranchId}
-              onChange={(event) => setFilterBranchId(event.target.value)}
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="PSO number / group / registrar"
+                  aria-label="Search PSO records"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="cg-list-add-btn"
+              onClick={() => navigate(`${LIST_PATH}/add`)}
             >
-              <option value="">All</option>
+              <Plus size={16} />
+              Add PSO
+            </button>
+          </div>
+        </header>
+
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
+            <select
+              value={filterBranchId}
+              onChange={(event) => {
+                setFilterBranchId(event.target.value);
+                setFilterGroupId('');
+              }}
+            >
+              <option value="">All Branches</option>
               {branches.map((branch) => (
                 <option key={branch.branchID} value={String(branch.branchID)}>
                   {branch.branchName}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Chit Group</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Chit Group</span>
             <select
-              className="form-select"
               value={filterGroupId}
               onChange={(event) => setFilterGroupId(event.target.value)}
             >
-              <option value="">All</option>
-              {groups.map((group) => (
+              <option value="">All Groups</option>
+              {filteredGroups.map((group) => (
                 <option key={group.groupId} value={String(group.groupId)}>
+                  {group.groupCode ? `${group.groupCode} — ` : ''}
                   {group.groupName}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">PSO Status</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>PSO Status</span>
             <select
-              className="form-select"
               value={filterStatus}
               onChange={(event) => setFilterStatus(event.target.value)}
             >
-              <option value="">All</option>
+              <option value="">All Status</option>
               {PSO_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {status}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Active</label>
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Active</span>
             <select
-              className="form-select"
               value={filterActive}
               onChange={(event) => setFilterActive(event.target.value)}
             >
@@ -236,141 +292,228 @@ export default function PsoPage() {
               <option value="1">Active</option>
               <option value="0">Inactive</option>
             </select>
-          </div>
-          <div className="col-md-1">
-            <button type="button" className="btn btn-primary w-100" onClick={applyFilters}>
-              Apply
+          </label>
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
+              View
             </button>
           </div>
         </div>
-      </div>
 
-      {error && <div className="alert alert-danger py-2">{error}</div>}
-
-      <div className="role-table-wrap">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
+        <div className="cg-table-wrap">
+          <table className="cg-table enr-table">
             <thead>
               <tr>
+                <th className="is-center">S.No</th>
                 <th>PSO Number</th>
                 <th>PSO Date</th>
-                <th>Group Name</th>
+                <th>Group</th>
                 <th>Branch</th>
-                <th>Chit Value</th>
-                <th>Tickets</th>
-                <th>Registrar Office</th>
+                <th className="is-end">Chit Value</th>
+                <th className="is-center">Tickets</th>
+                <th>Registrar</th>
                 <th>Validity</th>
                 <th>Status</th>
-                <th className="text-end">Actions</th>
+                <th className="is-center">View</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Doc</th>
+                <th className="is-center">Active</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={14} className="cg-table-state">
+                    <LoadingSpinner label="Loading PSO records…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted py-4">
-                    No PSO records found. Click + to create one.
+                  <td colSpan={14} className="cg-table-state">
+                    No PSO records found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
-                  <tr key={record.psoId}>
-                    <td className="fw-semibold">{record.psoNumber}</td>
-                    <td>{formatDate(record.psoDate)}</td>
-                    <td>{record.groupName || '-'}</td>
-                    <td>{record.branchName || '-'}</td>
-                    <td>{money(record.chitValue)}</td>
-                    <td>{record.numberOfTickets}</td>
-                    <td>{record.registrarOffice || '-'}</td>
-                    <td>{formatDate(record.psoValidityDate)}</td>
-                    <td>
-                      <div className="d-flex flex-column gap-1">
-                        <span className={`badge ${statusBadgeClass(record.psoStatus)}`}>
+                records.map((record, index) => {
+                  const serial = (safePage - 1) * pageSize + index + 1;
+                  return (
+                    <tr key={record.psoId}>
+                      <td className="is-center">{serial}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{record.psoNumber}</span>
+                          {!record.isActive ? (
+                            <span className="enr-stack-sub">Inactive</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>{formatDate(record.psoDate)}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">
+                            {record.groupName || '—'}
+                          </span>
+                          <span className="enr-stack-sub">{record.groupCode || '—'}</span>
+                        </div>
+                      </td>
+                      <td>{record.branchName || '—'}</td>
+                      <td className="is-end cg-amount">{money(record.chitValue)}</td>
+                      <td className="is-center">{record.numberOfTickets}</td>
+                      <td>{record.registrarOffice || '—'}</td>
+                      <td>{formatDate(record.psoValidityDate)}</td>
+                      <td>
+                        <span className={`enr-status ${statusClass(record.psoStatus)}`}>
                           {record.psoStatus}
                         </span>
-                        {!record.isActive && (
-                          <span className="badge text-bg-secondary">Inactive</span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="d-flex justify-content-end gap-2">
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary"
+                          className="cg-action-btn is-view"
                           title="View"
                           onClick={() => navigate(`${LIST_PATH}/${record.psoId}/view`)}
                         >
                           <Eye size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-primary"
+                          className="cg-action-btn is-edit"
                           title="Edit"
                           onClick={() => navigate(`${LIST_PATH}/${record.psoId}/edit`)}
                         >
                           <Pencil size={14} />
                         </button>
-                        {record.documentFilePath ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="Download Document"
-                            onClick={() => handleDownload(record)}
-                          >
-                            <Download size={14} />
-                          </button>
-                        ) : null}
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className={`btn btn-sm ${
-                            record.isActive ? 'btn-outline-warning' : 'btn-outline-success'
+                          className="cg-action-btn is-doc"
+                          title={
+                            record.documentFilePath
+                              ? 'Preview document'
+                              : 'No document'
+                          }
+                          disabled={!record.documentFilePath}
+                          onClick={() => handlePreviewDocument(record)}
+                        >
+                          {record.documentFilePath ? (
+                            <FileText size={14} />
+                          ) : (
+                            <Download size={14} />
+                          )}
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className={`cg-action-btn ${
+                            record.isActive ? 'is-close' : 'is-edit'
                           }`}
                           title={record.isActive ? 'Deactivate' : 'Activate'}
-                          onClick={() => void handleToggleActive(record)}
+                          disabled={busyId === record.psoId}
+                          onClick={() => requestToggle(record)}
                         >
                           <Power size={14} />
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      <div className="d-flex justify-content-between align-items-center mt-3">
-        <span className="text-muted small">
-          Showing {records.length} of {total} PSO records
-        </span>
-        <div className="btn-group">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Prev
-          </button>
-          <button type="button" className="btn btn-sm btn-outline-secondary" disabled>
-            {page} / {totalPages}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
+          </div>
+
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingToggle)}
+        title={pendingToggle?.isActive ? 'Deactivate PSO' : 'Activate PSO'}
+        message={
+          pendingToggle
+            ? `${pendingToggle.isActive ? 'Deactivate' : 'Activate'} PSO "${pendingToggle.psoNumber}"?`
+            : ''
+        }
+        confirmLabel={pendingToggle?.isActive ? 'Deactivate' : 'Activate'}
+        danger={Boolean(pendingToggle?.isActive)}
+        busy={busyId !== null}
+        onCancel={() => {
+          if (busyId === null) setPendingToggle(null);
+        }}
+        onConfirm={() => {
+          void runToggle();
+        }}
+      />
     </div>
   );
 }

@@ -1,13 +1,21 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
+  Building2,
   Calendar,
   CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
+  Hash,
   Layers3,
+  MapPin,
   PlayCircle,
   Printer,
   Save,
   ShieldCheck,
+  User,
   Users,
 } from 'lucide-react';
 import {
@@ -35,6 +43,7 @@ import {
   type GroupCommencementFormValues,
   type GroupCommencementRecord,
 } from '../../services/groupCommencementService';
+import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
 
 const LIST_PATH = '/chit-group/group-commencement';
@@ -45,6 +54,127 @@ type GroupCommencementFormPageProps = {
   mode: FormMode;
   commencementId?: number;
 };
+
+function isImageFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
+  if (file?.type?.startsWith('image/')) return true;
+  const name = (file?.name || fileName || url || '').toLowerCase();
+  return /\.(png|jpe?g|jfif|webp|gif|bmp)$/i.test(name);
+}
+
+function isPdfFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
+  if (file?.type === 'application/pdf') return true;
+  const name = (file?.name || fileName || url || '').toLowerCase();
+  return name.includes('.pdf');
+}
+
+function CommencementDocumentField({
+  readOnly,
+  selectedFile,
+  existingFileName,
+  existingDocumentUrl,
+  onFileChange,
+}: {
+  readOnly: boolean;
+  selectedFile: File | null;
+  existingFileName?: string | null;
+  existingDocumentUrl: string | null;
+  onFileChange: (file: File | null) => void;
+}) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const selectedPreviewUrl = useMemo(() => {
+    if (!selectedFile) return null;
+    return URL.createObjectURL(selectedFile);
+  }, [selectedFile]);
+
+  useEffect(() => {
+    return () => {
+      if (selectedPreviewUrl) URL.revokeObjectURL(selectedPreviewUrl);
+    };
+  }, [selectedPreviewUrl]);
+
+  useEffect(() => {
+    setPreviewOpen(false);
+  }, [selectedFile, existingDocumentUrl]);
+
+  const previewUrl = selectedPreviewUrl || existingDocumentUrl;
+  const previewLabel = selectedFile?.name || existingFileName || 'Commencement document';
+  const showAsImage = isImageFile(selectedFile, existingFileName, previewUrl);
+  const showAsPdf = !showAsImage && isPdfFile(selectedFile, existingFileName, previewUrl);
+
+  return (
+    <div>
+      <label className="form-label branch-form-label">Commencement Document</label>
+      {!readOnly ? (
+        <input
+          type="file"
+          className="form-control"
+          accept=".pdf,image/*,.png,.jpg,.jpeg,.jfif,.webp"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0] ?? null;
+            onFileChange(file);
+          }}
+        />
+      ) : null}
+
+      {selectedFile ? (
+        <small className="text-muted d-block mt-1">Selected: {selectedFile.name}</small>
+      ) : null}
+
+      {existingFileName || existingDocumentUrl ? (
+        <small className="text-muted d-block mt-1">
+          Current: {existingFileName || 'Uploaded document'}
+        </small>
+      ) : null}
+
+      {previewUrl ? (
+        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+            onClick={() => setPreviewOpen((open) => !open)}
+          >
+            {previewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+            {previewOpen ? 'Hide preview' : 'Preview'}
+          </button>
+          <a
+            href={previewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+          >
+            <ExternalLink size={14} />
+            Open
+          </a>
+        </div>
+      ) : null}
+
+      {previewOpen && previewUrl ? (
+        <div className="member-doc-preview mt-3">
+          <div className="small text-muted mb-2">{previewLabel}</div>
+          {showAsImage ? (
+            <img
+              src={previewUrl}
+              alt={previewLabel}
+              className="member-doc-preview-image"
+            />
+          ) : (
+            <iframe
+              title={`Preview ${previewLabel}`}
+              src={previewUrl}
+              className="member-doc-preview-frame"
+            />
+          )}
+          {!showAsImage && !showAsPdf ? (
+            <small className="text-muted d-block mt-2">
+              Preview may be limited for this file type. Use Open to view it.
+            </small>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const schema = Yup.object({
   groupId: Yup.string().required('Chit group is required'),
@@ -335,73 +465,79 @@ export default function GroupCommencementFormPage({
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Commencement Code
-                    </label>
-                    <Field
-                      name="commencementCode"
-                      className="form-control"
-                      placeholder="Auto CGM-YYYY-####"
-                      disabled
-                    />
+                    <IconField icon={Hash} label="Commencement Code">
+                      <Field
+                        name="commencementCode"
+                        className="form-control"
+                        placeholder="Auto CGM-YYYY-####"
+                        disabled
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-8">
-                    <label className="form-label branch-form-label">
-                      Chit Group <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="groupId"
-                      className="form-select"
-                      disabled={fieldsDisabled || mode === 'edit'}
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        void handleGroupChange(event.target.value, setFieldValue);
-                      }}
-                    >
-                      <option value="">Select chit group</option>
-                      {groups.map((group) => (
-                        <option key={group.groupId} value={String(group.groupId)}>
-                          {group.groupName} ({group.groupCode})
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Layers3} label="Chit Group" required>
+                      <Field
+                        as="select"
+                        name="groupId"
+                        className="form-select"
+                        disabled={fieldsDisabled || mode === 'edit'}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          void handleGroupChange(event.target.value, setFieldValue);
+                        }}
+                      >
+                        <option value="">Select chit group</option>
+                        {groups.map((group) => (
+                          <option key={group.groupId} value={String(group.groupId)}>
+                            {group.groupName} ({group.groupCode})
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="groupId" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Group Code</label>
-                    <Field name="groupCode" className="form-control" disabled />
+                    <IconField icon={Hash} label="Group Code">
+                      <Field name="groupCode" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Branch</label>
-                    <Field name="branchName" className="form-control" disabled />
+                    <IconField icon={Building2} label="Branch">
+                      <Field name="branchName" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Chit Value</label>
-                    <Field name="chitValue" className="form-control" disabled />
+                    <IconField icon={FileText} label="Chit Value">
+                      <Field name="chitValue" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Total Members</label>
-                    <Field name="totalMembers" className="form-control" disabled />
+                    <IconField icon={Users} label="Total Members">
+                      <Field name="totalMembers" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Group Duration (months)</label>
-                    <Field name="groupDurationMonths" className="form-control" disabled />
+                    <IconField icon={Calendar} label="Group Duration (months)">
+                      <Field name="groupDurationMonths" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Enrolled Members</label>
-                    <input
-                      className="form-control"
-                      value={record?.enrolledMembersCount ?? '-'}
-                      disabled
-                    />
+                    <IconField icon={Users} label="Enrolled Members">
+                      <input
+                        className="form-control"
+                        value={record?.enrolledMembersCount ?? '-'}
+                        disabled
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">PSO Number</label>
-                    <Field name="psoNumber" className="form-control" disabled />
+                    <IconField icon={FileText} label="PSO Number">
+                      <Field name="psoNumber" className="form-control" disabled />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">FDR Number</label>
-                    <Field name="fdrNumber" className="form-control" disabled />
+                    <IconField icon={Hash} label="FDR Number">
+                      <Field name="fdrNumber" className="form-control" disabled />
+                    </IconField>
                   </div>
                 </div>
               </section>
@@ -414,77 +550,82 @@ export default function GroupCommencementFormPage({
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Commencement Date</label>
-                    <Field
-                      type="date"
-                      name="commencementDate"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Calendar} label="Commencement Date">
+                      <Field
+                        type="date"
+                        name="commencementDate"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                     <FieldError name="commencementDate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">First Auction Date</label>
-                    <Field
-                      type="date"
-                      name="firstAuctionDate"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Calendar} label="First Auction Date">
+                      <Field
+                        type="date"
+                        name="firstAuctionDate"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                     <FieldError name="firstAuctionDate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Auction Day</label>
-                    <Field
-                      as="select"
-                      name="auctionDay"
-                      className="form-select"
-                      disabled={fieldsDisabled}
-                    >
-                      <option value="">Select day</option>
-                      {AUCTION_DAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {day}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Calendar} label="Auction Day">
+                      <Field
+                        as="select"
+                        name="auctionDay"
+                        className="form-select"
+                        disabled={fieldsDisabled}
+                      >
+                        <option value="">Select day</option>
+                        {AUCTION_DAYS.map((day) => (
+                          <option key={day} value={day}>
+                            {day}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Auction Time</label>
-                    <Field
-                      type="time"
-                      name="auctionTime"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Clock} label="Auction Time">
+                      <Field
+                        type="time"
+                        name="auctionTime"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-8">
-                    <label className="form-label branch-form-label">Commencement Venue</label>
-                    <Field
-                      name="commencementVenue"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={MapPin} label="Commencement Venue">
+                      <Field
+                        name="commencementVenue"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      First Installment Due Date
-                    </label>
-                    <Field
-                      type="date"
-                      name="firstInstallmentDueDate"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Calendar} label="First Installment Due Date">
+                      <Field
+                        type="date"
+                        name="firstInstallmentDueDate"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Collection Start Date</label>
-                    <Field
-                      type="date"
-                      name="collectionStartDate"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Calendar} label="Collection Start Date">
+                      <Field
+                        type="date"
+                        name="collectionStartDate"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                   </div>
                 </div>
               </section>
@@ -497,66 +638,49 @@ export default function GroupCommencementFormPage({
                 />
                 <div className="row g-3">
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">Group Manager</label>
-                    <Field
-                      as="select"
-                      name="groupManagerId"
-                      className="form-select"
-                      disabled={fieldsDisabled}
-                    >
-                      <option value="">Select employee</option>
-                      {employees.map((employee) => (
-                        <option key={employee.userID} value={String(employee.userID)}>
-                          {employeeLabel(employee)}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={User} label="Group Manager">
+                      <Field
+                        as="select"
+                        name="groupManagerId"
+                        className="form-select"
+                        disabled={fieldsDisabled}
+                      >
+                        <option value="">Select employee</option>
+                        {employees.map((employee) => (
+                          <option key={employee.userID} value={String(employee.userID)}>
+                            {employeeLabel(employee)}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">Assigned Agent</label>
-                    <Field
-                      as="select"
-                      name="assignedAgentId"
-                      className="form-select"
-                      disabled={fieldsDisabled}
-                    >
-                      <option value="">Select agent</option>
-                      {agents.map((agent) => (
-                        <option key={agent.agentId} value={String(agent.agentId)}>
-                          {agent.agentName} ({agent.agentCode})
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Users} label="Assigned Agent">
+                      <Field
+                        as="select"
+                        name="assignedAgentId"
+                        className="form-select"
+                        disabled={fieldsDisabled}
+                      >
+                        <option value="">Select agent</option>
+                        {agents.map((agent) => (
+                          <option key={agent.agentId} value={String(agent.agentId)}>
+                            {agent.agentName} ({agent.agentCode})
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Commencement Document
-                    </label>
-                    <input
-                      type="file"
-                      className="form-control"
-                      accept=".pdf,image/*"
-                      disabled={fieldsDisabled}
-                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                        const file = event.target.files?.[0] ?? null;
+                    <CommencementDocumentField
+                      readOnly={fieldsDisabled}
+                      selectedFile={values.commencementDocument}
+                      existingFileName={record?.documentFileName}
+                      existingDocumentUrl={existingDocumentUrl}
+                      onFileChange={(file) => {
                         void setFieldValue('commencementDocument', file);
                       }}
                     />
-                    {existingDocumentUrl ? (
-                      <div className="mt-1">
-                        <small className="text-muted d-block">
-                          Current: {record?.documentFileName || 'Uploaded document'}
-                        </small>
-                        <a
-                          href={existingDocumentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="small"
-                        >
-                          Download current document
-                        </a>
-                      </div>
-                    ) : null}
                   </div>
                   <div className="col-12">
                     <label className="form-label branch-form-label">Remarks</label>
@@ -602,29 +726,31 @@ export default function GroupCommencementFormPage({
                     </div>
                   ))}
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">Verified By</label>
-                    <Field
-                      as="select"
-                      name="verifiedBy"
-                      className="form-select"
-                      disabled={fieldsDisabled}
-                    >
-                      <option value="">Select user</option>
-                      {employees.map((employee) => (
-                        <option key={employee.userID} value={String(employee.userID)}>
-                          {employeeLabel(employee)}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={User} label="Verified By">
+                      <Field
+                        as="select"
+                        name="verifiedBy"
+                        className="form-select"
+                        disabled={fieldsDisabled}
+                      >
+                        <option value="">Select user</option>
+                        {employees.map((employee) => (
+                          <option key={employee.userID} value={String(employee.userID)}>
+                            {employeeLabel(employee)}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">Verification Date</label>
-                    <Field
-                      type="date"
-                      name="verificationDate"
-                      className="form-control"
-                      disabled={fieldsDisabled}
-                    />
+                    <IconField icon={Calendar} label="Verification Date">
+                      <Field
+                        type="date"
+                        name="verificationDate"
+                        className="form-control"
+                        disabled={fieldsDisabled}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-12">
                     <label className="form-label branch-form-label">

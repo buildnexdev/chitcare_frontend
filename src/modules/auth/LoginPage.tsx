@@ -26,7 +26,7 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <Suspense fallback={<div className="login-3d-canvas" />}>
+      <Suspense fallback={<div className="login-3d-canvas" aria-hidden="true" />}>
         <LoginScene3D />
       </Suspense>
       <div className="login-overlay" />
@@ -60,16 +60,21 @@ export default function LoginPage() {
           <div className="login-form-wrap">
             <div className="login-mobile-brand">
               <BrandLogo variant="mark" className="login-mobile-logo" />
+              <div className="login-mobile-copy">
+                <strong>Chit Solution</strong>
+                <span>CHIT FUND ERP</span>
+              </div>
             </div>
 
+            <p className="login-kicker">Sign in</p>
             <h2>Welcome back</h2>
-            <p className="lead">Sign in to continue to your Chit Solution workspace.</p>
+            <p className="lead">Continue to your Chit Solution workspace.</p>
 
-            {error && (
+            {error ? (
               <div className="login-alert" role="alert">
                 {error}
               </div>
-            )}
+            ) : null}
 
             <Formik
               initialValues={{ username: '', password: '' }}
@@ -116,7 +121,7 @@ export default function LoginPage() {
                       />
                       <button
                         type="button"
-                        className="btn btn-link p-0 border-0 text-secondary"
+                        className="login-eye-btn"
                         onClick={() => setShowPassword((open) => !open)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >

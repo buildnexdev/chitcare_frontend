@@ -2,11 +2,14 @@ import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import {
   Briefcase,
   Building2,
+  Calendar,
   Eye,
   EyeOff,
   FileText,
   Hash,
+  Mail,
   MapPin,
+  Phone,
   Plus,
   Save,
   Shield,
@@ -15,6 +18,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { IconField } from '../../components/ui';
 import {
   useCallback,
   useEffect,
@@ -249,27 +253,26 @@ const AddressBlock = ({
       <div className="member-address-card-body">
         <div className="row g-2">
           <div className="col-md-6">
-            <label className="form-label branch-form-label">
-              Pin Code <span className="req">*</span>
-            </label>
-            <Field name={map.pin}>
-              {({ field }: { field: { name: string; value: string } }) => (
-                <input
-                  {...field}
-                  className="form-control"
-                  disabled={readOnly}
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="Enter 6-digit pincode first"
-                  value={field.value ?? ''}
-                  onChange={(event) => {
-                    const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
-                    void setFieldValue(map.pin, digits);
-                    if (digits.length < 6) lastFetched.current = '';
-                  }}
-                />
-              )}
-            </Field>
+            <IconField icon={MapPin} label="Pin Code" required>
+              <Field name={map.pin}>
+                {({ field }: { field: { name: string; value: string } }) => (
+                  <input
+                    {...field}
+                    className="form-control"
+                    disabled={readOnly}
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="Enter 6-digit pincode first"
+                    value={field.value ?? ''}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
+                      void setFieldValue(map.pin, digits);
+                      if (digits.length < 6) lastFetched.current = '';
+                    }}
+                  />
+                )}
+              </Field>
+            </IconField>
             {pinMessage ? (
               <small
                 className={
@@ -287,32 +290,39 @@ const AddressBlock = ({
             )}
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">City</label>
-            <Field name={map.city} className="form-control" disabled />
+            <IconField icon={Building2} label="City">
+              <Field name={map.city} className="form-control" disabled />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">District</label>
-            <Field name={map.district} className="form-control" disabled />
+            <IconField icon={MapPin} label="District">
+              <Field name={map.district} className="form-control" disabled />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">State</label>
-            <Field name={map.state} className="form-control" disabled />
+            <IconField icon={MapPin} label="State">
+              <Field name={map.state} className="form-control" disabled />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">Country</label>
-            <Field name={map.country} className="form-control" disabled />
+            <IconField icon={MapPin} label="Country">
+              <Field name={map.country} className="form-control" disabled />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">Door No</label>
-            <Field name={map.door} className="form-control" disabled={readOnly} />
+            <IconField icon={Hash} label="Door No">
+              <Field name={map.door} className="form-control" disabled={readOnly} />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">Street Name</label>
-            <Field name={map.street} className="form-control" disabled={readOnly} />
+            <IconField icon={MapPin} label="Street Name">
+              <Field name={map.street} className="form-control" disabled={readOnly} />
+            </IconField>
           </div>
           <div className="col-md-6">
-            <label className="form-label branch-form-label">Area</label>
-            <Field name={map.area} className="form-control" disabled={readOnly} />
+            <IconField icon={MapPin} label="Area">
+              <Field name={map.area} className="form-control" disabled={readOnly} />
+            </IconField>
           </div>
         </div>
       </div>
@@ -817,33 +827,32 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                         <h6 className="member-panel-title">Mobile verification</h6>
                         <div className="row g-3">
                           <div className="col-md-5">
-                            <label className="form-label branch-form-label">
-                              Phone number <span className="req">*</span>
-                            </label>
-                            <Field name="mobileNumber">
-                              {({
-                                field,
-                              }: {
-                                field: { name: string; value: string };
-                              }) => (
-                                <input
-                                  {...field}
-                                  className="form-control"
-                                  inputMode="numeric"
-                                  maxLength={10}
-                                  placeholder="10-digit mobile"
-                                  value={field.value ?? ''}
-                                  onChange={(event) => {
-                                    const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
-                                    void setFieldValue('mobileNumber', digits);
-                                    setOtpSent(false);
-                                    setOtpVerified(false);
-                                    setMobileStatus('idle');
-                                    setMobileCheckMessage(null);
-                                  }}
-                                />
-                              )}
-                            </Field>
+                            <IconField icon={Phone} label="Phone number" required>
+                              <Field name="mobileNumber">
+                                {({
+                                  field,
+                                }: {
+                                  field: { name: string; value: string };
+                                }) => (
+                                  <input
+                                    {...field}
+                                    className="form-control"
+                                    inputMode="numeric"
+                                    maxLength={10}
+                                    placeholder="10-digit mobile"
+                                    value={field.value ?? ''}
+                                    onChange={(event) => {
+                                      const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
+                                      void setFieldValue('mobileNumber', digits);
+                                      setOtpSent(false);
+                                      setOtpVerified(false);
+                                      setMobileStatus('idle');
+                                      setMobileCheckMessage(null);
+                                    }}
+                                  />
+                                )}
+                              </Field>
+                            </IconField>
                           </div>
                           <div className="col-md-7 d-flex align-items-end gap-2 flex-wrap">
                             <button
@@ -968,66 +977,62 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                             <h6 className="member-panel-title">Personal info</h6>
                             <div className="row g-3">
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">
-                                  Branch <span className="req">*</span>
-                                </label>
-                                <Field
-                                  as="select"
-                                  name="branchId"
-                                  className="form-select"
-                                  disabled={readOnly}
-                                >
-                                  <option value="">Select branch</option>
-                                  {branches.map((branch) => (
-                                    <option key={branch.branchID} value={String(branch.branchID)}>
-                                      {branch.branchName}
-                                    </option>
-                                  ))}
-                                </Field>
+                                <IconField icon={Building2} label="Branch" required>
+                                  <Field
+                                    as="select"
+                                    name="branchId"
+                                    className="form-select"
+                                    disabled={readOnly}
+                                  >
+                                    <option value="">Select branch</option>
+                                    {branches.map((branch) => (
+                                      <option key={branch.branchID} value={String(branch.branchID)}>
+                                        {branch.branchName}
+                                      </option>
+                                    ))}
+                                  </Field>
+                                </IconField>
                                 <FieldError name="branchId" />
                               </div>
                               <div className="col-md-2">
-                                <label className="form-label branch-form-label">
-                                  Prefix <span className="req">*</span>
-                                </label>
-                                <Field
-                                  as="select"
-                                  name="namePrefix"
-                                  className="form-select"
-                                  disabled={readOnly}
-                                >
-                                  <option value="">Select</option>
-                                  <option value="Mr.">Mr.</option>
-                                  <option value="Mrs.">Mrs.</option>
-                                  <option value="Ms.">Ms.</option>
-                                  <option value="Dr.">Dr.</option>
-                                </Field>
+                                <IconField icon={UserRound} label="Prefix" required>
+                                  <Field
+                                    as="select"
+                                    name="namePrefix"
+                                    className="form-select"
+                                    disabled={readOnly}
+                                  >
+                                    <option value="">Select</option>
+                                    <option value="Mr.">Mr.</option>
+                                    <option value="Mrs.">Mrs.</option>
+                                    <option value="Ms.">Ms.</option>
+                                    <option value="Dr.">Dr.</option>
+                                  </Field>
+                                </IconField>
                                 <FieldError name="namePrefix" />
                               </div>
                               <div className="col-md-6">
-                                <label className="form-label branch-form-label">
-                                  Full name <span className="req">*</span>
-                                </label>
-                                <Field
-                                  name="memberName"
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  placeholder="Enter full name"
-                                  maxLength={100}
-                                />
+                                <IconField icon={UserRound} label="Full name" required>
+                                  <Field
+                                    name="memberName"
+                                    className="form-control"
+                                    disabled={readOnly}
+                                    placeholder="Enter full name"
+                                    maxLength={100}
+                                  />
+                                </IconField>
                                 <FieldError name="memberName" />
                               </div>
                               <div className="col-md-6">
-                                <label className="form-label branch-form-label">
-                                  Father name <span className="req">*</span>
-                                </label>
-                                <Field
-                                  name="fatherHusbandName"
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  placeholder="Enter father name"
-                                  maxLength={100}
-                                />
+                                <IconField icon={UserRound} label="Father name" required>
+                                  <Field
+                                    name="fatherHusbandName"
+                                    className="form-control"
+                                    disabled={readOnly}
+                                    placeholder="Enter father name"
+                                    maxLength={100}
+                                  />
+                                </IconField>
                                 <FieldError name="fatherHusbandName" />
                               </div>
                               <div className="col-md-6">
@@ -1048,77 +1053,89 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                                 </div>
                               </div>
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Date of birth</label>
-                                <Field
-                                  name="dateOfBirth"
-                                  type="date"
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  onChange={onDobChange}
-                                />
+                                <IconField icon={Calendar} label="Date of birth">
+                                  <Field
+                                    name="dateOfBirth"
+                                    type="date"
+                                    className="form-control"
+                                    disabled={readOnly}
+                                    onChange={onDobChange}
+                                  />
+                                </IconField>
                               </div>
                               <div className="col-md-2">
-                                <label className="form-label branch-form-label">Age</label>
-                                <Field name="age" className="form-control member-readonly-field" readOnly disabled />
+                                <IconField icon={Hash} label="Age">
+                                  <Field
+                                    name="age"
+                                    className="form-control member-readonly-field"
+                                    readOnly
+                                    disabled
+                                  />
+                                </IconField>
                               </div>
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Occupation</label>
-                                <Field
-                                  as="select"
-                                  name="occupation"
-                                  className="form-select"
-                                  disabled={readOnly}
-                                >
-                                  <option value="">Select</option>
-                                  {MEMBER_OCCUPATION_OPTIONS.map((item) => (
-                                    <option key={item} value={item}>
-                                      {item}
-                                    </option>
-                                  ))}
-                                </Field>
+                                <IconField icon={Briefcase} label="Occupation">
+                                  <Field
+                                    as="select"
+                                    name="occupation"
+                                    className="form-select"
+                                    disabled={readOnly}
+                                  >
+                                    <option value="">Select</option>
+                                    {MEMBER_OCCUPATION_OPTIONS.map((item) => (
+                                      <option key={item} value={item}>
+                                        {item}
+                                      </option>
+                                    ))}
+                                  </Field>
+                                </IconField>
                               </div>
                               {values.occupation === 'Other' ? (
                                 <div className="col-md-4">
-                                  <label className="form-label branch-form-label">Occupation (other)</label>
-                                  <Field
-                                    name="occupationOther"
-                                    className="form-control"
-                                    disabled={readOnly}
-                                  />
+                                  <IconField icon={Briefcase} label="Occupation (other)">
+                                    <Field
+                                      name="occupationOther"
+                                      className="form-control"
+                                      disabled={readOnly}
+                                    />
+                                  </IconField>
                                 </div>
                               ) : null}
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Marital status</label>
-                                <Field
-                                  as="select"
-                                  name="maritalStatus"
-                                  className="form-select"
-                                  disabled={readOnly}
-                                >
-                                  <option value="">Select</option>
-                                  <option value="Single">Single</option>
-                                  <option value="Married">Married</option>
-                                  <option value="Divorced">Divorced</option>
-                                </Field>
+                                <IconField icon={UserRound} label="Marital status">
+                                  <Field
+                                    as="select"
+                                    name="maritalStatus"
+                                    className="form-select"
+                                    disabled={readOnly}
+                                  >
+                                    <option value="">Select</option>
+                                    <option value="Single">Single</option>
+                                    <option value="Married">Married</option>
+                                    <option value="Divorced">Divorced</option>
+                                  </Field>
+                                </IconField>
                               </div>
                               {values.maritalStatus === 'Married' ? (
                                 <>
                                   <div className="col-md-4">
-                                    <label className="form-label branch-form-label">Married date</label>
-                                    <Field
-                                      name="marriedDate"
-                                      type="date"
-                                      className="form-control"
-                                      disabled={readOnly}
-                                    />
+                                    <IconField icon={Calendar} label="Married date">
+                                      <Field
+                                        name="marriedDate"
+                                        type="date"
+                                        className="form-control"
+                                        disabled={readOnly}
+                                      />
+                                    </IconField>
                                   </div>
                                   <div className="col-md-4">
-                                    <label className="form-label branch-form-label">Spouse name</label>
-                                    <Field
-                                      name="spouseName"
-                                      className="form-control"
-                                      disabled={readOnly}
-                                    />
+                                    <IconField icon={UserRound} label="Spouse name">
+                                      <Field
+                                        name="spouseName"
+                                        className="form-control"
+                                        disabled={readOnly}
+                                      />
+                                    </IconField>
                                   </div>
                                 </>
                               ) : null}
@@ -1135,52 +1152,55 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                             <h6 className="member-panel-title">Contact</h6>
                             <div className="row g-3">
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Mobile</label>
-                                <Field
-                                  name="mobileNumber"
-                                  className="form-control member-readonly-field"
-                                  readOnly
-                                  disabled
-                                />
+                                <IconField icon={Phone} label="Mobile">
+                                  <Field
+                                    name="mobileNumber"
+                                    className="form-control member-readonly-field"
+                                    readOnly
+                                    disabled
+                                  />
+                                </IconField>
                               </div>
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Alternative number</label>
-                                <Field name="alternateMobile">
-                                  {({ field }: { field: { name: string; value: string } }) => (
-                                    <input
-                                      {...field}
-                                      className="form-control"
-                                      disabled={readOnly}
-                                      inputMode="numeric"
-                                      maxLength={10}
-                                      placeholder="10-digit mobile"
-                                      value={field.value ?? ''}
-                                      onChange={(event) => {
-                                        const digits = event.target.value
-                                          .replace(/\D/g, '')
-                                          .slice(0, 10);
-                                        void setFieldValue('alternateMobile', digits);
-                                      }}
-                                    />
-                                  )}
-                                </Field>
+                                <IconField icon={Phone} label="Alternative number">
+                                  <Field name="alternateMobile">
+                                    {({ field }: { field: { name: string; value: string } }) => (
+                                      <input
+                                        {...field}
+                                        className="form-control"
+                                        disabled={readOnly}
+                                        inputMode="numeric"
+                                        maxLength={10}
+                                        placeholder="10-digit mobile"
+                                        value={field.value ?? ''}
+                                        onChange={(event) => {
+                                          const digits = event.target.value
+                                            .replace(/\D/g, '')
+                                            .slice(0, 10);
+                                          void setFieldValue('alternateMobile', digits);
+                                        }}
+                                      />
+                                    )}
+                                  </Field>
+                                </IconField>
                               </div>
                               <div className="col-md-4">
-                                <label className="form-label branch-form-label">Mail ID</label>
-                                <Field
-                                  name="email"
-                                  type="email"
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  placeholder="name@example.com"
-                                  onBlur={(event: ChangeEvent<HTMLInputElement>) => {
-                                    const value = event.target.value.trim();
-                                    void setFieldValue('email', value);
-                                    if (value && !isValidEmail(value)) {
-                                      setFieldError('email', 'Enter a valid email address.');
-                                    }
-                                  }}
-                                />
+                                <IconField icon={Mail} label="Mail ID">
+                                  <Field
+                                    name="email"
+                                    type="email"
+                                    className="form-control"
+                                    disabled={readOnly}
+                                    placeholder="name@example.com"
+                                    onBlur={(event: ChangeEvent<HTMLInputElement>) => {
+                                      const value = event.target.value.trim();
+                                      void setFieldValue('email', value);
+                                      if (value && !isValidEmail(value)) {
+                                        setFieldError('email', 'Enter a valid email address.');
+                                      }
+                                    }}
+                                  />
+                                </IconField>
                                 <FieldError name="email" />
                               </div>
                             </div>

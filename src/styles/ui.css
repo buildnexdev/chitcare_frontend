@@ -942,3 +942,116 @@
   min-width: 4.5rem;
   text-align: center;
 }
+
+/* ── Global form input skin (radius + focus) ── */
+:root {
+  --cc-input-radius: 10px;
+  --cc-input-border: #dbe3ef;
+  --cc-input-border-focus: #93c5fd;
+  --cc-input-focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  --cc-input-bg: #fff;
+  --cc-input-disabled-bg: #f1f5f9;
+  --cc-input-height: 40px;
+}
+
+.form-control,
+.form-select,
+textarea.form-control,
+input[type='file'].form-control,
+input[type='date'].form-control,
+input[type='time'].form-control,
+input[type='number'].form-control,
+input[type='search'].form-control {
+  border-radius: var(--cc-input-radius);
+  border-color: var(--cc-input-border);
+  background-color: var(--cc-input-bg);
+  min-height: var(--cc-input-height);
+  box-shadow: none;
+}
+
+textarea.form-control {
+  min-height: 84px;
+}
+
+.form-control:focus,
+.form-select:focus,
+textarea.form-control:focus {
+  border-color: var(--cc-input-border-focus);
+  box-shadow: var(--cc-input-focus-ring);
+}
+
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly],
+.form-select[readonly] {
+  background-color: var(--cc-input-disabled-bg);
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+/* Icon input groups */
+.input-group.branch-input-group,
+.input-group.cc-icon-field {
+  border-radius: var(--cc-input-radius);
+  overflow: hidden;
+}
+
+.input-group.branch-input-group > .input-group-text,
+.input-group.cc-icon-field > .input-group-text {
+  background: #f8fafc;
+  border-color: var(--cc-input-border);
+  color: #64748b;
+  min-width: 42px;
+  justify-content: center;
+  border-radius: var(--cc-input-radius) 0 0 var(--cc-input-radius);
+}
+
+.input-group.branch-input-group > .form-control,
+.input-group.branch-input-group > .form-select,
+.input-group.cc-icon-field > .form-control,
+.input-group.cc-icon-field > .form-select {
+  border-color: var(--cc-input-border);
+  border-radius: 0 var(--cc-input-radius) var(--cc-input-radius) 0;
+  min-height: var(--cc-input-height);
+}
+
+.input-group.branch-input-group > .form-control:focus,
+.input-group.branch-input-group > .form-select:focus,
+.input-group.cc-icon-field > .form-control:focus,
+.input-group.cc-icon-field > .form-select:focus {
+  border-color: var(--cc-input-border-focus);
+  box-shadow: var(--cc-input-focus-ring);
+  z-index: 3;
+}
+
+.input-group.branch-input-group:focus-within > .input-group-text,
+.input-group.cc-icon-field:focus-within > .input-group-text {
+  border-color: var(--cc-input-border-focus);
+  color: #2563eb;
+}
+
+.cc-icon-field-wrap {
+  width: 100%;
+}
+
+.cc-icon-field-wrap .branch-form-label,
+.cc-icon-field-wrap .form-label {
+  margin-bottom: 6px;
+}
+
+/* List filter / search radius alignment */
+.cg-filter-field select,
+.cg-filter-field input,
+.cg-per-page select,
+.cg-list-search-input {
+  border-radius: var(--cc-input-radius) !important;
+  border-color: var(--cc-input-border);
+}
+
+.cg-filter-field select:focus,
+.cg-filter-field input:focus,
+.cg-per-page select:focus,
+.cg-list-search-input:focus {
+  border-color: var(--cc-input-border-focus);
+  box-shadow: var(--cc-input-focus-ring);
+}

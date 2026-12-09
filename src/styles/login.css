@@ -3,6 +3,7 @@
 .login-page {
   --login-ink: #07111f;
   --login-blue: #2563eb;
+  --login-gold: #d4af37;
   position: relative;
   min-height: 100vh;
   display: grid;
@@ -32,8 +33,14 @@
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(circle at 35% 45%, rgba(37, 99, 235, 0.12), transparent 40%),
-    linear-gradient(105deg, rgba(5, 11, 24, 0.62) 0%, rgba(5, 11, 24, 0.18) 48%, rgba(5, 11, 24, 0.78) 100%);
+    radial-gradient(circle at 32% 42%, rgba(37, 99, 235, 0.16), transparent 42%),
+    radial-gradient(circle at 78% 18%, rgba(212, 175, 55, 0.1), transparent 36%),
+    linear-gradient(
+      105deg,
+      rgba(5, 11, 24, 0.72) 0%,
+      rgba(5, 11, 24, 0.28) 48%,
+      rgba(5, 11, 24, 0.82) 100%
+    );
 }
 
 .login-content {
@@ -67,45 +74,13 @@
 }
 
 .login-mobile-logo {
-  width: 72px;
-  height: auto;
-  border-radius: 0;
-  object-fit: contain;
-  object-position: center;
-  box-shadow: none;
-  background: transparent;
-}
-
-.login-brand-icon {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: rgba(37, 99, 235, 0.35);
-  border: 1px solid rgba(147, 197, 253, 0.35);
-  backdrop-filter: blur(10px);
-}
-
-.login-brand-word {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-}
-
-.login-brand-word strong {
-  font-family: Sora, Manrope, sans-serif;
-  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.login-brand-word span {
-  font-size: 0.78rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  opacity: 0.78;
-  font-weight: 600;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 12%;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.35);
+  background: transparent;
 }
 
 .login-brand-copy h1 {
@@ -154,7 +129,7 @@
   margin-left: auto;
   padding: clamp(22px, 3vw, 32px);
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(219, 234, 254, 0.7);
   box-shadow:
     0 24px 60px rgba(2, 8, 23, 0.35),
@@ -166,19 +141,40 @@
 .login-mobile-brand {
   display: none;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 18px;
   color: #0f172a;
 }
 
-.login-mobile-brand .dot {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, #2563eb, #1e40af);
-  color: #fff;
+.login-mobile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.login-mobile-copy strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0b1d37;
+}
+
+.login-mobile-copy span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.login-kicker {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #2563eb;
 }
 
 .login-form-wrap h2 {
@@ -218,7 +214,9 @@
   border-radius: 14px;
   border: 1px solid #dbe3f0;
   background: #fff;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .login-input-shell:focus-within {
@@ -246,10 +244,26 @@
   color: #94a3b8;
 }
 
+.login-eye-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.login-eye-btn:hover {
+  color: #0f172a;
+}
+
 .login-error {
   margin-top: 6px;
   color: #dc2626;
   font-size: 0.82rem;
+  min-height: 1.1em;
 }
 
 .login-alert {
@@ -277,7 +291,9 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
   box-shadow: 0 12px 24px rgba(37, 99, 235, 0.28);
 }
 

@@ -2,8 +2,12 @@ import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
   Calendar,
+  Eye,
+  EyeOff,
+  ExternalLink,
   FileText,
   Hash,
+  IndianRupee,
   Layers3,
   Save,
   Shield,
@@ -20,6 +24,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
+import { getApiMessage } from '../../services/apiEnvelope';
 import {
   buildPsoFormData,
   emptyPsoForm,
@@ -32,6 +37,7 @@ import {
   type PsoFormValues,
   type PsoRecord,
 } from '../../services/psoService';
+import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
 
 const LIST_PATH = '/chit-group/pso-information';
@@ -84,12 +90,6 @@ const schema = Yup.object({
   psoStatus: Yup.string().oneOf([...PSO_STATUSES]).required('Status is required'),
 });
 
-const apiErrorMessage = (err: unknown, fallback: string) =>
-  ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
-    ?.message ??
-    (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
-  fallback;
-
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return '-';
   const date = new Date(value);
@@ -101,6 +101,100 @@ function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
       <ErrorMessage name={name} />
+    </div>
+  );
+}
+
+function PsoDocumentField({
+  readOnly,
+  selectedFile,
+  existingFileName,
+  existingDocumentUrl,
+  onFileChange,
+}: {
+  readOnly: boolean;
+  selectedFile: File | null;
+  existingFileName?: string | null;
+  existingDocumentUrl: string | null;
+  onFileChange: (file: File | null) => void;
+}) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const selectedPreviewUrl = useMemo(() => {
+    if (!selectedFile) return null;
+    return URL.createObjectURL(selectedFile);
+  }, [selectedFile]);
+
+  useEffect(() => {
+    return () => {
+      if (selectedPreviewUrl) URL.revokeObjectURL(selectedPreviewUrl);
+    };
+  }, [selectedPreviewUrl]);
+
+  useEffect(() => {
+    setPreviewOpen(false);
+  }, [selectedFile, existingDocumentUrl]);
+
+  const previewUrl = selectedPreviewUrl || existingDocumentUrl;
+  const previewLabel = selectedFile?.name || existingFileName || 'PSO document';
+
+  return (
+    <div>
+      <label className="form-label branch-form-label">PSO Document (PDF)</label>
+      {!readOnly ? (
+        <input
+          type="file"
+          className="form-control"
+          accept="application/pdf,.pdf"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0] ?? null;
+            onFileChange(file);
+          }}
+        />
+      ) : null}
+
+      {selectedFile ? (
+        <small className="text-muted d-block mt-1">Selected: {selectedFile.name}</small>
+      ) : null}
+
+      {existingFileName || existingDocumentUrl ? (
+        <small className="text-muted d-block mt-1">
+          Current: {existingFileName || 'Uploaded document'}
+        </small>
+      ) : null}
+
+      {previewUrl ? (
+        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+            onClick={() => setPreviewOpen((open) => !open)}
+          >
+            {previewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+            {previewOpen ? 'Hide preview' : 'Preview'}
+          </button>
+          <a
+            href={previewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+          >
+            <ExternalLink size={14} />
+            Open
+          </a>
+        </div>
+      ) : null}
+
+      {previewOpen && previewUrl ? (
+        <div className="member-doc-preview mt-3">
+          <div className="small text-muted mb-2">{previewLabel}</div>
+          <iframe
+            title={`Preview ${previewLabel}`}
+            src={previewUrl}
+            className="member-doc-preview-frame"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -151,7 +245,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
         if (cancelled) return;
         setRecord(data);
       } catch (err: unknown) {
-        if (!cancelled) setLoadError(apiErrorMessage(err, 'Unable to load PSO record.'));
+        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load PSO record.'));
       } finally {
         if (!cancelled) setLoadingRecord(false);
       }
@@ -254,7 +348,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
               }
               navigate(LIST_PATH);
             } catch (err: unknown) {
-              helpers.setStatus(apiErrorMessage(err, 'Unable to save PSO.'));
+              helpers.setStatus(getApiMessage(err, 'Unable to save PSO.'));
             } finally {
               helpers.setSubmitting(false);
             }
@@ -271,64 +365,40 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      PSO Number <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Hash size={16} />
-                      </span>
+                    <IconField icon={Hash} label="PSO Number" required>
                       <Field
                         name="psoNumber"
                         className="form-control"
                         placeholder="PSO number"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="psoNumber" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      PSO Date <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Calendar size={16} />
-                      </span>
+                    <IconField icon={Calendar} label="PSO Date" required>
                       <Field
                         type="date"
                         name="psoDate"
                         className="form-control"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="psoDate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      PSO Validity Date <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Calendar size={16} />
-                      </span>
+                    <IconField icon={Calendar} label="PSO Validity Date" required>
                       <Field
                         type="date"
                         name="psoValidityDate"
                         className="form-control"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="psoValidityDate" />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Registrar Office <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Building2 size={16} />
-                      </span>
+                    <IconField icon={Building2} label="Registrar Office" required>
                       <Field
                         as="select"
                         name="registrarOffice"
@@ -342,18 +412,17 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                           </option>
                         ))}
                       </Field>
-                    </div>
+                    </IconField>
                     <FieldError name="registrarOffice" />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Application Reference Number
-                    </label>
-                    <Field
-                      name="applicationReferenceNumber"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={FileText} label="Application Reference Number">
+                      <Field
+                        name="applicationReferenceNumber"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                   </div>
                 </div>
               </section>
@@ -365,38 +434,31 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Chit Group <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="groupId"
-                      className="form-select"
-                      disabled={readOnly}
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        const next = event.target.value;
-                        void setFieldValue('groupId', next);
-                        void applyGroupDefaults(next, setFieldValue);
-                      }}
-                    >
-                      <option value="">Select chit group</option>
-                      {groups.map((group) => (
-                        <option key={group.groupId} value={String(group.groupId)}>
-                          {group.groupCode ? `${group.groupCode} — ` : ''}
-                          {group.groupName}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Layers3} label="Chit Group" required>
+                      <Field
+                        as="select"
+                        name="groupId"
+                        className="form-select"
+                        disabled={readOnly}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          const next = event.target.value;
+                          void setFieldValue('groupId', next);
+                          void applyGroupDefaults(next, setFieldValue);
+                        }}
+                      >
+                        <option value="">Select chit group</option>
+                        {groups.map((group) => (
+                          <option key={group.groupId} value={String(group.groupId)}>
+                            {group.groupCode ? `${group.groupCode} — ` : ''}
+                            {group.groupName}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="groupId" />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Branch <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Building2 size={16} />
-                      </span>
+                    <IconField icon={Building2} label="Branch" required>
                       <Field
                         as="select"
                         name="branchId"
@@ -410,55 +472,51 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                           </option>
                         ))}
                       </Field>
-                    </div>
+                    </IconField>
                     <FieldError name="branchId" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      Chit Value <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="chitValue"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={IndianRupee} label="Chit Value" required>
+                      <Field
+                        name="chitValue"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="chitValue" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      Number of Tickets <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="numberOfTickets"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Hash} label="Number of Tickets" required>
+                      <Field
+                        name="numberOfTickets"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="numberOfTickets" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      Chit Duration (months) <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="chitDuration"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Calendar} label="Chit Duration (months)" required>
+                      <Field
+                        name="chitDuration"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="chitDuration" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      Number of Installments <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="numberOfInstallments"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Layers3} label="Number of Installments" required>
+                      <Field
+                        name="numberOfInstallments"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="numberOfInstallments" />
                   </div>
                 </div>
@@ -471,98 +529,69 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Security Deposit Type
-                    </label>
-                    <Field
-                      as="select"
-                      name="securityDepositType"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select type</option>
-                      {SECURITY_DEPOSIT_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Shield} label="Security Deposit Type">
+                      <Field
+                        as="select"
+                        name="securityDepositType"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        <option value="">Select type</option>
+                        {SECURITY_DEPOSIT_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Security Deposit Amount
-                    </label>
-                    <Field
-                      name="securityDepositAmount"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={IndianRupee} label="Security Deposit Amount">
+                      <Field
+                        name="securityDepositAmount"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="securityDepositAmount" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Security Deposit Reference
-                    </label>
-                    <Field
-                      name="securityDepositReferenceNumber"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={FileText} label="Security Deposit Reference">
+                      <Field
+                        name="securityDepositReferenceNumber"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">PSO Status</label>
-                    <Field
-                      as="select"
-                      name="psoStatus"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {PSO_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Shield} label="PSO Status">
+                      <Field
+                        as="select"
+                        name="psoStatus"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        {PSO_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="psoStatus" />
                   </div>
                   <div className="col-md-8">
-                    <label className="form-label branch-form-label">
-                      PSO Document (PDF)
-                    </label>
-                    {!readOnly && (
-                      <input
-                        type="file"
-                        className="form-control"
-                        accept="application/pdf,.pdf"
-                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                          const file = event.target.files?.[0] ?? null;
-                          void setFieldValue('psoDocument', file);
-                        }}
-                      />
-                    )}
-                    {values.psoDocument ? (
-                      <small className="text-muted d-block mt-1">
-                        Selected: {values.psoDocument.name}
-                      </small>
-                    ) : null}
-                    {record?.documentFileName || existingDocumentUrl ? (
-                      <div className="mt-1">
-                        <small className="text-muted d-block">
-                          Current: {record?.documentFileName || 'Uploaded document'}
-                        </small>
-                        {existingDocumentUrl ? (
-                          <a
-                            href={existingDocumentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="small"
-                          >
-                            Download current document
-                          </a>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    <PsoDocumentField
+                      readOnly={readOnly}
+                      selectedFile={values.psoDocument}
+                      existingFileName={record?.documentFileName}
+                      existingDocumentUrl={existingDocumentUrl}
+                      onFileChange={(file) => {
+                        void setFieldValue('psoDocument', file);
+                      }}
+                    />
                   </div>
                   <div className="col-12">
                     <label className="form-label branch-form-label">Remarks</label>

@@ -302,25 +302,19 @@ export const fdrApi = {
 
   create: (formData: FormData) =>
     api
-      .post('/fdr', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post('/fdr', formData)
       .then((response) =>
         unwrapApiData<{ fdrId: number; fdrCode: string; fdrNumber: string }>(response.data)
       ),
 
   update: (fdrId: number, formData: FormData) =>
     api
-      .put(`/fdr/${fdrId}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .put(`/fdr/${fdrId}`, formData)
       .then((response) => unwrapApiData<{ fdrId: number }>(response.data)),
 
   uploadDocument: (fdrId: number, formData: FormData) =>
     api
-      .patch(`/fdr/${fdrId}/document`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .patch(`/fdr/${fdrId}/document`, formData)
       .then((response) =>
         unwrapApiData<{
           fdrId: number;
@@ -345,9 +339,7 @@ export const fdrApi = {
 
   renew: (fdrId: number, formData: FormData) =>
     api
-      .post(`/fdr/${fdrId}/renew`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post(`/fdr/${fdrId}/renew`, formData)
       .then((response) =>
         unwrapApiData<{
           fdrId: number;

@@ -99,3 +99,14 @@
   border-color: #93c5fd;
   color: #1d4ed8;
 }
+
+.enr-table .cg-action-btn.is-doc:hover:not(:disabled) {
+  background: #ecfeff;
+  border-color: #67e8f9;
+  color: #0e7490;
+}
+
+.enr-table .cg-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

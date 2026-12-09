@@ -2,8 +2,13 @@ import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
   Calendar,
+  CreditCard,
+  ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Hash,
+  IndianRupee,
   Landmark,
   Layers3,
   Percent,
@@ -15,6 +20,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -38,8 +44,239 @@ import {
   type FdrFormValues,
   type FdrRecord,
 } from '../../services/fdrService';
+import { getApiMessage } from '../../services/apiEnvelope';
 import { psoApi, type PsoRecord } from '../../services/psoService';
+import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
+
+const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+function isImageFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
+  if (file?.type?.startsWith('image/')) return true;
+  const name = (file?.name || fileName || url || '').toLowerCase();
+  return /\.(png|jpe?g|jfif|webp|gif|bmp)$/i.test(name);
+}
+
+function isPdfFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
+  if (file?.type === 'application/pdf') return true;
+  const name = (file?.name || fileName || url || '').toLowerCase();
+  return name.includes('.pdf');
+}
+
+function IfscAutoFillField({
+  readOnly,
+  value,
+  banks,
+  setFieldValue,
+}: {
+  readOnly: boolean;
+  value: string;
+  banks: BankRecord[];
+  setFieldValue: (field: string, value: unknown) => unknown;
+}) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [hint, setHint] = useState('');
+  const lastLookupRef = useRef('');
+
+  useEffect(() => {
+    const code = value.trim().toUpperCase();
+    if (!IFSC_PATTERN.test(code)) {
+      setStatus('idle');
+      setHint(code.length >= 11 ? 'Enter a valid 11-character IFSC code.' : '');
+      return;
+    }
+    if (code === lastLookupRef.current) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setStatus('loading');
+        setHint('Looking up bank details…');
+        try {
+          const data = await bankApi.lookupIfsc(code);
+          if (cancelled) return;
+          lastLookupRef.current = code;
+
+          const exactIfsc = banks.find(
+            (bank) => bank.ifscCode?.trim().toUpperCase() === code
+          );
+          const nameMatch = banks.find(
+            (bank) =>
+              bank.bankName.trim().toLowerCase() === data.bankName.trim().toLowerCase()
+          );
+          const matched = exactIfsc || nameMatch;
+          if (matched) {
+            void setFieldValue('bankId', String(matched.bankId));
+          } else {
+            void setFieldValue('bankId', '');
+          }
+          void setFieldValue('bankName', data.bankName || '');
+          void setFieldValue('bankBranch', data.branchName || '');
+          setStatus('ok');
+          setHint(
+            [data.bankName, data.branchName].filter(Boolean).join(' · ') ||
+              'Bank details filled'
+          );
+        } catch (err: unknown) {
+          if (cancelled) return;
+          setStatus('error');
+          setHint(getApiMessage(err, 'IFSC not found.'));
+        }
+      })();
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [value, banks, setFieldValue]);
+
+  return (
+    <div>
+      <IconField icon={Landmark} label="IFSC Code">
+        <Field
+          name="ifscCode"
+          className="form-control text-uppercase"
+          disabled={readOnly}
+          maxLength={11}
+          placeholder="e.g. HDFC0001234"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const next = event.target.value
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '')
+              .slice(0, 11);
+            if (next !== lastLookupRef.current) {
+              lastLookupRef.current = '';
+            }
+            void setFieldValue('ifscCode', next);
+          }}
+        />
+      </IconField>
+      {hint ? (
+        <small
+          className={`d-block mt-1 ${
+            status === 'error'
+              ? 'text-danger'
+              : status === 'ok'
+                ? 'text-success'
+                : 'text-muted'
+          }`}
+        >
+          {hint}
+        </small>
+      ) : null}
+    </div>
+  );
+}
+
+function FdrDocumentField({
+  readOnly,
+  selectedFile,
+  existingFileName,
+  existingDocumentUrl,
+  onFileChange,
+}: {
+  readOnly: boolean;
+  selectedFile: File | null;
+  existingFileName?: string | null;
+  existingDocumentUrl: string | null;
+  onFileChange: (file: File | null) => void;
+}) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const selectedPreviewUrl = useMemo(() => {
+    if (!selectedFile) return null;
+    return URL.createObjectURL(selectedFile);
+  }, [selectedFile]);
+
+  useEffect(() => {
+    return () => {
+      if (selectedPreviewUrl) URL.revokeObjectURL(selectedPreviewUrl);
+    };
+  }, [selectedPreviewUrl]);
+
+  useEffect(() => {
+    setPreviewOpen(false);
+  }, [selectedFile, existingDocumentUrl]);
+
+  const previewUrl = selectedPreviewUrl || existingDocumentUrl;
+  const previewLabel = selectedFile?.name || existingFileName || 'FDR document';
+  const showAsImage = isImageFile(selectedFile, existingFileName, previewUrl);
+  const showAsPdf = !showAsImage && isPdfFile(selectedFile, existingFileName, previewUrl);
+
+  return (
+    <div>
+      <label className="form-label branch-form-label">FDR Document (PDF / Image)</label>
+      {!readOnly ? (
+        <input
+          type="file"
+          className="form-control"
+          accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.jfif,.webp"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0] ?? null;
+            onFileChange(file);
+          }}
+        />
+      ) : null}
+
+      {selectedFile ? (
+        <small className="text-muted d-block mt-1">Selected: {selectedFile.name}</small>
+      ) : null}
+
+      {existingFileName || existingDocumentUrl ? (
+        <small className="text-muted d-block mt-1">
+          Current: {existingFileName || 'Uploaded document'}
+        </small>
+      ) : null}
+
+      {previewUrl ? (
+        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+            onClick={() => setPreviewOpen((open) => !open)}
+          >
+            {previewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+            {previewOpen ? 'Hide preview' : 'Preview'}
+          </button>
+          <a
+            href={previewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+          >
+            <ExternalLink size={14} />
+            Open
+          </a>
+        </div>
+      ) : null}
+
+      {previewOpen && previewUrl ? (
+        <div className="member-doc-preview mt-3">
+          <div className="small text-muted mb-2">{previewLabel}</div>
+          {showAsImage ? (
+            <img
+              src={previewUrl}
+              alt={previewLabel}
+              className="member-doc-preview-image"
+            />
+          ) : (
+            <iframe
+              title={`Preview ${previewLabel}`}
+              src={previewUrl}
+              className="member-doc-preview-frame"
+            />
+          )}
+          {!showAsImage && !showAsPdf ? (
+            <small className="text-muted d-block mt-2">
+              Preview may be limited for this file type. Use Open to view it.
+            </small>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const LIST_PATH = '/chit-group/fdr-information';
 
@@ -300,104 +537,87 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">FDR Code</label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Hash size={16} />
-                      </span>
+                    <IconField icon={Hash} label="FDR Code">
                       <Field
                         name="fdrCode"
                         className="form-control"
                         placeholder="Auto-generated on save"
                         disabled
                       />
-                    </div>
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      FDR Number <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="fdrNumber"
-                      className="form-control"
-                      placeholder="FDR number"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Hash} label="FDR Number" required>
+                      <Field
+                        name="fdrNumber"
+                        className="form-control"
+                        placeholder="FDR number"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="fdrNumber" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      FDR Date <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Calendar size={16} />
-                      </span>
+                    <IconField icon={Calendar} label="FDR Date" required>
                       <Field
                         type="date"
                         name="fdrDate"
                         className="form-control"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="fdrDate" />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Chit Group <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="groupId"
-                      className="form-select"
-                      disabled={readOnly}
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        const next = event.target.value;
-                        void setFieldValue('groupId', next);
-                        void applyGroupDefaults(next, setFieldValue);
-                      }}
-                    >
-                      <option value="">Select chit group</option>
-                      {groups.map((group) => (
-                        <option key={group.groupId} value={String(group.groupId)}>
-                          {group.groupCode ? `${group.groupCode} — ` : ''}
-                          {group.groupName}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Layers3} label="Chit Group" required>
+                      <Field
+                        as="select"
+                        name="groupId"
+                        className="form-select"
+                        disabled={readOnly}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          const next = event.target.value;
+                          void setFieldValue('groupId', next);
+                          void applyGroupDefaults(next, setFieldValue);
+                        }}
+                      >
+                        <option value="">Select chit group</option>
+                        {groups.map((group) => (
+                          <option key={group.groupId} value={String(group.groupId)}>
+                            {group.groupCode ? `${group.groupCode} — ` : ''}
+                            {group.groupName}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="groupId" />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label branch-form-label">PSO Number</label>
-                    <Field
-                      as="select"
-                      name="psoId"
-                      className="form-select"
-                      disabled={readOnly || !values.groupId || loadingPsos}
-                    >
-                      <option value="">
-                        {loadingPsos
-                          ? 'Loading PSOs...'
-                          : values.groupId
-                            ? 'Select PSO (optional)'
-                            : 'Select chit group first'}
-                      </option>
-                      {psos.map((pso) => (
-                        <option key={pso.psoId} value={String(pso.psoId)}>
-                          {pso.psoNumber}
-                          {pso.psoStatus ? ` (${pso.psoStatus})` : ''}
+                    <IconField icon={FileText} label="PSO Number">
+                      <Field
+                        as="select"
+                        name="psoId"
+                        className="form-select"
+                        disabled={readOnly || !values.groupId || loadingPsos}
+                      >
+                        <option value="">
+                          {loadingPsos
+                            ? 'Loading PSOs...'
+                            : values.groupId
+                              ? 'Select PSO (optional)'
+                              : 'Select chit group first'}
                         </option>
-                      ))}
-                    </Field>
+                        {psos.map((pso) => (
+                          <option key={pso.psoId} value={String(pso.psoId)}>
+                            {pso.psoNumber}
+                            {pso.psoStatus ? ` (${pso.psoStatus})` : ''}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Branch <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Building2 size={16} />
-                      </span>
+                    <IconField icon={Building2} label="Branch" required>
                       <Field as="select" name="branchId" className="form-select" disabled>
                         <option value="">Auto-filled from group</option>
                         {branches.map((branch) => (
@@ -406,17 +626,11 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                           </option>
                         ))}
                       </Field>
-                    </div>
+                    </IconField>
                     <FieldError name="branchId" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Bank Name <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Landmark size={16} />
-                      </span>
+                    <IconField icon={Landmark} label="Bank Name" required>
                       <Field
                         as="select"
                         name="bankId"
@@ -440,24 +654,27 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                           </option>
                         ))}
                       </Field>
-                    </div>
+                    </IconField>
                     {!values.bankId && (
-                      <Field
-                        name="bankName"
-                        className="form-control mt-2"
-                        placeholder="Or type bank name"
-                        disabled={readOnly}
-                      />
+                      <IconField icon={Landmark} className="mt-2">
+                        <Field
+                          name="bankName"
+                          className="form-control"
+                          placeholder="Or type bank name"
+                          disabled={readOnly}
+                        />
+                      </IconField>
                     )}
                     <FieldError name="bankName" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Bank Branch</label>
-                    <Field
-                      name="bankBranch"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Building2} label="Bank Branch">
+                      <Field
+                        name="bankBranch"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                   </div>
                 </div>
               </section>
@@ -469,41 +686,28 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Depositor Name <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <User size={16} />
-                      </span>
+                    <IconField icon={User} label="Depositor Name" required>
                       <Field
                         name="depositorName"
                         className="form-control"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="depositorName" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Deposit Amount <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="depositAmount"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={IndianRupee} label="Deposit Amount" required>
+                      <Field
+                        name="depositAmount"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="depositAmount" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Interest Rate (%) <span className="req">*</span>
-                    </label>
-                    <div className="input-group branch-input-group">
-                      <span className="input-group-text">
-                        <Percent size={16} />
-                      </span>
+                    <IconField icon={Percent} label="Interest Rate (%)" required>
                       <Field
                         name="interestRate"
                         type="number"
@@ -511,91 +715,85 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                         className="form-control"
                         disabled={readOnly}
                       />
-                    </div>
+                    </IconField>
                     <FieldError name="interestRate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Deposit Type <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="depositType"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {DEPOSIT_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Layers3} label="Deposit Type" required>
+                      <Field
+                        as="select"
+                        name="depositType"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        {DEPOSIT_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="depositType" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Deposit Period (months) <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="depositPeriod"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Calendar} label="Deposit Period (months)" required>
+                      <Field
+                        name="depositPeriod"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="depositPeriod" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Interest Payment Frequency
-                    </label>
-                    <Field
-                      as="select"
-                      name="interestPaymentFrequency"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select frequency</option>
-                      {INTEREST_PAYMENT_FREQUENCIES.map((frequency) => (
-                        <option key={frequency} value={frequency}>
-                          {frequency}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={Calendar} label="Interest Payment Frequency">
+                      <Field
+                        as="select"
+                        name="interestPaymentFrequency"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        <option value="">Select frequency</option>
+                        {INTEREST_PAYMENT_FREQUENCIES.map((frequency) => (
+                          <option key={frequency} value={frequency}>
+                            {frequency}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Deposit Start Date <span className="req">*</span>
-                    </label>
-                    <Field
-                      type="date"
-                      name="depositStartDate"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Calendar} label="Deposit Start Date" required>
+                      <Field
+                        type="date"
+                        name="depositStartDate"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="depositStartDate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Maturity Date <span className="req">*</span>
-                    </label>
-                    <Field
-                      type="date"
-                      name="maturityDate"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Calendar} label="Maturity Date" required>
+                      <Field
+                        type="date"
+                        name="maturityDate"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="maturityDate" />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      Maturity Amount <span className="req">*</span>
-                    </label>
-                    <Field
-                      name="maturityAmount"
-                      type="number"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={IndianRupee} label="Maturity Amount" required>
+                      <Field
+                        name="maturityAmount"
+                        type="number"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                     <FieldError name="maturityAmount" />
                   </div>
                 </div>
@@ -608,85 +806,63 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">Account Number</label>
-                    {readOnly ? (
-                      <input
-                        className="form-control"
-                        value={accountDisplay}
-                        disabled
-                        readOnly
-                      />
-                    ) : (
+                    <IconField icon={CreditCard} label="Account Number">
+                      {readOnly ? (
+                        <input
+                          className="form-control"
+                          value={accountDisplay}
+                          disabled
+                          readOnly
+                        />
+                      ) : (
+                        <Field
+                          name="accountNumber"
+                          className="form-control"
+                          placeholder={
+                            record?.accountNumberMasked
+                              ? `Current: ${record.accountNumberMasked}`
+                              : 'Account number'
+                          }
+                        />
+                      )}
+                    </IconField>
+                  </div>
+                  <div className="col-md-4">
+                    <IfscAutoFillField
+                      readOnly={readOnly}
+                      value={values.ifscCode}
+                      banks={banks}
+                      setFieldValue={setFieldValue}
+                    />
+                  </div>
+                  <div className="col-md-4">
+                    <IconField icon={User} label="Nominee Name">
                       <Field
-                        name="accountNumber"
+                        name="nomineeName"
                         className="form-control"
-                        placeholder={
-                          record?.accountNumberMasked
-                            ? `Current: ${record.accountNumberMasked}`
-                            : 'Account number'
-                        }
+                        disabled={readOnly}
                       />
-                    )}
+                    </IconField>
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label branch-form-label">IFSC Code</label>
-                    <Field name="ifscCode" className="form-control" disabled={readOnly} />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Nominee Name</label>
-                    <Field
-                      name="nomineeName"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">
-                      FDR Certificate Number
-                    </label>
-                    <Field
-                      name="fdrCertificateNumber"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={FileText} label="FDR Certificate Number">
+                      <Field
+                        name="fdrCertificateNumber"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                   </div>
                   <div className="col-md-8">
-                    <label className="form-label branch-form-label">
-                      FDR Document (PDF / Image)
-                    </label>
-                    {!readOnly && (
-                      <input
-                        type="file"
-                        className="form-control"
-                        accept="application/pdf,.pdf,image/*,.png,.jpg,.jpeg,.webp"
-                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                          const file = event.target.files?.[0] ?? null;
-                          void setFieldValue('fdrDocument', file);
-                        }}
-                      />
-                    )}
-                    {values.fdrDocument ? (
-                      <small className="text-muted d-block mt-1">
-                        Selected: {values.fdrDocument.name}
-                      </small>
-                    ) : null}
-                    {record?.documentFileName || existingDocumentUrl ? (
-                      <div className="mt-1">
-                        <small className="text-muted d-block">
-                          Current: {record?.documentFileName || 'Uploaded document'}
-                        </small>
-                        {existingDocumentUrl ? (
-                          <a
-                            href={existingDocumentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="small"
-                          >
-                            Download current document
-                          </a>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    <FdrDocumentField
+                      readOnly={readOnly}
+                      selectedFile={values.fdrDocument}
+                      existingFileName={record?.documentFileName}
+                      existingDocumentUrl={existingDocumentUrl}
+                      onFileChange={(file) => {
+                        void setFieldValue('fdrDocument', file);
+                      }}
+                    />
                   </div>
                   <div className="col-12">
                     <label className="form-label branch-form-label">Remarks</label>
@@ -708,56 +884,55 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 />
                 <div className="row g-3">
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      FDR Status <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="fdrStatus"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {FDR_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={ShieldCheck} label="FDR Status" required>
+                      <Field
+                        as="select"
+                        name="fdrStatus"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        {FDR_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="fdrStatus" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">
-                      Verification Status <span className="req">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="verificationStatus"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {VERIFICATION_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={ShieldCheck} label="Verification Status" required>
+                      <Field
+                        as="select"
+                        name="verificationStatus"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        {VERIFICATION_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     <FieldError name="verificationStatus" />
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">Verified By</label>
-                    <Field
-                      as="select"
-                      name="verifiedBy"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select user</option>
-                      {users.map((user) => (
-                        <option key={user.userId} value={String(user.userId)}>
-                          {user.employeeName || user.username}
-                        </option>
-                      ))}
-                    </Field>
+                    <IconField icon={User} label="Verified By">
+                      <Field
+                        as="select"
+                        name="verifiedBy"
+                        className="form-select"
+                        disabled={readOnly}
+                      >
+                        <option value="">Select user</option>
+                        {users.map((user) => (
+                          <option key={user.userId} value={String(user.userId)}>
+                            {user.employeeName || user.username}
+                          </option>
+                        ))}
+                      </Field>
+                    </IconField>
                     {readOnly && record?.verifiedByName ? (
                       <small className="text-muted d-block mt-1">
                         {record.verifiedByName}
@@ -765,13 +940,14 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     ) : null}
                   </div>
                   <div className="col-md-3">
-                    <label className="form-label branch-form-label">Verification Date</label>
-                    <Field
-                      type="date"
-                      name="verificationDate"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                    <IconField icon={Calendar} label="Verification Date">
+                      <Field
+                        type="date"
+                        name="verificationDate"
+                        className="form-control"
+                        disabled={readOnly}
+                      />
+                    </IconField>
                   </div>
                 </div>
               </section>

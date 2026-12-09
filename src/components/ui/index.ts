@@ -24,3 +24,4 @@ export { default as Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem } from './Breadcrumb';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as Pagination } from './Pagination';
+export { default as IconField } from './IconField';

@@ -3,10 +3,7 @@
   --chit-blue: #2563eb;
   --chit-blue-deep: #1d4ed8;
   --chit-blue-dark: #1e3a8a;
-  --chit-sand: #e8f3ee;
-  --chit-sand-soft: #f4faf7;
-  --chit-sand-deep: #d8ebe3;
-  --chit-grid-line: rgba(20, 90, 70, 0.055);
+  --chit-sand: #f4f7fb;
   --bs-primary: #2563eb;
   --bs-primary-rgb: 37, 99, 235;
   font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
@@ -31,15 +28,7 @@ body,
 }
 
 body {
-  background-color: var(--chit-sand);
-  background-image:
-    linear-gradient(var(--chit-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--chit-grid-line) 1px, transparent 1px),
-    radial-gradient(900px 480px at 12% 0%, rgba(255, 255, 255, 0.78), transparent 58%),
-    radial-gradient(720px 420px at 100% 100%, rgba(190, 230, 210, 0.45), transparent 55%),
-    linear-gradient(145deg, var(--chit-sand-soft) 0%, var(--chit-sand) 48%, var(--chit-sand-deep) 100%);
-  background-size: 44px 44px, 44px 44px, auto, auto, auto;
-  background-attachment: fixed;
+  background: var(--chit-sand);
 }
 
 .btn-primary {

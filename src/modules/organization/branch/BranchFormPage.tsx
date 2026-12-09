@@ -1,9 +1,27 @@
 import { Formik, Form, Field, ErrorMessage, type FormikHelpers } from 'formik';
-import { List, Save, X } from 'lucide-react';
+import {
+  Building2,
+  Globe2,
+  Hash,
+  Landmark,
+  List,
+  MapPin,
+  MapPinned,
+  Phone,
+  Save,
+  User,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { MultiSelectDropdown, PageHeader, showNotification } from '../../../components/ui';
+import {
+  IconField,
+  MultiSelectDropdown,
+  PageHeader,
+  showNotification,
+} from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   branchApi,
@@ -319,64 +337,75 @@ export default function BranchFormPage() {
               </h6>
               <div className="row g-3">
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">
-                    <span className="text-danger">*</span> Branch Name
-                  </label>
-                  <Field name="branchName" className="form-control" />
+                  <IconField icon={Building2} label="Branch Name" required>
+                    <Field name="branchName" className="form-control" />
+                  </IconField>
                   <ErrorMessage name="branchName" component="div" className="text-danger small" />
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">
-                    <span className="text-danger">*</span> Branch Code
-                  </label>
-                  <Field name="branchCode" className="form-control" />
+                  <IconField icon={Hash} label="Branch Code" required>
+                    <Field name="branchCode" className="form-control" />
+                  </IconField>
                   <ErrorMessage name="branchCode" component="div" className="text-danger small" />
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Address 1</label>
-                  <Field name="branchAddressLine1" className="form-control" />
+                  <IconField icon={MapPin} label="Address 1">
+                    <Field name="branchAddressLine1" className="form-control" />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Address 2</label>
-                  <Field name="branchAddressLine2" className="form-control" />
+                  <IconField icon={MapPinned} label="Address 2">
+                    <Field name="branchAddressLine2" className="form-control" />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Address 3</label>
-                  <Field name="branchAddressLine3" className="form-control" />
+                  <IconField icon={Landmark} label="Address 3">
+                    <Field name="branchAddressLine3" className="form-control" />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Phone</label>
-                  <Field name="branchPhoneNumber">
-                    {({ field, form }: { field: { name: string; value: string }; form: { setFieldValue: (name: string, value: string) => void } }) => (
-                      <input
-                        {...field}
-                        type="tel"
-                        inputMode="numeric"
-                        className="form-control"
-                        placeholder="10-digit mobile number"
-                        maxLength={10}
-                        value={field.value ?? ''}
-                        onChange={(event) => {
-                          const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
-                          void form.setFieldValue(field.name, digits);
-                        }}
-                      />
-                    )}
-                  </Field>
-                  <ErrorMessage name="branchPhoneNumber" component="div" className="text-danger small" />
+                  <IconField icon={Phone} label="Phone">
+                    <Field name="branchPhoneNumber">
+                      {({
+                        field,
+                        form,
+                      }: {
+                        field: { name: string; value: string };
+                        form: { setFieldValue: (name: string, value: string) => void };
+                      }) => (
+                        <input
+                          {...field}
+                          type="tel"
+                          inputMode="numeric"
+                          className="form-control"
+                          placeholder="10-digit mobile number"
+                          maxLength={10}
+                          value={field.value ?? ''}
+                          onChange={(event) => {
+                            const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
+                            void form.setFieldValue(field.name, digits);
+                          }}
+                        />
+                      )}
+                    </Field>
+                  </IconField>
+                  <ErrorMessage
+                    name="branchPhoneNumber"
+                    component="div"
+                    className="text-danger small"
+                  />
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">
-                    <span className="text-danger">*</span> Pin Code
-                  </label>
-                  <Field
-                    name="branchPincode"
-                    className="form-control"
-                    placeholder="6-digit pincode"
-                    maxLength={6}
-                  />
+                  <IconField icon={Hash} label="Pin Code" required>
+                    <Field
+                      name="branchPincode"
+                      className="form-control"
+                      placeholder="6-digit pincode"
+                      maxLength={6}
+                    />
+                  </IconField>
                   <ErrorMessage name="branchPincode" component="div" className="text-danger small" />
                   <PincodeAutoFill
                     branchName={values.branchName}
@@ -390,54 +419,61 @@ export default function BranchFormPage() {
                   </div>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Branch Manager</label>
-                  <Field as="select" name="branchManagerID" className="form-select">
-                    <option value="">Select manager</option>
-                    {managers.map((manager) => (
-                      <option key={manager.userID} value={manager.userID}>
-                        {manager.fullName}
-                        {manager.employeeCode ? ` (${manager.employeeCode})` : ''}
-                        {manager.designation ? ` — ${manager.designation}` : ''}
-                      </option>
-                    ))}
-                  </Field>
+                  <IconField icon={User} label="Branch Manager">
+                    <Field as="select" name="branchManagerID" className="form-select">
+                      <option value="">Select manager</option>
+                      {managers.map((manager) => (
+                        <option key={manager.userID} value={manager.userID}>
+                          {manager.fullName}
+                          {manager.employeeCode ? ` (${manager.employeeCode})` : ''}
+                          {manager.designation ? ` — ${manager.designation}` : ''}
+                        </option>
+                      ))}
+                    </Field>
+                  </IconField>
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">City</label>
-                  <Field name="branchCity" className="form-control" readOnly />
+                  <IconField icon={MapPin} label="City">
+                    <Field name="branchCity" className="form-control" readOnly />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">District</label>
-                  <Field name="branchDistrict" className="form-control" readOnly />
+                  <IconField icon={MapPinned} label="District">
+                    <Field name="branchDistrict" className="form-control" readOnly />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">State</label>
-                  <Field name="branchState" className="form-control" readOnly />
+                  <IconField icon={MapPinned} label="State">
+                    <Field name="branchState" className="form-control" readOnly />
+                  </IconField>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Country</label>
-                  <Field name="branchCountry" className="form-control" readOnly />
+                  <IconField icon={Globe2} label="Country">
+                    <Field name="branchCountry" className="form-control" readOnly />
+                  </IconField>
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Bank Account</label>
-                  <MultiSelectDropdown
-                    options={bankOptions}
-                    value={values.bankAccountIds}
-                    onChange={(next) => void setFieldValue('bankAccountIds', next)}
-                    placeholder="Select bank accounts"
-                  />
+                  <IconField icon={Wallet} label="Bank Account">
+                    <MultiSelectDropdown
+                      options={bankOptions}
+                      value={values.bankAccountIds}
+                      onChange={(next) => void setFieldValue('bankAccountIds', next)}
+                      placeholder="Select bank accounts"
+                    />
+                  </IconField>
                   <div className="form-text">Multi-select bank ledger accounts</div>
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label small mb-1">Branch Account</label>
-                  <MultiSelectDropdown
-                    options={branchAccountOptions}
-                    value={values.branchAccountIds}
-                    onChange={(next) => void setFieldValue('branchAccountIds', next)}
-                    placeholder="Select branch accounts"
-                  />
+                  <IconField icon={Building2} label="Branch Account">
+                    <MultiSelectDropdown
+                      options={branchAccountOptions}
+                      value={values.branchAccountIds}
+                      onChange={(next) => void setFieldValue('branchAccountIds', next)}
+                      placeholder="Select branch accounts"
+                    />
+                  </IconField>
                   <div className="form-text">Multi-select branch ledger accounts</div>
                 </div>
 

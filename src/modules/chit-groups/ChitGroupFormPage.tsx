@@ -3,8 +3,11 @@ import {
   BadgeIndianRupee,
   BookOpen,
   Building2,
+  Calendar,
   ClipboardList,
+  FileText,
   Gavel,
+  Hash,
   Landmark,
   Save,
   Users,
@@ -20,7 +23,7 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { notifyError, notifySuccess } from '../../components/ui';
+import { IconField, notifyError, notifySuccess } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -628,202 +631,212 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                     {activeTab === 'general' && (
                       <div className="row g-3">
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Group Name <span className="req">*</span>
-                          </label>
-                          <Field name="groupName" className="form-control" disabled={readOnly} />
+                          <IconField icon={ClipboardList} label="Group Name" required>
+                            <Field name="groupName" className="form-control" disabled={readOnly} />
+                          </IconField>
                           <FieldError name="groupName" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Branch <span className="req">*</span>
-                          </label>
-                          <Field
-                            as="select"
-                            name="branchId"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
+                          <IconField icon={Building2} label="Branch" required>
+                            <Field
+                              as="select"
+                              name="branchId"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="">Select branch</option>
+                              {branches.map((branch) => (
+                                <option key={branch.branchID} value={String(branch.branchID)}>
+                                  {branch.branchName}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
                           <FieldError name="branchId" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Chit Amount <span className="req">*</span>
-                          </label>
-                          <Field
-                            name="totalChitValue"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                              const next = event.target.value;
-                              await setFieldValue('totalChitValue', next);
-                              await syncInstallment(next, values.numberOfMembers);
-                            }}
-                          />
+                          <IconField icon={BadgeIndianRupee} label="Chit Amount" required>
+                            <Field
+                              name="totalChitValue"
+                              type="number"
+                              className="form-control"
+                              disabled={locked}
+                              onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                const next = event.target.value;
+                                await setFieldValue('totalChitValue', next);
+                                await syncInstallment(next, values.numberOfMembers);
+                              }}
+                            />
+                          </IconField>
                           <FieldError name="totalChitValue" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            No. Of Instalments <span className="req">*</span>
-                          </label>
-                          <Field
-                            name="chitDurationMonths"
-                            type="number"
-                            className="form-control"
-                            disabled={locked}
-                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                              const next = event.target.value;
-                              await setFieldValue('chitDurationMonths', next);
-                              await syncEndDate(
-                                values.groupStartDate,
-                                next,
-                                values.chitType
-                              );
-                            }}
-                          />
+                          <IconField icon={Hash} label="No. Of Instalments" required>
+                            <Field
+                              name="chitDurationMonths"
+                              type="number"
+                              className="form-control"
+                              disabled={locked}
+                              onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                const next = event.target.value;
+                                await setFieldValue('chitDurationMonths', next);
+                                await syncEndDate(
+                                  values.groupStartDate,
+                                  next,
+                                  values.chitType
+                                );
+                              }}
+                            />
+                          </IconField>
                           <FieldError name="chitDurationMonths" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Number of Members <span className="req">*</span>
-                          </label>
-                          <Field
-                            name="numberOfMembers"
-                            type="number"
-                            className="form-control"
-                            disabled={readOnly}
-                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                              const next = event.target.value;
-                              await setFieldValue('numberOfMembers', next);
-                              if (!values.maximumMembers) {
-                                await setFieldValue('maximumMembers', next);
-                              }
-                              await syncInstallment(values.totalChitValue, next);
-                            }}
-                          />
+                          <IconField icon={Users} label="Number of Members" required>
+                            <Field
+                              name="numberOfMembers"
+                              type="number"
+                              className="form-control"
+                              disabled={readOnly}
+                              onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                const next = event.target.value;
+                                await setFieldValue('numberOfMembers', next);
+                                if (!values.maximumMembers) {
+                                  await setFieldValue('maximumMembers', next);
+                                }
+                                await syncInstallment(values.totalChitValue, next);
+                              }}
+                            />
+                          </IconField>
                           <FieldError name="numberOfMembers" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Auction Type</label>
-                          <Field
-                            as="select"
-                            name="chitType"
-                            className="form-select"
-                            disabled={readOnly}
-                            onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
-                              const nextType = event.target.value;
-                              await setFieldValue('chitType', nextType);
-                              await syncEndDate(
-                                values.groupStartDate,
-                                values.chitDurationMonths,
-                                nextType
-                              );
-                            }}
-                          >
-                            <option value="Monthly">Monthly</option>
-                            <option value="Weekly">Weekly</option>
-                            <option value="Daily">Daily</option>
-                          </Field>
+                          <IconField icon={Gavel} label="Auction Type">
+                            <Field
+                              as="select"
+                              name="chitType"
+                              className="form-select"
+                              disabled={readOnly}
+                              onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                                const nextType = event.target.value;
+                                await setFieldValue('chitType', nextType);
+                                await syncEndDate(
+                                  values.groupStartDate,
+                                  values.chitDurationMonths,
+                                  nextType
+                                );
+                              }}
+                            >
+                              <option value="Monthly">Monthly</option>
+                              <option value="Weekly">Weekly</option>
+                              <option value="Daily">Daily</option>
+                            </Field>
+                          </IconField>
                           <small className="text-muted">Chit frequency (Monthly default)</small>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Group Code</label>
-                          <Field
-                            name="groupCode"
-                            className="form-control"
-                            placeholder="Auto on create"
-                            disabled
-                          />
+                          <IconField icon={Hash} label="Group Code">
+                            <Field
+                              name="groupCode"
+                              className="form-control"
+                              placeholder="Auto on create"
+                              disabled
+                            />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Reg. Number</label>
-                          <Field name="regNumber" className="form-control" disabled={readOnly} />
+                          <IconField icon={FileText} label="Reg. Number">
+                            <Field name="regNumber" className="form-control" disabled={readOnly} />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Reg. Date</label>
-                          <Field
-                            type="date"
-                            name="regDate"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                          <IconField icon={Calendar} label="Reg. Date">
+                            <Field
+                              type="date"
+                              name="regDate"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Commencing Date <span className="req">*</span>
-                          </label>
-                          <Field
-                            type="date"
-                            name="groupStartDate"
-                            className="form-control"
-                            disabled={readOnly}
-                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-                              const next = event.target.value;
-                              await setFieldValue('groupStartDate', next);
-                              await syncEndDate(next, values.chitDurationMonths, values.chitType);
-                            }}
-                          />
+                          <IconField icon={Calendar} label="Commencing Date" required>
+                            <Field
+                              type="date"
+                              name="groupStartDate"
+                              className="form-control"
+                              disabled={readOnly}
+                              onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                const next = event.target.value;
+                                await setFieldValue('groupStartDate', next);
+                                await syncEndDate(next, values.chitDurationMonths, values.chitType);
+                              }}
+                            />
+                          </IconField>
                           <FieldError name="groupStartDate" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Termination Date</label>
-                          <Field type="date" name="groupEndDate" className="form-control" disabled />
+                          <IconField icon={Calendar} label="Termination Date">
+                            <Field
+                              type="date"
+                              name="groupEndDate"
+                              className="form-control"
+                              disabled
+                            />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Chit Series</label>
-                          <Field name="chitSeries" className="form-control" disabled={readOnly} />
+                          <IconField icon={Hash} label="Chit Series">
+                            <Field name="chitSeries" className="form-control" disabled={readOnly} />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Chit No.</label>
-                          <Field name="chitNo" className="form-control" disabled={readOnly} />
+                          <IconField icon={Hash} label="Chit No.">
+                            <Field name="chitNo" className="form-control" disabled={readOnly} />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">PSO Number</label>
-                          <Field name="psoNumber" className="form-control" disabled={readOnly} />
+                          <IconField icon={FileText} label="PSO Number">
+                            <Field name="psoNumber" className="form-control" disabled={readOnly} />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">PSO Date</label>
-                          <Field
-                            type="date"
-                            name="psoDate"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                          <IconField icon={Calendar} label="PSO Date">
+                            <Field
+                              type="date"
+                              name="psoDate"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Group Category</label>
-                          <Field
-                            as="select"
-                            name="groupCategory"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            <option value="Regular Chit">Regular Chit</option>
-                            <option value="Special Chit">Special Chit</option>
-                          </Field>
+                          <IconField icon={BookOpen} label="Group Category">
+                            <Field
+                              as="select"
+                              name="groupCategory"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              <option value="Regular Chit">Regular Chit</option>
+                              <option value="Special Chit">Special Chit</option>
+                            </Field>
+                          </IconField>
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">Group Status</label>
-                          <Field
-                            as="select"
-                            name="groupStatus"
-                            className="form-select"
-                            disabled={readOnly}
-                          >
-                            {statusOptions.map((item) => (
-                              <option key={item} value={item}>
-                                {item === 'running' ? 'Running' : item}
-                              </option>
-                            ))}
-                          </Field>
+                          <IconField icon={ClipboardList} label="Group Status">
+                            <Field
+                              as="select"
+                              name="groupStatus"
+                              className="form-select"
+                              disabled={readOnly}
+                            >
+                              {statusOptions.map((item) => (
+                                <option key={item} value={item}>
+                                  {item === 'running' ? 'Running' : item}
+                                </option>
+                              ))}
+                            </Field>
+                          </IconField>
                         </div>
                         <div className="col-12">
                           <label className="form-label branch-form-label">Description</label>
@@ -1218,39 +1231,36 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                     {activeTab === 'enrollment' && (
                       <div className="row g-3">
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Enrollment Start Date <span className="req">*</span>
-                          </label>
-                          <Field
-                            type="date"
-                            name="enrollmentStartDate"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                          <IconField icon={Calendar} label="Enrollment Start Date" required>
+                            <Field
+                              type="date"
+                              name="enrollmentStartDate"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                           <FieldError name="enrollmentStartDate" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Enrollment End Date <span className="req">*</span>
-                          </label>
-                          <Field
-                            type="date"
-                            name="enrollmentEndDate"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                          <IconField icon={Calendar} label="Enrollment End Date" required>
+                            <Field
+                              type="date"
+                              name="enrollmentEndDate"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                           <FieldError name="enrollmentEndDate" />
                         </div>
                         <div className="col-12 col-md-6 col-xl-4">
-                          <label className="form-label branch-form-label">
-                            Maximum Members <span className="req">*</span>
-                          </label>
-                          <Field
-                            type="number"
-                            name="maximumMembers"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
+                          <IconField icon={Users} label="Maximum Members" required>
+                            <Field
+                              type="number"
+                              name="maximumMembers"
+                              className="form-control"
+                              disabled={readOnly}
+                            />
+                          </IconField>
                           <FieldError name="maximumMembers" />
                         </div>
                         <ToggleRow

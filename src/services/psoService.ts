@@ -196,23 +196,17 @@ export const psoApi = {
 
   create: (formData: FormData) =>
     api
-      .post('/pso', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post('/pso', formData)
       .then((response) => unwrapApiData<{ psoId: number; psoNumber: string }>(response.data)),
 
   update: (psoId: number, formData: FormData) =>
     api
-      .put(`/pso/${psoId}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .put(`/pso/${psoId}`, formData)
       .then((response) => unwrapApiData<{ psoId: number }>(response.data)),
 
   uploadDocument: (psoId: number, formData: FormData) =>
     api
-      .patch(`/pso/${psoId}/document`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .patch(`/pso/${psoId}/document`, formData)
       .then((response) =>
         unwrapApiData<{
           psoId: number;

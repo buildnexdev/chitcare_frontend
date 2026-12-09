@@ -251,6 +251,17 @@ export type BankListParams = {
   reconciliation?: string;
 };
 
+export type IfscLookup = {
+  ifscCode: string;
+  bankName: string;
+  branchName: string;
+  address: string;
+  city: string;
+  district: string;
+  state: string;
+  micrCode: string;
+};
+
 export const bankApi = {
   list: (params: BankListParams = {}) =>
     api
@@ -270,6 +281,11 @@ export const bankApi = {
             approvalLevels: string[];
           }>(response.data)
       ),
+
+  lookupIfsc: (code: string) =>
+    api
+      .get(`/banks/ifsc/${encodeURIComponent(code.trim().toUpperCase())}`)
+      .then((response) => unwrapApiData<IfscLookup>(response.data)),
 
   get: (bankId: number) =>
     api.get(`/banks/${bankId}`).then((response) => unwrapApiData<BankDetail>(response.data)),
