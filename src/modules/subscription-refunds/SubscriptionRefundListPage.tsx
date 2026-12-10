@@ -1,7 +1,18 @@
-import { Pencil, Plus } from 'lucide-react';
+import {
+  Ban,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -9,86 +20,129 @@ import {
   subscriptionRefundApi,
   type SubscriptionRefundRecord,
 } from '../../services/subscriptionRefundService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
+import '../../styles/master-crud.css';
 
-const LIST_PATH = '/transactions/members/subscription-refund-entry-list';
 const ENTRY_PATH = '/transactions/members/subscription-refund-entry';
+const PAGE_SIZES = [10, 25, 50, 100];
 
-const yearRange = (offset = 0) => {
-  const year = new Date().getFullYear() + offset;
-  return { from: `${year}-01-01`, to: `${year}-12-31` };
+type DateRangeKey = 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
+
+const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
+  { id: 'this-month', label: 'This Month' },
+  { id: 'current-year', label: 'Current Year' },
+  { id: 'previous-year', label: 'Previous Year' },
+  { id: 'custom', label: 'Custom Date' },
+  { id: 'all', label: 'All Dates' },
+];
+
+const iso = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const resolveDates = (range: DateRangeKey, from: string, to: string) => {
+  const today = new Date();
+  const year = today.getFullYear();
+  switch (range) {
+    case 'this-month':
+      return { from: iso(new Date(year, today.getMonth(), 1)), to: iso(today) };
+    case 'current-year':
+      return { from: `${year}-01-01`, to: `${year}-12-31` };
+    case 'previous-year':
+      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
+    case 'custom':
+      return { from: from || undefined, to: to || undefined };
+    default:
+      return { from: undefined, to: undefined };
+  }
 };
 
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
-const cancelType = (row: SubscriptionRefundRecord) =>
-  row.status === 'Cancelled' ? 'Cancelled' : 'Refund';
+const money = (value: number | null | undefined) =>
+  Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+type Filters = {
+  branchId: string;
+  groupId: string;
+  dateRange: DateRangeKey;
+  customFrom: string;
+  customTo: string;
+};
+
+const EMPTY_FILTERS: Filters = {
+  branchId: '',
+  groupId: '',
+  dateRange: 'current-year',
+  customFrom: '',
+  customTo: '',
+};
+
+type PendingAction = { kind: 'cancel' | 'delete'; row: SubscriptionRefundRecord } | null;
 
 export default function SubscriptionRefundListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
+  const location = useLocation();
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
   const [records, setRecords] = useState<SubscriptionRefundRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-
-  const [filterBranchId, setFilterBranchId] = useState('');
-  const [filterGroupId, setFilterGroupId] = useState('');
-  const [dateRange, setDateRange] = useState('current-year');
-  const [applied, setApplied] = useState({
-    branchId: '',
-    groupId: '',
-    dateRange: 'current-year',
-  });
-
-  const dateParams = (range: string) => {
-    if (range === 'current-year') return yearRange(0);
-    if (range === 'previous-year' || range === 'last-year') return yearRange(-1);
-    return { from: undefined as string | undefined, to: undefined as string | undefined };
-  };
-
-  const groupsForBranch = useMemo(
-    () =>
-      filterBranchId
-        ? allGroups.filter((group) => group.branchId === Number(filterBranchId))
-        : allGroups,
-    [allGroups, filterBranchId]
+  const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
+  const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS);
+  const [filterError, setFilterError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingAction>(null);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<string | null>(
+    (location.state as { flash?: string } | null)?.flash ?? null
   );
 
-  const loadLookups = useCallback(async () => {
-    try {
-      const [branchResult, groupResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        chitGroupApi.list({ page: 1, pageSize: 500 }),
-      ]);
-      setBranches(branchResult.data);
-      setAllGroups(groupResult.data);
-    } catch {
-      setBranches([]);
-      setAllGroups([]);
-    }
+  useEffect(() => {
+    if (!flash) return;
+    navigate(location.pathname, { replace: true, state: null });
+    const timer = window.setTimeout(() => setFlash(null), 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flash]);
+
+  useEffect(() => {
+    void Promise.allSettled([
+      branchApi.list({ page: 1, pageSize: 200 }),
+      chitGroupApi.list({ page: 1, pageSize: 500 }),
+    ]).then(([branchResult, groupResult]) => {
+      const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+      setBranches(branchRows);
+      setAllGroups(groupResult.status === 'fulfilled' ? groupResult.value.data : []);
+      if (branchRows.length) {
+        const first = String(branchRows[0].branchID);
+        setDraft((current) => (current.branchId ? current : { ...current, branchId: first }));
+        setApplied((current) => (current.branchId ? current : { ...current, branchId: first }));
+      }
+    });
   }, []);
+
+  const draftGroups = useMemo(
+    () =>
+      draft.branchId
+        ? allGroups.filter((group) => group.branchId === Number(draft.branchId))
+        : allGroups,
+    [allGroups, draft.branchId]
+  );
 
   const loadRecords = useCallback(async () => {
     if (!applied.branchId) {
       setRecords([]);
       setTotal(0);
-      setSelectedId(null);
-      setLoading(false);
       return;
     }
     setLoading(true);
-    setError(null);
     try {
-      const dates = dateParams(applied.dateRange);
+      const dates = resolveDates(applied.dateRange, applied.customFrom, applied.customTo);
       const result = await subscriptionRefundApi.list({
         page,
         pageSize,
@@ -99,88 +153,114 @@ export default function SubscriptionRefundListPage() {
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load subscription refunds.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load subscription refunds.'));
     } finally {
       setLoading(false);
     }
   }, [page, pageSize, applied]);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
-
-  useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.refundId === selectedId) ?? null;
+  const setField = <K extends keyof Filters>(key: K, value: Filters[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
 
   const applyFilters = () => {
-    if (!filterBranchId) {
-      setError('Select a branch to list refunds.');
+    if (!draft.branchId) {
+      setFilterError('Select a branch to list refunds.');
       return;
     }
-    setError(null);
-    setPage(1);
-    setApplied({
-      branchId: filterBranchId,
-      groupId: filterGroupId,
-      dateRange,
-    });
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
+    if (draft.dateRange === 'custom') {
+      if (!draft.customFrom || !draft.customTo) {
+        setFilterError('Select both From and To dates.');
+        return;
+      }
+      if (draft.customFrom > draft.customTo) {
+        setFilterError('From date cannot be after To date.');
+        return;
+      }
     }
-    setFilterBranchId('');
-    setFilterGroupId('');
-    setDateRange('current-year');
+    setFilterError(null);
     setPage(1);
-    setApplied({ branchId: '', groupId: '', dateRange: 'current-year' });
+    setApplied(draft);
   };
 
-  const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = () => {
-    if (!selected) return;
-    navigate(`${ENTRY_PATH}/${selected.refundId}/edit`);
+  const clearFilters = () => {
+    const reset = { ...EMPTY_FILTERS, branchId: draft.branchId };
+    setDraft(reset);
+    setApplied(reset);
+    setFilterError(null);
+    setPage(1);
   };
+
+  const runPending = async () => {
+    if (!pending) return;
+    setBusy(true);
+    try {
+      if (pending.kind === 'cancel') {
+        await subscriptionRefundApi.cancel(pending.row.refundId);
+        notifySuccess(`Refund for ${pending.row.subscriberName} cancelled.`);
+      } else {
+        await subscriptionRefundApi.remove(pending.row.refundId);
+        notifySuccess(`Refund for ${pending.row.subscriberName} deleted.`);
+      }
+      setPending(null);
+      await loadRecords();
+    } catch (err: unknown) {
+      notifyError(
+        pending.kind === 'cancel' ? 'Cancel failed' : 'Delete failed',
+        getApiMessage(err, 'Unable to update refund.')
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const fromRow = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const toRow = Math.min(safePage * pageSize, total);
+  const pageNet = records
+    .filter((row) => row.status !== 'Cancelled')
+    .reduce((sum, row) => sum + Number(row.netPayable || 0), 0);
+  const columnCount = 12;
+  const hasFilters =
+    applied.groupId || applied.dateRange !== 'current-year';
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Subscription Removals List"
-        description="Transactions → Members → Subscription Refund Entry List"
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">Subscription Removals List</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Undo2 size={18} />
+            </span>
+            <h2 className="cg-list-title">Subscription Refunds</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <button type="button" className="cg-list-add-btn" onClick={() => navigate(ENTRY_PATH)}>
+              <Plus size={16} />
+              New Refund
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-12 col-sm-6 col-md-3">
-            <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Branch
-            </label>
+        <div className="rc-filter-bar">
+          <label className="rc-filter">
+            <span>
+              Branch <em className="req">*</em>
+            </span>
             <select
-              className="form-select"
-              value={filterBranchId}
-              onChange={(event) => {
-                setFilterBranchId(event.target.value);
-                setFilterGroupId('');
-              }}
+              value={draft.branchId}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, branchId: event.target.value, groupId: '' }))
+              }
             >
               <option value="">Select branch</option>
               {branches.map((branch) => (
@@ -189,166 +269,246 @@ export default function SubscriptionRefundListPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-12 col-sm-6 col-md-3">
-            <label className="form-label small mb-1">Chit Group</label>
+          </label>
+          <label className="rc-filter">
+            <span>Chit Group</span>
             <select
-              className="form-select"
-              value={filterGroupId}
-              onChange={(event) => setFilterGroupId(event.target.value)}
+              value={draft.groupId}
+              disabled={!draft.branchId}
+              onChange={(event) => setField('groupId', event.target.value)}
             >
               <option value="">All Groups</option>
-              {groupsForBranch.map((group) => (
+              {draftGroups.map((group) => (
                 <option key={group.groupId} value={String(group.groupId)}>
-                  {group.groupCode || group.groupName}
+                  {group.groupCode} — {group.groupName}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
+          </label>
+          <label className="rc-filter">
+            <span>Date Range</span>
             <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
+              value={draft.dateRange}
+              onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
             >
-              <option value="current-year">Current Year</option>
-              <option value="previous-year">Previous Year</option>
-              <option value="all">All</option>
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
+              {DATE_RANGES.map((range) => (
+                <option key={range.id} value={range.id}>
+                  {range.label}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          </label>
+          {draft.dateRange === 'custom' ? (
+            <>
+              <label className="rc-filter">
+                <span>From</span>
+                <input
+                  type="date"
+                  value={draft.customFrom}
+                  max={draft.customTo || undefined}
+                  onChange={(event) => setField('customFrom', event.target.value)}
+                />
+              </label>
+              <label className="rc-filter">
+                <span>To</span>
+                <input
+                  type="date"
+                  value={draft.customTo}
+                  min={draft.customFrom || undefined}
+                  onChange={(event) => setField('customTo', event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
+          <div className="rc-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
             </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
-            </button>
+            {hasFilters ? (
+              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+                <RotateCcw size={14} />
+                Clear
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {filterError ? (
+          <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{filterError}</div>
+        ) : null}
+        {flash ? (
+          <div className="alert alert-success py-2 px-3 mx-3 mt-2 mb-0 small" role="status">
+            {flash}
+          </div>
+        ) : null}
 
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
+            <thead>
               <tr>
-                <th style={{ width: 56 }}>Edit</th>
+                <th className="is-center">S.No</th>
                 <th>Group</th>
                 <th>Ticket</th>
                 <th>Subscriber</th>
-                <th>Cancel Date</th>
-                <th>Cancel Type</th>
+                <th>Refund Date</th>
+                <th className="is-num">Subscription</th>
+                <th className="is-num">Net Payable</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Cancel</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {!applied.branchId ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-muted py-4">
+                  <td colSpan={columnCount} className="cg-table-state">
                     Select a branch and click View to load refunds.
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={columnCount} className="cg-table-state">
+                    <LoadingSpinner label="Loading refunds…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-muted py-4">
-                    No refunds found for the selected filters.
+                  <td colSpan={columnCount} className="cg-table-state">
+                    No subscription refunds found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.refundId}
-                    className={selectedId === row.refundId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.refundId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-refund"
-                        checked={selectedId === row.refundId}
-                        onChange={() => setSelectedId(row.refundId)}
-                        aria-label={`Select ${row.subscriberName}`}
-                      />
-                    </td>
-                    <td>{row.groupCode || row.groupName || '—'}</td>
-                    <td>{row.ticketNumber || '—'}</td>
-                    <td>{row.subscriberName}</td>
-                    <td>{formatDate(row.refundDate)}</td>
-                    <td>{cancelType(row)}</td>
-                  </tr>
-                ))
+                records.map((row, index) => {
+                  const cancelled = row.status === 'Cancelled';
+                  return (
+                    <tr key={row.refundId} className={cancelled ? 'rc-row-cancelled' : undefined}>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{row.groupCode || '—'}</span>
+                          {row.groupName ? <span className="enr-stack-sub">{row.groupName}</span> : null}
+                        </div>
+                      </td>
+                      <td className="fw-semibold">{row.ticketNumber || '—'}</td>
+                      <td>{row.subscriberName}</td>
+                      <td>{formatDate(row.refundDate)}</td>
+                      <td className="is-num">{money(row.subscriptionAmount)}</td>
+                      <td className="is-num fw-semibold">{money(row.netPayable)}</td>
+                      <td>
+                        <span className={`mc-badge ${row.makePayment ? 'is-success' : 'is-muted'}`}>
+                          {row.makePayment ? 'Pay now' : 'Later'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
+                          {cancelled ? 'Cancelled' : 'Refunded'}
+                        </span>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title={cancelled ? 'Cancelled refunds cannot be edited' : 'Edit'}
+                          disabled={cancelled}
+                          onClick={() => navigate(`${ENTRY_PATH}/${row.refundId}/edit`)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title={cancelled ? 'Already cancelled' : 'Cancel refund'}
+                          disabled={cancelled || busy}
+                          onClick={() => setPending({ kind: 'cancel', row })}
+                        >
+                          <Ban size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title="Delete"
+                          disabled={busy}
+                          onClick={() => setPending({ kind: 'delete', row })}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={openEdit}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {fromRow}-{toRow} of {total}
+            {records.length ? <> · Page net payable <strong>₹{money(pageNet)}</strong></> : null}
           </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                aria-label="Rows per page"
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cg-pager">
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(1)} title="First page">
+                <ChevronFirst size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(safePage - 1)} title="Previous page">
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(safePage + 1)} title="Next page">
+                <ChevronRight size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(totalPages)} title="Last page">
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title={pending?.kind === 'cancel' ? 'Cancel Refund' : 'Delete Refund'}
+        message={
+          pending
+            ? pending.kind === 'cancel'
+              ? `Cancel the subscription refund for ${pending.row.subscriberName} (ticket ${pending.row.ticketNumber || '—'})?`
+              : `Delete the subscription refund for ${pending.row.subscriberName}? It will no longer be shown.`
+            : ''
+        }
+        confirmLabel={pending?.kind === 'cancel' ? 'Cancel Refund' : 'Delete'}
+        danger
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setPending(null);
+        }}
+        onConfirm={() => void runPending()}
+      />
     </div>
   );
 }

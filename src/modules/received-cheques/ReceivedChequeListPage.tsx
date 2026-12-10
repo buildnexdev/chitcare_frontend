@@ -1,350 +1,88 @@
-import { Eye } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { FileSearch, Landmark } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
-import { getApiMessage } from '../../services/apiEnvelope';
-import { branchApi, type BranchRecord } from '../../services/branchService';
+import TxnListPage, {
+  txnDate,
+  txnMoney,
+  txnStatus,
+  type TxnStatus,
+} from '../../components/transactions/TxnListPage';
 import {
   CHEQUE_STATUSES,
   receivedChequeApi,
   type ReceivedChequeListItem,
 } from '../../services/receivedChequeService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
 
-const LIST_PATH = '/transactions/members/received-cheques-list';
 const ENTRY_PATH = '/transactions/members/received-cheques';
 
-const yearRange = (offset = 0) => {
-  const year = new Date().getFullYear() + offset;
-  return { from: `${year}-01-01`, to: `${year}-12-31` };
+const receivedChequeStatus = (status: string | null | undefined): TxnStatus => {
+  const label = String(status ?? '').trim() || 'Pending';
+  if (label === 'Honored') return { label, tone: 'active' };
+  if (label === 'Stopped') return { label, tone: 'inactive' };
+  return txnStatus(label);
 };
-
-const money = (value: number | null | undefined) =>
-  value === null || value === undefined
-    ? '—'
-    : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-const formatDate = (value: string | null | undefined) =>
-  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
 export default function ReceivedChequeListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
-
-  const [branches, setBranches] = useState<BranchRecord[]>([]);
-  const [records, setRecords] = useState<ReceivedChequeListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-
-  const [filterBranchId, setFilterBranchId] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [dateRange, setDateRange] = useState('current-year');
-  const [applied, setApplied] = useState({
-    branchId: '',
-    status: '',
-    dateRange: 'current-year',
-  });
-
-  const dateParams = (range: string) => {
-    if (range === 'current-year') return yearRange(0);
-    if (range === 'previous-year' || range === 'last-year') return yearRange(-1);
-    return { from: undefined as string | undefined, to: undefined as string | undefined };
-  };
-
-  const rowKey = (row: ReceivedChequeListItem) => `${row.branchId}:${row.chequeNumber}`;
-
-  const loadLookups = useCallback(async () => {
-    try {
-      const branchResult = await branchApi.list({ page: 1, pageSize: 200 });
-      setBranches(branchResult.data);
-    } catch {
-      setBranches([]);
-    }
-  }, []);
-
-  const loadRecords = useCallback(async () => {
-    if (!applied.branchId) {
-      setRecords([]);
-      setTotal(0);
-      setSelectedKey(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const dates = dateParams(applied.dateRange);
-      const result = await receivedChequeApi.list({
-        page,
-        pageSize,
-        branchId: Number(applied.branchId),
-        status: applied.status || undefined,
-        dateFrom: dates.from,
-        dateTo: dates.to,
-      });
-      setRecords(result.data ?? []);
-      setTotal(result.total ?? 0);
-      setSelectedKey(null);
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load received cheques.'));
-      setRecords([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, applied]);
-
-  useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
-
-  useEffect(() => {
-    void loadRecords();
-  }, [loadRecords]);
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => rowKey(row) === selectedKey) ?? null;
-
-  const applyFilters = () => {
-    if (!filterBranchId) {
-      setError('Select a branch to list cheques.');
-      return;
-    }
-    setError(null);
-    setPage(1);
-    setApplied({
-      branchId: filterBranchId,
-      status: filterStatus,
-      dateRange,
-    });
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    setFilterBranchId('');
-    setFilterStatus('');
-    setDateRange('current-year');
-    setPage(1);
-    setApplied({ branchId: '', status: '', dateRange: 'current-year' });
-  };
-
-  const openManage = () => {
-    if (!selected) return;
-    navigate(
-      `${ENTRY_PATH}?branchId=${selected.branchId}&chequeNumber=${encodeURIComponent(selected.chequeNumber)}`
-    );
-  };
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Received Cheques List"
-        description="Transactions → Members → Received Cheques List"
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">Received Cheques List</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
-          </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-12 col-sm-6 col-md-3">
-            <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Branch
-            </label>
-            <select
-              className="form-select"
-              value={filterBranchId}
-              onChange={(event) => setFilterBranchId(event.target.value)}
-            >
-              <option value="">Select branch</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Status</label>
-            <select
-              className="form-select"
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-            >
-              <option value="">All</option>
-              {CHEQUE_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
-            >
-              <option value="current-year">Current Year</option>
-              <option value="previous-year">Previous Year</option>
-              <option value="all">All</option>
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
-              View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
-            </button>
-          </div>
-        </div>
-
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th style={{ width: 44 }} />
-                <th>Cheque No</th>
-                <th>Cheque Date</th>
-                <th>Bank</th>
-                <th>Place</th>
-                <th>Status</th>
-                <th>Deposited</th>
-                <th className="text-end">Amount</th>
-                <th className="text-end">Receipts</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!applied.branchId ? (
-                <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
-                    Select a branch and click View to load cheques.
-                  </td>
-                </tr>
-              ) : loading ? (
-                <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
-                    No received cheques found.
-                  </td>
-                </tr>
-              ) : (
-                records.map((row) => {
-                  const key = rowKey(row);
-                  return (
-                    <tr
-                      key={key}
-                      className={selectedKey === key ? 'table-primary' : undefined}
-                      onClick={() => setSelectedKey(key)}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td onClick={(event) => event.stopPropagation()}>
-                        <input
-                          type="radio"
-                          name="selected-received-cheque"
-                          checked={selectedKey === key}
-                          onChange={() => setSelectedKey(key)}
-                          aria-label={`Select cheque ${row.chequeNumber}`}
-                        />
-                      </td>
-                      <td>{row.chequeNumber}</td>
-                      <td>{formatDate(row.chequeDate)}</td>
-                      <td>{row.chequeBank || '—'}</td>
-                      <td>{row.chequePlace || '—'}</td>
-                      <td>{row.status || 'Pending'}</td>
-                      <td>{formatDate(row.depositedDate)}</td>
-                      <td className="text-end">{money(row.amount)}</td>
-                      <td className="text-end">{row.receiptCount}</td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={() => navigate(ENTRY_PATH)}
-            >
-              Manage Cheque
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={openManage}
-            >
-              <Eye size={15} />
-              Open Selected
-            </button>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <TxnListPage<ReceivedChequeListItem>
+      icon={<Landmark size={18} />}
+      title="Received Cheques"
+      entityLabel="received cheque"
+      entryPath={ENTRY_PATH}
+      addLabel="Manage Cheque"
+      filters={[
+        {
+          key: 'status',
+          label: 'Cheque Status',
+          type: 'select',
+          allLabel: 'All Statuses',
+          options: CHEQUE_STATUSES.map((status) => ({ value: status, label: status })),
+        },
+      ]}
+      load={({ page, pageSize, branchId, dateFrom, dateTo, filters }) =>
+        receivedChequeApi.list({
+          page,
+          pageSize,
+          branchId,
+          status: filters.status || undefined,
+          dateFrom,
+          dateTo,
+        })
+      }
+      rowKey={(row) => `${row.branchId}:${row.chequeNumber}`}
+      columns={[
+        { header: 'Cheque No', className: 'fw-semibold', render: (row) => row.chequeNumber },
+        { header: 'Cheque Date', render: (row) => txnDate(row.chequeDate) },
+        {
+          header: 'Bank / Place',
+          render: (row) => [row.chequeBank, row.chequePlace].filter(Boolean).join(', ') || '—',
+        },
+        { header: 'Deposited', render: (row) => txnDate(row.depositedDate) },
+        { header: 'Receipts', className: 'is-center', render: (row) => row.receiptCount },
+        { header: 'Bank Charges', className: 'is-num', render: (row) => txnMoney(row.bankCharges) },
+        { header: 'Amount', className: 'is-num fw-semibold', render: (row) => txnMoney(row.amount) },
+      ]}
+      statusOf={(row) => receivedChequeStatus(row.status)}
+      isMuted={(row) => ['Cancelled', 'Returned', 'Stopped'].includes(row.status)}
+      actions={[
+        {
+          key: 'manage',
+          header: 'Manage',
+          title: (row) => `Manage cheque ${row.chequeNumber}`,
+          icon: <FileSearch size={14} />,
+          tone: 'edit',
+          onClick: (row) =>
+            navigate(
+              `${ENTRY_PATH}?branchId=${row.branchId}&chequeNumber=${encodeURIComponent(row.chequeNumber)}`
+            ),
+        },
+      ]}
+      footerSummary={(rows) => (
+        <>
+          Page amount <strong>₹{txnMoney(rows.reduce((sum, row) => sum + Number(row.amount || 0), 0))}</strong>
+        </>
+      )}
+    />
   );
 }

@@ -1,11 +1,17 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, X } from 'lucide-react';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import { CalendarCheck, NotebookPen, ShieldAlert, Ticket, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
-import api from '../../services/apiClient';
-import { getApiMessage, type ApiEnvelope } from '../../services/apiEnvelope';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { getApiMessage } from '../../services/apiEnvelope';
 import {
   badDebitDeclarationApi,
   buildBadDebitDeclarationPayload,
@@ -15,58 +21,86 @@ import {
 } from '../../services/badDebitDeclarationService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
-import '../../styles/employee-form.css';
+import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
 import '../../styles/member-receipt.css';
+import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/bad-debit-declaration-entry-list';
 
-const money = (value: string | number | null | undefined) => {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n)
-    ? n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : '0.00';
+const formatDate = (value: string | null | undefined) =>
+  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
+
+const clearedPosition = {
+  groupMemberId: '',
+  subscriberName: '',
+  enrollmentDate: '',
+  memberAddress: '',
+  paidUpTo: '',
+  subscriptionAmount: '0',
+  charges: '0',
+  boc: '0',
+  fortified: '0',
+  netPayable: '0',
+  ucpl: '',
+  mrcl: '',
 };
 
-const applyPreview = (
-  preview: Record<string, unknown>,
-  setFieldValue: (field: string, value: unknown) => void
-) => {
-  void setFieldValue('groupMemberId', String(preview.groupMemberId ?? ''));
-  void setFieldValue('subscriberName', (preview.subscriberName as string) || '');
-  void setFieldValue(
-    'enrollmentDate',
-    preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : ''
-  );
-  void setFieldValue('memberAddress', (preview.memberAddress as string) || '');
-  void setFieldValue('paidUpTo', (preview.paidUpTo as string) || '');
-  void setFieldValue('subscriptionAmount', String(preview.subscriptionAmount ?? 0));
-  void setFieldValue('charges', String(preview.charges ?? 0));
-  void setFieldValue('boc', String(preview.boc ?? 0));
-  void setFieldValue('fortified', String(preview.fortified ?? 0));
-  void setFieldValue('netPayable', String(preview.netPayable ?? 0));
-  void setFieldValue('ucpl', (preview.ucpl as string) || '');
-  void setFieldValue('mrcl', (preview.mrcl as string) || '');
-  if (preview.branchId) {
-    void setFieldValue('branchId', String(preview.branchId));
-  }
-};
+const buildSchema = (isEdit: boolean) => Yup.object({
+  branchId: Yup.string().required('Branch is required'),
+  groupId: Yup.string().required('Group is required'),
+  ticketNumber: Yup.string().trim().required('Ticket is required').max(40, 'Max 40 characters'),
+  groupMemberId: isEdit
+    ? Yup.string()
+    : Yup.string().required('Subscriber position could not be loaded for this ticket'),
+  declareDate: Yup.string()
+    .required('Declare date is required')
+    .test('not-future', 'Declare date cannot be in the future', (value) =>
+      !value ? true : value <= todayIso()
+    )
+    .test('after-enrol', 'Declare date cannot be before the enrollment date', function (value) {
+      const enrolled = String(this.parent.enrollmentDate ?? '').slice(0, 10);
+      return !value || !enrolled || value >= enrolled;
+    }),
+  makePayment: Yup.boolean(),
+  authorizedBy: Yup.string()
+    .trim()
+    .max(120, 'Max 120 characters')
+    .matches(/^[A-Za-z .'-]*$/, 'Only letters, spaces and . \' -')
+    .when('makePayment', ([makePayment], field) =>
+      makePayment
+        ? field.required('Authorized By is required to make payment').min(2, 'Enter a valid name')
+        : field
+    ),
+  reasons: Yup.string()
+    .trim()
+    .required('Reason for declaring bad debt is required')
+    .min(5, 'Enter at least 5 characters')
+    .max(500, 'Max 500 characters'),
+});
+
+const previewToPatch = (
+  preview: Record<string, unknown>
+): Partial<BadDebitDeclarationFormValues> => ({
+  groupMemberId: String(preview.groupMemberId ?? ''),
+  subscriberName: (preview.subscriberName as string) || '',
+  enrollmentDate: preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : '',
+  memberAddress: (preview.memberAddress as string) || '',
+  paidUpTo: (preview.paidUpTo as string) || '',
+  subscriptionAmount: String(preview.subscriptionAmount ?? 0),
+  charges: String(preview.charges ?? 0),
+  boc: String(preview.boc ?? 0),
+  fortified: String(preview.fortified ?? 0),
+  netPayable: String(preview.netPayable ?? 0),
+  ucpl: (preview.ucpl as string) || '',
+  mrcl: (preview.mrcl as string) || '',
+  ...(preview.branchId ? { branchId: String(preview.branchId) } : {}),
+});
 
 export default function BadDebitDeclarationFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const declarationId = id ? Number(id) : null;
   const isEdit = declarationId !== null && !Number.isNaN(declarationId);
-
-  const schema = useMemo(
-    () =>
-      Yup.object({
-        branchId: Yup.string().required('Branch is required'),
-        groupId: Yup.string().required('Group is required'),
-        ticketNumber: Yup.string().required('Ticket is required'),
-        declareDate: Yup.string().required('Declare date is required'),
-      }),
-    []
-  );
 
   const [initialValues, setInitialValues] = useState<BadDebitDeclarationFormValues>(
     emptyBadDebitDeclarationForm()
@@ -75,28 +109,43 @@ export default function BadDebitDeclarationFormPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [tickets, setTickets] = useState<GroupMemberOption[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const title = isEdit ? 'Edit Bad Debtor Declaration Entry' : 'Bad Debtor Declaration Entry';
+  const schema = useMemo(() => buildSchema(isEdit), [isEdit]);
 
-  const loadLookups = useCallback(async () => {
+  const loadTickets = useCallback(async (groupId: string) => {
+    if (!groupId) {
+      setTickets([]);
+      return;
+    }
+    setLoadingTickets(true);
     try {
-      const [branchResult, groupResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        chitGroupApi.list({ page: 1, pageSize: 500 }),
-      ]);
-      setBranches(branchResult.data);
-      setAllGroups(groupResult.data);
+      const result = await memberReceiptApi.groupMembers(Number(groupId));
+      setTickets(result.data ?? []);
     } catch {
-      setBranches([]);
-      setAllGroups([]);
+      setTickets([]);
+    } finally {
+      setLoadingTickets(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
+    void Promise.allSettled([
+      branchApi.list({ page: 1, pageSize: 200 }),
+      chitGroupApi.list({ page: 1, pageSize: 500 }),
+    ]).then(([branchResult, groupResult]) => {
+      const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+      setBranches(branchRows);
+      setAllGroups(groupResult.status === 'fulfilled' ? groupResult.value.data : []);
+      if (!isEdit && branchRows.length === 1) {
+        const only = String(branchRows[0].branchID);
+        setInitialValues((current) => ({ ...current, branchId: current.branchId || only }));
+      }
+    });
+  }, [isEdit]);
 
   useEffect(() => {
     if (!isEdit || declarationId === null) {
@@ -111,9 +160,7 @@ export default function BadDebitDeclarationFormPage() {
         const record = await badDebitDeclarationApi.get(declarationId);
         if (!cancelled) setInitialValues(recordToBadDebitDeclarationForm(record));
       } catch (err: unknown) {
-        if (!cancelled) {
-          setLoadError(getApiMessage(err, 'Unable to load bad debit declaration.'));
-        }
+        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load bad debtor declaration.'));
       } finally {
         if (!cancelled) setLoadingRecord(false);
       }
@@ -123,287 +170,315 @@ export default function BadDebitDeclarationFormPage() {
     };
   }, [isEdit, declarationId]);
 
-  const groupsForBranch = (branchId: string) =>
-    branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups;
+  const groupsForBranch = useCallback(
+    (branchId: string) =>
+      branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups,
+    [allGroups]
+  );
 
   const loadPreview = async (
     groupId: string,
     ticketNumber: string,
-    setFieldValue: (field: string, value: unknown) => void
+    setValues: (patch: Partial<BadDebitDeclarationFormValues>) => void
   ) => {
     setPreviewError(null);
-    if (!groupId || !ticketNumber.trim()) return;
+    if (!groupId || !ticketNumber.trim()) {
+      setValues(clearedPosition);
+      return;
+    }
+    setLoadingPreview(true);
     try {
       const preview = await badDebitDeclarationApi.preview(Number(groupId), ticketNumber.trim());
-      applyPreview(preview, setFieldValue);
+      setValues(previewToPatch(preview));
     } catch (err: unknown) {
       setPreviewError(getApiMessage(err, 'Unable to load subscriber position.'));
-      void setFieldValue('groupMemberId', '');
-      void setFieldValue('subscriberName', '');
-      void setFieldValue('enrollmentDate', '');
-      void setFieldValue('memberAddress', '');
-      void setFieldValue('paidUpTo', '');
-      void setFieldValue('subscriptionAmount', '0');
-      void setFieldValue('charges', '0');
-      void setFieldValue('boc', '0');
-      void setFieldValue('fortified', '0');
-      void setFieldValue('netPayable', '0');
-      void setFieldValue('ucpl', '');
-      void setFieldValue('mrcl', '');
+      setValues(clearedPosition);
+    } finally {
+      setLoadingPreview(false);
     }
   };
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Loading…" />
-        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Go To List
-        </Link>
-      </div>
-    );
-  }
+  const handleSubmit = async (
+    values: BadDebitDeclarationFormValues,
+    helpers: FormikHelpers<BadDebitDeclarationFormValues>
+  ) => {
+    helpers.setStatus(null);
+    try {
+      const payload = buildBadDebitDeclarationPayload(values);
+      if (isEdit && declarationId) {
+        await badDebitDeclarationApi.update(declarationId, payload);
+        navigate(LIST_PATH, { state: { flash: 'Bad debtor declaration updated successfully.' } });
+        return;
+      }
+      await badDebitDeclarationApi.create(payload);
+      navigate(LIST_PATH, {
+        state: { flash: `Bad debtor declaration saved for ${values.subscriberName}.` },
+      });
+    } catch (err: unknown) {
+      helpers.setStatus(getApiMessage(err, 'Unable to save bad debtor declaration.'));
+      helpers.setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader
-        title={title}
-        description="Transactions → Members → Bad Debit Declaration Entry"
-      />
+    <MasterFormShell
+      icon={<ShieldAlert size={18} />}
+      title={isEdit ? 'Edit Bad Debtor Declaration' : 'New Bad Debtor Declaration'}
+      subtitle="Transactions → Members → Bad Debtor Declaration"
+      listPath={LIST_PATH}
+    >
+      {loadingRecord || loadError ? (
+        <MasterFormState loading={loadingRecord} error={loadError} />
+      ) : (
+        <Formik
+          initialValues={initialValues}
+          enableReinitialize
+          validationSchema={schema}
+          onSubmit={handleSubmit}
+        >
+          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
+            const invalid = (name: keyof BadDebitDeclarationFormValues) =>
+              touched[name] && errors[name] ? ' is-invalid' : '';
+            const patch = (next: Partial<BadDebitDeclarationFormValues>) =>
+              void setValues((current) => ({ ...current, ...next }), true);
 
-      <Formik
-        initialValues={initialValues}
-        enableReinitialize
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          const payload = buildBadDebitDeclarationPayload(values);
-          try {
-            if (isEdit && declarationId) {
-              await badDebitDeclarationApi.update(declarationId, payload);
-              setSuccessMessage('Bad debit declaration updated successfully.');
-              helpers.setSubmitting(false);
-              return;
-            }
-            const response = await api.post('/bad-debit-declarations', payload);
-            const envelope = response.data as ApiEnvelope<{ declarationId: number }>;
-            setSuccessMessage(
-              envelope.message || 'Bad debit & credit details are inserted successfully.'
-            );
-            helpers.resetForm({ values: emptyBadDebitDeclarationForm() });
-            helpers.setSubmitting(false);
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save bad debit declaration.'));
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => (
-          <Form className="member-receipt-form">
-            {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
-            {previewError ? (
-              <div className="alert alert-warning py-2 mb-0">{previewError}</div>
-            ) : null}
-
-            <div className="row g-3 align-items-start">
-              <div className="col-12 col-xl-7">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Bad Debtor Declaration</h6>
-                  <div className="row g-2">
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Branch <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="branchId"
-                        className="form-select"
-                        disabled={isEdit}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void setFieldValue('branchId', event.target.value);
-                          void setFieldValue('groupId', '');
-                          void setFieldValue('ticketNumber', '');
-                          void setFieldValue('subscriberName', '');
-                        }}
-                      >
-                        <option value="">Select</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Group &amp; Ticket <span className="text-danger">*</span>
-                      </label>
-                      <div className="d-flex gap-2">
-                        <Field
-                          as="select"
-                          name="groupId"
-                          className="form-select"
-                          disabled={isEdit || !values.branchId}
-                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                            void setFieldValue('groupId', event.target.value);
-                            void setFieldValue('ticketNumber', '');
-                            void setFieldValue('subscriberName', '');
-                          }}
-                        >
-                          <option value="">Group</option>
-                          {groupsForBranch(values.branchId).map((group) => (
-                            <option key={group.groupId} value={String(group.groupId)}>
-                              {group.groupCode || group.groupName}
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection icon={<Ticket size={15} />} title="Ticket">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+                          <Field
+                            as="select"
+                            id="branchId"
+                            name="branchId"
+                            disabled={isEdit}
+                            className={`form-select${invalid('branchId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              patch({
+                                branchId: event.target.value,
+                                groupId: '',
+                                ticketNumber: '',
+                                ...clearedPosition,
+                              });
+                              setTickets([]);
+                              setPreviewError(null);
+                            }}
+                          >
+                            <option value="">Select branch</option>
+                            {branches.map((branch) => (
+                              <option key={branch.branchID} value={String(branch.branchID)}>
+                                {branch.branchName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="branchId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
+                          <Field
+                            as="select"
+                            id="groupId"
+                            name="groupId"
+                            disabled={isEdit || !values.branchId}
+                            className={`form-select${invalid('groupId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const groupId = event.target.value;
+                              patch({ groupId, ticketNumber: '', ...clearedPosition });
+                              setPreviewError(null);
+                              void loadTickets(groupId);
+                            }}
+                          >
+                            <option value="">
+                              {values.branchId ? 'Select group' : 'Select branch first'}
                             </option>
-                          ))}
-                        </Field>
-                        <Field
-                          name="ticketNumber"
-                          className="form-control"
-                          placeholder="Ticket"
-                          disabled={isEdit}
-                          onBlur={() =>
-                            void loadPreview(values.groupId, values.ticketNumber, setFieldValue)
-                          }
-                        />
+                            {groupsForBranch(values.branchId).map((group) => (
+                              <option key={group.groupId} value={String(group.groupId)}>
+                                {group.groupCode} — {group.groupName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="groupId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
+                          <Field
+                            as="select"
+                            id="ticketNumber"
+                            name="ticketNumber"
+                            disabled={isEdit || !values.groupId || loadingTickets}
+                            className={`form-select${invalid('ticketNumber') || invalid('groupMemberId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const ticketNumber = event.target.value;
+                              void setFieldValue('ticketNumber', ticketNumber);
+                              void loadPreview(values.groupId, ticketNumber, patch);
+                            }}
+                          >
+                            <option value="">
+                              {!values.groupId
+                                ? 'Select group first'
+                                : loadingTickets
+                                  ? 'Loading tickets…'
+                                  : tickets.length
+                                    ? 'Select ticket'
+                                    : 'No tickets in this group'}
+                            </option>
+                            {values.ticketNumber &&
+                            !tickets.some(
+                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
+                            ) ? (
+                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
+                            ) : null}
+                            {tickets.map((ticket) => {
+                              const value = ticket.ticketNumber || ticket.chitNumber || '';
+                              return value ? (
+                                <option key={ticket.groupMemberId} value={value}>
+                                  {value} — {ticket.subscriberName}
+                                </option>
+                              ) : null;
+                            })}
+                          </Field>
+                          <MasterFieldError name="ticketNumber" />
+                          {values.ticketNumber && !previewError ? (
+                            <MasterFieldError name="groupMemberId" />
+                          ) : null}
+                        </div>
+                        {previewError ? (
+                          <div className="col-12">
+                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
+                          </div>
+                        ) : null}
                       </div>
-                      <ErrorMessage name="groupId" component="div" className="text-danger small" />
-                      <ErrorMessage
-                        name="ticketNumber"
-                        component="div"
-                        className="text-danger small"
+                    </MasterSection>
+
+                    <MasterSection icon={<CalendarCheck size={15} />} title="Declaration Details">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="declareDate">Declare Date</ReqLabel>
+                          <Field
+                            id="declareDate"
+                            name="declareDate"
+                            type="date"
+                            max={todayIso()}
+                            min={values.enrollmentDate || undefined}
+                            className={`form-control${invalid('declareDate')}`}
+                          />
+                          <MasterFieldError name="declareDate" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required={values.makePayment} htmlFor="authorizedBy">
+                            Authorized By
+                          </ReqLabel>
+                          <Field
+                            id="authorizedBy"
+                            name="authorizedBy"
+                            maxLength={120}
+                            placeholder="Approver name"
+                            className={`form-control${invalid('authorizedBy')}`}
+                          />
+                          <MasterFieldError name="authorizedBy" />
+                        </div>
+                        <div className="col-12 col-md-4 d-flex align-items-end">
+                          <div className="mc-choice-group">
+                            <label className="mc-choice">
+                              <Field type="checkbox" name="makePayment" />
+                              <span>Make payment for this transaction</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection icon={<NotebookPen size={15} />} title="Reason">
+                      <ReqLabel required htmlFor="reasons">Reasons</ReqLabel>
+                      <Field
+                        id="reasons"
+                        name="reasons"
+                        as="textarea"
+                        rows={3}
+                        maxLength={500}
+                        placeholder="Why is this subscriber being declared a bad debtor?"
+                        className={`form-control${invalid('reasons')}`}
                       />
-                    </div>
+                      <div className="d-flex justify-content-between">
+                        <MasterFieldError name="reasons" />
+                        <small className="text-muted ms-auto">{values.reasons.length}/500</small>
+                      </div>
+                    </MasterSection>
+                  </div>
 
-                    <div className="col-12">
-                      <label className="form-label">Subscriber</label>
-                      <Field name="subscriberName" className="form-control" readOnly />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Declare Date <span className="text-danger">*</span>
-                      </label>
-                      <Field name="declareDate" type="date" className="form-control" />
-                      <ErrorMessage
-                        name="declareDate"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-12 col-sm-6 d-flex align-items-end">
-                      <label className="form-check mb-2">
-                        <Field type="checkbox" name="makePayment" className="form-check-input" />
-                        <span className="form-check-label">
-                          Make Payment for this Transaction
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="rc-side-avatar" aria-hidden="true">
+                          <UserRound size={16} />
                         </span>
-                      </label>
-                    </div>
+                        <div>
+                          <div className="rc-side-name">
+                            {loadingPreview
+                              ? 'Loading subscriber…'
+                              : values.subscriberName || 'No ticket selected'}
+                          </div>
+                          <div className="rc-side-sub">
+                            {values.groupMemberId
+                              ? `Ticket ${values.ticketNumber} · Enrolled ${formatDate(values.enrollmentDate)}`
+                              : 'Pick a group and ticket to see the position'}
+                          </div>
+                        </div>
+                      </div>
 
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Authorized By</label>
-                      <Field name="authorizedBy" className="form-control" />
-                    </div>
+                      <div className="rc-side-stats">
+                        <div className="rc-side-stat is-blue">
+                          <span>Subscription</span>
+                          <strong>₹{money(num(values.subscriptionAmount))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Charges</span>
+                          <strong>₹{money(num(values.charges))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-red">
+                          <span>BOC</span>
+                          <strong>₹{money(num(values.boc))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Fortified</span>
+                          <strong>₹{money(num(values.fortified))}</strong>
+                        </div>
+                      </div>
+                      <div className="rc-side-stat is-green rc-side-stat--wide">
+                        <span>Net Payable</span>
+                        <strong>₹{money(num(values.netPayable))}</strong>
+                      </div>
 
-                    <div className="col-12">
-                      <label className="form-label">Reasons</label>
-                      <Field as="textarea" name="reasons" className="form-control" rows={3} />
+                      <dl className="rc-side-meta">
+                        <dt>Paid up to</dt>
+                        <dd>{values.paidUpTo || '—'}</dd>
+                        <dt>Enrolled on</dt>
+                        <dd>{formatDate(values.enrollmentDate)}</dd>
+                        <dt>UCPL</dt>
+                        <dd>{values.ucpl || '—'}</dd>
+                        <dt>MRCL</dt>
+                        <dd>{values.mrcl || '—'}</dd>
+                        <dt>Address</dt>
+                        <dd>{values.memberAddress || '—'}</dd>
+                      </dl>
                     </div>
-                  </div>
+                  </aside>
                 </div>
 
-                <div className="d-flex flex-wrap gap-2 mt-3">
-                  <button
-                    type="submit"
-                    className="btn btn-primary d-inline-flex align-items-center gap-2"
-                    disabled={isSubmitting}
-                  >
-                    <Save size={15} />
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                    disabled={isSubmitting || (!dirty && !successMessage)}
-                    onClick={() => {
-                      setSuccessMessage(null);
-                      setPreviewError(null);
-                      resetForm({ values: emptyBadDebitDeclarationForm() });
-                    }}
-                  >
-                    <X size={15} />
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    <List size={15} />
-                    Go To List
-                  </button>
-                </div>
-              </div>
-
-              <div className="col-12 col-xl-5">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Member Information</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Enrol On</div>
-                    <div className="value is-danger">
-                      {values.enrollmentDate
-                        ? values.enrollmentDate.split('-').reverse().join('/')
-                        : '—'}
-                    </div>
-                    <div className="label">Name</div>
-                    <div className="value is-danger">{values.subscriberName || '—'}</div>
-                    <div className="label">Address</div>
-                    <div className="value">{values.memberAddress || '—'}</div>
-                    <div className="label">UCPL</div>
-                    <div className="value is-danger">{values.ucpl || '—'}</div>
-                    <div className="label">MRCL</div>
-                    <div className="value is-danger">{values.mrcl || '—'}</div>
-                  </div>
-                </div>
-
-                <div className="member-receipt-panel mt-3">
-                  <h6 className="member-receipt-panel-title">Position</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Paid Up To</div>
-                    <div className="value is-danger">{values.paidUpTo || '—'}</div>
-                    <div className="label">Subscription</div>
-                    <div className="value is-danger">{money(values.subscriptionAmount)}</div>
-                    <div className="label">Charges</div>
-                    <div className="value is-danger">{money(values.charges)}</div>
-                    <div className="label">BOC</div>
-                    <div className="value is-danger">{money(values.boc)}</div>
-                    <div className="label">Fortified</div>
-                    <div className="value is-danger">{money(values.fortified)}</div>
-                    <div className="label">Net Payable</div>
-                    <div className="value is-danger">{money(values.netPayable)}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status}
+                  saveLabel={isEdit ? 'Update Declaration' : 'Save Declaration'}
+                  onCancel={() => navigate(LIST_PATH)}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

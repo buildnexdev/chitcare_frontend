@@ -1,7 +1,19 @@
-import { Ban, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import {
+  Ban,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Printer,
+  ReceiptText,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -16,16 +28,49 @@ import {
   type MemberReceiptRecord,
   type ReceiptType,
 } from '../../services/memberReceiptService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
+import '../../styles/master-crud.css';
+import '../../styles/member-receipt.css';
 
 type Props = {
   receiptType?: ReceiptType;
 };
 
-const yearRange = (offset = 0) => {
-  const year = new Date().getFullYear() + offset;
-  return { from: `${year}-01-01`, to: `${year}-12-31` };
+type DateRangeKey = 'today' | 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
+
+const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
+  { id: 'today', label: 'Today' },
+  { id: 'this-month', label: 'This Month' },
+  { id: 'current-year', label: 'Current Year' },
+  { id: 'previous-year', label: 'Previous Year' },
+  { id: 'custom', label: 'Custom Date' },
+  { id: 'all', label: 'All Dates' },
+];
+
+const PAGE_SIZES = [10, 25, 50, 100];
+
+const iso = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const resolveDates = (range: DateRangeKey, customFrom: string, customTo: string) => {
+  const today = new Date();
+  const year = today.getFullYear();
+  switch (range) {
+    case 'today':
+      return { from: iso(today), to: iso(today) };
+    case 'this-month':
+      return { from: iso(new Date(year, today.getMonth(), 1)), to: iso(today) };
+    case 'current-year':
+      return { from: `${year}-01-01`, to: `${year}-12-31` };
+    case 'previous-year':
+      return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
+    case 'custom':
+      return { from: customFrom || undefined, to: customTo || undefined };
+    default:
+      return { from: undefined, to: undefined };
+  }
 };
 
 const money = (value: number | null | undefined) =>
@@ -36,54 +81,91 @@ const money = (value: number | null | undefined) =>
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+const CONFIG: Record<
+  ReceiptType,
+  { title: string; listPath: string; entryPath: string; modes: readonly string[]; printTitle: string }
+> = {
+  Member: {
+    title: 'Member Receipts',
+    listPath: '/transactions/members/member-receipt-entry-list',
+    entryPath: '/transactions/members/member-receipt-entry',
+    modes: MEMBER_MODES,
+    printTitle: 'Member Receipt',
+  },
+  Daily: {
+    title: 'Daily Receipts',
+    listPath: '/transactions/members/daily-receipt-entry-list',
+    entryPath: '/transactions/members/daily-receipt-entry',
+    modes: DAILY_MODES,
+    printTitle: 'Daily Receipt',
+  },
+  DailyAdj: {
+    title: 'Daily Adj Receipts',
+    listPath: '/transactions/members/daily-adj-receipt-entry-list',
+    entryPath: '/transactions/members/daily-adj-receipt-entry',
+    modes: DAILY_ADJ_MODES,
+    printTitle: 'Daily Adj Receipt',
+  },
+  SelfChit: {
+    title: 'Self Chit Receipts',
+    listPath: '/transactions/members/self-chit-receipt-entry-list',
+    entryPath: '/transactions/members/self-chit-receipt-entry',
+    modes: SELF_CHIT_MODES,
+    printTitle: 'Self Chit Receipt',
+  },
+  Weekly: {
+    title: 'Weekly Receipts',
+    listPath: '/transactions/members/weekly-receipt-entry-list',
+    entryPath: '/transactions/members/weekly-receipt-entry',
+    modes: WEEKLY_MODES,
+    printTitle: 'Weekly Receipt',
+  },
+  Advance: {
+    title: 'Advance Receipts',
+    listPath: '/transactions/members/advance-receipt-entry-list',
+    entryPath: '/transactions/members/advance-receipt-entry',
+    modes: ADVANCE_MODES,
+    printTitle: 'Advance Receipt',
+  },
+};
+
+type Filters = {
+  branchId: string;
+  chitGroupId: string;
+  mode: string;
+  dateRange: DateRangeKey;
+  customFrom: string;
+  customTo: string;
+  receiptSeries: string;
+  receiptFrom: string;
+  receiptTo: string;
+};
+
+type PendingAction = { kind: 'cancel' | 'delete'; row: MemberReceiptRecord } | null;
+
 export default function MemberReceiptListPage({ receiptType = 'Member' }: Props) {
-  const isDaily = receiptType === 'Daily';
-  const isWeekly = receiptType === 'Weekly';
+  const config = CONFIG[receiptType] ?? CONFIG.Member;
   const isAdvance = receiptType === 'Advance';
-  const isDailyAdj = receiptType === 'DailyAdj';
-  const isSelfChit = receiptType === 'SelfChit';
-  const isSimpleList = isDaily || isWeekly || isAdvance;
-  const LIST_PATH = isSelfChit
-    ? '/transactions/members/self-chit-receipt-entry-list'
-    : isAdvance
-      ? '/transactions/members/advance-receipt-entry-list'
-      : isWeekly
-        ? '/transactions/members/weekly-receipt-entry-list'
-        : isDailyAdj
-          ? '/transactions/members/daily-adj-receipt-entry-list'
-          : isDaily
-            ? '/transactions/members/daily-receipt-entry-list'
-            : '/transactions/members/member-receipt-entry-list';
-  const ENTRY_PATH = isSelfChit
-    ? '/transactions/members/self-chit-receipt-entry'
-    : isAdvance
-      ? '/transactions/members/advance-receipt-entry'
-      : isWeekly
-        ? '/transactions/members/weekly-receipt-entry'
-        : isDailyAdj
-          ? '/transactions/members/daily-adj-receipt-entry'
-          : isDaily
-            ? '/transactions/members/daily-receipt-entry'
-            : '/transactions/members/member-receipt-entry';
+  const isSimpleList = receiptType === 'Daily' || receiptType === 'Weekly' || isAdvance;
+  const showAdvancedFilters = !isSimpleList;
+  const showGroup = !isAdvance;
+  const showEdit = !isSimpleList;
+  const showPrint = !isSimpleList;
+  const requireBranch = !isAdvance;
 
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
-  const modes = isSelfChit
-    ? SELF_CHIT_MODES
-    : isAdvance
-      ? ADVANCE_MODES
-      : isWeekly
-        ? WEEKLY_MODES
-        : isDailyAdj
-          ? DAILY_ADJ_MODES
-          : isDaily
-            ? DAILY_MODES
-            : MEMBER_MODES;
-  const showAdvancedFilters = !isSimpleList;
-  const showChitGroupFilter = !isAdvance;
-  const showEditAction = !isSimpleList;
-  const showPrintAction = !isSimpleList;
-  const requireBranch = !isAdvance;
+  const location = useLocation();
+  const emptyFilters: Filters = {
+    branchId: '',
+    chitGroupId: '',
+    mode: '',
+    dateRange: 'current-year',
+    customFrom: '',
+    customTo: '',
+    receiptSeries: '',
+    receiptFrom: '',
+    receiptTo: '',
+  };
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
@@ -92,98 +174,65 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Filters>(emptyFilters);
+  const [applied, setApplied] = useState<Filters>(emptyFilters);
+  const [filterError, setFilterError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingAction>(null);
   const [busy, setBusy] = useState(false);
-
-  const [filterBranchId, setFilterBranchId] = useState('');
-  const [filterChitGroupId, setFilterChitGroupId] = useState('');
-  const [filterMode, setFilterMode] = useState('All');
-  const [dateRange, setDateRange] = useState(isSimpleList ? 'current-year' : 'previous-year');
-  const [receiptSeries, setReceiptSeries] = useState('');
-  const [receiptFrom, setReceiptFrom] = useState('');
-  const [receiptTo, setReceiptTo] = useState('');
-
-  const [applied, setApplied] = useState({
-    branchId: '',
-    chitGroupId: '',
-    mode: 'All',
-    dateRange: isSimpleList ? 'current-year' : 'previous-year',
-    receiptSeries: '',
-    receiptFrom: '',
-    receiptTo: '',
-  });
-
-  const pageTitle = isSelfChit
-    ? 'Self Chit Receipts Entry List'
-    : isAdvance
-      ? 'Advance Receipts List'
-      : isWeekly
-        ? 'Weekly Receipts Entry List'
-        : isDailyAdj
-          ? 'Daily Adj Receipts Entry List'
-          : isDaily
-            ? 'Daily Receipts Entry List'
-            : 'Members Receipts Entry List';
-  const listHeading = isSelfChit
-    ? 'New Receipts List'
-    : isAdvance
-      ? 'Advance Receipts List'
-      : isWeekly
-        ? 'Weekly Receipts List'
-        : isDailyAdj
-          ? 'New Daily Adjustment Receipts List'
-          : isDaily
-            ? 'Daily Receipts List'
-            : 'New Receipts List';
-
-  const filterGroups = useMemo(
-    () =>
-      filterBranchId
-        ? allGroups.filter((group) => group.branchId === Number(filterBranchId))
-        : allGroups,
-    [allGroups, filterBranchId]
+  const [flash, setFlash] = useState<string | null>(
+    (location.state as { flash?: string } | null)?.flash ?? null
   );
 
-  const dateParams = (range: string) => {
-    if (range === 'current-year') return yearRange(0);
-    if (range === 'previous-year' || range === 'last-year') return yearRange(-1);
-    return { from: undefined as string | undefined, to: undefined as string | undefined };
-  };
+  useEffect(() => {
+    if (!flash) return;
+    navigate(location.pathname, { replace: true, state: null });
+    const timer = window.setTimeout(() => setFlash(null), 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flash]);
 
-  const loadLookups = useCallback(async () => {
-    try {
-      const [branchResult, groupResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        chitGroupApi.list({ page: 1, pageSize: 500 }),
-      ]);
-      setBranches(branchResult.data);
-      setAllGroups(groupResult.data);
-    } catch {
-      setBranches([]);
-      setAllGroups([]);
-    }
-  }, []);
+  useEffect(() => {
+    void Promise.allSettled([
+      branchApi.list({ page: 1, pageSize: 200 }),
+      chitGroupApi.list({ page: 1, pageSize: 500 }),
+    ]).then(([branchResult, groupResult]) => {
+      const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+      setBranches(branchRows);
+      setAllGroups(groupResult.status === 'fulfilled' ? groupResult.value.data : []);
+      if (requireBranch && branchRows.length) {
+        const firstBranch = String(branchRows[0].branchID);
+        setDraft((current) => (current.branchId ? current : { ...current, branchId: firstBranch }));
+        setApplied((current) =>
+          current.branchId ? current : { ...current, branchId: firstBranch }
+        );
+      }
+    });
+  }, [requireBranch]);
+
+  const draftGroups = useMemo(
+    () =>
+      draft.branchId
+        ? allGroups.filter((group) => group.branchId === Number(draft.branchId))
+        : allGroups,
+    [allGroups, draft.branchId]
+  );
 
   const loadRecords = useCallback(async () => {
     if (requireBranch && !applied.branchId) {
       setRecords([]);
       setTotal(0);
-      setSelectedId(null);
-      setLoading(false);
       return;
     }
     setLoading(true);
-    setError(null);
     try {
-      const dates = dateParams(applied.dateRange);
+      const dates = resolveDates(applied.dateRange, applied.customFrom, applied.customTo);
       const result = await memberReceiptApi.list({
         page,
         pageSize,
         receiptType,
         branchId: applied.branchId ? Number(applied.branchId) : undefined,
         chitGroupId: applied.chitGroupId ? Number(applied.chitGroupId) : undefined,
-        mode: applied.mode !== 'All' ? applied.mode : undefined,
+        mode: applied.mode || undefined,
         dateFrom: dates.from,
         dateTo: dates.to,
         receiptSeries: applied.receiptSeries || undefined,
@@ -192,123 +241,102 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load receipts.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load receipts.'));
     } finally {
       setLoading(false);
     }
   }, [page, pageSize, applied, receiptType, requireBranch]);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
-
-  useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.receiptId === selectedId) ?? null;
+  const setField = <K extends keyof Filters>(key: K, value: Filters[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
 
   const applyFilters = () => {
-    if (requireBranch && !filterBranchId) {
-      setError('Select a branch to list receipts.');
+    if (requireBranch && !draft.branchId) {
+      setFilterError('Select a branch to list receipts.');
       return;
     }
-    setError(null);
+    if (draft.dateRange === 'custom') {
+      if (!draft.customFrom || !draft.customTo) {
+        setFilterError('Select both From and To dates.');
+        return;
+      }
+      if (draft.customFrom > draft.customTo) {
+        setFilterError('From date cannot be after To date.');
+        return;
+      }
+    }
+    const from = draft.receiptFrom.trim();
+    const to = draft.receiptTo.trim();
+    if ((from && !/^\d+$/.test(from)) || (to && !/^\d+$/.test(to))) {
+      setFilterError('Receipt numbers must be digits only.');
+      return;
+    }
+    if (from && to && Number(from) > Number(to)) {
+      setFilterError('Receipt "From" number cannot be greater than "To".');
+      return;
+    }
+    setFilterError(null);
     setPage(1);
     setApplied({
-      branchId: filterBranchId,
-      chitGroupId: filterChitGroupId,
-      mode: filterMode,
-      dateRange,
-      receiptSeries: receiptSeries.trim(),
-      receiptFrom: receiptFrom.trim(),
-      receiptTo: receiptTo.trim(),
+      ...draft,
+      receiptSeries: draft.receiptSeries.trim(),
+      receiptFrom: from,
+      receiptTo: to,
     });
   };
 
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    const defaultRange = isSimpleList ? 'current-year' : 'previous-year';
-    setFilterBranchId('');
-    setFilterChitGroupId('');
-    setFilterMode('All');
-    setDateRange(defaultRange);
-    setReceiptSeries('');
-    setReceiptFrom('');
-    setReceiptTo('');
+  const clearFilters = () => {
+    const reset = { ...emptyFilters, branchId: requireBranch ? draft.branchId : '' };
+    setDraft(reset);
+    setApplied(reset);
+    setFilterError(null);
     setPage(1);
-    setApplied({
-      branchId: '',
-      chitGroupId: '',
-      mode: 'All',
-      dateRange: defaultRange,
-      receiptSeries: '',
-      receiptFrom: '',
-      receiptTo: '',
-    });
   };
 
-  const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = () => {
-    if (!selected) return;
-    navigate(`${ENTRY_PATH}/${selected.receiptId}/edit`);
-  };
-
-  const handleCancel = async () => {
-    if (!selected) return;
-    if (selected.status === 'Cancelled') {
-      setError('Receipt is already cancelled.');
-      return;
-    }
-    if (!window.confirm(`Cancel receipt ${selected.receiptNumber}?`)) return;
+  const runPending = async () => {
+    if (!pending) return;
     setBusy(true);
     try {
-      await memberReceiptApi.cancel(selected.receiptId);
+      if (pending.kind === 'cancel') {
+        await memberReceiptApi.cancel(pending.row.receiptId);
+        notifySuccess(`Receipt ${pending.row.receiptNumber} cancelled.`);
+      } else {
+        await memberReceiptApi.remove(pending.row.receiptId);
+        notifySuccess(`Receipt ${pending.row.receiptNumber} deleted.`);
+      }
+      setPending(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to cancel receipt.'));
+      notifyError(
+        pending.kind === 'cancel' ? 'Cancel failed' : 'Delete failed',
+        getApiMessage(err, 'Unable to update receipt.')
+      );
     } finally {
       setBusy(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (!window.confirm(`Soft-delete (cancel) receipt ${selected.receiptNumber}?`)) return;
-    setBusy(true);
-    try {
-      await memberReceiptApi.remove(selected.receiptId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to delete receipt.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePrint = () => {
-    if (!selected) return;
-    const html = `<!doctype html><html><head><title>Receipt ${selected.receiptNumber}</title>
+  const printReceipt = (row: MemberReceiptRecord) => {
+    const html = `<!doctype html><html><head><title>Receipt ${row.receiptNumber}</title>
       <style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #ddd}</style>
       </head><body>
-      <h1>${isSelfChit ? 'Self Chit' : isAdvance ? 'Advance' : isWeekly ? 'Weekly' : isDailyAdj ? 'Daily Adj' : isDaily ? 'Daily' : 'Member'} Receipt</h1>
+      <h1>${config.printTitle}</h1>
       <table>
-        <tr><td>Receipt No</td><td>${selected.receiptNumber}</td></tr>
-        <tr><td>Date</td><td>${formatDate(selected.receiptDate)}</td></tr>
-        <tr><td>Subscriber</td><td>${selected.subscriberName}</td></tr>
-        <tr><td>Group / Ticket</td><td>${selected.groupCode || selected.chitGroupName || '—'} / ${selected.ticketNumber || '—'}</td></tr>
-        <tr><td>Mode</td><td>${selected.mode || selected.paymentMode || '—'}</td></tr>
-        <tr><td>Amount</td><td>${money(selected.receiptAmount)}</td></tr>
-        <tr><td>Collection Agent</td><td>${selected.collectionAgentName || '—'}</td></tr>
-        <tr><td>Status</td><td>${selected.status}</td></tr>
+        <tr><td>Receipt No</td><td>${row.receiptNumber}</td></tr>
+        <tr><td>Date</td><td>${formatDate(row.receiptDate)}</td></tr>
+        <tr><td>Subscriber</td><td>${row.subscriberName}</td></tr>
+        <tr><td>Group / Ticket</td><td>${row.groupCode || row.chitGroupName || '—'} / ${row.ticketNumber || '—'}</td></tr>
+        <tr><td>Mode</td><td>${row.mode || row.paymentMode || '—'}</td></tr>
+        <tr><td>Amount</td><td>${money(row.receiptAmount)}</td></tr>
+        <tr><td>Collection Agent</td><td>${row.collectionAgentName || '—'}</td></tr>
+        <tr><td>Status</td><td>${row.status}</td></tr>
       </table>
       <script>window.onload=()=>window.print()</script>
       </body></html>`;
@@ -318,297 +346,370 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
     win.document.close();
   };
 
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const fromRow = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const toRow = Math.min(safePage * pageSize, total);
+  const pageAmount = records
+    .filter((row) => row.status !== 'Cancelled')
+    .reduce((sum, row) => sum + Number(row.receiptAmount || 0), 0);
+  const columnCount = 8 + (showGroup ? 2 : 0) + (showEdit ? 1 : 0) + (showPrint ? 1 : 0) + 2;
+  const hasFilters =
+    applied.chitGroupId ||
+    applied.mode ||
+    applied.dateRange !== 'current-year' ||
+    applied.receiptSeries ||
+    applied.receiptFrom ||
+    applied.receiptTo;
+
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title={pageTitle}
-        description={`Transactions → Members → ${pageTitle}`}
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">{listHeading}</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <ReceiptText size={18} />
+            </span>
+            <h2 className="cg-list-title">{config.title}</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-12 col-sm-6 col-md-2">
-            <label className="form-label small mb-1">
-              {requireBranch ? <span className="text-danger">*</span> : null} Branch
-            </label>
-            <select
-              className="form-select"
-              value={filterBranchId}
-              onChange={(event) => {
-                setFilterBranchId(event.target.value);
-                setFilterChitGroupId('');
-              }}
+          <div className="cg-list-header-right">
+            <button
+              type="button"
+              className="cg-list-add-btn"
+              onClick={() => navigate(config.entryPath)}
             >
-              <option value="">{isAdvance ? 'All Branches' : 'Select branch'}</option>
+              <Plus size={16} />
+              New Receipt
+            </button>
+          </div>
+        </header>
+
+        <div className="rc-filter-bar">
+          <label className="rc-filter">
+            <span>
+              Branch {requireBranch ? <em className="req">*</em> : null}
+            </span>
+            <select
+              value={draft.branchId}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  branchId: event.target.value,
+                  chitGroupId: '',
+                }))
+              }
+            >
+              <option value="">{requireBranch ? 'Select branch' : 'All Branches'}</option>
               {branches.map((branch) => (
                 <option key={branch.branchID} value={String(branch.branchID)}>
                   {branch.branchName}
                 </option>
               ))}
             </select>
-          </div>
-          {showChitGroupFilter ? (
-            <div className="col-12 col-sm-6 col-md-2">
-              <label className="form-label small mb-1">Chit Group</label>
+          </label>
+          {showGroup ? (
+            <label className="rc-filter">
+              <span>Chit Group</span>
               <select
-                className="form-select"
-                value={filterChitGroupId}
-                onChange={(event) => setFilterChitGroupId(event.target.value)}
-                disabled={!filterBranchId}
+                value={draft.chitGroupId}
+                disabled={!draft.branchId}
+                onChange={(event) => setField('chitGroupId', event.target.value)}
               >
                 <option value="">All Groups</option>
-                {filterGroups.map((group) => (
+                {draftGroups.map((group) => (
                   <option key={group.groupId} value={String(group.groupId)}>
                     {group.groupCode} — {group.groupName}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           ) : null}
           {showAdvancedFilters ? (
-            <div className="col-6 col-md-2">
-              <label className="form-label small mb-1">Mode</label>
-              <select
-                className="form-select"
-                value={filterMode}
-                onChange={(event) => setFilterMode(event.target.value)}
-              >
-                <option value="All">All</option>
-                {modes.map((mode) => (
+            <label className="rc-filter">
+              <span>Mode</span>
+              <select value={draft.mode} onChange={(event) => setField('mode', event.target.value)}>
+                <option value="">All Modes</option>
+                {config.modes.map((mode) => (
                   <option key={mode} value={mode}>
                     {mode}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           ) : null}
-          <div className="col-6 col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
+          <label className="rc-filter">
+            <span>Date Range</span>
             <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
+              value={draft.dateRange}
+              onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
             >
-              <option value="current-year">Current Year</option>
-              <option value="previous-year">Previous Year</option>
-              <option value="all">All</option>
+              {DATE_RANGES.map((range) => (
+                <option key={range.id} value={range.id}>
+                  {range.label}
+                </option>
+              ))}
             </select>
-          </div>
+          </label>
+          {draft.dateRange === 'custom' ? (
+            <>
+              <label className="rc-filter">
+                <span>From</span>
+                <input
+                  type="date"
+                  value={draft.customFrom}
+                  max={draft.customTo || undefined}
+                  onChange={(event) => setField('customFrom', event.target.value)}
+                />
+              </label>
+              <label className="rc-filter">
+                <span>To</span>
+                <input
+                  type="date"
+                  value={draft.customTo}
+                  min={draft.customFrom || undefined}
+                  onChange={(event) => setField('customTo', event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
           {showAdvancedFilters ? (
             <>
-              <div className="col-6 col-md-1">
-                <label className="form-label small mb-1">Rect. Series</label>
+              <label className="rc-filter is-narrow">
+                <span>Rect. Series</span>
                 <input
-                  className="form-control"
-                  value={receiptSeries}
-                  onChange={(event) => setReceiptSeries(event.target.value)}
+                  value={draft.receiptSeries}
+                  maxLength={20}
+                  placeholder="Series"
+                  onChange={(event) => setField('receiptSeries', event.target.value)}
                 />
-              </div>
-              <div className="col-12 col-md-2">
-                <label className="form-label small mb-1">Rect. Nos</label>
-                <div className="d-flex align-items-center gap-1">
+              </label>
+              <div className="rc-filter is-range">
+                <span>Rect. Nos</span>
+                <div>
                   <input
-                    className="form-control"
+                    inputMode="numeric"
                     placeholder="From"
-                    value={receiptFrom}
-                    onChange={(event) => setReceiptFrom(event.target.value)}
+                    value={draft.receiptFrom}
+                    onChange={(event) =>
+                      setField('receiptFrom', event.target.value.replace(/\D/g, ''))
+                    }
                   />
-                  <span className="small text-muted">TO</span>
+                  <i>to</i>
                   <input
-                    className="form-control"
+                    inputMode="numeric"
                     placeholder="To"
-                    value={receiptTo}
-                    onChange={(event) => setReceiptTo(event.target.value)}
+                    value={draft.receiptTo}
+                    onChange={(event) =>
+                      setField('receiptTo', event.target.value.replace(/\D/g, ''))
+                    }
                   />
                 </div>
               </div>
             </>
           ) : null}
-          <div className="col-6 col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+          <div className="rc-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
             </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
-            </button>
+            {hasFilters ? (
+              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+                <RotateCcw size={14} />
+                Clear
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {filterError ? (
+          <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{filterError}</div>
+        ) : null}
+        {flash ? (
+          <div className="alert alert-success py-2 px-3 mx-3 mt-2 mb-0 small" role="status">
+            {flash}
+          </div>
+        ) : null}
 
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
+            <thead>
               <tr>
-                <th style={{ width: 44 }} />
-                <th>Subscriber</th>
-                {!isAdvance ? <th>Group</th> : null}
-                {!isAdvance ? <th>Ticket</th> : null}
+                <th className="is-center">S.No</th>
                 <th>Rec.No.</th>
-                <th>Mode</th>
                 <th>Date</th>
-                <th className="text-end">Amount</th>
-                {!isAdvance ? <th>Collection Agent</th> : null}
+                <th>Subscriber</th>
+                {showGroup ? <th>Group</th> : null}
+                {showGroup ? <th>Ticket</th> : null}
+                <th>Mode</th>
+                <th className="is-num">Amount</th>
+                <th>Collected By</th>
+                <th>Status</th>
+                {showEdit ? <th className="is-center">Edit</th> : null}
+                {showPrint ? <th className="is-center">Print</th> : null}
+                <th className="is-center">Cancel</th>
+                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {requireBranch && !applied.branchId ? (
                 <tr>
-                  <td colSpan={isAdvance ? 6 : 9} className="text-center text-muted py-4">
+                  <td colSpan={columnCount} className="cg-table-state">
                     Select a branch and click View to load receipts.
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
-                  <td colSpan={isAdvance ? 6 : 9} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={columnCount} className="cg-table-state">
+                    <LoadingSpinner label="Loading receipts…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdvance ? 6 : 9} className="text-center text-muted py-4">
-                    {isAdvance && !applied.branchId
-                      ? 'Click View to load advance receipts.'
-                      : 'No receipts found for the selected filters.'}
+                  <td colSpan={columnCount} className="cg-table-state">
+                    No receipts found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.receiptId}
-                    className={selectedId === row.receiptId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.receiptId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-receipt"
-                        checked={selectedId === row.receiptId}
-                        onChange={() => setSelectedId(row.receiptId)}
-                        aria-label={`Select ${row.receiptNumber}`}
-                      />
-                    </td>
-                    <td>
-                      {row.subscriberName}
-                      {row.status === 'Cancelled' ? (
-                        <span className="badge text-bg-secondary ms-2">Cancelled</span>
+                records.map((row, index) => {
+                  const cancelled = row.status === 'Cancelled';
+                  return (
+                    <tr key={row.receiptId} className={cancelled ? 'rc-row-cancelled' : undefined}>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      <td className="fw-semibold">{row.receiptNumber}</td>
+                      <td>{formatDate(row.receiptDate)}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{row.subscriberName}</span>
+                        </div>
+                      </td>
+                      {showGroup ? <td>{row.groupCode || row.chitGroupName || '—'}</td> : null}
+                      {showGroup ? <td>{row.ticketNumber || '—'}</td> : null}
+                      <td>{row.mode || row.paymentMode || '—'}</td>
+                      <td className="is-num">{money(row.receiptAmount)}</td>
+                      <td>{row.collectionAgentName || '—'}</td>
+                      <td>
+                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
+                          {row.status || 'Active'}
+                        </span>
+                      </td>
+                      {showEdit ? (
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title={cancelled ? 'Cancelled receipts cannot be edited' : 'Edit'}
+                            disabled={cancelled}
+                            onClick={() => navigate(`${config.entryPath}/${row.receiptId}/edit`)}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
                       ) : null}
-                    </td>
-                    {!isAdvance ? <td>{row.groupCode || row.chitGroupName || '—'}</td> : null}
-                    {!isAdvance ? <td>{row.ticketNumber || '—'}</td> : null}
-                    <td>{row.receiptNumber}</td>
-                    <td>{row.mode || row.paymentMode || '—'}</td>
-                    <td>{formatDate(row.receiptDate)}</td>
-                    <td className="text-end">{money(row.receiptAmount)}</td>
-                    {!isAdvance ? <td>{row.collectionAgentName || '—'}</td> : null}
-                  </tr>
-                ))
+                      {showPrint ? (
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-view"
+                            title="Print"
+                            onClick={() => printReceipt(row)}
+                          >
+                            <Printer size={14} />
+                          </button>
+                        </td>
+                      ) : null}
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title={cancelled ? 'Already cancelled' : 'Cancel receipt'}
+                          disabled={cancelled || busy}
+                          onClick={() => setPending({ kind: 'cancel', row })}
+                        >
+                          <Ban size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title="Delete"
+                          disabled={busy}
+                          onClick={() => setPending({ kind: 'delete', row })}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            {showEditAction ? (
-              <button
-                type="button"
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                disabled={!selected}
-                onClick={openEdit}
-              >
-                <Pencil size={15} />
-                Edit
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-outline-warning d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.status === 'Cancelled'}
-              onClick={() => void handleCancel()}
-            >
-              <Ban size={15} />
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
-            {showPrintAction ? (
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                disabled={!selected}
-                onClick={handlePrint}
-              >
-                <Printer size={15} />
-                Print
-              </button>
-            ) : null}
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {fromRow}-{toRow} of {total}
+            {records.length ? <> · Page amount <strong>₹{money(pageAmount)}</strong></> : null}
           </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                aria-label="Rows per page"
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cg-pager">
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(1)} title="First page">
+                <ChevronFirst size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(safePage - 1)} title="Previous page">
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(safePage + 1)} title="Next page">
+                <ChevronRight size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(totalPages)} title="Last page">
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title={pending?.kind === 'cancel' ? 'Cancel Receipt' : 'Delete Receipt'}
+        message={
+          pending
+            ? pending.kind === 'cancel'
+              ? `Cancel receipt ${pending.row.receiptNumber} for ${pending.row.subscriberName}? The amount will be reversed.`
+              : `Delete receipt ${pending.row.receiptNumber}? It will no longer be shown.`
+            : ''
+        }
+        confirmLabel={pending?.kind === 'cancel' ? 'Cancel Receipt' : 'Delete'}
+        danger
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setPending(null);
+        }}
+        onConfirm={() => void runPending()}
+      />
     </div>
   );
 }

@@ -37,6 +37,7 @@ import {
 import DashboardPage, {
   type DashboardVariant,
 } from '../dashboard/DashboardPage';
+import MastersDashboardPage from '../dashboard/MastersDashboardPage';
 
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
 
@@ -177,11 +178,47 @@ const buildMembersHubItems = (group: AppMenuNode): HubItem[] => {
     }));
 };
 
-const buildGroupHubItems = (group: AppMenuNode, groupSlug: string): HubItem[] => {
-  if (groupSlug === 'members') {
+const listTileLabel = (label: string) =>
+  label
+    .replace(/\s+Entry List$/i, '')
+    .replace(/\s+List$/i, '')
+    .replace(/\bReceipt$/i, 'Receipts');
+
+/** Collapse "X Entry" + "X Entry List" leaf pairs into a single list tile (the list page has Add). */
+const collapseEntryListPairs = (children: AppMenuNode['children']) => {
+  const leaves = children.filter(isMenuLeaf);
+  const hasListFor = (leaf: AppMenuLeaf) =>
+    leaves.some(
+      (other) =>
+        other !== leaf &&
+        (other.path === `${leaf.path}-list` ||
+          other.label.toLowerCase() === `${leaf.label} list`.toLowerCase())
+    );
+  const isListOfPair = (leaf: AppMenuLeaf) =>
+    leaves.some(
+      (other) =>
+        other !== leaf &&
+        (leaf.path === `${other.path}-list` ||
+          leaf.label.toLowerCase() === `${other.label} list`.toLowerCase())
+    );
+  return children
+    .filter((child) => !isMenuLeaf(child) || !hasListFor(child))
+    .map((child) =>
+      isMenuLeaf(child) && isListOfPair(child)
+        ? { ...child, label: listTileLabel(child.label) }
+        : child
+    );
+};
+
+const buildGroupHubItems = (
+  group: AppMenuNode,
+  groupSlug: string,
+  sectionId: string
+): HubItem[] => {
+  if (sectionId === 'masters' && groupSlug === 'members') {
     return buildMembersHubItems(group);
   }
-  return group.children.map((child) =>
+  return collapseEntryListPairs(group.children).map((child) =>
     isMenuLeaf(child)
       ? { kind: 'leaf' as const, leaf: child }
       : {
@@ -252,7 +289,7 @@ export default function SectionHubPage() {
       <HubLayout
         heading={group.label}
         sectionId={section.id}
-        items={buildGroupHubItems(group, groupSlug)}
+        items={buildGroupHubItems(group, groupSlug, section.id)}
         parentHref={`/hub/${sectionId}`}
         parentLabel={section.label}
         emptyHint={`No pages under ${group.label} yet.`}
@@ -279,7 +316,7 @@ export default function SectionHubPage() {
 
   return (
     <div className="section-hub section-hub--dashboard">
-      <DashboardPage variant={variant} />
+      {variant === 'masters' ? <MastersDashboardPage /> : <DashboardPage variant={variant} />}
     </div>
   );
 }

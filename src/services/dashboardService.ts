@@ -103,6 +103,97 @@ export type BusinessCollectionReport = {
   series: BusinessCollectionPoint[];
 };
 
+export type MasterEntityKey =
+  | 'members'
+  | 'chitGroups'
+  | 'enrollments'
+  | 'selfChits'
+  | 'guarantors'
+  | 'accounts'
+  | 'staff'
+  | 'banks';
+
+export type MasterCardTotals = {
+  total: number;
+  active: number;
+  inactive: number;
+  newInPeriod: number;
+};
+
+export type MasterTrendPoint = {
+  key: string;
+  label: string;
+  members: number;
+  enrollments: number;
+  guarantors: number;
+};
+
+export type MasterBranchRow = {
+  branchId: number;
+  branchName: string;
+  members: number;
+  chitGroups: number;
+  enrollments: number;
+  staff: number;
+};
+
+export type MastersDashboard = {
+  from: string;
+  to: string;
+  bucket: 'day' | 'week' | 'month';
+  cards: Record<MasterEntityKey, MasterCardTotals>;
+  trend: MasterTrendPoint[];
+  groupsByStatus: DashboardStatusCount[];
+  enrollmentsByApproval: DashboardStatusCount[];
+  guarantorsByVerification: DashboardStatusCount[];
+  branchSummary: MasterBranchRow[];
+};
+
+const MASTER_KEYS: MasterEntityKey[] = [
+  'members',
+  'chitGroups',
+  'enrollments',
+  'selfChits',
+  'guarantors',
+  'accounts',
+  'staff',
+  'banks',
+];
+
+export const fetchMastersDashboard = async (params: {
+  from: string;
+  to: string;
+  branchId?: number;
+}): Promise<MastersDashboard> => {
+  const response = await api.get('/dashboard/masters', { params });
+  const data = unwrapApiData<Partial<MastersDashboard>>(response.data);
+  const cards = {} as MastersDashboard['cards'];
+  for (const key of MASTER_KEYS) {
+    const card = data.cards?.[key];
+    cards[key] = {
+      total: Number(card?.total ?? 0),
+      active: Number(card?.active ?? 0),
+      inactive: Number(card?.inactive ?? 0),
+      newInPeriod: Number(card?.newInPeriod ?? 0),
+    };
+  }
+  return {
+    from: String(data.from ?? params.from),
+    to: String(data.to ?? params.to),
+    bucket: data.bucket ?? 'day',
+    cards,
+    trend: Array.isArray(data.trend) ? data.trend : [],
+    groupsByStatus: Array.isArray(data.groupsByStatus) ? data.groupsByStatus : [],
+    enrollmentsByApproval: Array.isArray(data.enrollmentsByApproval)
+      ? data.enrollmentsByApproval
+      : [],
+    guarantorsByVerification: Array.isArray(data.guarantorsByVerification)
+      ? data.guarantorsByVerification
+      : [],
+    branchSummary: Array.isArray(data.branchSummary) ? data.branchSummary : [],
+  };
+};
+
 export const fetchActiveFinancialYear = async (): Promise<FinancialYearLookup | null> => {
   const response = await api.get('/dashboard/lookups/financial-year');
   return unwrapApiData<FinancialYearLookup | null>(response.data);

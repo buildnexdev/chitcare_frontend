@@ -1,13 +1,27 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  ClipboardList,
+  HeartHandshake,
+  Ticket,
+  UserRound,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
-import api from '../../services/apiClient';
-import { getApiMessage, type ApiEnvelope } from '../../services/apiEnvelope';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
+import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
 import { memberApi } from '../../services/memberService';
 import {
   buildMemberTransferPayload,
@@ -16,40 +30,88 @@ import {
   recordToMemberTransferForm,
   type MemberTransferFormValues,
 } from '../../services/memberTransferService';
-import '../../styles/employee-form.css';
 import '../../styles/member-receipt.css';
+import { todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/member-transfer-entry-list';
 
-const applyTransferorPreview = (
-  preview: Record<string, unknown>,
-  setFieldValue: (field: string, value: unknown) => void
-) => {
-  void setFieldValue('groupMemberId', String(preview.groupMemberId ?? ''));
-  void setFieldValue('transferorName', (preview.transferorName as string) || '');
-  void setFieldValue('enrollmentDate', preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : '');
-  void setFieldValue('transferorAddress', (preview.transferorAddress as string) || '');
-  if (preview.branchId) {
-    void setFieldValue('branchId', String(preview.branchId));
-  }
+const NAME_RE = /^[A-Za-z .'-]*$/;
+const NAME_MSG = "Only letters, spaces and . ' -";
+
+const formatDate = (value: string | null | undefined) =>
+  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
+
+const nameField = (max: number) =>
+  Yup.string().trim().max(max, `Max ${max} characters`).matches(NAME_RE, NAME_MSG);
+
+const editSchema = Yup.object({
+  branchId: Yup.string().required('Branch is required'),
+  groupId: Yup.string().required('Group is required'),
+  ticketNumber: Yup.string().trim().required('Ticket is required'),
+  transferDate: Yup.string()
+    .required('Transfer date is required')
+    .test('not-future', 'Transfer date cannot be in the future', (value) =>
+      !value ? true : value <= todayIso()
+    )
+    .test('after-enrol', 'Transfer date cannot be before the enrollment date', function (value) {
+      const enrolled = String(this.parent.enrollmentDate ?? '').slice(0, 10);
+      return !value || !enrolled || value >= enrolled;
+    }),
+  transfereeName: nameField(100)
+    .required('Transfer To is required')
+    .min(2, 'Enter a valid name')
+    .test('different', 'Transferee must be different from the current subscriber', function (value) {
+      const from = String(this.parent.transferorName ?? '').trim().toLowerCase();
+      return !value || !from || value.trim().toLowerCase() !== from;
+    }),
+  businessAgent: nameField(60),
+  collectionAgent: nameField(60),
+  authorizedBy: nameField(60),
+  reasons: Yup.string().trim().max(250, 'Max 250 characters'),
+  addressCorr: Yup.string().oneOf(['Home', 'Office'], 'Select Home or Office'),
+  nomineeName: nameField(100),
+  nomineeRelation: nameField(30).when('nomineeName', ([nomineeName], field) =>
+    String(nomineeName ?? '').trim() ? field.required('Relation is required for the nominee') : field
+  ),
+  nomineeAge: Yup.string()
+    .trim()
+    .matches(/^\d*$/, 'Age must be digits only')
+    .test('range', 'Age must be between 1 and 120', (value) =>
+      !value ? true : Number(value) >= 1 && Number(value) <= 120
+    ),
+  nomineeDoorNo: Yup.string().trim().max(20, 'Max 20 characters'),
+  nomineeStreet: Yup.string().trim().max(100, 'Max 100 characters'),
+  nomineeAddress: Yup.string().trim().max(250, 'Max 250 characters'),
+  nomineePhone: Yup.string()
+    .trim()
+    .matches(/^(\d{10})?$/, 'Phone must be 10 digits'),
+  nomineeCity: nameField(50),
+  nomineeDistrict: nameField(50),
+  nomineeState: nameField(50),
+  nomineeCountry: nameField(50),
+  nomineePincode: Yup.string()
+    .trim()
+    .matches(/^(\d{6})?$/, 'Pin code must be 6 digits'),
+});
+
+const createSchema = editSchema.shape({
+  groupMemberId: Yup.string().required('Subscriber could not be loaded for this ticket'),
+});
+
+const clearedTransferor = {
+  groupMemberId: '',
+  transferorName: '',
+  enrollmentDate: '',
+  transferorAddress: '',
 };
+
+const digitsOnly = (raw: string, max: number) => raw.replace(/\D/g, '').slice(0, max);
 
 export default function MemberTransferFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const transferId = id ? Number(id) : null;
   const isEdit = transferId !== null && !Number.isNaN(transferId);
-
-  const schema = useMemo(
-    () =>
-      Yup.object({
-        branchId: Yup.string().required('Branch is required'),
-        groupId: Yup.string().required('Group is required'),
-        ticketNumber: Yup.string().required('Ticket is required'),
-        transfereeName: Yup.string().required('Transfer To is required'),
-      }),
-    []
-  );
 
   const [initialValues, setInitialValues] = useState<MemberTransferFormValues>(
     emptyMemberTransferForm()
@@ -58,28 +120,45 @@ export default function MemberTransferFormPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [tickets, setTickets] = useState<GroupMemberOption[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [memberSuggestions, setMemberSuggestions] = useState<string[]>([]);
+  const suggestTimer = useRef<number | undefined>(undefined);
 
-  const title = isEdit ? 'Edit Member Transfer Entry' : 'Member Transfer Entry';
+  useEffect(() => () => window.clearTimeout(suggestTimer.current), []);
 
-  const loadLookups = useCallback(async () => {
+  const loadTickets = useCallback(async (groupId: string) => {
+    if (!groupId) {
+      setTickets([]);
+      return;
+    }
+    setLoadingTickets(true);
     try {
-      const [branchResult, groupResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        chitGroupApi.list({ page: 1, pageSize: 500 }),
-      ]);
-      setBranches(branchResult.data);
-      setAllGroups(groupResult.data);
+      const result = await memberReceiptApi.groupMembers(Number(groupId));
+      setTickets(result.data ?? []);
     } catch {
-      setBranches([]);
-      setAllGroups([]);
+      setTickets([]);
+    } finally {
+      setLoadingTickets(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
+    void Promise.allSettled([
+      branchApi.list({ page: 1, pageSize: 200 }),
+      chitGroupApi.list({ page: 1, pageSize: 500 }),
+    ]).then(([branchResult, groupResult]) => {
+      const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+      setBranches(branchRows);
+      setAllGroups(groupResult.status === 'fulfilled' ? groupResult.value.data : []);
+      if (!isEdit && branchRows.length === 1) {
+        const only = String(branchRows[0].branchID);
+        setInitialValues((current) => ({ ...current, branchId: current.branchId || only }));
+      }
+    });
+  }, [isEdit]);
 
   useEffect(() => {
     if (!isEdit || transferId === null) {
@@ -92,7 +171,10 @@ export default function MemberTransferFormPage() {
     void (async () => {
       try {
         const record = await memberTransferApi.get(transferId);
-        if (!cancelled) setInitialValues(recordToMemberTransferForm(record));
+        if (cancelled) return;
+        const form = recordToMemberTransferForm(record);
+        setInitialValues(form);
+        if (form.groupId) void loadTickets(form.groupId);
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load member transfer.'));
       } finally {
@@ -102,28 +184,59 @@ export default function MemberTransferFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [isEdit, transferId]);
+  }, [isEdit, transferId, loadTickets]);
 
-  const groupsForBranch = (branchId: string) =>
-    branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups;
+  const groupsForBranch = useCallback(
+    (branchId: string) =>
+      branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups,
+    [allGroups]
+  );
 
   const loadTransferorPreview = async (
     groupId: string,
     ticketNumber: string,
-    setFieldValue: (field: string, value: unknown) => void
+    setValues: (patch: Partial<MemberTransferFormValues>) => void
   ) => {
     setPreviewError(null);
-    if (!groupId || !ticketNumber.trim()) return;
+    if (!groupId || !ticketNumber.trim()) {
+      setValues(clearedTransferor);
+      return;
+    }
+    setLoadingPreview(true);
     try {
       const preview = await memberTransferApi.preview(Number(groupId), ticketNumber.trim());
-      applyTransferorPreview(preview, setFieldValue);
+      setValues({
+        groupMemberId: String(preview.groupMemberId ?? ''),
+        transferorName: (preview.transferorName as string) || '',
+        enrollmentDate: preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : '',
+        transferorAddress: (preview.transferorAddress as string) || '',
+        ...(preview.branchId ? { branchId: String(preview.branchId) } : {}),
+      });
     } catch (err: unknown) {
       setPreviewError(getApiMessage(err, 'Unable to load transferor details.'));
-      void setFieldValue('groupMemberId', '');
-      void setFieldValue('transferorName', '');
-      void setFieldValue('enrollmentDate', '');
-      void setFieldValue('transferorAddress', '');
+      setValues(clearedTransferor);
+    } finally {
+      setLoadingPreview(false);
     }
+  };
+
+  const suggestMembers = (query: string) => {
+    window.clearTimeout(suggestTimer.current);
+    const q = query.trim();
+    if (q.length < 2) {
+      setMemberSuggestions([]);
+      return;
+    }
+    suggestTimer.current = window.setTimeout(() => {
+      void memberApi
+        .list({ page: 1, pageSize: 8, search: q })
+        .then((result) =>
+          setMemberSuggestions(
+            Array.from(new Set(result.data.map((row) => row.memberName).filter(Boolean)))
+          )
+        )
+        .catch(() => setMemberSuggestions([]));
+    }, 300);
   };
 
   const resolveTransfereeAddress = async (
@@ -162,357 +275,409 @@ export default function MemberTransferFormPage() {
     }
   };
 
-  const fillNomineeFromTransferor = (
+  const handleSubmit = async (
     values: MemberTransferFormValues,
-    setFieldValue: (field: string, value: unknown) => void
+    helpers: FormikHelpers<MemberTransferFormValues>
   ) => {
-    void setFieldValue('nomineeAddress', values.transferorAddress);
+    helpers.setStatus(null);
+    try {
+      const payload = buildMemberTransferPayload(values);
+      if (isEdit && transferId) {
+        await memberTransferApi.update(transferId, payload);
+        navigate(LIST_PATH, { state: { flash: 'Member transfer updated successfully.' } });
+        return;
+      }
+      await memberTransferApi.create(payload);
+      navigate(LIST_PATH, {
+        state: {
+          flash: `Ticket ${values.ticketNumber} transferred from ${values.transferorName} to ${values.transfereeName.trim()}.`,
+        },
+      });
+    } catch (err: unknown) {
+      helpers.setStatus(getApiMessage(err, 'Unable to save member transfer.'));
+      helpers.setSubmitting(false);
+    }
   };
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Loading…" />
-        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Go To List
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader title={title} description="Transactions → Members → Member Transfer Entry" />
+    <MasterFormShell
+      icon={<ArrowLeftRight size={18} />}
+      title={isEdit ? 'Edit Member Transfer' : 'New Member Transfer'}
+      subtitle="Transactions → Members → Member Transfer Entry"
+      listPath={LIST_PATH}
+    >
+      {loadingRecord || loadError ? (
+        <MasterFormState loading={loadingRecord} error={loadError} />
+      ) : (
+        <Formik
+          initialValues={initialValues}
+          enableReinitialize
+          validationSchema={isEdit ? editSchema : createSchema}
+          onSubmit={handleSubmit}
+        >
+          {({
+            values,
+            errors,
+            touched,
+            setFieldValue,
+            setFieldTouched,
+            setValues,
+            isSubmitting,
+            status,
+          }) => {
+            const invalid = (name: keyof MemberTransferFormValues) =>
+              touched[name] && errors[name] ? ' is-invalid' : '';
+            const patch = (next: Partial<MemberTransferFormValues>) =>
+              void setValues((current) => ({ ...current, ...next }), true);
+            const textInput = (
+              name: keyof MemberTransferFormValues,
+              label: string,
+              maxLength: number,
+              col = 'col-12 col-md-4'
+            ) => (
+              <div className={col}>
+                <ReqLabel htmlFor={name}>{label}</ReqLabel>
+                <Field
+                  id={name}
+                  name={name}
+                  maxLength={maxLength}
+                  className={`form-control${invalid(name)}`}
+                />
+                <MasterFieldError name={name} />
+              </div>
+            );
 
-      <Formik
-        initialValues={initialValues}
-        enableReinitialize
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          const payload = buildMemberTransferPayload(values);
-          try {
-            if (isEdit && transferId) {
-              await memberTransferApi.update(transferId, payload);
-              setSuccessMessage('Member transfer updated successfully');
-              helpers.setSubmitting(false);
-              return;
-            }
-            const response = await api.post('/member-transfers', payload);
-            const envelope = response.data as ApiEnvelope<{ transferId: number }>;
-            setSuccessMessage(envelope.message || 'Member Transferred successfully');
-            helpers.resetForm({ values: emptyMemberTransferForm() });
-            helpers.setSubmitting(false);
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save member transfer.'));
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => (
-          <Form className="member-receipt-form">
-            {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
-            {previewError ? (
-              <div className="alert alert-warning py-2 mb-0">{previewError}</div>
-            ) : null}
-
-            <div className="row g-3 align-items-start">
-              <div className="col-12 col-xl-7">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Member Transfer</h6>
-                  <div className="row g-2">
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Branch <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="branchId"
-                        className="form-select"
-                        disabled={isEdit}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void setFieldValue('branchId', event.target.value);
-                          void setFieldValue('groupId', '');
-                          void setFieldValue('ticketNumber', '');
-                          void setFieldValue('transferorName', '');
-                        }}
-                      >
-                        <option value="">Select</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Group &amp; Tkt <span className="text-danger">*</span>
-                      </label>
-                      <div className="d-flex gap-2">
-                        <Field
-                          as="select"
-                          name="groupId"
-                          className="form-select"
-                          disabled={isEdit || !values.branchId}
-                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                            void setFieldValue('groupId', event.target.value);
-                            void setFieldValue('ticketNumber', '');
-                            void setFieldValue('transferorName', '');
-                          }}
-                        >
-                          <option value="">Group</option>
-                          {groupsForBranch(values.branchId).map((group) => (
-                            <option key={group.groupId} value={String(group.groupId)}>
-                              {group.groupCode || group.groupName}
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection icon={<Ticket size={15} />} title="Ticket">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+                          <Field
+                            as="select"
+                            id="branchId"
+                            name="branchId"
+                            disabled={isEdit}
+                            className={`form-select${invalid('branchId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              patch({
+                                branchId: event.target.value,
+                                groupId: '',
+                                ticketNumber: '',
+                                ...clearedTransferor,
+                              });
+                              setTickets([]);
+                              setPreviewError(null);
+                            }}
+                          >
+                            <option value="">Select branch</option>
+                            {branches.map((branch) => (
+                              <option key={branch.branchID} value={String(branch.branchID)}>
+                                {branch.branchName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="branchId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
+                          <Field
+                            as="select"
+                            id="groupId"
+                            name="groupId"
+                            disabled={isEdit || !values.branchId}
+                            className={`form-select${invalid('groupId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const groupId = event.target.value;
+                              patch({ groupId, ticketNumber: '', ...clearedTransferor });
+                              setPreviewError(null);
+                              void loadTickets(groupId);
+                            }}
+                          >
+                            <option value="">
+                              {values.branchId ? 'Select group' : 'Select branch first'}
                             </option>
-                          ))}
-                        </Field>
-                        <Field
-                          name="ticketNumber"
-                          className="form-control"
-                          style={{ maxWidth: 90 }}
-                          disabled={isEdit}
-                          onBlur={() =>
-                            void loadTransferorPreview(
-                              values.groupId,
-                              values.ticketNumber,
-                              setFieldValue
-                            )
-                          }
-                        />
-                      </div>
-                      <ErrorMessage name="groupId" component="div" className="text-danger small" />
-                      <ErrorMessage
-                        name="ticketNumber"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Transfer Date</label>
-                      <Field name="transferDate" type="date" className="form-control" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Subscriber (Transferor)</label>
-                      <Field name="transferorName" className="form-control" readOnly />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Transfer To <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        name="transfereeName"
-                        className="form-control"
-                        onBlur={() =>
-                          void resolveTransfereeAddress(values.transfereeName, setFieldValue)
-                        }
-                      />
-                      <ErrorMessage
-                        name="transfereeName"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Buss Agent</label>
-                      <Field name="businessAgent" className="form-control" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Coll Agent</label>
-                      <Field name="collectionAgent" className="form-control" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Authorized By</label>
-                      <Field name="authorizedBy" className="form-control" />
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label">Reasons</label>
-                      <Field as="textarea" name="reasons" className="form-control" rows={2} />
-                    </div>
-
-                    <div className="col-12">
-                      <span className="form-label d-block">Address Corr</span>
-                      <div className="d-flex gap-3">
-                        <label className="form-check">
+                            {groupsForBranch(values.branchId).map((group) => (
+                              <option key={group.groupId} value={String(group.groupId)}>
+                                {group.groupCode} — {group.groupName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="groupId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
                           <Field
-                            type="radio"
-                            name="addressCorr"
-                            value="Home"
-                            className="form-check-input"
-                          />
-                          <span className="form-check-label">Home</span>
-                        </label>
-                        <label className="form-check">
-                          <Field
-                            type="radio"
-                            name="addressCorr"
-                            value="Office"
-                            className="form-check-input"
-                          />
-                          <span className="form-check-label">Office</span>
-                        </label>
+                            as="select"
+                            id="ticketNumber"
+                            name="ticketNumber"
+                            disabled={isEdit || !values.groupId || loadingTickets}
+                            className={`form-select${invalid('ticketNumber') || invalid('groupMemberId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const ticketNumber = event.target.value;
+                              void setFieldValue('ticketNumber', ticketNumber);
+                              void loadTransferorPreview(values.groupId, ticketNumber, patch);
+                            }}
+                          >
+                            <option value="">
+                              {!values.groupId
+                                ? 'Select group first'
+                                : loadingTickets
+                                  ? 'Loading tickets…'
+                                  : tickets.length
+                                    ? 'Select ticket'
+                                    : 'No tickets in this group'}
+                            </option>
+                            {values.ticketNumber &&
+                            !tickets.some(
+                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
+                            ) ? (
+                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
+                            ) : null}
+                            {tickets.map((ticket) => {
+                              const value = ticket.ticketNumber || ticket.chitNumber || '';
+                              return value ? (
+                                <option key={ticket.groupMemberId} value={value}>
+                                  {value} — {ticket.subscriberName}
+                                </option>
+                              ) : null;
+                            })}
+                          </Field>
+                          <MasterFieldError name="ticketNumber" />
+                          {values.ticketNumber ? <MasterFieldError name="groupMemberId" /> : null}
+                        </div>
+                        {previewError ? (
+                          <div className="col-12">
+                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  </div>
-                </div>
+                    </MasterSection>
 
-                <div className="member-receipt-panel mt-3">
-                  <h6 className="member-receipt-panel-title">Nominee Information</h6>
-                  <div className="row g-2">
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">Name</label>
-                      <Field name="nomineeName" className="form-control" />
-                    </div>
-                    <div className="col-6 col-sm-3">
-                      <label className="form-label">Relation</label>
-                      <Field name="nomineeRelation" className="form-control" />
-                    </div>
-                    <div className="col-6 col-sm-2">
-                      <label className="form-label">Age</label>
-                      <Field name="nomineeAge" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-3 d-flex align-items-end">
-                      <label className="form-check mb-2">
-                        <Field
-                          type="checkbox"
-                          name="fillSubscriberAddress"
-                          className="form-check-input"
-                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                            void setFieldValue('fillSubscriberAddress', event.target.checked);
-                            if (event.target.checked) {
-                              fillNomineeFromTransferor(values, setFieldValue);
+                    <MasterSection icon={<ClipboardList size={15} />} title="Transfer Details">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="transferDate">Transfer Date</ReqLabel>
+                          <Field
+                            id="transferDate"
+                            name="transferDate"
+                            type="date"
+                            max={todayIso()}
+                            min={values.enrollmentDate || undefined}
+                            className={`form-control${invalid('transferDate')}`}
+                          />
+                          <MasterFieldError name="transferDate" />
+                        </div>
+                        <div className="col-12 col-md-8">
+                          <ReqLabel required htmlFor="transfereeName">Transfer To</ReqLabel>
+                          <Field
+                            id="transfereeName"
+                            name="transfereeName"
+                            maxLength={100}
+                            list="transferee-options"
+                            autoComplete="off"
+                            placeholder="Type the new subscriber's name"
+                            className={`form-control${invalid('transfereeName')}`}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                              void setFieldValue('transfereeName', event.target.value);
+                              suggestMembers(event.target.value);
+                            }}
+                            onBlur={() => {
+                              void setFieldTouched('transfereeName', true);
+                              void resolveTransfereeAddress(values.transfereeName, setFieldValue);
+                            }}
+                          />
+                          <datalist id="transferee-options">
+                            {memberSuggestions.map((name) => (
+                              <option key={name} value={name} />
+                            ))}
+                          </datalist>
+                          <MasterFieldError name="transfereeName" />
+                        </div>
+                        {textInput('businessAgent', 'Business Agent', 60)}
+                        {textInput('collectionAgent', 'Collection Agent', 60)}
+                        {textInput('authorizedBy', 'Authorized By', 60)}
+                        <div className="col-12 col-md-8">
+                          <ReqLabel htmlFor="reasons">Reasons</ReqLabel>
+                          <Field
+                            id="reasons"
+                            name="reasons"
+                            as="textarea"
+                            rows={2}
+                            maxLength={250}
+                            placeholder="Why is this ticket being transferred?"
+                            className={`form-control${invalid('reasons')}`}
+                          />
+                          <div className="d-flex justify-content-between">
+                            <MasterFieldError name="reasons" />
+                            <small className="text-muted ms-auto">{values.reasons.length}/250</small>
+                          </div>
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel>Address for Correspondence</ReqLabel>
+                          <div className="mc-choice-group">
+                            <label className="mc-choice">
+                              <Field type="radio" name="addressCorr" value="Home" />
+                              <span>Home</span>
+                            </label>
+                            <label className="mc-choice">
+                              <Field type="radio" name="addressCorr" value="Office" />
+                              <span>Office</span>
+                            </label>
+                          </div>
+                          <MasterFieldError name="addressCorr" />
+                        </div>
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<HeartHandshake size={15} />}
+                      title="Nominee Information"
+                      hint="Optional. Relation is required once a nominee name is entered."
+                    >
+                      <div className="row g-2 g-md-3">
+                        {textInput('nomineeName', 'Name', 100, 'col-12 col-md-5')}
+                        {textInput('nomineeRelation', 'Relation', 30, 'col-6 col-md-4')}
+                        <div className="col-6 col-md-3">
+                          <ReqLabel htmlFor="nomineeAge">Age</ReqLabel>
+                          <Field
+                            id="nomineeAge"
+                            name="nomineeAge"
+                            inputMode="numeric"
+                            maxLength={3}
+                            className={`form-control${invalid('nomineeAge')}`}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('nomineeAge', digitsOnly(event.target.value, 3))
                             }
-                          }}
-                        />
-                        <span className="form-check-label">Fill Subscriber Address</span>
-                      </label>
-                    </div>
-                    <div className="col-6 col-sm-2">
-                      <label className="form-label">Door No</label>
-                      <Field name="nomineeDoorNo" className="form-control" />
-                    </div>
-                    <div className="col-6 col-sm-4">
-                      <label className="form-label">Street</label>
-                      <Field name="nomineeStreet" className="form-control" />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label">Address</label>
-                      <Field as="textarea" name="nomineeAddress" className="form-control" rows={2} />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">Phone</label>
-                      <Field name="nomineePhone" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">City</label>
-                      <Field name="nomineeCity" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">District</label>
-                      <Field name="nomineeDistrict" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">State</label>
-                      <Field name="nomineeState" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">Country</label>
-                      <Field name="nomineeCountry" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">Pin Code</label>
-                      <Field name="nomineePincode" className="form-control" />
-                    </div>
+                          />
+                          <MasterFieldError name="nomineeAge" />
+                        </div>
+                        <div className="col-12">
+                          <div className="mc-choice-group">
+                            <label className="mc-choice">
+                              <Field
+                                type="checkbox"
+                                name="fillSubscriberAddress"
+                                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                  const checked = event.target.checked;
+                                  patch({
+                                    fillSubscriberAddress: checked,
+                                    ...(checked ? { nomineeAddress: values.transferorAddress } : {}),
+                                  });
+                                }}
+                              />
+                              <span>Fill subscriber address</span>
+                            </label>
+                          </div>
+                        </div>
+                        {textInput('nomineeDoorNo', 'Door No', 20, 'col-6 col-md-3')}
+                        {textInput('nomineeStreet', 'Street', 100, 'col-6 col-md-9')}
+                        <div className="col-12">
+                          <ReqLabel htmlFor="nomineeAddress">Address</ReqLabel>
+                          <Field
+                            id="nomineeAddress"
+                            name="nomineeAddress"
+                            as="textarea"
+                            rows={2}
+                            maxLength={250}
+                            className={`form-control${invalid('nomineeAddress')}`}
+                          />
+                          <MasterFieldError name="nomineeAddress" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel htmlFor="nomineePhone">Phone</ReqLabel>
+                          <Field
+                            id="nomineePhone"
+                            name="nomineePhone"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="10-digit mobile"
+                            className={`form-control${invalid('nomineePhone')}`}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('nomineePhone', digitsOnly(event.target.value, 10))
+                            }
+                          />
+                          <MasterFieldError name="nomineePhone" />
+                        </div>
+                        {textInput('nomineeCity', 'City', 50)}
+                        {textInput('nomineeDistrict', 'District', 50)}
+                        {textInput('nomineeState', 'State', 50)}
+                        {textInput('nomineeCountry', 'Country', 50)}
+                        <div className="col-12 col-md-4">
+                          <ReqLabel htmlFor="nomineePincode">Pin Code</ReqLabel>
+                          <Field
+                            id="nomineePincode"
+                            name="nomineePincode"
+                            inputMode="numeric"
+                            maxLength={6}
+                            className={`form-control${invalid('nomineePincode')}`}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('nomineePincode', digitsOnly(event.target.value, 6))
+                            }
+                          />
+                          <MasterFieldError name="nomineePincode" />
+                        </div>
+                      </div>
+                    </MasterSection>
                   </div>
-                </div>
-              </div>
 
-              <div className="col-12 col-xl-5">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Member Information</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Enrol On</div>
-                    <div className="value is-danger">
-                      {values.enrollmentDate
-                        ? values.enrollmentDate.split('-').reverse().join('/')
-                        : '—'}
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="rc-side-avatar" aria-hidden="true">
+                          <UserRound size={16} />
+                        </span>
+                        <div>
+                          <div className="rc-side-name">
+                            {loadingPreview
+                              ? 'Loading subscriber…'
+                              : values.transferorName || 'No ticket selected'}
+                          </div>
+                          <div className="rc-side-sub">
+                            {values.transferorName
+                              ? `Ticket ${values.ticketNumber} · Enrolled ${formatDate(values.enrollmentDate)}`
+                              : 'Pick a group and ticket to see the current subscriber'}
+                          </div>
+                        </div>
+                      </div>
+                      <dl className="rc-side-meta">
+                        <dt>Enrolled on</dt>
+                        <dd>{formatDate(values.enrollmentDate)}</dd>
+                        <dt>Address</dt>
+                        <dd>{values.transferorAddress || '—'}</dd>
+                      </dl>
+
+                      <div className="rc-side-title">
+                        <ArrowRight size={14} />
+                        Transfer To
+                      </div>
+                      <dl className="rc-side-meta">
+                        <dt>Name</dt>
+                        <dd>{values.transfereeName.trim() || '—'}</dd>
+                        <dt>Address</dt>
+                        <dd>{values.transfereeAddress || '—'}</dd>
+                        <dt>Transfer on</dt>
+                        <dd>{formatDate(values.transferDate)}</dd>
+                        <dt>Corr. address</dt>
+                        <dd>{values.addressCorr}</dd>
+                      </dl>
                     </div>
-                    <div className="label">Name</div>
-                    <div className="value is-danger">{values.transferorName || '—'}</div>
-                    <div className="label">Address</div>
-                    <div className="value">{values.transferorAddress || '—'}</div>
-                  </div>
+                  </aside>
                 </div>
 
-                <div className="member-receipt-panel mt-3">
-                  <h6 className="member-receipt-panel-title">Transferee Information</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Name</div>
-                    <div className="value is-danger">{values.transfereeName || '—'}</div>
-                    <div className="label">Address</div>
-                    <div className="value is-danger">{values.transfereeAddress || '—'}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="d-flex flex-wrap gap-2 mt-3">
-              <button
-                type="submit"
-                className="btn btn-primary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting}
-              >
-                <Save size={15} />
-                Save
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting || (!dirty && !successMessage)}
-                onClick={() => {
-                  setSuccessMessage(null);
-                  setPreviewError(null);
-                  resetForm({ values: emptyMemberTransferForm() });
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                onClick={() => navigate(LIST_PATH)}
-              >
-                <List size={15} />
-                Go To List
-              </button>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status}
+                  saveLabel={isEdit ? 'Update Transfer' : 'Save Transfer'}
+                  onCancel={() => navigate(LIST_PATH)}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

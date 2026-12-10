@@ -1,14 +1,21 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import { CreditCard, HandCoins, ReceiptText, Ticket, UserRound, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
-import api from '../../services/apiClient';
-import { getApiMessage, type ApiEnvelope } from '../../services/apiEnvelope';
+import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
+import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
 import {
   buildRemovalPaymentPayload,
   emptyRemovalPaymentForm,
@@ -16,45 +23,81 @@ import {
   removalPaymentApi,
   type RemovalPaymentFormValues,
 } from '../../services/removalPaymentService';
-import '../../styles/employee-form.css';
 import '../../styles/member-receipt.css';
+import {
+  money,
+  moneyField,
+  num,
+  sanitizeMoney,
+  todayIso,
+} from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/payments-to-member-removal-entry-list';
+const SERIES = 'CMP';
 
-const money = (value: string | number | null | undefined) => {
-  const n = Number(value ?? 0);
-  return Number.isFinite(n)
-    ? n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : '0.00';
-};
-
-const formatDateDisplay = (value: string | null | undefined) =>
+const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
-const applyPreview = (
-  preview: Record<string, unknown>,
-  setFieldValue: (field: string, value: unknown) => void
-) => {
-  void setFieldValue('removalId', String(preview.removalId ?? ''));
-  void setFieldValue('groupMemberId', String(preview.groupMemberId ?? ''));
-  void setFieldValue('cancelMember', (preview.cancelMember as string) || '');
-  void setFieldValue('memberAddress', (preview.memberAddress as string) || '');
-  void setFieldValue(
-    'enrollmentDate',
-    preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : ''
-  );
-  void setFieldValue(
-    'cancelledOn',
-    preview.cancelledOn ? String(preview.cancelledOn).slice(0, 10) : ''
-  );
-  void setFieldValue('subscriptionPaid', String(preview.subscriptionPaid ?? 0));
-  void setFieldValue('boc', String(preview.boc ?? 0));
-  void setFieldValue('inclCharges', String(preview.inclCharges ?? 0));
-  void setFieldValue('stampsOther', String(preview.stampsOther ?? 0));
-  void setFieldValue('forfeited', String(preview.forfeited ?? 0));
-  void setFieldValue('receiptAdjustment', String(preview.receiptAdjustment ?? 0));
-  void setFieldValue('paidAmt', String(preview.paidAmt ?? 0));
-  void setFieldValue('netPayable', String(preview.netPayable ?? 0));
+const schema = Yup.object({
+  branchId: Yup.string().required('Branch is required'),
+  groupId: Yup.string().required('Group is required'),
+  ticketNumber: Yup.string().trim().required('Ticket is required'),
+  cancelMember: Yup.string().test(
+    'position',
+    'No active member removal was found for this ticket',
+    function (value) {
+      return !this.parent.ticketNumber || Boolean(value?.trim());
+    }
+  ),
+  paymentSeries: Yup.string()
+    .trim()
+    .max(10, 'Max 10 characters')
+    .matches(/^[A-Za-z0-9/-]*$/, 'Only letters, digits, / and -'),
+  paymentNo: Yup.string()
+    .trim()
+    .max(10, 'Max 10 digits')
+    .matches(/^\d*$/, 'Voucher number must be digits only'),
+  paymentDate: Yup.string()
+    .required('Transaction date is required')
+    .test('not-future', 'Transaction date cannot be in the future', (value) =>
+      !value ? true : value <= todayIso()
+    )
+    .test('after-removal', 'Transaction date cannot be before the removal date', function (value) {
+      const removed = String(this.parent.cancelledOn ?? '').slice(0, 10);
+      return !value || !removed || value >= removed;
+    }),
+  accountId: Yup.string().required('Cash / Bank account is required'),
+  boc: moneyField('B.O.C.'),
+  inclCharges: moneyField('Incl. charges'),
+  forfeited: moneyField('Forfeited'),
+  amount: moneyField('Amount')
+    .required('Amount is required')
+    .test('positive', 'Amount must be greater than zero', (value) => num(value) > 0),
+  narration: Yup.string().trim().max(250, 'Max 250 characters'),
+  chequeNumber: Yup.string()
+    .trim()
+    .max(20, 'Max 20 characters')
+    .matches(/^[A-Za-z0-9/-]*$/, 'Only letters, digits, / and -'),
+  chequeDate: Yup.string().when('chequeNumber', ([chequeNumber], field) =>
+    String(chequeNumber ?? '').trim() ? field.required('Cheque date is required') : field
+  ),
+});
+
+const clearedPosition = {
+  removalId: '',
+  groupMemberId: '',
+  cancelMember: '',
+  memberAddress: '',
+  enrollmentDate: '',
+  cancelledOn: '',
+  subscriptionPaid: '0',
+  boc: '0',
+  inclCharges: '0',
+  stampsOther: '0',
+  forfeited: '0',
+  receiptAdjustment: '0',
+  paidAmt: '0',
+  netPayable: '0',
 };
 
 export default function RemovalPaymentFormPage() {
@@ -62,23 +105,6 @@ export default function RemovalPaymentFormPage() {
   const navigate = useNavigate();
   const paymentId = id ? Number(id) : null;
   const isEdit = paymentId !== null && !Number.isNaN(paymentId);
-
-  const schema = useMemo(
-    () =>
-      Yup.object({
-        branchId: Yup.string().required('Branch is required'),
-        groupId: Yup.string().required('Group is required'),
-        ticketNumber: Yup.string().required('Ticket is required'),
-        paymentDate: Yup.string().required('Transaction date is required'),
-        accountId: Yup.string().required('Account is required'),
-        amount: Yup.number()
-          .transform((_value, original) => (original === '' ? undefined : Number(original)))
-          .typeError('Amount is required')
-          .moreThan(0, 'Amount must be greater than zero')
-          .required('Amount is required'),
-      }),
-    []
-  );
 
   const [initialValues, setInitialValues] = useState<RemovalPaymentFormValues>(
     emptyRemovalPaymentForm()
@@ -88,33 +114,53 @@ export default function RemovalPaymentFormPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allGroups, setAllGroups] = useState<ChitGroupListRecord[]>([]);
   const [accounts, setAccounts] = useState<AccountListRecord[]>([]);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [tickets, setTickets] = useState<GroupMemberOption[]>([]);
+  const [loadingTickets, setLoadingTickets] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const title = isEdit
-    ? 'Edit Payment Entry'
-    : 'Payment Entry / Payments to Removal Members';
-
-  const loadLookups = useCallback(async () => {
+  const loadTickets = useCallback(async (groupId: string) => {
+    if (!groupId) {
+      setTickets([]);
+      return;
+    }
+    setLoadingTickets(true);
     try {
-      const [branchResult, groupResult, accountResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        chitGroupApi.list({ page: 1, pageSize: 500 }),
-        accountApi.list({ page: 1, pageSize: 500, status: 'Active' }),
-      ]);
-      setBranches(branchResult.data);
-      setAllGroups(groupResult.data);
-      setAccounts(accountResult.data);
+      const result = await memberReceiptApi.groupMembers(Number(groupId));
+      setTickets(result.data ?? []);
     } catch {
-      setBranches([]);
-      setAllGroups([]);
-      setAccounts([]);
+      setTickets([]);
+    } finally {
+      setLoadingTickets(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
+    void Promise.allSettled([
+      branchApi.list({ page: 1, pageSize: 200 }),
+      chitGroupApi.list({ page: 1, pageSize: 500 }),
+      accountApi.list({ page: 1, pageSize: 500, status: 'Active' }),
+    ]).then(([branchResult, groupResult, accountResult]) => {
+      const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+      setBranches(branchRows);
+      setAllGroups(groupResult.status === 'fulfilled' ? groupResult.value.data : []);
+      setAccounts(accountResult.status === 'fulfilled' ? accountResult.value.data : []);
+      if (!isEdit && branchRows.length === 1) {
+        const only = String(branchRows[0].branchID);
+        setInitialValues((current) => ({ ...current, branchId: current.branchId || only }));
+        void removalPaymentApi
+          .nextNumber(Number(only), SERIES)
+          .then((next) =>
+            setInitialValues((current) => ({
+              ...current,
+              paymentSeries: next.paymentSeries || SERIES,
+              paymentNo: String(next.paymentNo),
+            }))
+          )
+          .catch(() => undefined);
+      }
+    });
+  }, [isEdit]);
 
   useEffect(() => {
     if (!isEdit || paymentId === null) {
@@ -127,7 +173,10 @@ export default function RemovalPaymentFormPage() {
     void (async () => {
       try {
         const record = await removalPaymentApi.get(paymentId);
-        if (!cancelled) setInitialValues(recordToRemovalPaymentForm(record));
+        if (cancelled) return;
+        const form = recordToRemovalPaymentForm(record);
+        setInitialValues(form);
+        if (form.groupId) void loadTickets(form.groupId);
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load removal payment.'));
       } finally {
@@ -137,365 +186,451 @@ export default function RemovalPaymentFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [isEdit, paymentId]);
+  }, [isEdit, paymentId, loadTickets]);
 
-  const groupsForBranch = (branchId: string) =>
-    branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups;
+  const groupsForBranch = useCallback(
+    (branchId: string) =>
+      branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups,
+    [allGroups]
+  );
+
+  const loadNextNumber = async (
+    branchId: string,
+    setValues: (patch: Partial<RemovalPaymentFormValues>) => void
+  ) => {
+    if (isEdit || !branchId) return;
+    try {
+      const next = await removalPaymentApi.nextNumber(Number(branchId), SERIES);
+      setValues({ paymentSeries: next.paymentSeries || SERIES, paymentNo: String(next.paymentNo) });
+    } catch {
+      setValues({ paymentSeries: SERIES, paymentNo: '' });
+    }
+  };
 
   const loadPreview = async (
     branchId: string,
     groupId: string,
     ticketNumber: string,
-    setFieldValue: (field: string, value: unknown) => void
+    setValues: (patch: Partial<RemovalPaymentFormValues>) => void
   ) => {
     setPreviewError(null);
-    if (!branchId || !groupId || !ticketNumber.trim()) return;
+    if (!branchId || !groupId || !ticketNumber.trim()) {
+      setValues(clearedPosition);
+      return;
+    }
+    setLoadingPreview(true);
     try {
       const preview = await removalPaymentApi.preview(
         Number(branchId),
         Number(groupId),
         ticketNumber.trim()
       );
-      applyPreview(preview, setFieldValue);
       const net = Number(preview.netPayable ?? 0);
-      if (!isEdit && net > 0) {
-        void setFieldValue('amount', String(net));
-      }
-      if (!isEdit) {
-        const next = await removalPaymentApi.nextNumber(Number(branchId), 'CMP');
-        void setFieldValue('paymentSeries', next.paymentSeries || 'CMP');
-        void setFieldValue('paymentNo', String(next.paymentNo));
-      }
+      setValues({
+        removalId: String(preview.removalId ?? ''),
+        groupMemberId: String(preview.groupMemberId ?? ''),
+        cancelMember: (preview.cancelMember as string) || '',
+        memberAddress: (preview.memberAddress as string) || '',
+        enrollmentDate: preview.enrollmentDate ? String(preview.enrollmentDate).slice(0, 10) : '',
+        cancelledOn: preview.cancelledOn ? String(preview.cancelledOn).slice(0, 10) : '',
+        subscriptionPaid: String(preview.subscriptionPaid ?? 0),
+        boc: String(preview.boc ?? 0),
+        inclCharges: String(preview.inclCharges ?? 0),
+        stampsOther: String(preview.stampsOther ?? 0),
+        forfeited: String(preview.forfeited ?? 0),
+        receiptAdjustment: String(preview.receiptAdjustment ?? 0),
+        paidAmt: String(preview.paidAmt ?? 0),
+        netPayable: String(net),
+        ...(!isEdit && net > 0 ? { amount: String(net) } : {}),
+      });
+      if (!isEdit) void loadNextNumber(branchId, setValues);
     } catch (err: unknown) {
       setPreviewError(getApiMessage(err, 'Unable to load removal member position.'));
-      void setFieldValue('cancelMember', '');
-      void setFieldValue('memberAddress', '');
-      void setFieldValue('subscriptionPaid', '0');
-      void setFieldValue('stampsOther', '0');
-      void setFieldValue('receiptAdjustment', '0');
-      void setFieldValue('paidAmt', '0');
-      void setFieldValue('netPayable', '0');
+      setValues(clearedPosition);
+    } finally {
+      setLoadingPreview(false);
     }
   };
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Loading…" />
-        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Go To List
-        </Link>
-      </div>
-    );
-  }
+  const handleSubmit = async (
+    values: RemovalPaymentFormValues,
+    helpers: FormikHelpers<RemovalPaymentFormValues>
+  ) => {
+    helpers.setStatus(null);
+    try {
+      const payload = buildRemovalPaymentPayload(values);
+      if (isEdit && paymentId) {
+        await removalPaymentApi.update(paymentId, payload);
+        navigate(LIST_PATH, { state: { flash: 'Removal payment updated successfully.' } });
+        return;
+      }
+      await removalPaymentApi.create(payload);
+      navigate(LIST_PATH, {
+        state: {
+          flash: `Payment of ₹${money(num(values.amount))} saved for ${values.cancelMember}.`,
+        },
+      });
+    } catch (err: unknown) {
+      helpers.setStatus(getApiMessage(err, 'Unable to save removal payment.'));
+      helpers.setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader
-        title={title}
-        description="Transactions → Members → Payments To Member Removal Entry"
-      />
-
-      <Formik
-        initialValues={initialValues}
-        enableReinitialize
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          const payload = buildRemovalPaymentPayload(values);
-          try {
-            if (isEdit && paymentId) {
-              await removalPaymentApi.update(paymentId, payload);
-              setSuccessMessage('Removal payment updated successfully.');
-              helpers.setSubmitting(false);
-              return;
-            }
-            const response = await api.post('/removal-payments', payload);
-            const envelope = response.data as ApiEnvelope<{ paymentId: number }>;
-            setSuccessMessage(
-              envelope.message || 'Payment details inserted successfully.'
+    <MasterFormShell
+      icon={<HandCoins size={18} />}
+      title={isEdit ? 'Edit Payment to Removed Member' : 'New Payment to Removed Member'}
+      subtitle="Transactions → Members → Payments To Member Removal"
+      listPath={LIST_PATH}
+    >
+      {loadingRecord || loadError ? (
+        <MasterFormState loading={loadingRecord} error={loadError} />
+      ) : (
+        <Formik
+          initialValues={initialValues}
+          enableReinitialize
+          validationSchema={schema}
+          onSubmit={handleSubmit}
+        >
+          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
+            const invalid = (name: keyof RemovalPaymentFormValues) =>
+              touched[name] && errors[name] ? ' is-invalid' : '';
+            const patch = (next: Partial<RemovalPaymentFormValues>) =>
+              void setValues((current) => ({ ...current, ...next }), true);
+            const moneyInput = (name: keyof RemovalPaymentFormValues, label: string, required = false) => (
+              <div className="col-12 col-md-3">
+                <ReqLabel required={required} htmlFor={name}>
+                  {label}
+                </ReqLabel>
+                <Field
+                  id={name}
+                  name={name}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className={`form-control text-end${invalid(name)}`}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    void setFieldValue(name, sanitizeMoney(event.target.value))
+                  }
+                />
+                <MasterFieldError name={name} />
+              </div>
             );
-            helpers.resetForm({ values: emptyRemovalPaymentForm() });
-            helpers.setSubmitting(false);
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save removal payment.'));
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => (
-          <Form className="member-receipt-form">
-            {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
-            {previewError ? (
-              <div className="alert alert-warning py-2 mb-0">{previewError}</div>
-            ) : null}
+            const overPaying =
+              Boolean(values.cancelMember) && num(values.amount) > num(values.netPayable);
 
-            <div className="row g-3 align-items-start">
-              <div className="col-12 col-xl-7">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Payment Entry</h6>
-                  <div className="row g-2">
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Branch <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="branchId"
-                        className="form-select"
-                        disabled={isEdit}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void setFieldValue('branchId', event.target.value);
-                          void setFieldValue('groupId', '');
-                          void setFieldValue('ticketNumber', '');
-                          void setFieldValue('cancelMember', '');
-                        }}
-                      >
-                        <option value="">Select</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Group &amp; Tkt <span className="text-danger">*</span>
-                      </label>
-                      <div className="d-flex gap-2">
-                        <Field
-                          as="select"
-                          name="groupId"
-                          className="form-select"
-                          disabled={isEdit}
-                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                            void setFieldValue('groupId', event.target.value);
-                            void setFieldValue('ticketNumber', '');
-                            void setFieldValue('cancelMember', '');
-                          }}
-                        >
-                          <option value="">Group</option>
-                          {groupsForBranch(values.branchId).map((group) => (
-                            <option key={group.groupId} value={String(group.groupId)}>
-                              {group.groupCode || group.groupName}
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection icon={<Ticket size={15} />} title="Removed Member">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+                          <Field
+                            as="select"
+                            id="branchId"
+                            name="branchId"
+                            disabled={isEdit}
+                            className={`form-select${invalid('branchId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const branchId = event.target.value;
+                              patch({ branchId, groupId: '', ticketNumber: '', ...clearedPosition });
+                              setTickets([]);
+                              setPreviewError(null);
+                              void loadNextNumber(branchId, patch);
+                            }}
+                          >
+                            <option value="">Select branch</option>
+                            {branches.map((branch) => (
+                              <option key={branch.branchID} value={String(branch.branchID)}>
+                                {branch.branchName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="branchId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
+                          <Field
+                            as="select"
+                            id="groupId"
+                            name="groupId"
+                            disabled={isEdit || !values.branchId}
+                            className={`form-select${invalid('groupId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const groupId = event.target.value;
+                              patch({ groupId, ticketNumber: '', ...clearedPosition });
+                              setPreviewError(null);
+                              void loadTickets(groupId);
+                            }}
+                          >
+                            <option value="">
+                              {values.branchId ? 'Select group' : 'Select branch first'}
                             </option>
-                          ))}
-                        </Field>
-                        <Field
-                          name="ticketNumber"
-                          className="form-control"
-                          style={{ maxWidth: 90 }}
-                          disabled={isEdit}
-                          onBlur={() =>
-                            void loadPreview(
-                              values.branchId,
-                              values.groupId,
-                              values.ticketNumber,
-                              setFieldValue
-                            )
-                          }
-                        />
+                            {groupsForBranch(values.branchId).map((group) => (
+                              <option key={group.groupId} value={String(group.groupId)}>
+                                {group.groupCode} — {group.groupName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="groupId" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
+                          <Field
+                            as="select"
+                            id="ticketNumber"
+                            name="ticketNumber"
+                            disabled={isEdit || !values.groupId || loadingTickets}
+                            className={`form-select${invalid('ticketNumber') || invalid('cancelMember')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const ticketNumber = event.target.value;
+                              void setFieldValue('ticketNumber', ticketNumber);
+                              void loadPreview(values.branchId, values.groupId, ticketNumber, patch);
+                            }}
+                          >
+                            <option value="">
+                              {!values.groupId
+                                ? 'Select group first'
+                                : loadingTickets
+                                  ? 'Loading tickets…'
+                                  : tickets.length
+                                    ? 'Select ticket'
+                                    : 'No tickets in this group'}
+                            </option>
+                            {values.ticketNumber &&
+                            !tickets.some(
+                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
+                            ) ? (
+                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
+                            ) : null}
+                            {tickets.map((ticket) => {
+                              const value = ticket.ticketNumber || ticket.chitNumber || '';
+                              return value ? (
+                                <option key={ticket.groupMemberId} value={value}>
+                                  {value} — {ticket.subscriberName}
+                                </option>
+                              ) : null;
+                            })}
+                          </Field>
+                          <MasterFieldError name="ticketNumber" />
+                          {values.ticketNumber && !previewError ? (
+                            <MasterFieldError name="cancelMember" />
+                          ) : null}
+                        </div>
+                        {previewError ? (
+                          <div className="col-12">
+                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
+                          </div>
+                        ) : null}
                       </div>
-                      <ErrorMessage name="groupId" component="div" className="text-danger small" />
-                      <ErrorMessage
-                        name="ticketNumber"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
+                    </MasterSection>
 
-                    <div className="col-12">
-                      <label className="form-label">Cancel Member</label>
-                      <Field name="cancelMember" className="form-control" readOnly />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">V.Sr &amp; V.No</label>
-                      <div className="d-flex gap-2">
-                        <Field
-                          name="paymentSeries"
-                          className="form-control"
-                          style={{ maxWidth: 100 }}
-                          readOnly={isEdit}
-                        />
-                        <Field
-                          name="paymentNo"
-                          className="form-control"
-                          style={{ maxWidth: 90 }}
-                          readOnly={isEdit}
-                        />
+                    <MasterSection icon={<Wallet size={15} />} title="Payment Details">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel htmlFor="paymentNo">V.Sr &amp; V.No</ReqLabel>
+                          <div className="d-flex gap-2">
+                            <Field
+                              id="paymentSeries"
+                              name="paymentSeries"
+                              aria-label="Voucher series"
+                              readOnly={isEdit}
+                              maxLength={10}
+                              className={`form-control${invalid('paymentSeries')}`}
+                              style={{ maxWidth: 90 }}
+                            />
+                            <Field
+                              id="paymentNo"
+                              name="paymentNo"
+                              readOnly={isEdit}
+                              inputMode="numeric"
+                              maxLength={10}
+                              placeholder="Auto"
+                              className={`form-control${invalid('paymentNo')}`}
+                              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                                void setFieldValue('paymentNo', event.target.value.replace(/\D/g, ''))
+                              }
+                            />
+                          </div>
+                          <MasterFieldError name="paymentSeries" />
+                          <MasterFieldError name="paymentNo" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="paymentDate">Transaction Date</ReqLabel>
+                          <Field
+                            id="paymentDate"
+                            name="paymentDate"
+                            type="date"
+                            max={todayIso()}
+                            min={values.cancelledOn || undefined}
+                            className={`form-control${invalid('paymentDate')}`}
+                          />
+                          <MasterFieldError name="paymentDate" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="accountId">Cash / Bank A/c</ReqLabel>
+                          <Field
+                            as="select"
+                            id="accountId"
+                            name="accountId"
+                            className={`form-select${invalid('accountId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const accountId = event.target.value;
+                              const account = accounts.find(
+                                (row) => String(row.accountId) === accountId
+                              );
+                              patch({ accountId, accountName: account?.accountName ?? '' });
+                            }}
+                          >
+                            <option value="">Select account</option>
+                            {accounts.map((account) => (
+                              <option key={account.accountId} value={String(account.accountId)}>
+                                {account.accountName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="accountId" />
+                        </div>
+                        {moneyInput('boc', 'B.O.C. (₹)')}
+                        {moneyInput('inclCharges', 'Incl. Charges (₹)')}
+                        {moneyInput('forfeited', 'Forfeited (₹)')}
+                        {moneyInput('amount', 'Amount (₹)', true)}
+                        {overPaying ? (
+                          <div className="col-12">
+                            <div className="alert alert-warning py-2 mb-0 small">
+                              Amount is more than the net payable of ₹{money(num(values.netPayable))}.
+                            </div>
+                          </div>
+                        ) : null}
+                        <div className="col-12">
+                          <ReqLabel htmlFor="narration">Narration</ReqLabel>
+                          <Field
+                            id="narration"
+                            name="narration"
+                            as="textarea"
+                            rows={2}
+                            maxLength={250}
+                            placeholder="Optional note for this payment"
+                            className={`form-control${invalid('narration')}`}
+                          />
+                          <div className="d-flex justify-content-between">
+                            <MasterFieldError name="narration" />
+                            <small className="text-muted ms-auto">{values.narration.length}/250</small>
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    </MasterSection>
 
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Trans.Date <span className="text-danger">*</span>
-                      </label>
-                      <Field name="paymentDate" type="date" className="form-control" />
-                      <ErrorMessage
-                        name="paymentDate"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label">
-                        Cash/Bank A/C <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="accountId"
-                        className="form-select"
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          const accountId = event.target.value;
-                          void setFieldValue('accountId', accountId);
-                          const account = accounts.find(
-                            (row) => String(row.accountId) === accountId
-                          );
-                          void setFieldValue('accountName', account?.accountName ?? '');
-                        }}
-                      >
-                        <option value="">Select account</option>
-                        {accounts.map((account) => (
-                          <option key={account.accountId} value={String(account.accountId)}>
-                            {account.accountName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage
-                        name="accountId"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">B.O.C.</label>
-                      <Field name="boc" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">INCL Charges</label>
-                      <Field name="inclCharges" className="form-control" />
-                    </div>
-                    <div className="col-12 col-sm-4">
-                      <label className="form-label">Forfeited</label>
-                      <Field name="forfeited" className="form-control" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">
-                        Amount <span className="text-danger">*</span>
-                      </label>
-                      <Field name="amount" className="form-control" />
-                      <ErrorMessage name="amount" component="div" className="text-danger small" />
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label">Narration</label>
-                      <Field as="textarea" name="narration" className="form-control" rows={2} />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Cheque Number</label>
-                      <Field name="chequeNumber" className="form-control" />
-                    </div>
-
-                    <div className="col-12 col-sm-6">
-                      <label className="form-label">Cheque Date</label>
-                      <Field name="chequeDate" type="date" className="form-control" />
-                    </div>
+                    <MasterSection
+                      icon={<CreditCard size={15} />}
+                      title="Cheque Details"
+                      hint="Leave blank for cash payments."
+                    >
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-6">
+                          <ReqLabel htmlFor="chequeNumber">Cheque Number</ReqLabel>
+                          <Field
+                            id="chequeNumber"
+                            name="chequeNumber"
+                            maxLength={20}
+                            className={`form-control${invalid('chequeNumber')}`}
+                          />
+                          <MasterFieldError name="chequeNumber" />
+                        </div>
+                        <div className="col-12 col-md-6">
+                          <ReqLabel required={Boolean(values.chequeNumber.trim())} htmlFor="chequeDate">
+                            Cheque Date
+                          </ReqLabel>
+                          <Field
+                            id="chequeDate"
+                            name="chequeDate"
+                            type="date"
+                            className={`form-control${invalid('chequeDate')}`}
+                          />
+                          <MasterFieldError name="chequeDate" />
+                        </div>
+                      </div>
+                    </MasterSection>
                   </div>
-                </div>
-              </div>
 
-              <div className="col-12 col-xl-5">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Member Information</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Name</div>
-                    <div className="value is-danger">{values.cancelMember || '—'}</div>
-                    <div className="label">Address</div>
-                    <div className="value is-danger">{values.memberAddress || '—'}</div>
-                    <div className="label">Enrollment On</div>
-                    <div className="value is-danger">{formatDateDisplay(values.enrollmentDate)}</div>
-                    <div className="label">Cancelled On</div>
-                    <div className="value is-danger">{formatDateDisplay(values.cancelledOn)}</div>
-                  </div>
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="rc-side-avatar" aria-hidden="true">
+                          <UserRound size={16} />
+                        </span>
+                        <div>
+                          <div className="rc-side-name">
+                            {loadingPreview
+                              ? 'Loading member…'
+                              : values.cancelMember || 'No ticket selected'}
+                          </div>
+                          <div className="rc-side-sub">
+                            {values.cancelMember
+                              ? `Ticket ${values.ticketNumber} · Removed ${formatDate(values.cancelledOn)}`
+                              : 'Pick a group and ticket of a removed member'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rc-side-stats">
+                        <div className="rc-side-stat is-blue">
+                          <span>Subscription Paid</span>
+                          <strong>₹{money(num(values.subscriptionPaid))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Already Paid</span>
+                          <strong>₹{money(num(values.paidAmt))}</strong>
+                        </div>
+                      </div>
+                      <div className="rc-side-stat is-green rc-side-stat--wide">
+                        <span>Net Payable</span>
+                        <strong>₹{money(num(values.netPayable))}</strong>
+                      </div>
+
+                      <div className="rc-side-title">
+                        <ReceiptText size={14} />
+                        Deductions
+                      </div>
+                      <dl className="rc-side-meta">
+                        <dt>B.O.C.</dt>
+                        <dd>₹{money(num(values.boc))}</dd>
+                        <dt>Incl. charges</dt>
+                        <dd>₹{money(num(values.inclCharges))}</dd>
+                        <dt>Stamps &amp; other</dt>
+                        <dd>₹{money(num(values.stampsOther))}</dd>
+                        <dt>Forfeited</dt>
+                        <dd>₹{money(num(values.forfeited))}</dd>
+                        <dt>Rect. adjust.</dt>
+                        <dd>₹{money(num(values.receiptAdjustment))}</dd>
+                      </dl>
+
+                      <dl className="rc-side-meta">
+                        <dt>This payment</dt>
+                        <dd>₹{money(num(values.amount))}</dd>
+                        <dt>Enrolled on</dt>
+                        <dd>{formatDate(values.enrollmentDate)}</dd>
+                        <dt>Removed on</dt>
+                        <dd>{formatDate(values.cancelledOn)}</dd>
+                        <dt>Address</dt>
+                        <dd>{values.memberAddress || '—'}</dd>
+                      </dl>
+                    </div>
+                  </aside>
                 </div>
 
-                <div className="member-receipt-panel mt-3">
-                  <h6 className="member-receipt-panel-title">Payment Position</h6>
-                  <div className="member-receipt-summary">
-                    <div className="label">Subscription Paid</div>
-                    <div className="value is-danger">{money(values.subscriptionPaid)}</div>
-                    <div className="label">B.O.C.</div>
-                    <div className="value is-danger">{money(values.boc)}</div>
-                    <div className="label">Stamps &amp; Other</div>
-                    <div className="value is-danger">{money(values.stampsOther)}</div>
-                    <div className="label">Forfeited</div>
-                    <div className="value is-danger">{money(values.forfeited)}</div>
-                    <div className="label">Rect.Adjustment</div>
-                    <div className="value is-danger">{money(values.receiptAdjustment)}</div>
-                    <div className="label">Paid Amt</div>
-                    <div className="value is-danger">{money(values.paidAmt)}</div>
-                    <div className="label">Net Payable</div>
-                    <div className="value is-danger">{money(values.netPayable)}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="d-flex flex-wrap gap-2 mt-3">
-              <button
-                type="submit"
-                className="btn btn-primary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting}
-              >
-                <Save size={15} />
-                Save
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting || (!dirty && !successMessage)}
-                onClick={() => {
-                  setSuccessMessage(null);
-                  setPreviewError(null);
-                  resetForm({ values: emptyRemovalPaymentForm() });
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                onClick={() => navigate(LIST_PATH)}
-              >
-                <List size={15} />
-                Go To List
-              </button>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status}
+                  saveLabel={isEdit ? 'Update Payment' : 'Save Payment'}
+                  onCancel={() => navigate(LIST_PATH)}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }
