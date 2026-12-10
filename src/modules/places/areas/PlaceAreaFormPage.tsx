@@ -1,15 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, MapPinned, Save, X } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ChangeEvent,
-} from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Formik, Form, Field } from 'formik';
+import { MapPinned } from 'lucide-react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import {
@@ -20,7 +21,8 @@ import {
   type PlaceAreaRecord,
   type PlaceRouteRecord,
 } from '../../../services/placeService';
-import '../../../styles/employee-form.css';
+import { PLACE_COL } from '../placeHierarchyFields';
+import { usePlaceFormRecord } from '../usePlaceFormRecord';
 
 const LIST_PATH = '/places/areas';
 
@@ -28,6 +30,10 @@ const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
   routeId: Yup.string().required('Route is required'),
   areaName: Yup.string().trim().required('Area name is required').max(150),
+  pincode: Yup.string()
+    .trim()
+    .matches(/^\d{6}$/, { message: 'Pincode must be 6 digits', excludeEmptyString: true }),
+  description: Yup.string().trim().max(500),
 });
 
 const recordToForm = (record: PlaceAreaRecord): PlaceAreaFormValues => ({
@@ -45,267 +51,195 @@ const recordToForm = (record: PlaceAreaRecord): PlaceAreaFormValues => ({
 });
 
 export default function PlaceAreaFormPage() {
-  const { id } = useParams();
-  const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
-  const areaId = id ? Number(id) : null;
-  const isEdit = areaId !== null && !Number.isNaN(areaId);
-
-  const [record, setRecord] = useState<PlaceAreaRecord | null>(null);
-  const [loadingRecord, setLoadingRecord] = useState(isEdit);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(
+    placeAreaApi.get,
+    'area'
+  );
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [routes, setRoutes] = useState<PlaceRouteRecord[]>([]);
   const [branchId, setBranchId] = useState('');
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const title = readOnly ? 'View Area' : isEdit ? 'Edit Area' : 'Add Area';
 
-  const title = readOnly ? 'View Area Entry' : isEdit ? 'Edit Area Entry' : 'New Area Entry';
-  const description = readOnly
-    ? 'View area details for the selected branch and route.'
-    : isEdit
-      ? 'Update branch, route, and area name.'
-      : 'Create a new area based on branch and route.';
-
-  const loadBranches = useCallback(async () => {
-    try {
-      const result = await branchApi.list({ page: 1, pageSize: 200 });
-      setBranches(result.data);
-    } catch {
-      setBranches([]);
-    }
+  useEffect(() => {
+    void branchApi
+      .list({ page: 1, pageSize: 200 })
+      .then((result) => setBranches(result.data ?? []))
+      .catch(() => setBranches([]));
   }, []);
 
-  const loadRoutesForBranch = useCallback(async (selectedBranchId: string) => {
-    if (!selectedBranchId) {
+  useEffect(() => {
+    if (record?.branchId) setBranchId(String(record.branchId));
+  }, [record]);
+
+  useEffect(() => {
+    if (!branchId) {
       setRoutes([]);
       return;
     }
-    try {
-      const result = await placeRouteApi.list({
+    void placeRouteApi
+      .list({
         page: 1,
-        pageSize: 500,
+        pageSize: 100,
         status: 'Active',
-        branchId: Number(selectedBranchId),
+        branchId: Number(branchId),
         includeNullBranch: true,
-      });
-      setRoutes(result.data ?? []);
-    } catch {
-      setRoutes([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadBranches();
-  }, [loadBranches]);
-
-  useEffect(() => {
-    void loadRoutesForBranch(branchId);
-  }, [branchId, loadRoutesForBranch]);
-
-  useEffect(() => {
-    if (!isEdit || !areaId) {
-      setLoadingRecord(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingRecord(true);
-    void placeAreaApi
-      .get(areaId)
-      .then((data) => {
-        if (!cancelled) {
-          setRecord(data);
-          setBranchId(data.branchId ? String(data.branchId) : '');
-        }
       })
-      .catch((err: unknown) => {
-        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load area.'));
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingRecord(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEdit, areaId]);
+      .then((result) => setRoutes(result.data ?? []))
+      .catch(() => setRoutes([]));
+  }, [branchId]);
 
   const initialValues = useMemo(
     () => (record ? recordToForm(record) : emptyPlaceAreaForm()),
     [record]
   );
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading area...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Areas List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Areas List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = {
-              areaCode: values.areaCode.trim() || null,
-              areaName: values.areaName.trim(),
-              branchId: Number(values.branchId),
-              routeId: Number(values.routeId),
-              status: values.status || 'Active',
-            };
-            if (isEdit && areaId) {
-              await placeAreaApi.update(areaId, payload);
-              setSuccessMessage('Area updated successfully.');
-            } else {
-              await placeAreaApi.create(payload);
-              setSuccessMessage('Area saved successfully.');
-              helpers.resetForm({ values: emptyPlaceAreaForm() });
-              setBranchId('');
+    <MasterFormShell
+      icon={<MapPinned size={18} />}
+      title={title}
+      subtitle="Areas covered by a branch route."
+      listPath={LIST_PATH}
+      listLabel="Areas"
+    >
+      <MasterFormState loading={loading} error={error} />
+      {!loading && !error ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = {
+                areaCode: values.areaCode.trim() || null,
+                areaName: values.areaName.trim(),
+                pincode: values.pincode.trim() || null,
+                description: values.description.trim() || null,
+                branchId: Number(values.branchId),
+                routeId: Number(values.routeId),
+                status: values.status || 'Active',
+              };
+              if (isEdit && recordId) await placeAreaApi.update(recordId, payload);
+              else await placeAreaApi.create(payload);
+              navigate(LIST_PATH, {
+                state: { flash: `Area ${isEdit ? 'updated' : 'created'} successfully.` },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save area.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save area.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty, setFieldValue }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <MapPinned size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Area Details</h3>
-                  <p className="emp-entry-card-sub mb-0">Branch, route, and area name</p>
+          }}
+        >
+          {({ isSubmitting, status, setFieldValue }) => (
+            <Form noValidate>
+              <MasterSection icon={<MapPinned size={15} />} title="Area Details">
+                <div className="row g-2 g-md-3">
+                  {isEdit ? (
+                    <div className={PLACE_COL}>
+                      <ReqLabel htmlFor="areaCode">Area Code</ReqLabel>
+                      <Field id="areaCode" name="areaCode" className="form-control" disabled />
+                    </div>
+                  ) : null}
+                  <div className={PLACE_COL}>
+                    <ReqLabel required htmlFor="branchId">
+                      Branch
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="branchId"
+                      name="branchId"
+                      className="form-select"
+                      disabled={readOnly}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                        void setFieldValue('branchId', event.target.value);
+                        void setFieldValue('routeId', '');
+                        setBranchId(event.target.value);
+                      }}
+                    >
+                      <option value="">Select branch</option>
+                      {branches.map((branch) => (
+                        <option key={branch.branchID} value={String(branch.branchID)}>
+                          {branch.branchName}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="branchId" />
+                  </div>
+                  <div className={PLACE_COL}>
+                    <ReqLabel required htmlFor="routeId">
+                      Route
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="routeId"
+                      name="routeId"
+                      className="form-select"
+                      disabled={readOnly || !branchId}
+                    >
+                      <option value="">{branchId ? 'Select route' : 'Select branch first'}</option>
+                      {routes.map((route) => (
+                        <option key={route.routeId} value={String(route.routeId)}>
+                          {route.routeName}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="routeId" />
+                  </div>
+                  <div className={PLACE_COL}>
+                    <ReqLabel required htmlFor="areaName">
+                      Area Name
+                    </ReqLabel>
+                    <Field
+                      id="areaName"
+                      name="areaName"
+                      className="form-control"
+                      placeholder="e.g. Anna Nagar"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="areaName" />
+                  </div>
+                  <div className={PLACE_COL}>
+                    <ReqLabel htmlFor="pincode">Pincode</ReqLabel>
+                    <Field
+                      id="pincode"
+                      name="pincode"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="form-control"
+                      placeholder="e.g. 600040"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="pincode" />
+                  </div>
+                  <div className="col-12">
+                    <ReqLabel htmlFor="description">Description</ReqLabel>
+                    <Field
+                      as="textarea"
+                      id="description"
+                      name="description"
+                      rows={2}
+                      className="form-control"
+                      placeholder="Optional notes about this area"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="description" />
+                  </div>
                 </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-4">
-                  <label className="form-label">
-                    Branch <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="branchId"
-                    className="form-select"
-                    disabled={readOnly}
-                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                      void setFieldValue('branchId', event.target.value);
-                      void setFieldValue('routeId', '');
-                      setBranchId(event.target.value);
-                    }}
-                  >
-                    <option value="">Select branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch.branchID} value={String(branch.branchID)}>
-                        {branch.branchName}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label">
-                    Route <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="routeId"
-                    className="form-select"
-                    disabled={readOnly || !branchId}
-                  >
-                    <option value="">Select route</option>
-                    {routes.map((route) => (
-                      <option key={route.routeId} value={String(route.routeId)}>
-                        {route.routeName}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage name="routeId" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label">
-                    Area Name <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="areaName"
-                    className="form-control"
-                    placeholder="e.g. mitri vanum"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="areaName" component="div" className="text-danger small" />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyPlaceAreaForm() });
-                  setSuccessMessage(null);
-                  if (!isEdit) setBranchId('');
-                  else setBranchId(initialValues.branchId);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              </MasterSection>
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Area' : 'Save Area'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

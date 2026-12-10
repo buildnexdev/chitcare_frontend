@@ -1,12 +1,19 @@
 import {
+  Calendar,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
+  Hash,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   Search,
   Trash2,
+  UserRound,
+  Wallet,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,9 +33,26 @@ import {
 } from '../../services/groupSubscriberService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/members/enrolment-entry-list';
 const ENTRY_PATH = '/masters/members/enrolment-entry';
+const VIEW_MODE_KEY = 'enrollment-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
+
+const initials = (name: string | null | undefined) =>
+  (name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || '—';
 
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
@@ -70,6 +94,12 @@ export default function EnrollmentListPage() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<GroupSubscriberRecord | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
@@ -206,10 +236,36 @@ export default function EnrollmentListPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <ClipboardList size={18} />
+            </span>
             <h2 className="cg-list-title">Active Enrollments List</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -291,8 +347,105 @@ export default function EnrollmentListPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table enr-table">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading enrollments…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">No enrollments found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((row) => (
+                  <article key={row.groupMemberId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        {initials(row.memberName)}
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{row.memberName ?? '—'}</h3>
+                        <span className="lv-card-sub">{row.memberCode || '—'}</span>
+                      </div>
+                      <span className={`enr-status ${statusClass(row.memberStatus)}`}>
+                        {row.memberStatus || '—'}
+                      </span>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>{row.groupCode || 'Group'}</span>
+                      <strong>{row.groupName ?? row.groupCode ?? '—'}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <Hash size={13} /> Ticket
+                        </dt>
+                        <dd>{row.ticketNumber ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Wallet size={13} /> Pymt Type
+                        </dt>
+                        <dd>{paymentModeFromRecord(row)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Calendar size={13} /> Enrol Date
+                        </dt>
+                        <dd>{formatDate(row.enrollmentDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <UserRound size={13} /> Agent
+                        </dt>
+                        <dd>{row.agentName ?? '—'}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        onClick={() => openEdit(row)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="Adj.Ins"
+                        onClick={underDev('Adj.Ins')}
+                      >
+                        Adj
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="FORM-B"
+                        onClick={underDev('FORM-B')}
+                      >
+                        B
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn is-delete"
+                        title="Delete"
+                        disabled={deleteBusy}
+                        onClick={() => requestDelete(row)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -399,6 +552,7 @@ export default function EnrollmentListPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

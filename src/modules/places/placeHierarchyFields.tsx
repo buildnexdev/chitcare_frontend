@@ -1,5 +1,6 @@
 import { Field } from 'formik';
 import { useState, type ChangeEvent } from 'react';
+import { MasterFieldError, ReqLabel } from '../../components/masters/MasterForm';
 import { usePlaceHierarchyLookups } from './usePlaceHierarchyLookups';
 
 export type PlaceHierarchySelection = {
@@ -10,6 +11,8 @@ export type PlaceHierarchySelection = {
 };
 
 type Level = 'state' | 'district' | 'city' | 'route' | 'area';
+
+export const PLACE_COL = 'col-12 col-md-6 col-lg-4';
 
 export function PlaceHierarchyFields({
   level,
@@ -63,11 +66,18 @@ export function PlaceHierarchyFields({
 
   return (
     <>
-      <div className="col-md-6">
-        <label className="form-label branch-form-label">
-          Country <span className="req">*</span>
-        </label>
-        <Field as="select" name="countryId" className="form-select" disabled={readOnly} onChange={onCountry}>
+      <div className={PLACE_COL}>
+        <ReqLabel required htmlFor="countryId">
+          Country
+        </ReqLabel>
+        <Field
+          as="select"
+          id="countryId"
+          name="countryId"
+          className="form-select"
+          disabled={readOnly}
+          onChange={onCountry}
+        >
           <option value="">Select country</option>
           {countries.map((c) => (
             <option key={c.countryId} value={String(c.countryId)}>
@@ -75,74 +85,87 @@ export function PlaceHierarchyFields({
             </option>
           ))}
         </Field>
+        <MasterFieldError name="countryId" />
       </div>
       {level !== 'state' ? (
-        <div className="col-md-6">
-          <label className="form-label branch-form-label">
-            State <span className="req">*</span>
-          </label>
+        <div className={PLACE_COL}>
+          <ReqLabel required htmlFor="stateId">
+            State
+          </ReqLabel>
           <Field
             as="select"
+            id="stateId"
             name="stateId"
             className="form-select"
             disabled={readOnly || !hierarchy.countryId}
             onChange={onState}
           >
-            <option value="">Select state</option>
+            <option value="">{hierarchy.countryId ? 'Select state' : 'Select country first'}</option>
             {states.map((s) => (
               <option key={s.stateId} value={String(s.stateId)}>
                 {s.stateName}
               </option>
             ))}
           </Field>
+          <MasterFieldError name="stateId" />
         </div>
       ) : null}
       {level === 'city' || level === 'route' || level === 'area' ? (
-        <div className="col-md-6">
-          <label className="form-label branch-form-label">
-            District <span className="req">*</span>
-          </label>
+        <div className={PLACE_COL}>
+          <ReqLabel required htmlFor="districtId">
+            District
+          </ReqLabel>
           <Field
             as="select"
+            id="districtId"
             name="districtId"
             className="form-select"
             disabled={readOnly || !hierarchy.stateId}
             onChange={onDistrict}
           >
-            <option value="">Select district</option>
+            <option value="">{hierarchy.stateId ? 'Select district' : 'Select state first'}</option>
             {districts.map((d) => (
               <option key={d.districtId} value={String(d.districtId)}>
                 {d.districtName}
               </option>
             ))}
           </Field>
+          <MasterFieldError name="districtId" />
         </div>
       ) : null}
       {level === 'route' || level === 'area' ? (
-        <div className="col-md-6">
-          <label className="form-label branch-form-label">
-            City <span className="req">*</span>
-          </label>
+        <div className={PLACE_COL}>
+          <ReqLabel required htmlFor="cityId">
+            City
+          </ReqLabel>
           <Field
             as="select"
+            id="cityId"
             name="cityId"
             className="form-select"
             disabled={readOnly || !hierarchy.districtId}
             onChange={onCity}
           >
-            <option value="">Select city</option>
+            <option value="">{hierarchy.districtId ? 'Select city' : 'Select district first'}</option>
             {cities.map((c) => (
               <option key={c.cityId} value={String(c.cityId)}>
                 {c.cityName}
               </option>
             ))}
           </Field>
+          <MasterFieldError name="cityId" />
         </div>
       ) : null}
       {includeRoute ? (
-        <div className="col-md-6">
-          <label className="form-label branch-form-label">Route</label>
-          <Field as="select" name="routeId" className="form-select" disabled={readOnly || !hierarchy.cityId}>
+        <div className={PLACE_COL}>
+          <ReqLabel htmlFor="routeId">Route</ReqLabel>
+          <Field
+            as="select"
+            id="routeId"
+            name="routeId"
+            className="form-select"
+            disabled={readOnly || !hierarchy.cityId}
+          >
             <option value="">Optional route</option>
             {routes.map((r) => (
               <option key={r.routeId} value={String(r.routeId)}>

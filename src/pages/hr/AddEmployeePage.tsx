@@ -56,7 +56,7 @@ export default function AddEmployeePage() {
       <div className="emp-page-header">
         <div>
           <Link
-            to="/masters/staff-management"
+            to="/masters/staffpage"
             className="text-decoration-none small text-muted"
           >
             ← Back to staff
@@ -143,7 +143,7 @@ export default function AddEmployeePage() {
 
             await employeeApi.create(formData);
             helpers.setStatus(null);
-            navigate('/masters/staff-management');
+            navigate('/masters/staffpage');
           } catch (error: unknown) {
             const message =
               (error as { response?: { data?: { error?: string } } })?.response?.data?.error ??

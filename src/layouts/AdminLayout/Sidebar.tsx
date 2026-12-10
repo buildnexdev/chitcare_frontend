@@ -293,7 +293,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         }
 
         const slug = slugify(child.label);
-        const to = `/hub/${section.id}/${slug}`;
+        const soleLeaf =
+          child.children.length === 1 && isLeaf(child.children[0]) ? child.children[0] : null;
+        const to = soleLeaf ? soleLeaf.path : `/hub/${section.id}/${slug}`;
         const Icon = groupIcons[slug] ?? Building2;
         const active = hubGroupSlug === slug || groupHasPath(child, location.pathname);
 

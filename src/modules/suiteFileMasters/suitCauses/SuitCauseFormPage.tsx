@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, Scale, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { ClipboardList } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   emptySuitCauseForm,
@@ -11,12 +18,12 @@ import {
   type SuitCauseFormValues,
   type SuitCauseRecord,
 } from '../../../services/suitCauseService';
-import '../../../styles/employee-form.css';
 
 const LIST_PATH = '/suite-file-masters/suit-causes';
 
 const schema = Yup.object({
   suitCauseName: Yup.string().trim().required('Suit cause is required').max(150),
+  description: Yup.string().trim().max(500),
 });
 
 const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
@@ -28,26 +35,18 @@ const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
 
 export default function SuitCauseFormPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
+  const readOnly = searchParams.get('view') === '1' || location.pathname.endsWith('/view');
   const suitCauseId = id ? Number(id) : null;
   const isEdit = suitCauseId !== null && !Number.isNaN(suitCauseId);
 
   const [record, setRecord] = useState<SuitCauseRecord | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const title = readOnly
-    ? 'View Suit Cause'
-    : isEdit
-      ? 'Edit Suit Cause Entry'
-      : 'New Suit Cause Entry';
-  const description = readOnly
-    ? 'View suit cause category details.'
-    : isEdit
-      ? 'Update the suit cause name.'
-      : 'Create a suit cause category such as cheque bounce, criminal case, or original suit.';
+  const title = readOnly ? 'View Suit Cause' : isEdit ? 'Edit Suit Cause' : 'Add Suit Cause';
 
   useEffect(() => {
     if (!isEdit || !suitCauseId) {
@@ -78,136 +77,99 @@ export default function SuitCauseFormPage() {
     [record]
   );
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading suit cause...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Suit Causes List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Suit Causes List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = {
-              suitCauseCode: values.suitCauseCode.trim() || null,
-              suitCauseName: values.suitCauseName.trim(),
-              description: values.description.trim() || null,
-              status: values.status || 'Active',
-            };
-            if (isEdit && suitCauseId) {
-              await suitCauseApi.update(suitCauseId, payload);
-              setSuccessMessage('Suit cause updated successfully.');
-            } else {
-              await suitCauseApi.create(payload);
-              setSuccessMessage('Suit cause saved successfully.');
-              helpers.resetForm({ values: emptySuitCauseForm() });
+    <MasterFormShell
+      icon={<ClipboardList size={18} />}
+      title={title}
+      subtitle="Legal action categories such as cheque bounce, criminal case or original suit."
+      listPath={LIST_PATH}
+      listLabel="Suit Causes"
+    >
+      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
+      {!(isEdit && loadingRecord) && !loadError ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = {
+                suitCauseCode: values.suitCauseCode.trim() || null,
+                suitCauseName: values.suitCauseName.trim(),
+                description: values.description.trim() || null,
+                status: values.status || 'Active',
+              };
+              if (isEdit && suitCauseId) {
+                await suitCauseApi.update(suitCauseId, payload);
+              } else {
+                await suitCauseApi.create(payload);
+              }
+              navigate(LIST_PATH, {
+                state: { flash: `Suit cause ${isEdit ? 'updated' : 'created'} successfully.` },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save suit cause.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save suit cause.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <Scale size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Suit Cause Details</h3>
-                  <p className="emp-entry-card-sub mb-0">Legal action category name</p>
+          }}
+        >
+          {({ isSubmitting, status }) => (
+            <Form noValidate>
+              <MasterSection icon={<ClipboardList size={15} />} title="Suit Cause Details">
+                <div className="row g-2 g-md-3">
+                  {isEdit ? (
+                    <div className="col-12 col-md-4">
+                      <ReqLabel htmlFor="suitCauseCode">Code</ReqLabel>
+                      <Field
+                        id="suitCauseCode"
+                        name="suitCauseCode"
+                        className="form-control"
+                        disabled
+                      />
+                    </div>
+                  ) : null}
+                  <div className={isEdit ? 'col-12 col-md-8' : 'col-12 col-md-6'}>
+                    <ReqLabel required htmlFor="suitCauseName">
+                      Suit Cause
+                    </ReqLabel>
+                    <Field
+                      id="suitCauseName"
+                      name="suitCauseName"
+                      className="form-control"
+                      placeholder="e.g. Cheque Bounce"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="suitCauseName" />
+                  </div>
+                  <div className="col-12">
+                    <ReqLabel htmlFor="description">Description</ReqLabel>
+                    <Field
+                      as="textarea"
+                      id="description"
+                      name="description"
+                      rows={3}
+                      className="form-control"
+                      placeholder="Optional notes about when this cause applies"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="description" />
+                  </div>
                 </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-8">
-                  <label className="form-label">
-                    Suit Cause <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="suitCauseName"
-                    className="form-control"
-                    placeholder="e.g. DEF PAY"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage
-                    name="suitCauseName"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptySuitCauseForm() });
-                  setSuccessMessage(null);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              </MasterSection>
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Suit Cause' : 'Save Suit Cause'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

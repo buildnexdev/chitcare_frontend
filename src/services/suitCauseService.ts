@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 10/12/2026
+ * @description This file contains the service for the suit cause management.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitCauseRecord type.
+*/
 export type SuitCauseRecord = {
   suitCauseId: number;
   suitCauseCode: string;
@@ -11,6 +20,9 @@ export type SuitCauseRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the SuitCauseFormValues type.
+*/
 export type SuitCauseFormValues = {
   suitCauseCode: string;
   suitCauseName: string;
@@ -18,6 +30,9 @@ export type SuitCauseFormValues = {
   status: string;
 };
 
+/*
+ * This function is used to define the emptySuitCauseForm function.
+*/
 export const emptySuitCauseForm = (): SuitCauseFormValues => ({
   suitCauseCode: '',
   suitCauseName: '',
@@ -25,6 +40,9 @@ export const emptySuitCauseForm = (): SuitCauseFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the SuitCauseListParams type.
+*/
 export type SuitCauseListParams = {
   page?: number;
   pageSize?: number;
@@ -34,6 +52,9 @@ export type SuitCauseListParams = {
   dateTo?: string;
 };
 
+/*
+ * This function is used to define the suitCauseApi object.
+*/
 export const suitCauseApi = {
   list: (params: SuitCauseListParams = {}) =>
     api
@@ -72,10 +93,12 @@ export const suitCauseApi = {
         unwrapApiData<{ suitCauseId: number; status: string }>(response.data)
       ),
 
-  deactivate: (suitCauseId: number) =>
+  activate: (suitCauseId: number) => suitCauseApi.toggleStatus(suitCauseId),
+
+  deactivate: (suitCauseId: number) => suitCauseApi.toggleStatus(suitCauseId),
+
+  remove: (suitCauseId: number) =>
     api
       .delete(`/suite-file/suit-causes/${suitCauseId}`)
-      .then((response) =>
-        unwrapApiData<{ suitCauseId: number; status: string }>(response.data)
-      ),
+      .then((response) => unwrapApiData<{ suitCauseId: number }>(response.data)),
 };

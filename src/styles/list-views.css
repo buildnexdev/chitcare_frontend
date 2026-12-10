@@ -1,0 +1,496 @@
+/* Table / Grid view styles for list pages (used with chit-group-list.css) */
+
+/* ── Header icon + separator ── */
+.lv-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #eaf0ff;
+  color: #2563eb;
+}
+
+.lv-head-sep {
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.lv-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lv-count-pill.is-active {
+  background: #e7f8ef;
+  color: #15803d;
+}
+
+.lv-count-pill.is-inactive {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.cg-list-header-left:has(.lv-count-pill) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* ── View toggle ── */
+.lv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f1f4f9;
+}
+
+.lv-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.lv-toggle-btn:hover {
+  color: #1e293b;
+}
+
+.lv-toggle-btn.is-active {
+  background: #fff;
+  color: #2563eb;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+}
+
+/* ── Modern table (desktop) ── */
+@media (min-width: 992px) {
+  .lv-table-wrap {
+    padding: 6px 12px 10px;
+    background: #fff;
+  }
+
+  .cg-table.lv-table {
+    border-collapse: collapse;
+    border: 1px solid #000;
+    animation: none;
+  }
+
+  /* Extra class weight so module overrides (enr-table, mm-table) cannot drop the cell borders */
+  .lv-table-wrap .cg-table.lv-table.lv-table thead th,
+  .lv-table-wrap .cg-table.lv-table.lv-table tbody td,
+  .lv-table-wrap .cg-table.lv-table.lv-table tbody tr:last-child td {
+    border: 1px solid #000;
+    background: #fff;
+  }
+
+  .lv-table-wrap .cg-table.lv-table.lv-table thead th {
+    background: #f4f6fb;
+  }
+
+  .lv-table-wrap .cg-table.lv-table.lv-table tbody tr:hover td {
+    background: #f8faff;
+  }
+
+  .cg-table.lv-table thead th {
+    background: #f4f6fb;
+    color: #0f172a;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 10px 12px;
+    animation: none;
+  }
+
+  .cg-table.lv-table tbody tr.cg-table-row td {
+    padding: 12px;
+    font-size: 0.82rem;
+    color: #1e293b;
+  }
+
+  .cg-table.lv-table tbody tr.cg-table-row td:first-child {
+    color: #64748b;
+    font-weight: 700;
+  }
+
+  .cg-table.lv-table tbody tr.cg-table-row:hover td {
+    background: #f8faff;
+  }
+
+  .cg-table.lv-table .cg-group-name {
+    font-weight: 800;
+    color: #0f172a;
+  }
+}
+
+.lv-table .cg-action-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 0;
+  background: #f1f4f9;
+  color: #475569;
+}
+
+.lv-table .cg-action-btn.is-edit:not(:disabled) {
+  background: #eaf0ff;
+  color: #2563eb;
+}
+
+.lv-table .cg-action-btn.is-close:not(:disabled) {
+  background: #fff4e5;
+  color: #c2410c;
+}
+
+.lv-table .cg-action-btn.is-delete:not(:disabled) {
+  background: #fdecec;
+  color: #dc2626;
+}
+
+.lv-table .cg-action-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+/* ── Grid view ── */
+.lv-grid-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  background: #f6f8fc;
+}
+
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.lv-grid-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  border: 1px dashed #dbe3ef;
+  border-radius: 14px;
+  background: #fff;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.lv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #e8edf5;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.lv-card:hover {
+  transform: translateY(-2px);
+  border-color: #d6e2ff;
+  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.1);
+}
+
+.lv-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lv-card-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #e0e9ff, #eef2ff);
+  color: #2563eb;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.lv-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lv-card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-card-sub {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.lv-card-amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f6f8fc;
+}
+
+.lv-card-amount span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lv-card-amount strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.lv-card-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.lv-card-meta div {
+  min-width: 0;
+}
+
+.lv-card-meta dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lv-card-meta dd {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-table .is-nowrap {
+  white-space: nowrap;
+}
+
+.lv-card-meta .lv-card-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.lv-card-meta .lv-card-meta-wide dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.lv-card-actions {
+  display: flex;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f7;
+}
+
+.lv-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f4f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease;
+}
+
+.lv-card-btn.is-edit {
+  flex: 1 1 auto;
+  background: #2563eb;
+  color: #fff;
+}
+
+.lv-card-btn.is-close:not(:disabled) {
+  background: #fff4e5;
+  color: #c2410c;
+}
+
+.lv-card-btn.is-delete:not(:disabled) {
+  background: #fdecec;
+  color: #dc2626;
+}
+
+.lv-card-btn:hover:not(:disabled) {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.lv-card-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lv-card-btn.is-approve:not(:disabled) {
+  background: #e7f8ef;
+  color: #15803d;
+}
+
+/* ── Group selector + summary chips (group-scoped lists) ── */
+.lv-group-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) 1fr;
+  gap: 8px 12px;
+  align-items: end;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5eaf2;
+}
+
+.lv-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.lv-summary > div {
+  min-width: 0;
+  padding: 4px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.lv-summary dt {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.lv-summary dd {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-summary-hint {
+  font-size: 0.78rem;
+  color: #64748b;
+  align-self: center;
+}
+
+.cg-list-filters.lv-filters-auto {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.lv-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d7e0ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.lv-head-btn:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.lv-head-btn:disabled,
+.cg-list-add-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  animation: none;
+}
+
+@media (max-width: 767.98px) {
+  .lv-group-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .lv-head-btn span {
+    display: none;
+  }
+
+  .lv-toggle-btn span {
+    display: none;
+  }
+
+  .lv-toggle-btn {
+    padding: 0 9px;
+  }
+
+  .lv-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Layers3, List, Save, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { Layers3 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   accountGroupApi,
@@ -12,7 +19,6 @@ import {
   type AccountGroupEntryValues,
   type AccountGroupRecord,
 } from '../../services/accountGroupService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/account-groups';
 
@@ -25,13 +31,17 @@ type AccountGroupFormPageProps = {
 
 const buildSchema = (requireParent: boolean) =>
   Yup.object({
-    groupName: Yup.string().trim().required('Account group name is required').max(150),
+    groupName: Yup.string()
+      .trim()
+      .required('Account group name is required')
+      .min(2, 'Enter at least 2 characters')
+      .max(150, 'Maximum 150 characters'),
     parentGroupId: requireParent
       ? Yup.string().required('Group under is required')
       : Yup.string().nullable(),
     displayOrder: Yup.string()
       .trim()
-      .matches(/^\d*$/, 'Account order must be a number')
+      .matches(/^\d{0,6}$/, 'Account order must be a whole number')
       .nullable(),
   });
 
@@ -44,7 +54,6 @@ export default function AccountGroupFormPage({ mode, groupId }: AccountGroupForm
   const [detail, setDetail] = useState<AccountGroupRecord | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const title =
     mode === 'view'
@@ -53,11 +62,11 @@ export default function AccountGroupFormPage({ mode, groupId }: AccountGroupForm
         ? 'Edit Account Group'
         : 'Account Group Entry';
 
-  const description =
+  const subtitle =
     mode === 'edit'
-      ? 'Update the account group name, parent group, and account order.'
+      ? 'Update the account group name, parent group and account order.'
       : mode === 'view'
-        ? 'View account group details.'
+        ? 'Account group details.'
         : 'Create an account group under a parent group with an optional account order.';
 
   const loadParents = useCallback(async () => {
@@ -109,175 +118,117 @@ export default function AccountGroupFormPage({ mode, groupId }: AccountGroupForm
   }, [detail]);
 
   const isRootGroup = Boolean(detail && !detail.parentGroupId);
-  const schema = useMemo(() => buildSchema(mode === 'create' || !isRootGroup), [mode, isRootGroup]);
-
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading account group...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Account Groups List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
+  const requireParent = mode === 'create' || !isRootGroup;
+  const schema = useMemo(() => buildSchema(requireParent), [requireParent]);
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Account Groups List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildAccountGroupEntryPayload(values);
-            if (mode === 'edit' && groupId) {
-              await accountGroupApi.update(groupId, payload);
-              setSuccessMessage('Account group updated successfully.');
-            } else {
-              await accountGroupApi.create(payload);
-              setSuccessMessage('Account group saved successfully.');
-              helpers.resetForm({ values: emptyAccountGroupEntry() });
+    <MasterFormShell
+      icon={<Layers3 size={18} />}
+      title={title}
+      subtitle={subtitle}
+      listPath={LIST_PATH}
+    >
+      {loading || loadError ? (
+        <MasterFormState loading={loading} error={loadError} />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = buildAccountGroupEntryPayload(values);
+              if (mode === 'edit' && groupId) {
+                await accountGroupApi.update(groupId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Account group "${values.groupName.trim()}" updated successfully.` },
+                });
+              } else {
+                await accountGroupApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Account group "${values.groupName.trim()}" created successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save account group.'));
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save account group.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <Layers3 size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Account Groups Details</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Group name, parent group, and display order
-                  </p>
+          }}
+        >
+          {({ isSubmitting, status, dirty }) => (
+            <Form noValidate>
+              <MasterSection icon={<Layers3 size={14} />} title="Account Group Details">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6">
+                    <ReqLabel required htmlFor="groupName">
+                      Group Name
+                    </ReqLabel>
+                    <Field
+                      id="groupName"
+                      name="groupName"
+                      className="form-control"
+                      placeholder="Enter group name"
+                      maxLength={150}
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="groupName" />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <ReqLabel required={requireParent} htmlFor="parentGroupId">
+                      Group Under
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="parentGroupId"
+                      name="parentGroupId"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      <option value="">
+                        {isRootGroup ? '— Root / Primary Group —' : 'Select parent group'}
+                      </option>
+                      {parentGroups
+                        .filter((item) => !groupId || item.groupId !== groupId)
+                        .map((item) => (
+                          <option key={item.groupId} value={item.groupId}>
+                            {item.groupName}
+                            {item.status === 'Inactive' ? ' (Inactive)' : ''}
+                          </option>
+                        ))}
+                    </Field>
+                    <MasterFieldError name="parentGroupId" />
+                  </div>
+                  <div className="col-12 col-md-3">
+                    <ReqLabel htmlFor="displayOrder">Account Order</ReqLabel>
+                    <Field
+                      id="displayOrder"
+                      name="displayOrder"
+                      className="form-control"
+                      placeholder="e.g. 10"
+                      inputMode="numeric"
+                      maxLength={6}
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="displayOrder" />
+                  </div>
                 </div>
-              </div>
+              </MasterSection>
 
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Group Name <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="groupName"
-                    className="form-control"
-                    placeholder="Enter group name"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="groupName" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Group Under{' '}
-                    {mode === 'create' || !isRootGroup ? (
-                      <span className="text-danger">*</span>
-                    ) : null}
-                  </label>
-                  <Field
-                    as="select"
-                    name="parentGroupId"
-                    className="form-select"
-                    disabled={readOnly}
-                  >
-                    <option value="">
-                      {isRootGroup ? '— Root / Primary Group —' : 'Select parent group'}
-                    </option>
-                    {parentGroups
-                      .filter((item) => !groupId || item.groupId !== groupId)
-                      .map((item) => (
-                        <option key={item.groupId} value={item.groupId}>
-                          {item.groupName}
-                          {item.status === 'Inactive' ? ' (Inactive)' : ''}
-                        </option>
-                      ))}
-                  </Field>
-                  <ErrorMessage
-                    name="parentGroupId"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label">Account Order</label>
-                  <Field
-                    name="displayOrder"
-                    className="form-control"
-                    placeholder="e.g. 10"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="displayOrder" component="div" className="text-danger small" />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) {
-                    navigate(LIST_PATH);
-                    return;
-                  }
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: mode === 'edit' ? initialValues : emptyAccountGroupEntry() });
-                  setSuccessMessage(null);
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status as string | null}
+                onCancel={() => {
+                  if (!readOnly && dirty && !window.confirm('Discard unsaved changes?')) return;
+                  navigate(LIST_PATH);
                 }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              />
+            </Form>
+          )}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

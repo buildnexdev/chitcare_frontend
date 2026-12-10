@@ -83,8 +83,12 @@ export const courtApi = {
       .patch(`/suite-file/courts/${courtId}/status`)
       .then((response) => unwrapApiData<{ courtId: number; status: string }>(response.data)),
 
-  deactivate: (courtId: number) =>
+  activate: (courtId: number) => courtApi.toggleStatus(courtId),
+
+  deactivate: (courtId: number) => courtApi.toggleStatus(courtId),
+
+  remove: (courtId: number) =>
     api
       .delete(`/suite-file/courts/${courtId}`)
-      .then((response) => unwrapApiData<{ courtId: number; status: string }>(response.data)),
+      .then((response) => unwrapApiData<{ courtId: number }>(response.data)),
 };

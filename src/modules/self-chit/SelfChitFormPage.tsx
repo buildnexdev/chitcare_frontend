@@ -1,11 +1,29 @@
-import { List, Save, Trash2, UserRound, Users, X } from 'lucide-react';
+import {
+  Building2,
+  Eraser,
+  List,
+  MapPin,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  UserPlus,
+  UserRound,
+  Users,
+  UsersRound,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { IconField, notifySuccess, notifyWarning } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberDetail, type MemberListRecord } from '../../services/memberService';
 import { selfChitApi, type SelfChitPerson } from '../../services/selfChitService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import '../../styles/employee-form.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/masters/members/self-chit-entry-list';
 
@@ -44,6 +62,19 @@ const toPerson = (member: MemberListRecord, addressText = ''): SelfChitPerson =>
   addressText: addressText || null,
 });
 
+const MEMBER_PAGE_SIZE = 100;
+
+const loadAllActiveMembers = async () => {
+  const first = await memberApi.list({ page: 1, pageSize: MEMBER_PAGE_SIZE, status: 'Active' });
+  const all = [...first.data];
+  const pages = Math.ceil((first.total ?? 0) / MEMBER_PAGE_SIZE);
+  for (let page = 2; page <= pages; page += 1) {
+    const next = await memberApi.list({ page, pageSize: MEMBER_PAGE_SIZE, status: 'Active' });
+    all.push(...next.data);
+  }
+  return all;
+};
+
 export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
@@ -65,14 +96,13 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
 
   const loadLookups = useCallback(async () => {
     try {
-      const [branchResult, memberResult] = await Promise.all([
-        branchApi.list({ page: 1, pageSize: 200 }),
-        memberApi.list({ page: 1, pageSize: 500, status: 'Active' }),
+      const [branchResult, activeMembers] = await Promise.all([
+        branchApi.list({ page: 1, pageSize: 100 }).catch(() => ({ data: [] as BranchRecord[] })),
+        loadAllActiveMembers(),
       ]);
       setBranches(branchResult.data);
-      setMembers(memberResult.data);
+      setMembers(activeMembers);
     } catch {
-      setBranches([]);
       setMembers([]);
     }
   }, []);
@@ -152,14 +182,26 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   );
 
   const addPerson = () => {
+    if (!availablePickerMembers.length) {
+      notifyWarning(
+        'No subscribers available',
+        'All active subscribers are already added or selected as the self chit person.'
+      );
+      return;
+    }
     if (!pickerMemberId) {
-      window.alert('Select a subscriber to add.');
+      notifyWarning('Select subscriber', 'Choose a subscriber from the list, then click Add Self Chit.');
       return;
     }
     const member = members.find((item) => String(item.memberId) === pickerMemberId);
-    if (!member) return;
+    if (!member) {
+      notifyWarning('Select subscriber', 'The selected subscriber is no longer available.');
+      setPickerMemberId('');
+      return;
+    }
     setPersons((current) => [...current, toPerson(member)]);
     setPickerMemberId('');
+    notifySuccess(`${member.memberName} added to self chit.`);
   };
 
   const clearPicker = () => setPickerMemberId('');
@@ -215,118 +257,122 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   }
 
   return (
-    <div className="emp-page">
-      <div className="emp-page-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 mb-1">{title}</h1>
-          <p className="text-muted small mb-0">
-            Select the self chit person, add subscribers with Add Self Chit, then Save.
-          </p>
-        </div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
-          <List size={15} />
-          Go To List
-        </Link>
-      </div>
-
-      {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-      <div className="role-table-wrap p-3 mb-3">
-        <h2 className="h6 text-uppercase fw-bold mb-3 d-flex align-items-center gap-2">
-          <UserRound size={16} className="text-primary" />
-          Self Chits
-        </h2>
-
-        <div className="branch-form-section mb-4">
-          <div className="branch-form-section-title">Self Chit Person &amp; Member Information</div>
-          <div className="row g-3">
-            <div className="col-lg-6">
-              <label className="form-label branch-form-label">
-                Subscriber <span className="req">*</span>
-              </label>
-              <select
-                className="form-select"
-                value={primaryMemberId}
-                disabled={readOnly || mode === 'edit'}
-                onChange={(event) => {
-                  setPrimaryMemberId(event.target.value);
-                  setPersons((current) =>
-                    current.filter((person) => String(person.memberId) !== event.target.value)
-                  );
-                }}
-              >
-                <option value="">Select self chit person</option>
-                {members.map((member) => (
-                  <option key={member.memberId} value={String(member.memberId)}>
-                    {member.memberCode} — {member.memberName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-lg-6">
-              <label className="form-label branch-form-label">Member Information</label>
-              <div className="border rounded p-3 bg-light" style={{ minHeight: 88 }}>
-                {primaryInfo ? (
-                  <>
-                    <div className="fw-semibold text-danger">{primaryInfo.name}</div>
-                    <div className="small text-danger mt-1">
-                      {primaryInfo.address || 'Address not available'}
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-muted small">Select a subscriber to view details.</div>
-                )}
-              </div>
-            </div>
-            <div className="col-md-4">
-              <label className="form-label branch-form-label">
-                Branch <span className="req">*</span>
-              </label>
-              <select
-                className="form-select"
-                value={branchId}
-                disabled={readOnly}
-                onChange={(event) => setBranchId(event.target.value)}
-              >
-                <option value="">Select branch</option>
-                {branches.map((branch) => (
-                  <option key={branch.branchID} value={String(branch.branchID)}>
-                    {branch.branchName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {!readOnly ? (
-          <div className="branch-form-section mb-4">
-            <div className="branch-form-section-title">Person Selection</div>
-            <p className="small text-muted mb-2">
-              Enter the self chit person details above and use Add Self Chit for adding subscribers
-              into self chit.
+    <div className="sc-page">
+      <section className="sc-card">
+        <header className="sc-head">
+          <span className="lv-head-icon" aria-hidden="true">
+            <UsersRound size={18} />
+          </span>
+          <div className="sc-head-text">
+            <h1 className="sc-title">{title}</h1>
+            <p className="sc-subtitle">
+              Select the self chit person, add subscribers with Add Self Chit, then Save.
             </p>
-            <div className="row g-2 align-items-end">
-              <div className="col-md-8">
-                <label className="form-label branch-form-label">Subscriber</label>
+          </div>
+          <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+            <List size={15} />
+            <span>Go To List</span>
+          </Link>
+        </header>
+
+        {error ? <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{error}</div> : null}
+
+        <div className="sc-section">
+          <div className="sc-section-title">
+            <UserRound size={14} />
+            Self Chit Person &amp; Member Information
+          </div>
+          <div className="row g-2 g-md-3">
+            <div className="col-12 col-md-7 col-xl-5">
+              <IconField icon={UserRound} label="Subscriber" required>
                 <select
                   className="form-select"
-                  value={pickerMemberId}
-                  onChange={(event) => setPickerMemberId(event.target.value)}
+                  value={primaryMemberId}
+                  disabled={readOnly || mode === 'edit'}
+                  onChange={(event) => {
+                    setPrimaryMemberId(event.target.value);
+                    setPersons((current) =>
+                      current.filter((person) => String(person.memberId) !== event.target.value)
+                    );
+                  }}
                 >
-                  <option value="">Select subscriber</option>
-                  {availablePickerMembers.map((member) => (
+                  <option value="">Select self chit person</option>
+                  {members.map((member) => (
                     <option key={member.memberId} value={String(member.memberId)}>
                       {member.memberCode} — {member.memberName}
                     </option>
                   ))}
                 </select>
+              </IconField>
+            </div>
+            <div className="col-12 col-md-5 col-xl-3">
+              <IconField icon={Building2} label="Branch" required>
+                <select
+                  className="form-select"
+                  value={branchId}
+                  disabled={readOnly}
+                  onChange={(event) => setBranchId(event.target.value)}
+                >
+                  <option value="">Select branch</option>
+                  {branches.map((branch) => (
+                    <option key={branch.branchID} value={String(branch.branchID)}>
+                      {branch.branchName}
+                    </option>
+                  ))}
+                </select>
+              </IconField>
+            </div>
+            <div className="col-12 col-xl-4">
+              <label className="form-label branch-form-label">Member Information</label>
+              <div className={`sc-info${primaryInfo ? ' has-data' : ''}`}>
+                <MapPin size={15} aria-hidden="true" />
+                {primaryInfo ? (
+                  <div className="sc-info-text">
+                    <strong>{primaryInfo.name}</strong>
+                    <span>{primaryInfo.address || 'Address not available'}</span>
+                  </div>
+                ) : (
+                  <span className="sc-info-empty">Select a subscriber to view details.</span>
+                )}
               </div>
-              <div className="col-md-4 d-flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary" onClick={addPerson}>
+            </div>
+          </div>
+        </div>
+
+        {!readOnly ? (
+          <div className="sc-section">
+            <div className="sc-section-title">
+              <UserPlus size={14} />
+              Person Selection
+            </div>
+            <div className="sc-picker">
+              <div className="sc-picker-field">
+                <IconField icon={Search} label="Subscriber">
+                  <select
+                    className="form-select"
+                    value={pickerMemberId}
+                    onChange={(event) => setPickerMemberId(event.target.value)}
+                  >
+                    <option value="">
+                      {availablePickerMembers.length
+                        ? 'Select subscriber'
+                        : 'No more active subscribers available'}
+                    </option>
+                    {availablePickerMembers.map((member) => (
+                      <option key={member.memberId} value={String(member.memberId)}>
+                        {member.memberCode} — {member.memberName}
+                      </option>
+                    ))}
+                  </select>
+                </IconField>
+              </div>
+              <div className="sc-picker-actions">
+                <button type="button" className="sc-btn sc-btn--primary" onClick={addPerson}>
+                  <Plus size={15} />
                   Add Self Chit
                 </button>
-                <button type="button" className="btn btn-outline-secondary" onClick={clearPicker}>
+                <button type="button" className="sc-btn sc-btn--ghost" onClick={clearPicker}>
+                  <Eraser size={15} />
                   Clear
                 </button>
               </div>
@@ -334,48 +380,51 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
           </div>
         ) : null}
 
-        <div className="branch-form-section">
-          <div className="branch-form-section-title d-flex align-items-center gap-2">
-            <Users size={15} />
+        <div className="sc-section">
+          <div className="sc-section-title">
+            <Users size={14} />
             Person Information
+            <span className="sc-count">{persons.length}</span>
           </div>
-          <div className="table-responsive">
-            <table className="table table-sm table-bordered align-middle mb-0">
-              <thead className="table-secondary">
+          <div className="sc-table-wrap">
+            <table className="sc-table">
+              <thead>
                 <tr>
-                  {!readOnly ? <th style={{ width: 90 }}>Operations</th> : null}
+                  <th className="is-center">S.No</th>
                   <th>Name</th>
                   <th>S/D D/O</th>
                   <th>Place</th>
                   <th>Phone</th>
+                  {!readOnly ? <th className="is-center">Delete</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {persons.length === 0 ? (
                   <tr>
-                    <td colSpan={readOnly ? 4 : 5} className="text-center text-muted py-4">
+                    <td colSpan={readOnly ? 5 : 6} className="sc-table-empty">
                       No subscribers added yet.
                     </td>
                   </tr>
                 ) : (
                   persons.map((person, index) => (
-                    <tr key={person.memberId} className={index % 2 ? 'table-warning' : undefined}>
+                    <tr key={person.memberId}>
+                      <td className="is-center" data-label="S.No">{index + 1}</td>
+                      <td data-label="Name">{person.memberName ?? '—'}</td>
+                      <td data-label="S/D D/O">{person.fatherHusbandName ?? '—'}</td>
+                      <td data-label="Place">{person.place ?? '—'}</td>
+                      <td data-label="Phone">{person.mobileNumber ?? '—'}</td>
                       {!readOnly ? (
-                        <td>
+                        <td className="is-center" data-label="Delete">
                           <button
                             type="button"
-                            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                            className="cg-action-btn is-delete"
+                            title="Delete"
                             onClick={() => removePerson(person.memberId)}
                           >
-                            <Trash2 size={13} />
-                            Delete
+                            <Trash2 size={14} />
                           </button>
                         </td>
                       ) : null}
-                      <td>{person.memberName ?? '—'}</td>
-                      <td>{person.fatherHusbandName ?? '—'}</td>
-                      <td>{person.place ?? '—'}</td>
-                      <td>{person.mobileNumber ?? '—'}</td>
                     </tr>
                   ))
                 )}
@@ -384,11 +433,19 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
           </div>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-center gap-2 mt-4 pt-3 border-top">
+        <footer className="sc-actions">
+          <button
+            type="button"
+            className="sc-btn sc-btn--ghost"
+            onClick={() => navigate(LIST_PATH)}
+          >
+            <X size={15} />
+            Cancel
+          </button>
           {!readOnly ? (
             <button
               type="button"
-              className="btn btn-success d-inline-flex align-items-center gap-2"
+              className="sc-btn sc-btn--success"
               disabled={saving}
               onClick={() => void handleSave()}
             >
@@ -396,20 +453,8 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
               {saving ? 'Saving…' : 'Save'}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-            onClick={() => navigate(LIST_PATH)}
-          >
-            <X size={15} />
-            Cancel
-          </button>
-          <Link to={LIST_PATH} className="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-            <List size={15} />
-            GoToList
-          </Link>
-        </div>
-      </div>
+        </footer>
+      </section>
     </div>
   );
 }

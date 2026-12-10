@@ -1,17 +1,25 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
   Eye,
+  List,
   Pencil,
   Plus,
   Power,
+  RotateCcw,
   Save,
   Search,
   Wallet,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
+import { MasterStack, masterStatusClass } from '../../components/masters/MasterCrudList';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import {
   accountGroupApi,
   type AccountGroupRecord,
@@ -38,6 +46,10 @@ import { costCenterApi, type CostCenterRecord } from '../../services/costCenterS
 import { departmentApi, type DepartmentRecord } from '../../services/departmentService';
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
+import '../../styles/master-crud.css';
 
 const schema = Yup.object({
   budgetName: Yup.string().trim().required('Budget name is required'),
@@ -57,6 +69,8 @@ const schema = Yup.object({
 });
 
 type PanelMode = 'create' | 'edit' | 'view';
+
+const LIST_PATH = '/masters/account-budgets';
 
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
@@ -211,9 +225,22 @@ export default function AccountBudgetPage() {
     status: '',
     exceeded: '',
   });
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panelMode, setPanelMode] = useState<PanelMode>('create');
+  const [flash, setFlash] = useState<string | null>(
+    (location.state as { flash?: string } | null)?.flash ?? null
+  );
+  const [pendingToggle, setPendingToggle] = useState<AccountBudgetRecord | null>(null);
+  const [toggling, setToggling] = useState(false);
+  const { budgetId: routeBudgetId } = useParams<{ budgetId?: string }>();
+  const panelMode: PanelMode | null = location.pathname.endsWith('/add')
+    ? 'create'
+    : routeBudgetId && location.pathname.endsWith('/edit')
+      ? 'edit'
+      : routeBudgetId && location.pathname.endsWith('/view')
+        ? 'view'
+        : null;
   const [editing, setEditing] = useState<AccountBudgetDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const pageSize = 50;
 
   const loadRecords = useCallback(async () => {
@@ -295,72 +322,78 @@ export default function AccountBudgetPage() {
   }, [loadLookups]);
 
   useEffect(() => {
-    const state = location.state as { openCreate?: boolean } | null;
-    if (state?.openCreate) {
-      setEditing(null);
-      setPanelMode('create');
-      setPanelOpen(true);
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
+
+  useEffect(() => {
+    const state = location.state as { openCreate?: boolean; flash?: string } | null;
+    if (state?.flash) {
+      setFlash(state.flash);
       navigate(location.pathname, { replace: true, state: {} });
+      return;
+    }
+    if (state?.openCreate) {
+      navigate(`${LIST_PATH}/add`, { replace: true });
     }
   }, [location, navigate]);
 
-  const openCreate = () => {
-    setEditing(null);
-    setPanelMode('create');
-    setPanelOpen(true);
-  };
-
-  const openEdit = async (record: AccountBudgetRecord) => {
-    try {
-      const detail = await accountBudgetApi.get(record.budgetId);
-      setEditing(detail);
-      setPanelMode('edit');
-      setPanelOpen(true);
-    } catch (err: unknown) {
-      setError(
-        ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-          'Unable to load account budget.'
-      );
-    }
-  };
-
-  const openView = async (record: AccountBudgetRecord) => {
-    try {
-      const detail = await accountBudgetApi.get(record.budgetId);
-      setEditing(detail);
-      setPanelMode('view');
-      setPanelOpen(true);
-    } catch (err: unknown) {
-      setError(
-        ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
-          'Unable to load account budget.'
-      );
-    }
-  };
-
-  const closePanel = () => {
-    setPanelOpen(false);
-    setEditing(null);
-    setPanelMode('create');
-  };
-
-  const handleToggleStatus = async (record: AccountBudgetRecord) => {
-    const action = record.status === 'Closed' ? 'reactivate' : 'close';
-    if (
-      !window.confirm(
-        `${action === 'close' ? 'Close' : 'Reactivate'} budget "${record.budgetName}"?`
-      )
-    ) {
+  useEffect(() => {
+    if (!routeBudgetId || (panelMode !== 'edit' && panelMode !== 'view')) {
+      setEditing(null);
+      setDetailError('');
       return;
     }
+    let cancelled = false;
+    setDetailLoading(true);
+    setDetailError('');
+    accountBudgetApi
+      .get(Number(routeBudgetId))
+      .then((detail) => {
+        if (!cancelled) setEditing(detail);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setDetailError(
+            ((err as { response?: { data?: { message?: string } } })?.response?.data
+              ?.message) ?? 'Unable to load account budget.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeBudgetId, panelMode]);
+
+  const openCreate = () => navigate(`${LIST_PATH}/add`);
+  const openEdit = (record: AccountBudgetRecord) =>
+    navigate(`${LIST_PATH}/${record.budgetId}/edit`);
+  const openView = (record: AccountBudgetRecord) =>
+    navigate(`${LIST_PATH}/${record.budgetId}/view`);
+  const closePanel = () => navigate(LIST_PATH);
+
+  const handleToggleStatus = async () => {
+    const record = pendingToggle;
+    if (!record) return;
+    const action = record.status === 'Closed' ? 'reactivate' : 'close';
+    setToggling(true);
     try {
       await accountBudgetApi.toggleStatus(record.budgetId);
+      notifySuccess(action === 'close' ? 'Budget closed.' : 'Budget reactivated.');
+      setPendingToggle(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(
+      notifyError(
+        'Status update failed',
         ((err as { response?: { data?: { message?: string } } })?.response?.data?.message) ??
           `Unable to ${action} budget.`
       );
+    } finally {
+      setToggling(false);
     }
   };
 
@@ -421,71 +454,67 @@ export default function AccountBudgetPage() {
 
   const summaryCards = useMemo(
     () => [
-      { label: 'Total Budget', value: money(summary.totalBudget) },
-      { label: 'Actual Utilized', value: money(summary.actualUtilized) },
-      { label: 'Available Budget', value: money(summary.availableBudget) },
-      { label: 'Budget Exceeded', value: String(summary.budgetExceeded) },
+      { label: 'Total Budget', value: money(summary.totalBudget), tone: 'is-blue' },
+      { label: 'Actual Utilized', value: money(summary.actualUtilized), tone: 'is-amber' },
+      { label: 'Available Budget', value: money(summary.availableBudget), tone: 'is-green' },
+      { label: 'Budgets Exceeded', value: String(summary.budgetExceeded), tone: 'is-red' },
     ],
     [summary]
   );
 
-  return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">Account Budgets</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Manage financial-year-wise ledger budgets
-          </p>
-        </div>
-        <div className="page-header-actions">
-          <button
-            type="button"
-            className="btn btn-primary page-add-icon-btn"
-            onClick={openCreate}
-            title="Add Account Budget"
-            aria-label="Add Account Budget"
-          >
-            <Plus size={18} />
-          </button>
-        </div>
-      </div>
-
-      <div className="row g-3 mb-3">
-        {summaryCards.map((card) => (
-          <div className="col-md-3" key={card.label}>
-            <div className="role-table-wrap p-3 h-100">
-              <div className="text-muted small">{card.label}</div>
-              <div className="fs-4 fw-semibold">{card.value}</div>
-            </div>
+  if (!panelMode) return (
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Wallet size={18} />
+            </span>
+            <h2 className="cg-list-title">Account Budgets</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        ))}
-      </div>
+          <div className="cg-list-header-right">
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Add Budget
+            </button>
+          </div>
+        </header>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="row g-2 align-items-end">
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Search</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
+        {flash ? (
+          <div className="alert alert-success py-2 px-3 mx-3 mt-2 mb-0 small" role="status">
+            {flash}
+          </div>
+        ) : null}
+
+        <div className="mc-stats">
+          {summaryCards.map((card) => (
+            <div className={`mc-stat ${card.tone}`} key={card.label}>
+              <span>{card.label}</span>
+              <strong>{card.value}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="cg-list-filters">
+          <label className="cg-filter-field mc-filter-search">
+            <span>Search</span>
+            <div className="mc-search-input">
+              <Search size={14} aria-hidden="true" />
               <input
-                className="form-control"
-                placeholder="Code or name..."
+                placeholder="Code or name"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') applyFilters();
+                }}
               />
             </div>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Financial Year</label>
-            <select
-              className="form-select"
-              value={filterFy}
-              onChange={(event) => setFilterFy(event.target.value)}
-            >
+          </label>
+          <label className="cg-filter-field">
+            <span>Financial Year</span>
+            <select value={filterFy} onChange={(event) => setFilterFy(event.target.value)}>
               <option value="">All</option>
               {financialYears.map((item) => (
                 <option key={item.financialYearId} value={item.financialYearId}>
@@ -493,11 +522,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => setFilterBranchId(event.target.value)}
             >
@@ -508,14 +536,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Account Group</label>
-            <select
-              className="form-select"
-              value={filterGroupId}
-              onChange={(event) => setFilterGroupId(event.target.value)}
-            >
+          </label>
+          <label className="cg-filter-field">
+            <span>Account Group</span>
+            <select value={filterGroupId} onChange={(event) => setFilterGroupId(event.target.value)}>
               <option value="">All</option>
               {accountGroups.map((item) => (
                 <option key={item.groupId} value={item.groupId}>
@@ -523,11 +547,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Ledger Account</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Ledger Account</span>
             <select
-              className="form-select"
               value={filterAccountId}
               onChange={(event) => setFilterAccountId(event.target.value)}
             >
@@ -538,11 +561,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Cost Center</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Cost Center</span>
             <select
-              className="form-select"
               value={filterCostCenterId}
               onChange={(event) => setFilterCostCenterId(event.target.value)}
             >
@@ -553,14 +575,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Budget Period</label>
-            <select
-              className="form-select"
-              value={filterPeriod}
-              onChange={(event) => setFilterPeriod(event.target.value)}
-            >
+          </label>
+          <label className="cg-filter-field">
+            <span>Period</span>
+            <select value={filterPeriod} onChange={(event) => setFilterPeriod(event.target.value)}>
               <option value="">All</option>
               {BUDGET_PERIODS.map((item) => (
                 <option key={item} value={item}>
@@ -568,14 +586,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Status</label>
-            <select
-              className="form-select"
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-            >
+          </label>
+          <label className="cg-filter-field">
+            <span>Status</span>
+            <select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)}>
               <option value="">All</option>
               {BUDGET_STATUSES.map((item) => (
                 <option key={item} value={item}>
@@ -583,11 +597,10 @@ export default function AccountBudgetPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Exceeded</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Exceeded</span>
             <select
-              className="form-select"
               value={filterExceeded}
               onChange={(event) => setFilterExceeded(event.target.value)}
             >
@@ -595,186 +608,271 @@ export default function AccountBudgetPage() {
               <option value="Yes">Yes</option>
               <option value="No">No</option>
             </select>
-          </div>
-          <div className="col-md-3 d-flex gap-2">
-            <button type="button" className="btn btn-primary" onClick={applyFilters}>
-              Apply
+          </label>
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
+              View
             </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={clearFilters}>
+            <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+              <RotateCcw size={14} />
               Clear
             </button>
           </div>
         </div>
-      </div>
 
-      {error ? <div className="alert alert-danger">{error}</div> : null}
+        {error ? (
+          <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{error}</div>
+        ) : null}
 
-      <div className="role-table-wrap">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
-                <th>Budget Code</th>
-                <th>Budget Name</th>
+                <th className="is-center">S.No</th>
+                <th>Budget</th>
                 <th>Financial Year</th>
                 <th>Account</th>
-                <th>Account Group</th>
                 <th>Branch</th>
                 <th>Period</th>
-                <th>Budget Amount</th>
-                <th>Actual Amount</th>
-                <th>Available Amount</th>
+                <th className="is-end">Budget</th>
+                <th className="is-end">Actual</th>
+                <th className="is-end">Available</th>
                 <th>Utilization</th>
                 <th>Status</th>
-                <th className="text-end">Actions</th>
+                <th className="is-center">View</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Active</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
+                  <td colSpan={14} className="cg-table-state">
+                    <LoadingSpinner label="Loading account budgets…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    No account budgets found
+                  <td colSpan={14} className="cg-table-state">
+                    No account budgets found.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
-                  <tr key={record.budgetId}>
-                    <td>{record.budgetCode}</td>
-                    <td>{record.budgetName}</td>
-                    <td>{record.financialYearName ?? '-'}</td>
-                    <td>
-                      {record.ledgerAccountCode
-                        ? `${record.ledgerAccountCode} — ${record.ledgerAccountName}`
-                        : (record.ledgerAccountName ?? '-')}
-                    </td>
-                    <td>{record.accountGroupName ?? '-'}</td>
-                    <td>{record.branchName ?? '-'}</td>
-                    <td>{record.budgetPeriod}</td>
-                    <td>{money(record.annualBudgetAmount)}</td>
-                    <td>{money(record.actualUtilized)}</td>
-                    <td>{money(record.availableAmount)}</td>
-                    <td>
-                      <span className={record.isExceeded ? 'text-danger' : ''}>
-                        {record.utilizationPercent.toFixed(1)}%
-                      </span>
-                    </td>
-                    <td>{record.status}</td>
-                    <td className="text-end">
-                      <div className="d-inline-flex gap-1">
+                records.map((record, index) => {
+                  const utilization = Math.max(0, Math.min(100, record.utilizationPercent));
+                  return (
+                    <tr key={record.budgetId}>
+                      <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
+                      <td>
+                        <MasterStack title={record.budgetName} sub={record.budgetCode} />
+                      </td>
+                      <td className="is-nowrap">{record.financialYearName ?? '—'}</td>
+                      <td>
+                        <MasterStack
+                          title={record.ledgerAccountName ?? '—'}
+                          sub={record.accountGroupName ?? record.ledgerAccountCode}
+                        />
+                      </td>
+                      <td>{record.branchName ?? '—'}</td>
+                      <td>
+                        <span className="mc-badge">{record.budgetPeriod}</span>
+                      </td>
+                      <td className="is-end cg-amount">{money(record.annualBudgetAmount)}</td>
+                      <td className="is-end">{money(record.actualUtilized)}</td>
+                      <td className="is-end">{money(record.availableAmount)}</td>
+                      <td style={{ minWidth: 120 }}>
+                        <div className="mc-progress" title={`${record.utilizationPercent.toFixed(1)}%`}>
+                          <span
+                            className={record.isExceeded ? 'is-over' : utilization > 80 ? 'is-warn' : ''}
+                            style={{ width: `${utilization}%` }}
+                          />
+                        </div>
+                        <small className={record.isExceeded ? 'text-danger fw-semibold' : 'text-muted'}>
+                          {record.utilizationPercent.toFixed(1)}%
+                        </small>
+                      </td>
+                      <td>
+                        <span className={`enr-status ${masterStatusClass(record.status)}`}>
+                          {record.status}
+                        </span>
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary"
+                          className="cg-action-btn is-view"
                           title="View"
                           onClick={() => void openView(record)}
                         >
                           <Eye size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-primary"
-                          title="Edit"
+                          className="cg-action-btn is-edit"
+                          title={record.status === 'Closed' ? 'Closed budgets cannot be edited' : 'Edit'}
                           disabled={record.status === 'Closed'}
                           onClick={() => void openEdit(record)}
                         >
                           <Pencil size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          title={record.status === 'Closed' ? 'Reactivate' : 'Deactivate'}
-                          onClick={() => void handleToggleStatus(record)}
+                          className={`cg-action-btn ${record.status === 'Closed' ? 'is-edit' : 'is-close'}`}
+                          title={record.status === 'Closed' ? 'Reactivate' : 'Close budget'}
+                          onClick={() => setPendingToggle(record)}
                         >
                           <Power size={14} />
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
-        <div className="d-flex justify-content-between align-items-center p-3 border-top">
-          <span className="text-muted small">
-            Page {page} of {totalPages} · {total} total
-          </span>
-          <div className="d-flex gap-2">
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-secondary"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
+
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {total === 0 ? 0 : (page - 1) * pageSize + 1}-
+            {Math.min(page * pageSize, total)} of {total}
+          </div>
+          <div className="cg-footer-controls">
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingToggle)}
+        title={pendingToggle?.status === 'Closed' ? 'Reactivate Budget' : 'Close Budget'}
+        message={
+          pendingToggle
+            ? `${pendingToggle.status === 'Closed' ? 'Reactivate' : 'Close'} budget "${pendingToggle.budgetName}"?`
+            : ''
+        }
+        confirmLabel={pendingToggle?.status === 'Closed' ? 'Reactivate' : 'Close Budget'}
+        danger={pendingToggle?.status !== 'Closed'}
+        busy={toggling}
+        onCancel={() => {
+          if (!toggling) setPendingToggle(null);
+        }}
+        onConfirm={() => {
+          void handleToggleStatus();
+        }}
+      />
+    </div>
+  );
+
+  if (panelMode !== 'create' && (detailLoading || detailError || !editing)) {
+    return (
+      <div className="sc-page">
+        <div className="sc-card ab-page">
+          <div className="sc-head">
+            <div className="sc-head-text">
+              <h1 className="sc-title">{panelTitle}</h1>
+            </div>
+            <button type="button" className="sc-btn sc-btn--ghost" onClick={closePanel}>
+              <List size={14} />
+              Go To List
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-secondary"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </button>
+          </div>
+          <div className="sc-section">
+            {detailError ? (
+              <div className="alert alert-danger py-2 mb-0">{detailError}</div>
+            ) : (
+              <LoadingSpinner label="Loading account budget…" />
+            )}
           </div>
         </div>
       </div>
+    );
+  }
 
-      <div
-        className={`offcanvas offcanvas-end branch-offcanvas ${panelOpen ? 'show' : ''}`}
-        style={{ visibility: panelOpen ? 'visible' : 'hidden' }}
-        tabIndex={-1}
-      >
-        <div className="offcanvas-header border-bottom">
-          <div>
-            <h5 className="offcanvas-title mb-0 d-flex align-items-center gap-2">
-              <Wallet size={18} />
-              {panelTitle}
-            </h5>
-            <small className="text-muted">
-              Sections: Basic, Account, Amount Allocation, Approval
-            </small>
+  return (
+    <div className="sc-page">
+      <div className="sc-card ab-page">
+        <div className="sc-head">
+          <div className="sc-head-text d-flex align-items-center gap-2">
+            <span className="branch-offcanvas-icon" aria-hidden="true">
+              <Wallet size={20} />
+            </span>
+            <div>
+              <h1 className="sc-title">{panelTitle}</h1>
+              <p className="sc-subtitle mb-0">
+                {editing ? `${editing.budgetCode} · ` : ''}Basic details, account selection,
+                amount allocation and approval settings.
+              </p>
+            </div>
           </div>
-          <button type="button" className="btn-close" onClick={closePanel} aria-label="Close" />
+          <button type="button" className="sc-btn sc-btn--ghost" onClick={closePanel}>
+            <List size={14} />
+            Go To List
+          </button>
         </div>
 
-        <div className="offcanvas-body">
+        <div className="ab-page-body">
           {panelMode === 'view' && editing?.monitoring ? (
-            <div className="role-table-wrap p-3 mb-3">
-              <h6 className="mb-3">Budget Monitoring</h6>
-              <div className="row g-3">
-                <div className="col-md-3">
-                  <div className="text-muted small">Annual budget</div>
-                  <div className="fs-5 fw-semibold">
-                    {money(editing.monitoring.annualBudget)}
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="text-muted small">Actual utilized</div>
-                  <div className="fs-5 fw-semibold">
-                    {money(editing.monitoring.actualUtilized)}
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="text-muted small">Available budget</div>
-                  <div className="fs-5 fw-semibold">
-                    {money(editing.monitoring.availableBudget)}
-                  </div>
-                </div>
-                <div className="col-md-3">
-                  <div className="text-muted small">Utilization</div>
-                  <div className="fs-5 fw-semibold">
-                    {editing.monitoring.utilizationPercent.toFixed(1)}% utilized
-                  </div>
-                  <div className="text-muted small">
-                    {editing.monitoring.remainingPercent.toFixed(1)}% remaining
-                  </div>
-                </div>
+            <div className="mc-stats ab-monitor">
+              <div className="mc-stat is-blue">
+                <span>Annual Budget</span>
+                <strong>{money(editing.monitoring.annualBudget)}</strong>
+              </div>
+              <div className="mc-stat is-amber">
+                <span>Actual Utilized</span>
+                <strong>{money(editing.monitoring.actualUtilized)}</strong>
+              </div>
+              <div className="mc-stat is-green">
+                <span>Available Budget</span>
+                <strong>{money(editing.monitoring.availableBudget)}</strong>
+              </div>
+              <div className="mc-stat is-red">
+                <span>Utilization</span>
+                <strong>{editing.monitoring.utilizationPercent.toFixed(1)}%</strong>
+                <small>{editing.monitoring.remainingPercent.toFixed(1)}% remaining</small>
               </div>
             </div>
           ) : null}
@@ -793,8 +891,15 @@ export default function AccountBudgetPage() {
                   await accountBudgetApi.create(payload);
                 }
                 helpers.setSubmitting(false);
-                closePanel();
                 await loadRecords();
+                navigate(LIST_PATH, {
+                  state: {
+                    flash:
+                      panelMode === 'edit'
+                        ? `Budget "${values.budgetName}" updated successfully.`
+                        : `Budget "${values.budgetName}" created successfully.`,
+                  },
+                });
               } catch (err: unknown) {
                 helpers.setSubmitting(false);
                 helpers.setStatus(
@@ -1231,69 +1336,62 @@ export default function AccountBudgetPage() {
                       </div>
                     </div>
 
-                    <div className="table-responsive">
-                      <table className="table table-sm align-middle mb-0">
-                        <thead>
-                          <tr>
-                            <th>Period</th>
-                            {values.allocationMethod === 'Percentage Based' ? (
-                              <th>%</th>
-                            ) : null}
-                            <th>Budget Amount</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {values.allocations.map((item, index) => (
-                            <tr key={item.periodKey}>
-                              <td>{item.periodLabel}</td>
-                              {values.allocationMethod === 'Percentage Based' ? (
-                                <td style={{ maxWidth: 100 }}>
-                                  <Field
-                                    name={`allocations.${index}.allocationPercentage`}
-                                    type="number"
-                                    className="form-control form-control-sm"
-                                    disabled={readOnly}
-                                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                                      const pct = Number(event.target.value || 0);
-                                      void setFieldValue(
-                                        `allocations.${index}.allocationPercentage`,
-                                        event.target.value
-                                      );
-                                      void setFieldValue(
-                                        `allocations.${index}.budgetAmount`,
-                                        String(
-                                          Math.round(((annual * pct) / 100) * 100) / 100
-                                        )
-                                      );
-                                    }}
-                                  />
-                                </td>
-                              ) : null}
-                              <td style={{ maxWidth: 160 }}>
-                                <Field
-                                  name={`allocations.${index}.budgetAmount`}
-                                  type="number"
-                                  className="form-control form-control-sm"
-                                  disabled={
-                                    readOnly ||
-                                    values.allocationMethod === 'Equal Distribution'
-                                  }
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                          <tr>
-                            <td className="fw-semibold">Total</td>
-                            {values.allocationMethod === 'Percentage Based' ? (
-                              <td />
-                            ) : null}
-                            <td className="fw-semibold">{money(allocationTotal)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
+                    <div className="ab-alloc-head">
+                      <span>Period Allocation</span>
+                      <span
+                        className={`mc-badge ${
+                          Math.abs(allocationTotal - annual) < 0.01 ? 'is-success' : 'is-warning'
+                        }`}
+                      >
+                        Total {money(allocationTotal)} / {money(annual)}
+                      </span>
                     </div>
-                    <small className="text-muted">
-                      Monthly/period allocation total must equal the annual budget amount.
+                    <div className="ab-alloc-grid">
+                      {values.allocations.map((item, index) => (
+                        <div className="ab-alloc-item" key={item.periodKey}>
+                          <label className="form-label branch-form-label">
+                            {item.periodLabel}
+                          </label>
+                          <div className="d-flex gap-1">
+                            {values.allocationMethod === 'Percentage Based' ? (
+                              <div className="input-group input-group-sm ab-alloc-pct">
+                                <Field
+                                  name={`allocations.${index}.allocationPercentage`}
+                                  type="number"
+                                  className="form-control"
+                                  disabled={readOnly}
+                                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                    const pct = Number(event.target.value || 0);
+                                    void setFieldValue(
+                                      `allocations.${index}.allocationPercentage`,
+                                      event.target.value
+                                    );
+                                    void setFieldValue(
+                                      `allocations.${index}.budgetAmount`,
+                                      String(Math.round(((annual * pct) / 100) * 100) / 100)
+                                    );
+                                  }}
+                                />
+                                <span className="input-group-text">%</span>
+                              </div>
+                            ) : null}
+                            <div className="input-group input-group-sm">
+                              <span className="input-group-text">₹</span>
+                              <Field
+                                name={`allocations.${index}.budgetAmount`}
+                                type="number"
+                                className="form-control"
+                                disabled={
+                                  readOnly || values.allocationMethod === 'Equal Distribution'
+                                }
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <small className="text-muted d-block mt-2">
+                      Period allocation total must equal the annual budget amount.
                     </small>
                   </div>
 
@@ -1380,7 +1478,7 @@ export default function AccountBudgetPage() {
                   </div>
 
                   {panelMode !== 'view' ? (
-                    <div className="d-flex justify-content-end gap-2 mt-4">
+                    <div className="ab-panel-footer">
                       <button
                         type="button"
                         className="btn btn-outline-secondary"
@@ -1395,7 +1493,7 @@ export default function AccountBudgetPage() {
                       </button>
                     </div>
                   ) : (
-                    <div className="d-flex justify-content-end gap-2 mt-4">
+                    <div className="ab-panel-footer">
                       <button
                         type="button"
                         className="btn btn-outline-secondary"
@@ -1407,7 +1505,7 @@ export default function AccountBudgetPage() {
                         type="button"
                         className="btn btn-primary"
                         disabled={editing?.status === 'Closed'}
-                        onClick={() => setPanelMode('edit')}
+                        onClick={() => navigate(`${LIST_PATH}/${routeBudgetId}/edit`)}
                       >
                         <Pencil size={14} className="me-1" />
                         Edit
@@ -1420,7 +1518,6 @@ export default function AccountBudgetPage() {
           </Formik>
         </div>
       </div>
-      {panelOpen ? <div className="offcanvas-backdrop fade show" onClick={closePanel} /> : null}
     </div>
   );
 }

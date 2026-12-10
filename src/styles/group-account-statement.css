@@ -1,0 +1,251 @@
+/* Group Account Statement (used with chit-group-list.css + list-views.css) */
+
+.gas-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid #e5eaf2;
+}
+
+.gas-kpi {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  animation: gas-rise 0.35s ease both;
+}
+
+.gas-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--gas-tone, #2563eb);
+}
+
+.gas-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--gas-tone-soft, #eaf0ff);
+  color: var(--gas-tone, #2563eb);
+}
+
+.gas-kpi-text {
+  min-width: 0;
+}
+
+.gas-kpi-label {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.gas-kpi-value {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gas-kpi-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.gas-kpi.is-green { --gas-tone: #16a34a; --gas-tone-soft: #e7f8ef; }
+.gas-kpi.is-red { --gas-tone: #dc2626; --gas-tone-soft: #fdecec; }
+.gas-kpi.is-amber { --gas-tone: #d97706; --gas-tone-soft: #fff4e5; }
+.gas-kpi.is-violet { --gas-tone: #7c3aed; --gas-tone-soft: #f1ebff; }
+.gas-kpi.is-teal { --gas-tone: #0d9488; --gas-tone-soft: #e6f7f5; }
+
+.gas-progress {
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.gas-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #16a34a;
+  transition: width 0.6s ease;
+}
+
+.gas-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5eaf2;
+  background: #f8fafc;
+}
+
+.gas-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gas-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.gas-tab:hover {
+  background: #eef2ff;
+  color: #1d4ed8;
+}
+
+.gas-tab.is-active {
+  border-color: #c7d7fe;
+  background: #fff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.gas-tab-count {
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.68rem;
+  line-height: 18px;
+  text-align: center;
+}
+
+.gas-tab.is-active .gas-tab-count {
+  background: #2563eb;
+  color: #fff;
+}
+
+.gas-tab-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gas-tab-tools input,
+.gas-tab-tools select {
+  height: 30px;
+  min-width: 0;
+  border: 1px solid var(--cc-input-border, #dbe3ef);
+  border-radius: 7px;
+  background: #fff;
+  padding: 0 8px;
+  font-size: 0.78rem;
+}
+
+.gas-tab-tools input {
+  width: min(220px, 60vw);
+}
+
+.lv-table-wrap .cg-table.lv-table.lv-table tfoot td {
+  border: 1px solid #000;
+  background: #eef2ff;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gas-row-due td {
+  background: #fffbeb !important;
+}
+
+.gas-amount-neg {
+  color: #15803d;
+}
+
+.gas-amount-pos {
+  color: #b91c1c;
+}
+
+.gas-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  color: #64748b;
+  text-align: center;
+}
+
+.gas-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #eaf0ff;
+  color: #2563eb;
+}
+
+.gas-empty strong {
+  color: #0f172a;
+  font-size: 0.95rem;
+}
+
+@keyframes gas-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .gas-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px;
+  }
+
+  .gas-tab-tools,
+  .gas-tab-tools input {
+    width: 100%;
+  }
+}
+
+@media print {
+  .gas-no-print {
+    display: none !important;
+  }
+}

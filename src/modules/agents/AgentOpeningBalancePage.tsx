@@ -1,21 +1,41 @@
-import { Save, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  Building2,
+  Handshake,
+  Home,
+  IndianRupee,
+  List,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
+import '../../styles/agent-opening-balance.css';
 
 const LIST_PATH = '/masters/agent-management';
+const AMOUNT_RE = /^\d{0,12}(\.\d{0,2})?$/;
+
+type BalanceType = 'Dr' | 'Cr';
 
 type BalanceRow = {
   branchId: number;
   branchName: string;
   branchCode: string;
   openingBalance: string;
-  balanceType: 'Dr' | 'Cr';
+  balanceType: BalanceType;
 };
+
+const formatMoney = (value: number) =>
+  value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function AgentOpeningBalancePage() {
   const navigate = useNavigate();
@@ -24,12 +44,17 @@ export default function AgentOpeningBalancePage() {
   const [agents, setAgents] = useState<AgentListRecord[]>([]);
   const [agentId, setAgentId] = useState('');
   const [rows, setRows] = useState<BalanceRow[]>([]);
-  const [loadedAgentName, setLoadedAgentName] = useState<string | null>(null);
+  const [savedRows, setSavedRows] = useState<BalanceRow[]>([]);
   const [loadingAgents, setLoadingAgents] = useState(true);
   const [loadingBalances, setLoadingBalances] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const selectedAgent = useMemo(
+    () => agents.find((agent) => String(agent.agentId) === agentId) ?? null,
+    [agents, agentId]
+  );
 
   const loadAgents = useCallback(async () => {
     setLoadingAgents(true);
@@ -48,33 +73,43 @@ export default function AgentOpeningBalancePage() {
     void loadAgents();
   }, [loadAgents]);
 
-  const loadBalances = async () => {
-    if (!agentId) {
-      setError('Agent name is required.');
-      return;
-    }
+  const loadBalances = useCallback(async (id: string) => {
+    if (!id) return;
     setLoadingBalances(true);
     setError(null);
-    setSuccess(null);
     try {
-      const data = await agentApi.getOpeningBalances(Number(agentId));
-      setLoadedAgentName(data.agentName);
-      setRows(
-        (data.branches ?? []).map((item) => ({
-          branchId: item.branchId,
-          branchName: item.branchName,
-          branchCode: item.branchCode,
-          openingBalance: String(item.openingBalance ?? 0),
-          balanceType: item.balanceType === 'Dr' ? 'Dr' : 'Cr',
-        }))
-      );
+      const data = await agentApi.getOpeningBalances(Number(id));
+      const mapped: BalanceRow[] = (data.branches ?? []).map((item) => ({
+        branchId: item.branchId,
+        branchName: item.branchName,
+        branchCode: item.branchCode,
+        openingBalance: Number(item.openingBalance ?? 0) ? String(item.openingBalance) : '',
+        balanceType: item.balanceType === 'Dr' ? 'Dr' : 'Cr',
+      }));
+      setRows(mapped);
+      setSavedRows(mapped);
     } catch (err: unknown) {
       setRows([]);
-      setLoadedAgentName(null);
+      setSavedRows([]);
       setError(getApiMessage(err, 'Unable to load agent branch balances.'));
     } finally {
       setLoadingBalances(false);
     }
+  }, []);
+
+  useEffect(() => {
+    if (!success) return;
+    const timer = window.setTimeout(() => setSuccess(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [success]);
+
+  const selectAgent = (id: string) => {
+    setAgentId(id);
+    setRows([]);
+    setSavedRows([]);
+    setSuccess(null);
+    setError(null);
+    if (id) void loadBalances(id);
   };
 
   const updateRow = (branchId: number, patch: Partial<BalanceRow>) => {
@@ -83,9 +118,26 @@ export default function AgentOpeningBalancePage() {
     );
   };
 
+  const totals = useMemo(() => {
+    let cr = 0;
+    let dr = 0;
+    for (const row of rows) {
+      const value = Number(row.openingBalance || 0);
+      if (row.balanceType === 'Dr') dr += value;
+      else cr += value;
+    }
+    const net = cr - dr;
+    return { cr, dr, net: Math.abs(net), netType: (net < 0 ? 'Dr' : 'Cr') as BalanceType };
+  }, [rows]);
+
+  const dirty = useMemo(
+    () => JSON.stringify(rows) !== JSON.stringify(savedRows),
+    [rows, savedRows]
+  );
+
   const handleSave = async () => {
     if (!agentId || !rows.length) {
-      setError('Select an agent and load branch details before saving.');
+      setError('Select an agent to load branch balances before saving.');
       return;
     }
     setSaving(true);
@@ -100,7 +152,8 @@ export default function AgentOpeningBalancePage() {
           balanceType: row.balanceType,
         }))
       );
-      setSuccess('Agent opening balances saved successfully.');
+      setSavedRows(rows);
+      setSuccess(`Opening balances saved for ${selectedAgent?.agentName ?? 'agent'}.`);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to save opening balances.'));
     } finally {
@@ -108,161 +161,252 @@ export default function AgentOpeningBalancePage() {
     }
   };
 
-  const handleCancel = () => {
-    setRows([]);
-    setLoadedAgentName(null);
-    setAgentId('');
-    setError(null);
-    setSuccess(null);
-  };
+  const busy = loadingBalances || saving;
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title="Agent Opening Balance Entry"
-        description="Enter agent credit/debit opening balances for each branch."
-        backTo={nav?.backTo ?? LIST_PATH}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back to agents'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-6">
-            <label className="form-label">
-              Agent name <span className="text-danger">*</span>
-            </label>
-            <select
-              className="form-select"
-              value={agentId}
-              disabled={loadingAgents || loadingBalances || saving}
-              onChange={(event) => {
-                setAgentId(event.target.value);
-                setRows([]);
-                setLoadedAgentName(null);
-                setSuccess(null);
-              }}
-            >
-              <option value="">Select agent</option>
-              {agents.map((agent) => (
-                <option key={agent.agentId} value={agent.agentId}>
-                  {agent.agentName} ({agent.agentCode})
-                </option>
-              ))}
-            </select>
+    <div className="sc-page">
+      <section className="sc-card">
+        <header className="sc-head">
+          <span className="lv-head-icon" aria-hidden="true">
+            <Wallet size={18} />
+          </span>
+          <div className="sc-head-text">
+            <h1 className="sc-title">Agent Opening Balance Entry</h1>
+            <p className="sc-subtitle">Enter agent credit / debit opening balances for each branch.</p>
           </div>
-          <div className="col-md-auto">
-            <button
-              type="button"
-              className="btn btn-success d-inline-flex align-items-center gap-2"
-              disabled={!agentId || loadingBalances}
-              onClick={() => void loadBalances()}
-            >
-              <Search size={15} />
-              View
-            </button>
-          </div>
-        </div>
+          <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+            <List size={15} />
+            <span>Agent List</span>
+          </Link>
+        </header>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        {success ? <div className="alert alert-success py-2">{success}</div> : null}
-
-        <h3 className="h6 text-danger text-uppercase mb-3">
-          Agents Details{loadedAgentName ? ` — ${loadedAgentName}` : ''}
-        </h3>
-
-        <div className="table-responsive">
-          <table className="table table-sm align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Branch</th>
-                <th style={{ width: 180 }}>Opening Balance</th>
-                <th style={{ width: 120 }}>Dr/Cr</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loadingBalances ? (
-                <tr>
-                  <td colSpan={3} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
-                </tr>
-              ) : rows.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="text-center text-muted py-4">
-                    Select an agent and click View to load branch balances.
-                  </td>
-                </tr>
+        <section className="sc-section">
+          <h6 className="sc-section-title">
+            <UserRound size={14} />
+            Select Agent
+          </h6>
+          <div className="row g-2 g-md-3 align-items-end">
+            <div className="col-12 col-lg-6">
+              <label className="form-label branch-form-label" htmlFor="ob-agent">
+                Agent Name <span className="req">*</span>
+              </label>
+              <div className="sc-picker">
+                <div className="sc-picker-field">
+                  <select
+                    id="ob-agent"
+                    className="form-select"
+                    value={agentId}
+                    disabled={loadingAgents || busy}
+                    onChange={(event) => selectAgent(event.target.value)}
+                  >
+                    <option value="">{loadingAgents ? 'Loading agents…' : 'Select agent'}</option>
+                    {agents.map((agent) => (
+                      <option key={agent.agentId} value={agent.agentId}>
+                        {agent.agentName} ({agent.agentCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sc-picker-actions">
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn--soft-primary"
+                    disabled={!agentId || busy}
+                    onClick={() => void loadBalances(agentId)}
+                    title="Reload balances"
+                  >
+                    <RefreshCw size={15} className={loadingBalances ? 'ob-spin' : undefined} />
+                    <span>Reload</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="col-12 col-lg-6">
+              {selectedAgent ? (
+                <div className="ob-agent-card">
+                  <span className="ob-agent-avatar" aria-hidden="true">
+                    <Handshake size={16} />
+                  </span>
+                  <div className="ob-agent-meta">
+                    <strong>{selectedAgent.agentName}</strong>
+                    <span>
+                      {selectedAgent.agentCode}
+                      {selectedAgent.mobileNumber ? ` · ${selectedAgent.mobileNumber}` : ''}
+                      {selectedAgent.branchName ? ` · ${selectedAgent.branchName}` : ''}
+                    </span>
+                  </div>
+                </div>
               ) : (
-                rows.map((row) => (
-                  <tr key={row.branchId}>
-                    <td>
-                      <div className="fw-semibold">{row.branchName}</div>
-                      <div className="text-muted small">{row.branchCode}</div>
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="form-control"
-                        value={row.openingBalance}
-                        disabled={saving}
-                        onChange={(event) =>
-                          updateRow(row.branchId, { openingBalance: event.target.value })
-                        }
-                      />
-                    </td>
-                    <td>
-                      <select
-                        className="form-select"
-                        value={row.balanceType}
-                        disabled={saving}
-                        onChange={(event) =>
-                          updateRow(row.branchId, {
-                            balanceType: event.target.value === 'Dr' ? 'Dr' : 'Cr',
-                          })
-                        }
-                      >
-                        <option value="Cr">Cr</option>
-                        <option value="Dr">Dr</option>
-                      </select>
+                <div className="sc-info">
+                  <UserRound size={15} />
+                  <span className="sc-info-empty">
+                    Choose an agent to view and edit branch-wise opening balances.
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {error ? <div className="alert alert-danger py-2 mt-3 mb-0">{error}</div> : null}
+          {success ? <div className="alert alert-success py-2 mt-3 mb-0">{success}</div> : null}
+        </section>
+
+        <section className="sc-section">
+          <h6 className="sc-section-title">
+            <Building2 size={14} />
+            Branch Opening Balances
+            {rows.length ? <span className="sc-count">{rows.length}</span> : null}
+          </h6>
+
+          <div className="ob-summary">
+            <div className="ob-stat is-cr">
+              <span>Total Credit</span>
+              <strong>
+                <IndianRupee size={13} />
+                {formatMoney(totals.cr)}
+              </strong>
+            </div>
+            <div className="ob-stat is-dr">
+              <span>Total Debit</span>
+              <strong>
+                <IndianRupee size={13} />
+                {formatMoney(totals.dr)}
+              </strong>
+            </div>
+            <div className="ob-stat is-net">
+              <span>Net Balance</span>
+              <strong>
+                <IndianRupee size={13} />
+                {formatMoney(totals.net)}
+                <em className={totals.netType === 'Dr' ? 'is-dr' : 'is-cr'}>{totals.netType}</em>
+              </strong>
+            </div>
+          </div>
+
+          <div className="sc-table-wrap">
+            <table className="sc-table ob-table">
+              <thead>
+                <tr>
+                  <th className="is-center" style={{ width: 64 }}>S.No</th>
+                  <th>Branch</th>
+                  <th style={{ width: 120 }}>Code</th>
+                  <th style={{ width: 220 }}>Opening Balance</th>
+                  <th className="is-center" style={{ width: 150 }}>Dr / Cr</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingBalances ? (
+                  <tr>
+                    <td colSpan={5} className="sc-table-empty">
+                      <LoadingSpinner label="Loading branch balances…" size="sm" />
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ) : rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="sc-table-empty">
+                      {agentId
+                        ? 'No active branches found.'
+                        : 'Select an agent to load branch balances.'}
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row, index) => (
+                    <tr key={row.branchId}>
+                      <td className="is-center">{index + 1}</td>
+                      <td className="fw-semibold">{row.branchName}</td>
+                      <td className="text-muted">{row.branchCode || '—'}</td>
+                      <td>
+                        <div className="input-group input-group-sm ob-amount">
+                          <span className="input-group-text">
+                            <IndianRupee size={13} />
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className="form-control text-end"
+                            placeholder="0.00"
+                            value={row.openingBalance}
+                            disabled={saving}
+                            aria-label={`Opening balance for ${row.branchName}`}
+                            onChange={(event) => {
+                              const value = event.target.value.replace(/,/g, '');
+                              if (AMOUNT_RE.test(value)) {
+                                updateRow(row.branchId, { openingBalance: value });
+                              }
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td className="is-center">
+                        <div className="ob-toggle" role="group" aria-label="Balance type">
+                          {(['Cr', 'Dr'] as BalanceType[]).map((type) => (
+                            <button
+                              key={type}
+                              type="button"
+                              className={`ob-toggle-btn is-${type.toLowerCase()} ${
+                                row.balanceType === type ? 'is-selected' : ''
+                              }`}
+                              aria-pressed={row.balanceType === type}
+                              disabled={saving}
+                              onClick={() => updateRow(row.branchId, { balanceType: type })}
+                            >
+                              {type}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              {rows.length > 0 && !loadingBalances ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={3} className="text-end fw-bold">
+                      Net Balance
+                    </td>
+                    <td className="text-end fw-bold">₹ {formatMoney(totals.net)}</td>
+                    <td className="is-center">
+                      <span className={`ob-badge is-${totals.netType.toLowerCase()}`}>
+                        {totals.netType}
+                      </span>
+                    </td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+        </section>
 
-      <div className="d-flex flex-wrap justify-content-center gap-2">
-        <button
-          type="button"
-          className="btn btn-primary d-inline-flex align-items-center gap-2"
-          disabled={saving || !rows.length}
-          onClick={() => void handleSave()}
-        >
-          <Save size={15} />
-          {saving ? 'Saving...' : 'Save'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-          disabled={saving}
-          onClick={handleCancel}
-        >
-          <X size={15} />
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="btn btn-outline-primary"
-          onClick={() => navigate(nav?.backTo ?? '/dashboard/overview')}
-        >
-          GoTo Menu
-        </button>
-        <Link to={LIST_PATH} className="btn btn-link">
-          Agent List
-        </Link>
-      </div>
+        <footer className="sc-actions sc-actions--wrap">
+          <button
+            type="button"
+            className="sc-btn sc-btn--ghost"
+            onClick={() => navigate(nav?.backTo ?? '/dashboard/overview')}
+          >
+            <Home size={15} />
+            Go To Menu
+          </button>
+          <button
+            type="button"
+            className="sc-btn sc-btn--ghost"
+            disabled={busy || !dirty}
+            onClick={() => setRows(savedRows)}
+          >
+            <RotateCcw size={15} />
+            Reset
+          </button>
+          <button
+            type="button"
+            className="sc-btn sc-btn--success"
+            disabled={busy || !rows.length}
+            onClick={() => void handleSave()}
+          >
+            <Save size={15} />
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </footer>
+      </section>
     </div>
   );
 }

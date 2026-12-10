@@ -5,14 +5,21 @@
  */
 import {
   Ban,
+  Building2,
+  Calendar,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Hash,
+  Layers3,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +30,7 @@ import {
   notifySuccess,
   notifyWarning,
   StatusBadge,
+  type StatusBadgeTone,
 } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -32,11 +40,26 @@ import {
   type ChitGroupStatus,
 } from '../../services/chitGroupService';
 import '../../styles/chit-group-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/chit-group-management';
 const ENTRY_PATH = '/masters/chit-group-management/add';
+const VIEW_MODE_KEY = 'chit-group-list-view';
 
 type GroupFilter = 'all' | 'running' | 'draft' | 'closed' | 'completed';
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
+
+const statusTone = (status: string): StatusBadgeTone => {
+  const key = status.trim().toLowerCase();
+  if (key === 'running' || key === 'active') return 'success';
+  if (key === 'draft' || key === 'pending approval') return 'warning';
+  if (key === 'closed') return 'danger';
+  if (key === 'completed') return 'info';
+  return 'neutral';
+};
 
 type DateRangeKey =
   | 'today'
@@ -179,6 +202,12 @@ export default function ChitGroupPage() {
   const [actionBusy, setActionBusy] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroups, setFilterGroups] = useState<GroupFilter>('all');
@@ -367,10 +396,36 @@ export default function ChitGroupPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Layers3 size={18} />
+            </span>
             <h2 className="cg-list-title">{listTitle}</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -491,8 +546,102 @@ export default function ChitGroupPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table cg-table--responsive">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading chit groups…" size="sm" />
+              </div>
+            ) : visibleRows.length === 0 ? (
+              <div className="lv-grid-state">No chit groups found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {visibleRows.map((row) => {
+                  const running = isRunning(row.groupStatus);
+                  const canDelete = !running && !row.hasTransactions;
+                  return (
+                    <article key={row.groupId} className="lv-card">
+                      <header className="lv-card-head">
+                        <div className="lv-card-avatar" aria-hidden="true">
+                          {row.groupName.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="lv-card-title-wrap">
+                          <h3 className="lv-card-title">{row.groupName}</h3>
+                          <span className="lv-card-sub">{row.groupCode || '—'}</span>
+                        </div>
+                        <StatusBadge tone={statusTone(row.groupStatus)}>
+                          {row.groupStatus}
+                        </StatusBadge>
+                      </header>
+
+                      <div className="lv-card-amount">
+                        <span>Chit Amount</span>
+                        <strong>{money(row.totalChitValue)}</strong>
+                      </div>
+
+                      <dl className="lv-card-meta">
+                        <div>
+                          <dt>
+                            <Users size={13} /> Members
+                          </dt>
+                          <dd>{row.numberOfMembers}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <Hash size={13} /> Series
+                          </dt>
+                          <dd>{row.series}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <Calendar size={13} /> Term Date
+                          </dt>
+                          <dd>{formatDate(row.groupEndDate)}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <Building2 size={13} /> B.L. No
+                          </dt>
+                          <dd>{row.blNo}</dd>
+                        </div>
+                      </dl>
+
+                      <footer className="lv-card-actions">
+                        <button
+                          type="button"
+                          className="lv-card-btn is-edit"
+                          onClick={() => openEdit(row)}
+                        >
+                          <Pencil size={14} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="lv-card-btn is-close"
+                          title="Close"
+                          disabled={row.groupStatus === 'Closed'}
+                          onClick={() => requestClose(row)}
+                        >
+                          <Ban size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="lv-card-btn is-delete"
+                          title={running ? 'Running groups cannot be deleted' : 'Delete'}
+                          disabled={!canDelete}
+                          onClick={() => requestDelete(row)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </footer>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table cg-table--responsive lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -546,7 +695,9 @@ export default function ChitGroupPage() {
                         {money(row.totalChitValue)}
                       </td>
                       <td data-label="Status">
-                        <StatusBadge>{row.groupStatus}</StatusBadge>
+                        <StatusBadge tone={statusTone(row.groupStatus)}>
+                          {row.groupStatus}
+                        </StatusBadge>
                       </td>
                       <td className="is-center cg-action-cell" data-label="Actions">
                         <div className="cg-row-actions">
@@ -585,6 +736,7 @@ export default function ChitGroupPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

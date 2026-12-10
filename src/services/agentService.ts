@@ -1,5 +1,11 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
+import {
+  joinAddressLine,
+  restoreAddressLine,
+  stripNamePrefix,
+  stripRelationPrefix,
+} from './registrationHelpers';
 
 export type AgentListRecord = {
   agentId: number;
@@ -303,6 +309,8 @@ export type AgentRegistrationMeta = {
   resDoorNo?: string;
   resStreetName?: string;
   resPhone?: string;
+  resAddressLine1?: string;
+  resCountry?: string;
   office?: Record<string, string>;
   correspond?: Record<string, string>;
   employee?: Record<string, string>;
@@ -494,10 +502,10 @@ export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistr
   const meta = parseAgentRemarksMeta(detail.remarks);
   const form = emptyAgentRegistrationForm();
   form.agentCode = detail.agentCode ?? '';
-  form.agentName = detail.agentName ?? '';
+  form.agentName = stripNamePrefix(detail.agentName ?? '');
   form.namePrefix = meta.namePrefix ?? '';
   form.relationType = meta.relationType ?? '';
-  form.fatherHusbandName = detail.fatherHusbandName ?? '';
+  form.fatherHusbandName = stripRelationPrefix(detail.fatherHusbandName ?? '');
   form.gender = detail.gender ?? '';
   form.dateOfBirth = detail.dateOfBirth ? String(detail.dateOfBirth).slice(0, 10) : '';
   form.age = meta.age ?? '';
@@ -528,10 +536,13 @@ export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistr
   form.resDoorNo = meta.resDoorNo ?? '';
   form.resStreetName = meta.resStreetName ?? '';
   form.resPhone = meta.resPhone ?? '';
-  form.currentAddressLine1 = detail.address?.addressLine1 ?? '';
+  form.currentAddressLine1 =
+    meta.resAddressLine1 ??
+    restoreAddressLine(detail.address?.addressLine1 ?? '', meta.resDoorNo, meta.resStreetName);
   form.currentCity = detail.address?.city ?? '';
   form.currentDistrict = detail.address?.district ?? '';
   form.currentState = detail.address?.state ?? 'Tamil Nadu';
+  form.currentCountry = meta.resCountry ?? 'India';
   form.currentPincode = detail.address?.pincode ?? '';
   const office = meta.office ?? {};
   form.offDoorNo = office.doorNo ?? '';
@@ -582,10 +593,11 @@ export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistr
 
 export const buildAgentRegistrationPayload = (values: AgentRegistrationFormValues) => {
   const addressLine1 =
-    [values.resDoorNo, values.resStreetName, values.currentAddressLine1].filter(Boolean).join(', ') ||
-    values.currentAddressLine1 ||
+    joinAddressLine(values.resDoorNo, values.resStreetName, values.currentAddressLine1) ||
     'Address pending';
   const meta: AgentRegistrationMeta = {
+    resAddressLine1: values.currentAddressLine1,
+    resCountry: values.currentCountry,
     namePrefix: values.namePrefix,
     relationType: values.relationType,
     age: values.age,
@@ -654,16 +666,13 @@ export const buildAgentRegistrationPayload = (values: AgentRegistrationFormValue
     },
   };
 
-  const displayName = [values.namePrefix, values.agentName].filter(Boolean).join(' ').trim();
   const joiningDate = values.registrationDate || new Date().toISOString().slice(0, 10);
 
   return {
     agentCode: values.agentCode || undefined,
     agentType: 'Individual',
-    agentName: displayName || values.agentName,
-    fatherHusbandName:
-      [values.relationType, values.fatherHusbandName].filter(Boolean).join(' ').trim() ||
-      values.fatherHusbandName,
+    agentName: stripNamePrefix(values.agentName),
+    fatherHusbandName: stripRelationPrefix(values.fatherHusbandName),
     gender: values.gender || null,
     dateOfBirth: values.dateOfBirth || null,
     mobileNumber: values.mobileNumber,
@@ -713,6 +722,11 @@ export const agentApi = {
   get: (agentId: number) =>
     api.get(`/agents/${agentId}`).then((response) => unwrapApiData<AgentDetail>(response.data)),
 
+  nextCode: (branchId: number) =>
+    api
+      .get('/agents/lookups/next-code', { params: { branchId } })
+      .then((response) => unwrapApiData<{ prefix: string; agentCode: string }>(response.data)),
+
   create: (payload: Record<string, unknown>) =>
     api
       .post('/agents', payload)
@@ -738,6 +752,8 @@ export const agentApi = {
       .then((response) =>
         unwrapApiData<{ agentId: number; agentStatus: string }>(response.data)
       ),
+
+  remove: (agentId: number) => api.delete(`/agents/${agentId}`).then(() => undefined),
 
   getOpeningBalances: (agentId: number) =>
     api.get(`/agents/${agentId}/opening-balances`).then((response) =>

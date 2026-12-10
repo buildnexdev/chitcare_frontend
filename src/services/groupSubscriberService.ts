@@ -520,11 +520,103 @@ export type GroupSubscriberListParams = {
   enrollmentDateTo?: string;
 };
 
+export type StatementInstallment = {
+  installmentNo: number;
+  dueDate: string | null;
+  auctionDate: string | null;
+  prizedTicket: string | null;
+  prizedSubscriber: string | null;
+  bidAmount: number;
+  prizeAmount: number;
+  companyCommission: number;
+  dividendPayable: number;
+  dividend: number;
+  netPayable: number;
+  demand: number;
+  collected: number;
+  balance: number;
+  status: 'Auctioned' | 'Due' | 'Upcoming';
+};
+
+export type StatementSubscriber = {
+  groupMemberId: number;
+  ticketNumber: string | null;
+  memberCode: string | null;
+  memberName: string;
+  mobileNumber: string | null;
+  memberStatus: string | null;
+  subscriptionAmount: number;
+  demand: number;
+  dividendEarned: number;
+  paid: number;
+  balance: number;
+  receiptCount: number;
+  lastReceiptDate: string | null;
+  prized: boolean;
+  prizedAuctionNo: number | null;
+  prizeAmount: number | null;
+};
+
+export type StatementReceipt = {
+  receiptId: number;
+  receiptNumber: string;
+  receiptDate: string | null;
+  ticketNumber: string | null;
+  subscriberName: string;
+  paymentMode: string | null;
+  receiptAmount: number;
+  subscriptionAmount: number;
+  charges: number;
+  discount: number;
+  installmentFrom: number | null;
+  installmentTo: number | null;
+};
+
+export type GroupAccountStatement = {
+  group: {
+    groupId: number;
+    groupCode: string | null;
+    groupName: string | null;
+    branchName: string | null;
+    groupStatus: string | null;
+    startDate: string | null;
+    chitValue: number;
+    monthlySubscription: number;
+    duration: number;
+    totalTickets: number;
+    enrolled: number;
+    commissionPercentage: number;
+  };
+  summary: {
+    installmentsDue: number;
+    auctionsHeld: number;
+    prizedCount: number;
+    nonPrizedCount: number;
+    totalDemand: number;
+    totalCollected: number;
+    unallocatedCollection: number;
+    outstanding: number;
+    totalBidAmount: number;
+    totalPrizeAmount: number;
+    totalCommission: number;
+    totalDividend: number;
+    receiptCount: number;
+  };
+  installments: StatementInstallment[];
+  subscribers: StatementSubscriber[];
+  receipts: StatementReceipt[];
+};
+
 export const groupSubscriberApi = {
   groupSummary: (groupId: number) =>
     api
       .get(`/group-subscribers/lookups/group-summary/${groupId}`)
       .then((response) => unwrapApiData<GroupSummary>(response.data)),
+
+  accountStatement: (groupId: number) =>
+    api
+      .get(`/group-subscribers/lookups/account-statement/${groupId}`)
+      .then((response) => unwrapApiData<GroupAccountStatement>(response.data)),
 
   list: (params: GroupSubscriberListParams = {}) =>
     api.get('/group-subscribers', { params }).then(

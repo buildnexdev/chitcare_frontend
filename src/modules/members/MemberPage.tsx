@@ -9,6 +9,9 @@ import {
   Plus,
   Search,
   Trash2,
+  UserCheck,
+  Users,
+  UserX,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +26,7 @@ import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberListRecord } from '../../services/memberService';
 import '../../styles/chit-group-list.css';
 import '../../styles/member-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/member-management';
 const ENTRY_PATH = '/masters/member-management/add';
@@ -64,6 +68,7 @@ export default function MemberPage() {
   const [records, setRecords] = useState<MemberListRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState({ active: 0, inactive: 0 });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
@@ -99,17 +104,30 @@ export default function MemberPage() {
     setLoading(true);
     try {
       const dates = dateParams(applied.dateRange, applied.customFrom, applied.customTo);
-      const result = await memberApi.list({
-        page,
-        pageSize,
+      const baseFilters = {
         search: applied.search || undefined,
         branchId: applied.branchId ? Number(applied.branchId) : undefined,
-        status: applied.status === 'all' ? undefined : applied.status,
         registrationDateFrom: dates.from,
         registrationDateTo: dates.to,
-      });
+      };
+      const countFor = (status: 'Active' | 'Inactive') =>
+        memberApi
+          .list({ ...baseFilters, status, page: 1, pageSize: 1 })
+          .then((res) => res.total)
+          .catch(() => 0);
+      const [result, activeTotal, inactiveTotal] = await Promise.all([
+        memberApi.list({
+          ...baseFilters,
+          page,
+          pageSize,
+          status: applied.status === 'all' ? undefined : applied.status,
+        }),
+        countFor('Active'),
+        countFor('Inactive'),
+      ]);
       setRecords(result.data);
       setTotal(result.total);
+      setCounts({ active: activeTotal, inactive: inactiveTotal });
     } catch (err: unknown) {
       setRecords([]);
       setTotal(0);
@@ -239,8 +257,20 @@ export default function MemberPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Users size={18} />
+            </span>
             <h2 className="cg-list-title">{listTitle}</h2>
-            <span className="cg-list-total">Total: {total}</span>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total Members: {counts.active + counts.inactive}</span>
+            <span className="lv-count-pill is-active">
+              <UserCheck size={13} />
+              Active: {counts.active}
+            </span>
+            <span className="lv-count-pill is-inactive">
+              <UserX size={13} />
+              Inactive: {counts.inactive}
+            </span>
           </div>
           <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
@@ -346,8 +376,8 @@ export default function MemberPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table mm-table">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table mm-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>

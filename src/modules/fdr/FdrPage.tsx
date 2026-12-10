@@ -1,4 +1,6 @@
 import {
+  Calendar,
+  CalendarCheck,
   CheckCircle2,
   ChevronFirst,
   ChevronLast,
@@ -6,7 +8,13 @@ import {
   ChevronRight,
   Eye,
   FileText,
+  Landmark,
+  LayoutGrid,
+  Layers3,
+  List,
   Pencil,
+  Percent,
+  PiggyBank,
   Plus,
   RefreshCw,
   Search,
@@ -32,8 +40,15 @@ import {
 } from '../../services/fdrService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/chit-group/fdr-information';
+const VIEW_MODE_KEY = 'fdr-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
@@ -83,6 +98,12 @@ export default function FdrPage() {
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -246,10 +267,36 @@ export default function FdrPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <PiggyBank size={18} />
+            </span>
             <h2 className="cg-list-title">FDR Information</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -342,8 +389,142 @@ export default function FdrPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table enr-table">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading FDR records…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">No FDR records found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((record) => (
+                  <article key={record.fdrId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        <PiggyBank size={18} />
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{record.fdrNumber}</h3>
+                        <span className="lv-card-sub">
+                          {record.psoNumber || record.fdrCode || '—'}
+                        </span>
+                      </div>
+                      <span className={`enr-status ${statusClass(record.fdrStatus)}`}>
+                        {record.fdrStatus}
+                      </span>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>Deposit</span>
+                      <strong>{money(record.depositAmount)}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <Calendar size={13} /> FDR Date
+                        </dt>
+                        <dd>{formatDate(record.fdrDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Percent size={13} /> Interest
+                        </dt>
+                        <dd>{record.interestRate != null ? `${record.interestRate}%` : '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <CalendarCheck size={13} /> Maturity
+                        </dt>
+                        <dd>{formatDate(record.maturityDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <PiggyBank size={13} /> Maturity Amt
+                        </dt>
+                        <dd>{money(record.maturityAmount)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Layers3 size={13} /> Group
+                        </dt>
+                        <dd>{record.groupName || record.groupCode || '—'}</dd>
+                      </div>
+                      <div className="lv-card-meta-wide">
+                        <dt>
+                          <Landmark size={13} /> Bank
+                        </dt>
+                        <dd>
+                          {record.bankName || '—'}
+                          {record.bankBranch ? ` · ${record.bankBranch}` : ''}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        disabled={!canEdit(record.fdrStatus)}
+                        onClick={() => navigate(`${LIST_PATH}/${record.fdrId}/edit`)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="View"
+                        onClick={() => navigate(`${LIST_PATH}/${record.fdrId}/view`)}
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title={record.documentFilePath ? 'Preview document' : 'No document'}
+                        disabled={!record.documentFilePath}
+                        onClick={() => handlePreviewDocument(record)}
+                      >
+                        <FileText size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="Renew FDR"
+                        disabled={!canRenewOrClose(record.fdrStatus)}
+                        onClick={() => openRenewModal(record)}
+                      >
+                        <RefreshCw size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="Mark Matured"
+                        disabled={!canMarkMatured(record.fdrStatus) || busyId === record.fdrId}
+                        onClick={() => setPendingAction({ type: 'mature', record })}
+                      >
+                        <CheckCircle2 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn is-delete"
+                        title="Close FDR"
+                        disabled={!canRenewOrClose(record.fdrStatus) || busyId === record.fdrId}
+                        onClick={() => setPendingAction({ type: 'close', record })}
+                      >
+                        <XCircle size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -390,7 +571,7 @@ export default function FdrPage() {
                           </span>
                         </div>
                       </td>
-                      <td>{formatDate(record.fdrDate)}</td>
+                      <td className="is-nowrap">{formatDate(record.fdrDate)}</td>
                       <td>
                         <div className="enr-stack">
                           <span className="enr-stack-title">
@@ -512,6 +693,7 @@ export default function FdrPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

@@ -1,3 +1,6 @@
+import { FileText, Gem, Tag } from 'lucide-react';
+import '../../styles/footer.css';
+
 type FooterProps = {
   pageLabel?: string;
   version?: string;
@@ -12,9 +15,11 @@ export default function Footer({ pageLabel, version = APP_VERSION }: FooterProps
     <footer className="app-footer" role="contentinfo">
       <div className="app-footer-inner">
         <div className="app-footer-left">
-          <span className="app-footer-brand">Chit Solution</span>
-          <span className="app-footer-sep" aria-hidden="true">
-            |
+          <span className="app-footer-brand">
+            <span className="app-footer-brand-icon" aria-hidden="true">
+              <Gem size={12} />
+            </span>
+            Chit Solution
           </span>
           <span className="app-footer-copy">
             © {year}
@@ -37,8 +42,15 @@ export default function Footer({ pageLabel, version = APP_VERSION }: FooterProps
         </div>
 
         <div className="app-footer-right">
-          {pageLabel ? <span className="app-footer-page">{pageLabel}</span> : null}
-          <span className="app-footer-version">v{version}</span>
+          {pageLabel ? (
+            <span className="app-footer-chip">
+              <FileText size={12} aria-hidden="true" />
+              {pageLabel}
+            </span>
+          ) : null}
+          <span className="app-footer-chip is-version">
+            <Tag size={12} aria-hidden="true" />v{version}
+          </span>
         </div>
       </div>
     </footer>

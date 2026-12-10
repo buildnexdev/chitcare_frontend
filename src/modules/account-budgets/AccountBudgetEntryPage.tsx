@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { CalendarRange, Save, Search, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { CalendarRange, IndianRupee, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   accountBudgetApi,
@@ -17,13 +24,22 @@ import {
 } from '../../services/accountBudgetService';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/account-budgets';
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch name is required'),
   ledgerAccountId: Yup.string().required('Account name is required'),
+  months: Yup.object(
+    Object.fromEntries(
+      FY_MONTH_KEYS.map((key) => [
+        key,
+        Yup.string()
+          .nullable()
+          .test('amount', 'Enter a valid amount', (value) => !value || /^\d{1,12}(\.\d{1,2})?$/.test(value)),
+      ])
+    )
+  ),
 });
 
 const fyStartYear = (year?: FinancialYearOption | null) => {
@@ -35,6 +51,9 @@ const fyStartYear = (year?: FinancialYearOption | null) => {
   return new Date().getFullYear();
 };
 
+const formatMoney = (value: number) =>
+  value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export default function AccountBudgetEntryPage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -44,7 +63,6 @@ export default function AccountBudgetEntryPage() {
   const [detailsLoaded, setDetailsLoaded] = useState(false);
   const [loadingLookups, setLoadingLookups] = useState(true);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [initialValues, setInitialValues] = useState<AccountBudgetEntryValues>(
     emptyAccountBudgetEntry()
   );
@@ -61,8 +79,7 @@ export default function AccountBudgetEntryPage() {
       setAccounts(accountResult.data ?? []);
       const years = meta.financialYears ?? [];
       setFinancialYears(years);
-      const active =
-        years.find((item) => item.status === 'Active') ?? years[0] ?? null;
+      const active = years.find((item) => item.status === 'Active') ?? years[0] ?? null;
       setInitialValues((current) => ({
         ...current,
         financialYearId: active ? String(active.financialYearId) : '',
@@ -88,44 +105,62 @@ export default function AccountBudgetEntryPage() {
     [financialYears, initialValues.financialYearId]
   );
 
-  if (loadingLookups) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading account budget...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title="Account Budget"
-        description="Create year-wise monthly budget details by branch and account."
-        backTo={LIST_PATH}
-        backLabel="Back to Account Budget List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          const account = accounts.find(
-            (item) => String(item.accountId) === values.ledgerAccountId
-          );
-          if (!account) {
-            helpers.setStatus('Select a valid account.');
-            helpers.setSubmitting(false);
-            return;
-          }
-          if (!detailsLoaded) {
-            helpers.setStatus('Click Get Details before saving monthly budget values.');
-            helpers.setSubmitting(false);
-            return;
-          }
-          try {
+    <MasterFormShell
+      icon={<Wallet size={18} />}
+      title="Account Budget Entry"
+      subtitle="Create year-wise monthly budget details by branch and account."
+      listPath={LIST_PATH}
+    >
+      {loadingLookups ? (
+        <MasterFormState loading />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            helpers.setStatus(null);
+            const account = accounts.find(
+              (item) => String(item.accountId) === values.ledgerAccountId
+            );
+            if (!account) {
+              helpers.setStatus('Select a valid account.');
+              helpers.setSubmitting(false);
+              return;
+            }
+            if (!detailsLoaded) {
+              helpers.setStatus('Click Get Details before saving monthly budget values.');
+              helpers.setSubmitting(false);
+              return;
+            }
+            try {
+              const labels = buildFyMonthLabels(
+                fyStartYear(
+                  financialYears.find(
+                    (item) => String(item.financialYearId) === values.financialYearId
+                  ) ?? selectedFy
+                )
+              );
+              const payload = buildAccountBudgetEntryPayload(values, account.accountName, labels);
+              if (budgetId) {
+                await accountBudgetApi.update(budgetId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Budget for "${account.accountName}" updated successfully.` },
+                });
+              } else {
+                await accountBudgetApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Budget for "${account.accountName}" created successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save account budget.'));
+              helpers.setSubmitting(false);
+            }
+          }}
+        >
+          {({ values, setFieldValue, setValues, isSubmitting, status, dirty }) => {
             const labels = buildFyMonthLabels(
               fyStartYear(
                 financialYears.find(
@@ -133,258 +168,194 @@ export default function AccountBudgetEntryPage() {
                 ) ?? selectedFy
               )
             );
-            const payload = buildAccountBudgetEntryPayload(
-              values,
-              account.accountName,
-              labels
+            const annualTotal = FY_MONTH_KEYS.reduce(
+              (sum, key) => sum + (Number(values.months?.[key] ?? 0) || 0),
+              0
             );
-            if (budgetId) {
-              await accountBudgetApi.update(budgetId, payload);
-              setSuccessMessage('Account budget updated successfully.');
-            } else {
-              const created = await accountBudgetApi.create(payload);
-              setBudgetId(created.budgetId);
-              setSuccessMessage('Account budget saved successfully.');
-            }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save account budget.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, setValues, isSubmitting, status, resetForm }) => {
-          const labels = buildFyMonthLabels(
-            fyStartYear(
-              financialYears.find(
-                (item) => String(item.financialYearId) === values.financialYearId
-              ) ?? selectedFy
-            )
-          );
 
-          const loadDetails = async () => {
-            setSuccessMessage(null);
-            if (!values.branchId || !values.ledgerAccountId) {
-              return;
-            }
-            setLoadingDetails(true);
-            try {
-              const detail = await accountBudgetApi.lookup({
-                branchId: Number(values.branchId),
-                ledgerAccountId: Number(values.ledgerAccountId),
-                financialYearId: values.financialYearId
-                  ? Number(values.financialYearId)
-                  : undefined,
-              });
-              const months = emptyFyMonthAmounts();
-              if (detail?.allocations?.length) {
-                for (const row of detail.allocations) {
-                  const key = FY_MONTH_KEYS.includes(row.periodKey as (typeof FY_MONTH_KEYS)[number])
-                    ? row.periodKey
-                    : FY_MONTH_KEYS[(row.periodOrder || 1) - 1];
-                  if (key) months[key] = String(row.budgetAmount ?? 0);
-                }
-                setBudgetId(detail.budgetId);
-              } else {
-                setBudgetId(null);
-              }
-              await setValues({
-                ...values,
-                months,
-              });
-              setDetailsLoaded(true);
-            } catch {
+            const resetDetails = () => {
+              setDetailsLoaded(false);
               setBudgetId(null);
-              await setValues({
-                ...values,
-                months: emptyFyMonthAmounts(),
-              });
-              setDetailsLoaded(true);
-            } finally {
-              setLoadingDetails(false);
-            }
-          };
+            };
 
-          return (
-            <Form className="emp-entry-form" style={{ maxWidth: 980 }}>
-              <div className="emp-entry-card">
-                <div className="emp-entry-card-head">
-                  <span className="emp-entry-card-icon">
-                    <CalendarRange size={16} />
-                  </span>
-                  <div>
-                    <h3 className="emp-entry-card-title">Account Budget Details</h3>
-                    <p className="emp-entry-card-sub mb-0">
-                      Select branch and account, then load monthly budget rows
-                    </p>
-                  </div>
-                </div>
+            const loadDetails = async () => {
+              if (!values.branchId || !values.ledgerAccountId) return;
+              setLoadingDetails(true);
+              try {
+                const detail = await accountBudgetApi.lookup({
+                  branchId: Number(values.branchId),
+                  ledgerAccountId: Number(values.ledgerAccountId),
+                  financialYearId: values.financialYearId
+                    ? Number(values.financialYearId)
+                    : undefined,
+                });
+                const months = emptyFyMonthAmounts();
+                if (detail?.allocations?.length) {
+                  for (const row of detail.allocations) {
+                    const key = FY_MONTH_KEYS.includes(
+                      row.periodKey as (typeof FY_MONTH_KEYS)[number]
+                    )
+                      ? row.periodKey
+                      : FY_MONTH_KEYS[(row.periodOrder || 1) - 1];
+                    if (key) months[key] = String(row.budgetAmount ?? 0);
+                  }
+                  setBudgetId(detail.budgetId);
+                } else {
+                  setBudgetId(null);
+                }
+                await setValues({ ...values, months });
+                setDetailsLoaded(true);
+              } catch {
+                setBudgetId(null);
+                await setValues({ ...values, months: emptyFyMonthAmounts() });
+                setDetailsLoaded(true);
+              } finally {
+                setLoadingDetails(false);
+              }
+            };
 
-                <div className="row g-3 align-items-end">
-                  <div className="col-md-3">
-                    <label className="form-label">
-                      Branch Name <span className="text-danger">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="branchId"
-                      className="form-select"
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        void setFieldValue('branchId', event.target.value);
-                        setDetailsLoaded(false);
-                        setBudgetId(null);
-                      }}
-                    >
-                      <option value="">Select branch</option>
-                      {branches.map((branch) => (
-                        <option key={branch.branchID} value={branch.branchID}>
-                          {branch.branchName}
-                        </option>
-                      ))}
-                    </Field>
-                    <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">
-                      Account Name <span className="text-danger">*</span>
-                    </label>
-                    <Field
-                      as="select"
-                      name="ledgerAccountId"
-                      className="form-select"
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        void setFieldValue('ledgerAccountId', event.target.value);
-                        setDetailsLoaded(false);
-                        setBudgetId(null);
-                      }}
-                    >
-                      <option value="">Select account</option>
-                      {accounts.map((account) => (
-                        <option key={account.accountId} value={account.accountId}>
-                          {account.accountName}
-                        </option>
-                      ))}
-                    </Field>
-                    <ErrorMessage
-                      name="ledgerAccountId"
-                      component="div"
-                      className="text-danger small"
-                    />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label">Financial Year</label>
-                    <Field
-                      as="select"
-                      name="financialYearId"
-                      className="form-select"
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        void setFieldValue('financialYearId', event.target.value);
-                        setDetailsLoaded(false);
-                        setBudgetId(null);
-                      }}
-                    >
-                      <option value="">Active year</option>
-                      {financialYears.map((year) => (
-                        <option key={year.financialYearId} value={year.financialYearId}>
-                          {year.yearName || year.yearCode}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-md-auto">
-                    <button
-                      type="button"
-                      className="btn btn-success d-inline-flex align-items-center gap-2"
-                      disabled={
-                        loadingDetails || !values.branchId || !values.ledgerAccountId
-                      }
-                      onClick={() => void loadDetails()}
-                    >
-                      <Search size={15} />
-                      {loadingDetails ? 'Loading...' : 'Get Details'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="emp-entry-card">
-                <div className="emp-entry-card-head">
-                  <span className="emp-entry-card-icon">
-                    <CalendarRange size={16} />
-                  </span>
-                  <div>
-                    <h3 className="emp-entry-card-title">Month Wise Account Budget Details</h3>
-                    <p className="emp-entry-card-sub mb-0">
-                      {detailsLoaded
-                        ? 'Enter monthly expense amounts for the financial year'
-                        : 'Load details first to edit monthly amounts'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="row g-3">
-                  {FY_MONTH_KEYS.map((key, index) => (
-                    <div key={key} className="col-md-6">
-                      <label className="form-label">
-                        {labels[index]} <span className="text-danger">*</span>
-                      </label>
+            return (
+              <Form noValidate>
+                <MasterSection icon={<Wallet size={14} />} title="Budget Details">
+                  <div className="row g-2 g-md-3 align-items-end">
+                    <div className="col-12 col-md-6 col-lg-3">
+                      <ReqLabel required htmlFor="branchId">
+                        Branch Name
+                      </ReqLabel>
                       <Field
-                        name={`months.${key}`}
-                        type="number"
-                        step="0.01"
-                        className="form-control"
-                        disabled={!detailsLoaded || isSubmitting}
-                      />
+                        as="select"
+                        id="branchId"
+                        name="branchId"
+                        className="form-select"
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          void setFieldValue('branchId', event.target.value);
+                          resetDetails();
+                        }}
+                      >
+                        <option value="">Select branch</option>
+                        {branches.map((branch) => (
+                          <option key={branch.branchID} value={branch.branchID}>
+                            {branch.branchName}
+                          </option>
+                        ))}
+                      </Field>
+                      <MasterFieldError name="branchId" />
                     </div>
-                  ))}
-                </div>
-              </div>
+                    <div className="col-12 col-md-6 col-lg-4">
+                      <ReqLabel required htmlFor="ledgerAccountId">
+                        Account Name
+                      </ReqLabel>
+                      <Field
+                        as="select"
+                        id="ledgerAccountId"
+                        name="ledgerAccountId"
+                        className="form-select"
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          void setFieldValue('ledgerAccountId', event.target.value);
+                          resetDetails();
+                        }}
+                      >
+                        <option value="">Select account</option>
+                        {accounts.map((account) => (
+                          <option key={account.accountId} value={account.accountId}>
+                            {account.accountName}
+                          </option>
+                        ))}
+                      </Field>
+                      <MasterFieldError name="ledgerAccountId" />
+                    </div>
+                    <div className="col-12 col-md-6 col-lg-3">
+                      <ReqLabel htmlFor="financialYearId">Financial Year</ReqLabel>
+                      <Field
+                        as="select"
+                        id="financialYearId"
+                        name="financialYearId"
+                        className="form-select"
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          void setFieldValue('financialYearId', event.target.value);
+                          resetDetails();
+                        }}
+                      >
+                        <option value="">Active year</option>
+                        {financialYears.map((year) => (
+                          <option key={year.financialYearId} value={year.financialYearId}>
+                            {year.yearName || year.yearCode}
+                          </option>
+                        ))}
+                      </Field>
+                    </div>
+                    <div className="col-12 col-md-6 col-lg-2">
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn--soft-primary w-100 justify-content-center"
+                        disabled={loadingDetails || !values.branchId || !values.ledgerAccountId}
+                        onClick={() => void loadDetails()}
+                      >
+                        <Search size={15} />
+                        {loadingDetails ? 'Loading...' : 'Get Details'}
+                      </button>
+                    </div>
+                  </div>
+                  {detailsLoaded ? (
+                    <div className="mt-2">
+                      <span className={`mc-badge ${budgetId ? 'is-warning' : 'is-success'}`}>
+                        {budgetId ? 'Existing budget — editing' : 'New budget'}
+                      </span>
+                    </div>
+                  ) : null}
+                </MasterSection>
 
-              {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-              {successMessage ? (
-                <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-              ) : null}
-
-              <div className="emp-entry-actions">
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting || !detailsLoaded}
+                <MasterSection
+                  icon={<CalendarRange size={14} />}
+                  title="Month-wise Budget"
+                  hint={
+                    detailsLoaded
+                      ? 'Enter the monthly budget amount for each month of the financial year.'
+                      : 'Select branch and account, then click Get Details to edit monthly amounts.'
+                  }
                 >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    resetForm({
-                      values: {
-                        ...emptyAccountBudgetEntry(),
-                        financialYearId: values.financialYearId,
-                      },
-                    });
-                    setBudgetId(null);
-                    setDetailsLoaded(false);
-                    setSuccessMessage(null);
+                  <div className="row g-2 g-md-3">
+                    {FY_MONTH_KEYS.map((key, index) => (
+                      <div key={key} className="col-6 col-md-4 col-lg-3">
+                        <ReqLabel htmlFor={`months.${key}`}>{labels[index]}</ReqLabel>
+                        <div className="input-group">
+                          <span className="input-group-text">
+                            <IndianRupee size={13} />
+                          </span>
+                          <Field
+                            id={`months.${key}`}
+                            name={`months.${key}`}
+                            inputMode="decimal"
+                            className="form-control text-end"
+                            placeholder="0.00"
+                            disabled={!detailsLoaded || isSubmitting}
+                          />
+                        </div>
+                        <MasterFieldError name={`months.${key}`} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="d-flex justify-content-end mt-3">
+                    <div className="mc-stat is-blue" style={{ minWidth: 240 }}>
+                      <span>Annual Budget</span>
+                      <strong>₹ {formatMoney(annualTotal)}</strong>
+                    </div>
+                  </div>
+                </MasterSection>
+
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status as string | null}
+                  onCancel={() => {
+                    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                    navigate(LIST_PATH);
                   }}
-                >
-                  <X size={15} />
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-primary px-4"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  Go To List
-                </button>
-              </div>
-            </Form>
-          );
-        }}
-      </Formik>
-    </div>
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

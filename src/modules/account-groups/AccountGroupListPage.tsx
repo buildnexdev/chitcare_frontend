@@ -1,317 +1,65 @@
-import { Pencil, Plus, Power, PowerOff, Search, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageHeader, StatusBadge } from '../../components/ui';
-import { getApiMessage } from '../../services/apiEnvelope';
+import { Layers3 } from 'lucide-react';
+import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
 import {
   accountGroupApi,
   type AccountGroupRecord,
 } from '../../services/accountGroupService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
-
-const LIST_PATH = '/masters/account-groups';
-const ENTRY_PATH = '/masters/account-groups/add';
 
 export default function AccountGroupListPage() {
-  const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
-
-  const [records, setRecords] = useState<AccountGroupRecord[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const [higher, setHigher] = useState('');
-  const [appliedHigher, setAppliedHigher] = useState('');
-
-  const loadRecords = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountGroupApi.list({
-        page,
-        pageSize,
-        higher: appliedHigher || undefined,
-      });
-      setRecords(result.data ?? []);
-      setTotal(result.total ?? 0);
-      setSelectedId(null);
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load account groups.'));
-      setRecords([]);
-      setTotal(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, appliedHigher]);
-
-  useEffect(() => {
-    void loadRecords();
-  }, [loadRecords]);
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.groupId === selectedId) ?? null;
-
-  const applyFilters = () => {
-    setPage(1);
-    setAppliedHigher(higher.trim());
-  };
-
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    setHigher('');
-    setAppliedHigher('');
-    setPage(1);
-  };
-
-  const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = () => {
-    if (!selected) return;
-    navigate(`/masters/account-groups/${selected.groupId}/edit`);
-  };
-
-  const handleActivate = async () => {
-    if (!selected) return;
-    setBusy(true);
-    try {
-      await accountGroupApi.activate(selected.groupId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to activate account group.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeactivate = async () => {
-    if (!selected) return;
-    if (!window.confirm(`Deactivate account group "${selected.groupName}"?`)) return;
-    setBusy(true);
-    try {
-      await accountGroupApi.deactivate(selected.groupId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to deactivate account group.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (!window.confirm(`Delete account group "${selected.groupName}"? This cannot be undone.`)) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await accountGroupApi.remove(selected.groupId);
-      await loadRecords();
-    } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to delete account group.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Account Groups List"
-        description="View and manage account groups under Masters → Accounts."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">Account Groups List</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
-          </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-4">
-            <label className="form-label small mb-1">Higher</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={higher}
-                onChange={(event) => setHigher(event.target.value)}
-                placeholder="Group under / higher"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
-              View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
-            </button>
-          </div>
-        </div>
-
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th style={{ width: 44 }} />
-                <th>Group Name</th>
-                <th>Group Higher</th>
-                <th>Order</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center text-muted py-4">
-                    No account groups found for the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.groupId}
-                    className={selectedId === row.groupId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.groupId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-account-group"
-                        checked={selectedId === row.groupId}
-                        onChange={() => setSelectedId(row.groupId)}
-                        aria-label={`Select ${row.groupName}`}
-                      />
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{row.groupName}</div>
-                      <div className="text-muted small">{row.groupCode}</div>
-                    </td>
-                    <td>{row.parentGroupName ?? '—'}</td>
-                    <td>{row.displayOrder ?? '—'}</td>
-                    <td>
-                      <StatusBadge>{row.status}</StatusBadge>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={openEdit}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-success d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.status === 'Active'}
-              onClick={() => void handleActivate()}
-            >
-              <Power size={15} />
-              Activate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-warning d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.status === 'Inactive'}
-              onClick={() => void handleDeactivate()}
-            >
-              <PowerOff size={15} />
-              Deactivate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.isSystemGroup}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <MasterCrudList<AccountGroupRecord>
+      icon={<Layers3 size={18} />}
+      title="Account Groups"
+      entityLabel="account group"
+      basePath="/masters/account-groups"
+      hasView
+      filters={[
+        {
+          key: 'higher',
+          label: 'Group Under / Higher',
+          type: 'text',
+          placeholder: 'Search group or parent',
+        },
+      ]}
+      load={({ page, pageSize, filters }) =>
+        accountGroupApi.list({ page, pageSize, higher: filters.higher || undefined })
+      }
+      columns={[
+        {
+          header: 'Group Name',
+          render: (row) => <MasterStack title={row.groupName} sub={row.groupCode} />,
+        },
+        {
+          header: 'Group Under',
+          render: (row) =>
+            row.parentGroupName ? (
+              row.parentGroupName
+            ) : (
+              <span className="mc-badge">Primary</span>
+            ),
+        },
+        {
+          header: 'Order',
+          className: 'is-center',
+          render: (row) => row.displayOrder ?? '—',
+        },
+        {
+          header: 'Type',
+          render: (row) =>
+            row.isSystemGroup ? (
+              <span className="mc-badge is-muted">System</span>
+            ) : (
+              <span className="mc-badge is-success">Custom</span>
+            ),
+        },
+      ]}
+      idOf={(row) => row.groupId}
+      nameOf={(row) => row.groupName}
+      statusOf={(row) => row.status ?? ''}
+      activate={accountGroupApi.activate}
+      deactivate={accountGroupApi.deactivate}
+      remove={accountGroupApi.remove}
+      canDelete={(row) => !row.isSystemGroup}
+    />
   );
 }

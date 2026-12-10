@@ -8,13 +8,17 @@ import {
   EyeOff,
   FileText,
   Hash,
+  History,
   IndianRupee,
   Landmark,
   Layers3,
+  List,
   Percent,
+  PiggyBank,
   Save,
   ShieldCheck,
   User,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -48,6 +52,8 @@ import { getApiMessage } from '../../services/apiEnvelope';
 import { psoApi, type PsoRecord } from '../../services/psoService';
 import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
 
 const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
@@ -502,9 +508,9 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
     '';
 
   return (
-    <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
+    <div className="sc-page">
+      <section className="sc-card">
+        <FormPageHeader title={title} />
         <Formik
           initialValues={initialValues}
           validationSchema={schema}
@@ -528,15 +534,15 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
         >
           {({ values, setFieldValue, isSubmitting, status }) => (
             <Form>
-              {status && <div className="alert alert-danger py-2">{status}</div>}
+              {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
 
-              <section className="branch-form-section">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<FileText size={18} />}
+                  icon={<FileText size={14} />}
                   subtitle="A. Basic details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="FDR Code">
                       <Field
                         name="fdrCode"
@@ -546,7 +552,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="FDR Number" required>
                       <Field
                         name="fdrNumber"
@@ -557,7 +563,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="fdrNumber" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="FDR Date" required>
                       <Field
                         type="date"
@@ -568,7 +574,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="fdrDate" />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={Layers3} label="Chit Group" required>
                       <Field
                         as="select"
@@ -592,7 +598,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="groupId" />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={FileText} label="PSO Number">
                       <Field
                         as="select"
@@ -616,7 +622,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Building2} label="Branch" required>
                       <Field as="select" name="branchId" className="form-select" disabled>
                         <option value="">Auto-filled from group</option>
@@ -629,7 +635,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="branchId" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Landmark} label="Bank Name" required>
                       <Field
                         as="select"
@@ -667,7 +673,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     )}
                     <FieldError name="bankName" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Building2} label="Bank Branch">
                       <Field
                         name="bankBranch"
@@ -679,13 +685,13 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<Layers3 size={18} />}
+                  icon={<Layers3 size={14} />}
                   subtitle="B. Deposit details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={User} label="Depositor Name" required>
                       <Field
                         name="depositorName"
@@ -695,7 +701,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="depositorName" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={IndianRupee} label="Deposit Amount" required>
                       <Field
                         name="depositAmount"
@@ -706,7 +712,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="depositAmount" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Percent} label="Interest Rate (%)" required>
                       <Field
                         name="interestRate"
@@ -718,7 +724,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="interestRate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Layers3} label="Deposit Type" required>
                       <Field
                         as="select"
@@ -735,7 +741,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="depositType" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Deposit Period (months)" required>
                       <Field
                         name="depositPeriod"
@@ -746,7 +752,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="depositPeriod" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Interest Payment Frequency">
                       <Field
                         as="select"
@@ -763,7 +769,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Deposit Start Date" required>
                       <Field
                         type="date"
@@ -774,7 +780,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="depositStartDate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Maturity Date" required>
                       <Field
                         type="date"
@@ -785,7 +791,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="maturityDate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={IndianRupee} label="Maturity Amount" required>
                       <Field
                         name="maturityAmount"
@@ -799,13 +805,13 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<Landmark size={18} />}
+                  icon={<Landmark size={14} />}
                   subtitle="C. Bank & document details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={CreditCard} label="Account Number">
                       {readOnly ? (
                         <input
@@ -827,7 +833,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       )}
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IfscAutoFillField
                       readOnly={readOnly}
                       value={values.ifscCode}
@@ -835,7 +841,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       setFieldValue={setFieldValue}
                     />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={User} label="Nominee Name">
                       <Field
                         name="nomineeName"
@@ -844,7 +850,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={FileText} label="FDR Certificate Number">
                       <Field
                         name="fdrCertificateNumber"
@@ -853,7 +859,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-8">
+                  <div className="col-12 col-sm-6 col-lg-8">
                     <FdrDocumentField
                       readOnly={readOnly}
                       selectedFile={values.fdrDocument}
@@ -870,20 +876,20 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       as="textarea"
                       name="remarks"
                       className="form-control"
-                      rows={3}
+                      rows={2}
                       disabled={readOnly}
                     />
                   </div>
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<ShieldCheck size={18} />}
+                  icon={<ShieldCheck size={14} />}
                   subtitle="D. Status details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-3">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={ShieldCheck} label="FDR Status" required>
                       <Field
                         as="select"
@@ -900,7 +906,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="fdrStatus" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={ShieldCheck} label="Verification Status" required>
                       <Field
                         as="select"
@@ -917,7 +923,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                     </IconField>
                     <FieldError name="verificationStatus" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={User} label="Verified By">
                       <Field
                         as="select"
@@ -939,7 +945,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       </small>
                     ) : null}
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={Calendar} label="Verification Date">
                       <Field
                         type="date"
@@ -953,13 +959,13 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
               </section>
 
               {history.length > 0 && (
-                <section className="branch-form-section mt-4">
+                <section className="sc-section">
                   <FormSectionHint
-                    icon={<FileText size={18} />}
+                    icon={<History size={14} />}
                     subtitle="Change history"
                   />
-                  <div className="table-responsive">
-                    <table className="table table-sm align-middle mb-0">
+                  <div className="sc-table-wrap">
+                    <table className="sc-table">
                       <thead>
                         <tr>
                           <th>When</th>
@@ -972,11 +978,11 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       <tbody>
                         {history.map((item) => (
                           <tr key={item.historyId}>
-                            <td>{formatDateTime(item.changedAt)}</td>
-                            <td>{item.changeType}</td>
-                            <td>{item.fromStatus || '-'}</td>
-                            <td>{item.toStatus || '-'}</td>
-                            <td>{item.remarks || '-'}</td>
+                            <td data-label="When">{formatDateTime(item.changedAt)}</td>
+                            <td data-label="Change">{item.changeType}</td>
+                            <td data-label="From">{item.fromStatus || '-'}</td>
+                            <td data-label="To">{item.toStatus || '-'}</td>
+                            <td data-label="Remarks">{item.remarks || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -985,47 +991,53 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                 </section>
               )}
 
-              <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
+              <footer className="sc-actions">
                 <button
                   type="button"
-                  className="btn btn-outline-secondary"
+                  className="sc-btn sc-btn--ghost"
                   onClick={() => navigate(LIST_PATH)}
                 >
+                  <X size={15} />
                   {readOnly ? 'Back' : 'Cancel'}
                 </button>
                 {!readOnly && (
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
+                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                    <Save size={15} />
                     {isSubmitting ? 'Saving...' : 'Save'}
                   </button>
                 )}
-              </div>
+              </footer>
             </Form>
           )}
         </Formik>
-      </div>
+      </section>
     </div>
   );
 }
 
 function FormPageHeader({ title }: { title: string }) {
   return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to FDR information
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
+    <header className="sc-head">
+      <span className="lv-head-icon" aria-hidden="true">
+        <PiggyBank size={18} />
+      </span>
+      <div className="sc-head-text">
+        <h1 className="sc-title">{title}</h1>
+        <p className="sc-subtitle">Fixed deposit details, bank information and verification status.</p>
       </div>
-    </div>
+      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+        <List size={15} />
+        <span>Go To List</span>
+      </Link>
+    </header>
   );
 }
 
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+    <div className="sc-section-title">
+      {icon}
+      {subtitle}
     </div>
   );
 }

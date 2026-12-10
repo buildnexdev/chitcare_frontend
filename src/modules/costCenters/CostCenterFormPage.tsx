@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Building2, List, Save, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { Target } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { costCategoryApi, type CostCategoryRecord } from '../../services/costCategoryService';
@@ -14,7 +21,6 @@ import {
   type CostCenterEntryValues,
   type CostCenterRecord,
 } from '../../services/costCenterService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/cost-centers';
 
@@ -26,7 +32,11 @@ type CostCenterFormPageProps = {
 };
 
 const schema = Yup.object({
-  costCenterName: Yup.string().trim().required('Cost center is required').max(150),
+  costCenterName: Yup.string()
+    .trim()
+    .required('Cost center is required')
+    .min(2, 'Enter at least 2 characters')
+    .max(150, 'Maximum 150 characters'),
   costCategoryId: Yup.string().required('Cost category is required'),
   defaultAccountId: Yup.string().nullable(),
 });
@@ -41,21 +51,16 @@ export default function CostCenterFormPage({ mode, costCenterId }: CostCenterFor
   const [detail, setDetail] = useState<CostCenterRecord | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const title =
-    mode === 'view'
-      ? 'View Cost Center'
-      : mode === 'edit'
-        ? 'Edit Cost Center'
-        : 'Cost Center Entry';
+    mode === 'view' ? 'View Cost Center' : mode === 'edit' ? 'Edit Cost Center' : 'Cost Center Entry';
 
-  const description =
+  const subtitle =
     mode === 'edit'
-      ? 'Update cost center name, category, and linked account.'
+      ? 'Update cost center name, category and linked account.'
       : mode === 'view'
-        ? 'View cost center details.'
-        : 'Create a cost center with category and optional default account.';
+        ? 'Cost center details.'
+        : 'Create a cost center with a category and optional default account.';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -107,176 +112,117 @@ export default function CostCenterFormPage({ mode, costCenterId }: CostCenterFor
     };
   }, [detail]);
 
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading cost center...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Cost Centers List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Cost Centers List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildCostCenterEntryPayload(values);
-            if (mode === 'edit' && costCenterId) {
-              await costCenterApi.update(costCenterId, payload);
-              setSuccessMessage('Cost center updated successfully.');
-            } else {
-              await costCenterApi.create(payload);
-              setSuccessMessage('Cost center saved successfully.');
-              helpers.resetForm({ values: emptyCostCenterEntry() });
+    <MasterFormShell
+      icon={<Target size={18} />}
+      title={title}
+      subtitle={subtitle}
+      listPath={LIST_PATH}
+    >
+      {loading || loadError ? (
+        <MasterFormState loading={loading} error={loadError} />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = buildCostCenterEntryPayload(values);
+              const name = values.costCenterName.trim();
+              if (mode === 'edit' && costCenterId) {
+                await costCenterApi.update(costCenterId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Cost center "${name}" updated successfully.` },
+                });
+              } else {
+                await costCenterApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Cost center "${name}" created successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save cost center.'));
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save cost center.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <Building2 size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Cost Center Details</h3>
-                  <p className="emp-entry-card-sub mb-0">Name, category, and account mapping</p>
+          }}
+        >
+          {({ isSubmitting, status, dirty }) => (
+            <Form noValidate>
+              <MasterSection icon={<Target size={14} />} title="Cost Center Details">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel required htmlFor="costCenterName">
+                      Cost Center
+                    </ReqLabel>
+                    <Field
+                      id="costCenterName"
+                      name="costCenterName"
+                      className="form-control"
+                      placeholder="Enter cost center name"
+                      maxLength={150}
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="costCenterName" />
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel required htmlFor="costCategoryId">
+                      Cost Category
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="costCategoryId"
+                      name="costCategoryId"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      <option value="">Select cost category</option>
+                      {categories.map((item) => (
+                        <option key={item.categoryId} value={item.categoryId}>
+                          {item.categoryName}
+                          {item.status === 'Inactive' ? ' (Inactive)' : ''}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="costCategoryId" />
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel htmlFor="defaultAccountId">Default Account</ReqLabel>
+                    <Field
+                      as="select"
+                      id="defaultAccountId"
+                      name="defaultAccountId"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      <option value="">Select account (optional)</option>
+                      {accounts.map((item) => (
+                        <option key={item.accountId} value={item.accountId}>
+                          {item.accountName}
+                          {item.accountCode ? ` (${item.accountCode})` : ''}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="defaultAccountId" />
+                  </div>
                 </div>
-              </div>
+              </MasterSection>
 
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Cost Center <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="costCenterName"
-                    className="form-control"
-                    placeholder="Enter cost center name"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="costCenterName" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Cost Category <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="costCategoryId"
-                    className="form-select"
-                    disabled={readOnly}
-                  >
-                    <option value="">Select cost category</option>
-                    {categories.map((item) => (
-                      <option key={item.categoryId} value={item.categoryId}>
-                        {item.categoryName}
-                        {item.status === 'Inactive' ? ' (Inactive)' : ''}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage
-                    name="costCategoryId"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Account</label>
-                  <Field
-                    as="select"
-                    name="defaultAccountId"
-                    className="form-select"
-                    disabled={readOnly}
-                  >
-                    <option value="">Select account (optional)</option>
-                    {accounts.map((item) => (
-                      <option key={item.accountId} value={item.accountId}>
-                        {item.accountName}
-                        {item.accountCode ? ` (${item.accountCode})` : ''}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage
-                    name="defaultAccountId"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) {
-                    navigate(LIST_PATH);
-                    return;
-                  }
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: mode === 'edit' ? initialValues : emptyCostCenterEntry() });
-                  setSuccessMessage(null);
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status as string | null}
+                onCancel={() => {
+                  if (!readOnly && dirty && !window.confirm('Discard unsaved changes?')) return;
+                  navigate(LIST_PATH);
                 }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              />
+            </Form>
+          )}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

@@ -1,9 +1,17 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { BookOpenCheck, List, Save, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { BookOpenCheck, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { notifyError } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { employeeApi, type EmployeeListItem } from '../../services/employeeService';
 import {
@@ -14,7 +22,6 @@ import {
   type StaffTRBookIssueValues,
   type StaffTRBookLookupItem,
 } from '../../services/staffTrBookService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/tr-book-issues';
 
@@ -25,11 +32,22 @@ type TRBookIssueFormPageProps = {
   issueId?: number;
 };
 
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+};
+
 const schema = Yup.object({
   bookSeries: Yup.string().trim().required('Book Series is required'),
   entryId: Yup.string().required('Book No is required'),
-  bookNo: Yup.string().required('Book No is required'),
-  allottedDate: Yup.string().required('Allotted Date is required'),
+  bookNo: Yup.string(),
+  allottedDate: Yup.string()
+    .required('Allotted Date is required')
+    .test('not-future', 'Allotted Date cannot be in the future', (value) =>
+      value ? value <= todayIso() : true
+    ),
   allottedToUserId: Yup.string().required('Allotted To is required'),
 });
 
@@ -44,32 +62,33 @@ const staffLabel = (item: EmployeeListItem) => {
 };
 
 export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPageProps) {
+  const navigate = useNavigate();
   const isEdit = mode === 'edit';
 
   const [detail, setDetail] = useState<StaffTRBookIssueRecord | null>(null);
   const [seriesOptions, setSeriesOptions] = useState<string[]>([]);
   const [bookOptions, setBookOptions] = useState<StaffTRBookLookupItem[]>([]);
   const [staffOptions, setStaffOptions] = useState<EmployeeListItem[]>([]);
+  const [lookupsLoaded, setLookupsLoaded] = useState(false);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const title = isEdit ? 'Edit TR Book Issue' : 'TRBOOK ENTRY';
-  const description = isEdit
-    ? 'Update the allotted staff receipt book assignment.'
-    : 'Allot a staff receipt book to a specified person.';
 
   const loadLookups = useCallback(async () => {
     try {
       const [series, staffResult] = await Promise.all([
         staffTrBookIssueApi.lookupSeries(),
-        employeeApi.list({ page: 1, pageSize: 200 }),
+        employeeApi.list({ page: 1, pageSize: 100 }),
       ]);
       setSeriesOptions(series);
-      setStaffOptions(staffResult.data ?? []);
-    } catch {
+      setStaffOptions(
+        (staffResult.data ?? []).filter((item) => (item.employeeStatus ?? 'Active') === 'Active')
+      );
+    } catch (err: unknown) {
       setSeriesOptions([]);
       setStaffOptions([]);
+      notifyError('Unable to load options', getApiMessage(err, 'Unable to load book series or staff.'));
+    } finally {
+      setLookupsLoaded(true);
     }
   }, []);
 
@@ -79,8 +98,7 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
       return;
     }
     try {
-      const books = await staffTrBookIssueApi.lookupBooks(bookSeries, includeEntryId);
-      setBookOptions(books);
+      setBookOptions(await staffTrBookIssueApi.lookupBooks(bookSeries, includeEntryId));
     } catch {
       setBookOptions([]);
     }
@@ -116,7 +134,7 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
   }, [issueId, isEdit, loadBooks]);
 
   const initialValues = useMemo((): StaffTRBookIssueValues => {
-    if (!detail) return emptyStaffTRBookIssue();
+    if (!detail) return { ...emptyStaffTRBookIssue(), allottedDate: todayIso() };
     return {
       bookSeries: detail.bookSeries ?? '',
       entryId: String(detail.entryId ?? ''),
@@ -126,203 +144,194 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
     };
   }, [detail]);
 
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading TR book issue...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to TR Book Issue List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to TR Book Issue List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildStaffTRBookIssuePayload(values);
-            if (isEdit && issueId) {
-              await staffTrBookIssueApi.update(issueId, payload);
-              setSuccessMessage('TR book issue updated successfully.');
-            } else {
-              await staffTrBookIssueApi.create(payload);
-              setSuccessMessage('TR book issue saved successfully.');
-              helpers.resetForm({ values: emptyStaffTRBookIssue() });
-              setBookOptions([]);
+    <MasterFormShell
+      icon={<BookOpenCheck size={18} />}
+      title={isEdit ? 'Edit TR Book Allotment' : 'Allot TR Book'}
+      subtitle={
+        isEdit
+          ? 'Update the allotted staff receipt book assignment.'
+          : 'Allot an available staff receipt book to a staff member.'
+      }
+      listPath={LIST_PATH}
+    >
+      {loading || loadError ? (
+        <MasterFormState loading={loading} error={loadError} />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            helpers.setStatus(null);
+            try {
+              const payload = buildStaffTRBookIssuePayload(values);
+              const label = `${values.bookSeries} / Book ${values.bookNo}`;
+              if (isEdit && issueId) {
+                await staffTrBookIssueApi.update(issueId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `TR book issue "${label}" updated successfully.` },
+                });
+              } else {
+                await staffTrBookIssueApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `TR book "${label}" issued successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              const message = getApiMessage(err, 'Unable to save TR book issue.');
+              helpers.setStatus(message);
+              notifyError('Save failed', message);
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save TR book issue.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, isSubmitting, status, resetForm, dirty, setFieldValue }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <BookOpenCheck size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">General Information</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Book series, book number, allotted date, and allotted staff
-                  </p>
-                </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Book Series <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="bookSeries"
-                    className="form-select"
-                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                      const nextSeries = event.target.value;
-                      void setFieldValue('bookSeries', nextSeries);
-                      void setFieldValue('entryId', '');
-                      void setFieldValue('bookNo', '');
-                      void loadBooks(nextSeries, isEdit ? detail?.entryId : undefined);
-                    }}
-                  >
-                    <option value="">Select book series</option>
-                    {seriesOptions.map((series) => (
-                      <option key={series} value={series}>
-                        {series}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage name="bookSeries" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Book No <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="entryId"
-                    className="form-select"
-                    disabled={!values.bookSeries}
-                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                      const nextEntryId = event.target.value;
-                      const selectedBook = bookOptions.find(
-                        (item) => String(item.entryId) === nextEntryId
-                      );
-                      void setFieldValue('entryId', nextEntryId);
-                      void setFieldValue(
-                        'bookNo',
-                        selectedBook ? String(selectedBook.bookNo) : ''
-                      );
-                    }}
-                  >
-                    <option value="">Select book no</option>
-                    {bookOptions.map((item) => (
-                      <option key={item.entryId} value={item.entryId}>
-                        {item.bookNo} ({item.fromNo}–{item.toNo})
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage name="entryId" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Allotted Date <span className="text-danger">*</span>
-                  </label>
-                  <Field type="date" name="allottedDate" className="form-control" />
-                  <ErrorMessage
-                    name="allottedDate"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Allotted To <span className="text-danger">*</span>
-                  </label>
-                  <Field as="select" name="allottedToUserId" className="form-select">
-                    <option value="">Select staff</option>
-                    {staffOptions.map((item) => (
-                      <option key={item.userID} value={item.userID}>
-                        {staffLabel(item)}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage
-                    name="allottedToUserId"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              <button
-                type="submit"
-                className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-              >
-                <Save size={15} />
-                {isSubmitting ? 'Saving...' : 'Save'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyStaffTRBookIssue() });
-                  setSuccessMessage(null);
-                  if (isEdit && detail) {
-                    void loadBooks(detail.bookSeries, detail.entryId);
-                  } else {
-                    setBookOptions([]);
+          }}
+        >
+          {({ values, isSubmitting, status, dirty, setFieldValue }) => {
+            const selectedBook = bookOptions.find(
+              (item) => String(item.entryId) === values.entryId
+            );
+            return (
+              <Form noValidate>
+                <MasterSection
+                  icon={<BookOpenCheck size={14} />}
+                  title="Book Selection"
+                  hint={
+                    lookupsLoaded && seriesOptions.length === 0
+                      ? 'No active TR book series found. Create a TR Book Entry first.'
+                      : 'Only books that are not already issued are listed.'
                   }
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                >
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-md-4">
+                      <ReqLabel required htmlFor="bookSeries">
+                        Book Series
+                      </ReqLabel>
+                      <Field
+                        as="select"
+                        id="bookSeries"
+                        name="bookSeries"
+                        className="form-select"
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          const nextSeries = event.target.value;
+                          void setFieldValue('bookSeries', nextSeries);
+                          void setFieldValue('entryId', '');
+                          void setFieldValue('bookNo', '');
+                          void loadBooks(nextSeries, isEdit ? detail?.entryId : undefined);
+                        }}
+                      >
+                        <option value="">Select book series</option>
+                        {seriesOptions.map((series) => (
+                          <option key={series} value={series}>
+                            {series}
+                          </option>
+                        ))}
+                      </Field>
+                      <MasterFieldError name="bookSeries" />
+                    </div>
+                    <div className="col-12 col-md-4">
+                      <ReqLabel required htmlFor="entryId">
+                        Book No
+                      </ReqLabel>
+                      <Field
+                        as="select"
+                        id="entryId"
+                        name="entryId"
+                        className="form-select"
+                        disabled={!values.bookSeries}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          const nextEntryId = event.target.value;
+                          const book = bookOptions.find(
+                            (item) => String(item.entryId) === nextEntryId
+                          );
+                          void setFieldValue('entryId', nextEntryId);
+                          void setFieldValue('bookNo', book ? String(book.bookNo) : '');
+                        }}
+                      >
+                        <option value="">
+                          {!values.bookSeries
+                            ? 'Select a series first'
+                            : bookOptions.length === 0
+                              ? 'No available books'
+                              : 'Select book no'}
+                        </option>
+                        {bookOptions.map((item) => (
+                          <option key={item.entryId} value={item.entryId}>
+                            Book {item.bookNo} ({item.fromNo}–{item.toNo})
+                          </option>
+                        ))}
+                      </Field>
+                      <MasterFieldError name="entryId" />
+                    </div>
+                    <div className="col-12 col-md-4">
+                      <div className="mc-stat is-blue mt-md-4">
+                        <span>Receipt Range</span>
+                        <strong>
+                          {selectedBook
+                            ? `${selectedBook.fromNo} – ${selectedBook.toNo}`
+                            : '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                </MasterSection>
+
+                <MasterSection icon={<UserRound size={14} />} title="Allotment">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-md-4">
+                      <ReqLabel required htmlFor="allottedDate">
+                        Allotted Date
+                      </ReqLabel>
+                      <Field
+                        type="date"
+                        id="allottedDate"
+                        name="allottedDate"
+                        className="form-control"
+                        max={todayIso()}
+                      />
+                      <MasterFieldError name="allottedDate" />
+                    </div>
+                    <div className="col-12 col-md-8">
+                      <ReqLabel required htmlFor="allottedToUserId">
+                        Allotted To
+                      </ReqLabel>
+                      <Field
+                        as="select"
+                        id="allottedToUserId"
+                        name="allottedToUserId"
+                        className="form-select"
+                      >
+                        <option value="">Select staff</option>
+                        {staffOptions.map((item) => (
+                          <option key={item.userID} value={item.userID}>
+                            {staffLabel(item)}
+                          </option>
+                        ))}
+                        {detail &&
+                        !staffOptions.some((item) => item.userID === detail.allottedToUserId) ? (
+                          <option value={detail.allottedToUserId}>
+                            {detail.allottedToName ?? `User #${detail.allottedToUserId}`}
+                          </option>
+                        ) : null}
+                      </Field>
+                      <MasterFieldError name="allottedToUserId" />
+                    </div>
+                  </div>
+                </MasterSection>
+
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status as string | null}
+                  saveLabel={isEdit ? 'Save' : 'Issue Book'}
+                  onCancel={() => {
+                    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                    navigate(LIST_PATH);
+                  }}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

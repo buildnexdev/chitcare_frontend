@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Globe2, List, Save, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Formik, Form, Field } from 'formik';
+import { Globe2 } from 'lucide-react';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   emptyPlaceCountryForm,
@@ -11,7 +18,8 @@ import {
   type PlaceCountryFormValues,
   type PlaceCountryRecord,
 } from '../../../services/placeService';
-import '../../../styles/employee-form.css';
+import { PLACE_COL } from '../placeHierarchyFields';
+import { usePlaceFormRecord } from '../usePlaceFormRecord';
 
 const LIST_PATH = '/places/countries';
 
@@ -26,185 +34,89 @@ const recordToForm = (record: PlaceCountryRecord): PlaceCountryFormValues => ({
 });
 
 export default function CountryFormPage() {
-  const { id } = useParams();
-  const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
-  const countryId = id ? Number(id) : null;
-  const isEdit = countryId !== null && !Number.isNaN(countryId);
-
-  const [record, setRecord] = useState<PlaceCountryRecord | null>(null);
-  const [loadingRecord, setLoadingRecord] = useState(isEdit);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const title = readOnly
-    ? 'View Country Entry'
-    : isEdit
-      ? 'Edit Country Entry'
-      : 'New Country Entry';
-  const description = readOnly
-    ? 'View country master details.'
-    : isEdit
-      ? 'Update the country name.'
-      : 'Create a country used when opening a new branch.';
-
-  useEffect(() => {
-    if (!isEdit || !countryId) {
-      setLoadingRecord(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingRecord(true);
-    void placeCountryApi
-      .get(countryId)
-      .then((data) => {
-        if (!cancelled) setRecord(data);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load country.'));
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingRecord(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEdit, countryId]);
+  const navigate = useNavigate();
+  const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(
+    placeCountryApi.get,
+    'country'
+  );
+  const title = readOnly ? 'View Country' : isEdit ? 'Edit Country' : 'Add Country';
 
   const initialValues = useMemo(
     () => (record ? recordToForm(record) : emptyPlaceCountryForm()),
     [record]
   );
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading country...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Country List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Country List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = {
-              countryCode: values.countryCode.trim() || null,
-              countryName: values.countryName.trim(),
-              status: values.status || 'Active',
-            };
-            if (isEdit && countryId) {
-              await placeCountryApi.update(countryId, payload);
-              setSuccessMessage('Country updated successfully.');
-            } else {
-              await placeCountryApi.create(payload);
-              setSuccessMessage('Country saved successfully.');
-              helpers.resetForm({ values: emptyPlaceCountryForm() });
+    <MasterFormShell
+      icon={<Globe2 size={18} />}
+      title={title}
+      subtitle="Countries used in the place hierarchy and branch addresses."
+      listPath={LIST_PATH}
+      listLabel="Countries"
+    >
+      <MasterFormState loading={loading} error={error} />
+      {!loading && !error ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = {
+                countryCode: values.countryCode.trim() || null,
+                countryName: values.countryName.trim(),
+                status: values.status || 'Active',
+              };
+              if (isEdit && recordId) await placeCountryApi.update(recordId, payload);
+              else await placeCountryApi.create(payload);
+              navigate(LIST_PATH, {
+                state: { flash: `Country ${isEdit ? 'updated' : 'created'} successfully.` },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save country.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save country.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <Globe2 size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Country Details</h3>
-                  <p className="emp-entry-card-sub mb-0">Country name for place hierarchy</p>
+          }}
+        >
+          {({ isSubmitting, status }) => (
+            <Form noValidate>
+              <MasterSection icon={<Globe2 size={15} />} title="Country Details">
+                <div className="row g-2 g-md-3">
+                  {isEdit ? (
+                    <div className={PLACE_COL}>
+                      <ReqLabel htmlFor="countryCode">Country Code</ReqLabel>
+                      <Field id="countryCode" name="countryCode" className="form-control" disabled />
+                    </div>
+                  ) : null}
+                  <div className={PLACE_COL}>
+                    <ReqLabel required htmlFor="countryName">
+                      Country Name
+                    </ReqLabel>
+                    <Field
+                      id="countryName"
+                      name="countryName"
+                      className="form-control"
+                      placeholder="e.g. India"
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="countryName" />
+                  </div>
                 </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-8">
-                  <label className="form-label">
-                    Country Name <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="countryName"
-                    className="form-control"
-                    placeholder="e.g. INDIA"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage
-                    name="countryName"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyPlaceCountryForm() });
-                  setSuccessMessage(null);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              </MasterSection>
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Country' : 'Save Country'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

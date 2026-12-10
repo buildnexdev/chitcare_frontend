@@ -241,6 +241,13 @@ export default function SectionHubPage() {
     if (!group) {
       return <Navigate to={`/hub/${sectionId}`} replace />;
     }
+    const soleLeaf =
+      'children' in group && group.children.length === 1 && isMenuLeaf(group.children[0])
+        ? group.children[0]
+        : null;
+    if (soleLeaf) {
+      return <Navigate to={soleLeaf.path} replace />;
+    }
     return (
       <HubLayout
         heading={group.label}

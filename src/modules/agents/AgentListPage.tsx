@@ -1,63 +1,132 @@
-import { Eye, Link2, Pencil, Plus, Power, PowerOff, Search, UserRound } from 'lucide-react';
+﻿import {
+  BadgeCheck,
+  Building2,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  IndianRupee,
+  LayoutGrid,
+  Link2,
+  List,
+  MapPin,
+  Pencil,
+  Phone,
+  Plus,
+  Power,
+  Search,
+  Handshake,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageHeader, StatusBadge } from '../../components/ui';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  ConfirmDialog,
+  LoadingSpinner,
+  notifyError,
+  notifySuccess,
+} from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
-import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/agent-management';
-const ENTRY_PATH = '/masters/agent-management/add';
+const VIEW_MODE_KEY = 'agent-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+const dateParams = (range: string) => {
+  if (range === 'current-year') return yearRange(0);
+  if (range === 'last-year') return yearRange(-1);
+  return { from: undefined as string | undefined, to: undefined as string | undefined };
+};
+
+const money = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? '—'
+    : value.toLocaleString('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0,
+      });
+
+const statusClass = (status: string | null | undefined) => {
+  const key = String(status ?? '').trim().toLowerCase();
+  if (key === 'active' || key === 'verified' || key === 'approved') return 'is-active';
+  if (key === 'inactive' || key === 'rejected' || key === 'blacklisted') return 'is-inactive';
+  if (key === 'pending') return 'is-pending';
+  return 'is-default';
+};
+
+const isActive = (record: AgentListRecord) =>
+  String(record.agentStatus).toLowerCase() === 'active';
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || '?';
+
 export default function AgentListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
+  const location = useLocation();
+  const [flash, setFlash] = useState<string | null>(
+    (location.state as { flash?: string } | null)?.flash ?? null
+  );
 
-  const [branches, setBranches] = useState<BranchRecord[]>([]);
+  useEffect(() => {
+    if (!flash) return;
+    navigate(location.pathname, { replace: true, state: null });
+    const timer = window.setTimeout(() => setFlash(null), 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flash]);
+
   const [records, setRecords] = useState<AgentListRecord[]>([]);
+  const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const [filterBranchId, setFilterBranchId] = useState('');
-  const [dateRange, setDateRange] = useState('current-year');
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+  const [filterBranchId, setFilterBranchId] = useState('');
+  const [dateRange, setDateRange] = useState('all');
+  const [applied, setApplied] = useState({ search: '', branchId: '', dateRange: 'all' });
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<AgentListRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AgentListRecord | null>(null);
 
-  const [applied, setApplied] = useState({
-    branchId: '',
-    dateRange: 'current-year',
-    search: '',
-  });
-
-  const dateParams = (range: string) => {
-    if (range === 'current-year') return yearRange(0);
-    if (range === 'last-year') return yearRange(-1);
-    return { from: undefined as string | undefined, to: undefined as string | undefined };
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
   };
 
-  const loadLookups = useCallback(async () => {
-    try {
-      const branchResult = await branchApi.list({ page: 1, pageSize: 200 });
-      setBranches(branchResult.data);
-    } catch {
-      setBranches([]);
-    }
+  useEffect(() => {
+    void branchApi
+      .list({ page: 1, pageSize: 200 })
+      .then((result) => setBranches(result.data))
+      .catch(() => setBranches([]));
   }, []);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const dates = dateParams(applied.dateRange);
       const result = await agentApi.list({
@@ -70,339 +139,560 @@ export default function AgentListPage() {
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load Agents.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load agents.'));
     } finally {
       setLoading(false);
     }
   }, [page, pageSize, applied]);
 
   useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
-
-  useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.agentId === selectedId) ?? null;
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
+  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
-    setApplied({
-      branchId: filterBranchId,
-      dateRange,
-      search: search.trim(),
-    });
+    setApplied({ search: search.trim(), branchId: filterBranchId, dateRange });
   };
 
-  const handleBack = () => {
-    if (nav?.backTo) {
-      navigate(nav.backTo);
-      return;
-    }
-    setFilterBranchId('');
-    setDateRange('current-year');
-    setSearch('');
-    setPage(1);
-    setApplied({ branchId: '', dateRange: 'current-year', search: '' });
-  };
-
-  const openCreate = () => navigate(ENTRY_PATH);
-  const openEdit = () => {
-    if (!selected) return;
-    navigate(`/masters/agent-management/${selected.agentId}/edit`);
-  };
-  const openView = () => {
-    if (!selected) return;
-    navigate(`/masters/agent-management/${selected.agentId}/view`);
-  };
-
-  const handleActivate = async () => {
-    if (!selected) return;
-    setBusy(true);
+  const runToggle = async () => {
+    if (!pendingToggle) return;
+    const record = pendingToggle;
+    setBusyId(record.agentId);
     try {
-      await agentApi.activate(selected.agentId);
+      if (isActive(record)) {
+        await agentApi.deactivate(record.agentId);
+        notifySuccess('Agent deactivated.');
+      } else {
+        await agentApi.activate(record.agentId);
+        notifySuccess('Agent activated.');
+      }
+      setPendingToggle(null);
       await loadRecords();
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to activate Agent.'));
+      notifyError('Status update failed', getApiMessage(err, 'Unable to update agent status.'));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   };
 
-  const handleDeactivate = async () => {
-    if (!selected) return;
-    if (!window.confirm(`Deactivate Agent ${selected.agentName}?`)) return;
-    setBusy(true);
+  const runDelete = async () => {
+    if (!pendingDelete) return;
+    const record = pendingDelete;
+    setBusyId(record.agentId);
     try {
-      await agentApi.deactivate(selected.agentId);
-      await loadRecords();
+      await agentApi.remove(record.agentId);
+      notifySuccess('Agent deleted.');
+      setPendingDelete(null);
+      if (records.length === 1 && page > 1) setPage(page - 1);
+      else await loadRecords();
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to deactivate Agent.'));
+      notifyError('Delete failed', getApiMessage(err, 'Unable to delete agent.'));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   };
 
-  const handleGroups = async () => {
-    if (!selected) return;
+  const showGroups = async (record: AgentListRecord) => {
     try {
-      const detail = await agentApi.get(selected.agentId);
+      const detail = await agentApi.get(record.agentId);
       const names = (detail.chitGroups ?? [])
         .map((item) => `${item.groupCode ?? item.groupId} — ${item.groupName ?? 'Group'}`)
         .join('\n');
       window.alert(
         names
-          ? `Groups linked to ${selected.agentName}:\n\n${names}`
-          : `${selected.agentName} has no linked groups yet.`
+          ? `Groups linked to ${record.agentName}:\n\n${names}`
+          : `${record.agentName} has no linked groups yet.`
       );
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load Agent groups.'));
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load agent groups.'));
     }
   };
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="New Agent List"
-        description="View Agent registrations and activate, deactivate, edit, or inspect linked groups."
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 d-flex align-items-center gap-2 text-uppercase fw-bold">
-            <UserRound size={16} className="text-primary" />
-            New Agent List
-          </h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Handshake size={18} />
+            </span>
+            <h2 className="cg-list-title">Agents Registration</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
+          <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name / code / mobile"
+                  aria-label="Search agents"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="cg-list-add-btn"
+              onClick={() => navigate(`${LIST_PATH}/add`)}
+            >
+              <Plus size={16} />
+              Add Agent
+            </button>
+          </div>
+        </header>
 
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Branch</label>
+        {flash ? (
+          <div className="alert alert-success py-2 px-3 mx-3 mt-2 mb-0 small" role="status">
+            {flash}
+          </div>
+        ) : null}
+
+        <div className="cg-list-filters">
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               onChange={(event) => setFilterBranchId(event.target.value)}
             >
-              <option value="">--All--</option>
+              <option value="">All Branches</option>
               {branches.map((branch) => (
-                <option key={branch.branchID} value={branch.branchID}>
+                <option key={branch.branchID} value={String(branch.branchID)}>
                   {branch.branchName}
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value)}
-            >
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Joined</span>
+            <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+              <option value="all">All Years</option>
               <option value="current-year">Current Year</option>
               <option value="last-year">Last Year</option>
-              <option value="all">All Years</option>
             </select>
-          </div>
-          <div className="col-md-1">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
+          </label>
+
+          <label className="cg-filter-field">
+            <span>Name / Mobile</span>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search agent"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') applyFilters();
               }}
-            >
-              {[15, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Name</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="First / last name"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button type="button" className="btn btn-success" onClick={applyFilters}>
+            />
+          </label>
+
+          <div className="cg-filter-actions">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
             </button>
           </div>
         </div>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading agents…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">No agents found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((record) => (
+                  <article key={record.agentId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        {initials(record.agentName)}
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{record.agentName}</h3>
+                        <span className="lv-card-sub">
+                          {record.agentCode}
+                          {record.agentType ? ` · ${record.agentType}` : ''}
+                        </span>
+                      </div>
+                      <span className={`enr-status ${statusClass(record.agentStatus)}`}>
+                        {record.agentStatus}
+                      </span>
+                    </header>
 
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th style={{ width: 44 }} />
-                <th>Name</th>
-                <th>S/O / D/O</th>
-                <th>Place</th>
-                <th>Phone</th>
-                <th>Activity</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+                    <div className="lv-card-amount">
+                      <span>Collection Amount</span>
+                      <strong>{money(record.collectionAmount)}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <Phone size={13} /> Mobile
+                        </dt>
+                        <dd>{record.mobileNumber || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <UserRound size={13} /> S/O · D/O
+                        </dt>
+                        <dd>{record.fatherHusbandName || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <BadgeCheck size={13} /> KYC
+                        </dt>
+                        <dd>{record.kycStatus || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Link2 size={13} /> Business
+                        </dt>
+                        <dd>
+                          {record.activeChitGroups} groups · {record.totalMembers} members
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Building2 size={13} /> Branch
+                        </dt>
+                        <dd>{record.branchName || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <MapPin size={13} /> Place
+                        </dt>
+                        <dd>{record.place || '—'}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        onClick={() => navigate(`${LIST_PATH}/${record.agentId}/edit`)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="View"
+                        onClick={() => navigate(`${LIST_PATH}/${record.agentId}/view`)}
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="Linked groups"
+                        onClick={() => void showGroups(record)}
+                      >
+                        <Link2 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`lv-card-btn ${isActive(record) ? 'is-close' : 'is-approve'}`}
+                        title={isActive(record) ? 'Deactivate' : 'Activate'}
+                        disabled={busyId === record.agentId}
+                        onClick={() => setPendingToggle(record)}
+                      >
+                        <Power size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn is-close"
+                        title="Delete"
+                        disabled={busyId === record.agentId}
+                        onClick={() => setPendingDelete(record)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="cg-table-wrap lv-table-wrap">
+            <table className="cg-table enr-table lv-table">
+              <thead>
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <th className="is-center">S.No</th>
+                  <th>Agent</th>
+                  <th>S/O · D/O</th>
+                  <th>Mobile</th>
+                  <th>Branch / Place</th>
+                  <th>Type</th>
+                  <th>KYC</th>
+                  <th className="is-center">Members</th>
+                  <th className="is-end">Collection</th>
+                  <th>Status</th>
+                  <th className="is-center">View</th>
+                  <th className="is-center">Edit</th>
+                  <th className="is-center">Groups</th>
+                  <th className="is-center">Active</th>
+                  <th className="is-center">Delete</th>
                 </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
-                    No Agents found for the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.agentId}
-                    className={selectedId === row.agentId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.agentId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-Agent"
-                        checked={selectedId === row.agentId}
-                        onChange={() => setSelectedId(row.agentId)}
-                        aria-label={`Select ${row.agentName}`}
-                      />
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{row.agentName}</div>
-                      <div className="text-muted small">{row.agentCode}</div>
-                    </td>
-                    <td>{row.fatherHusbandName ?? '—'}</td>
-                    <td>{row.place ?? row.branchName ?? '—'}</td>
-                    <td>{row.mobileNumber ?? '—'}</td>
-                    <td>{row.activity ?? 'A'}</td>
-                    <td>
-                      <StatusBadge>{row.agentStatus}</StatusBadge>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={14} className="cg-table-state">
+                      <LoadingSpinner label="Loading agents…" size="sm" />
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={openCreate}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={openEdit}
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-success d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.agentStatus === 'Active'}
-              onClick={() => void handleActivate()}
-            >
-              <Power size={15} />
-              Activate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-warning d-inline-flex align-items-center gap-2"
-              disabled={!selected || busy || selected?.agentStatus === 'Inactive'}
-              onClick={() => void handleDeactivate()}
-            >
-              <PowerOff size={15} />
-              Deactivate
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={openView}
-            >
-              <Eye size={15} />
-              View
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => void handleGroups()}
-            >
-              <Link2 size={15} />
-              Groups
-            </button>
+                ) : records.length === 0 ? (
+                  <tr>
+                    <td colSpan={14} className="cg-table-state">
+                      No agents found for the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  records.map((record, index) => (
+                    <tr key={record.agentId}>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{record.agentName}</span>
+                          <span className="enr-stack-sub">{record.agentCode}</span>
+                        </div>
+                      </td>
+                      <td>{record.fatherHusbandName || '—'}</td>
+                      <td className="is-nowrap">{record.mobileNumber || '—'}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{record.branchName || '—'}</span>
+                          <span className="enr-stack-sub">{record.place || '—'}</span>
+                        </div>
+                      </td>
+                      <td>{record.agentType || '—'}</td>
+                      <td>
+                        <span className={`enr-status ${statusClass(record.kycStatus)}`}>
+                          {record.kycStatus || '—'}
+                        </span>
+                      </td>
+                      <td className="is-center">{record.totalMembers ?? 0}</td>
+                      <td className="is-end cg-amount">
+                        <span className="d-inline-flex align-items-center">
+                          <IndianRupee size={12} />
+                          {(record.collectionAmount ?? 0).toLocaleString('en-IN')}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`enr-status ${statusClass(record.agentStatus)}`}>
+                          {record.agentStatus}
+                        </span>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-view"
+                          title="View"
+                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/view`)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/edit`)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-doc"
+                          title="Linked groups"
+                          onClick={() => void showGroups(record)}
+                        >
+                          <Link2 size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className={`cg-action-btn ${isActive(record) ? 'is-close' : 'is-edit'}`}
+                          title={isActive(record) ? 'Deactivate' : 'Activate'}
+                          disabled={busyId === record.agentId}
+                          onClick={() => setPendingToggle(record)}
+                        >
+                          <Power size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title="Delete"
+                          disabled={busyId === record.agentId}
+                          onClick={() => setPendingDelete(record)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
+        )}
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              Next
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {from}-{to} of {total}
           </div>
-        </div>
-      </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingToggle)}
+        title={pendingToggle && isActive(pendingToggle) ? 'Deactivate Agent' : 'Activate Agent'}
+        message={
+          pendingToggle
+            ? `${isActive(pendingToggle) ? 'Deactivate' : 'Activate'} agent "${pendingToggle.agentName}"?`
+            : ''
+        }
+        confirmLabel={pendingToggle && isActive(pendingToggle) ? 'Deactivate' : 'Activate'}
+        danger={Boolean(pendingToggle && isActive(pendingToggle))}
+        busy={busyId !== null}
+        onCancel={() => {
+          if (busyId === null) setPendingToggle(null);
+        }}
+        onConfirm={() => {
+          void runToggle();
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete Agent"
+        message={
+          pendingDelete
+            ? `Delete agent "${pendingDelete.agentName}" (${pendingDelete.agentCode})? It will no longer be shown.`
+            : ''
+        }
+        confirmLabel="Delete"
+        danger
+        busy={busyId !== null}
+        onCancel={() => {
+          if (busyId === null) setPendingDelete(null);
+        }}
+        onConfirm={() => {
+          void runDelete();
+        }}
+      />
     </div>
   );
 }
-
-
-

@@ -1,11 +1,19 @@
 import {
+  Building2,
+  Calendar,
+  CalendarClock,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
   Download,
   Eye,
+  FileBadge,
   FileText,
+  Hash,
+  Landmark,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   Power,
@@ -30,8 +38,15 @@ import {
 } from '../../services/psoService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/chit-group/pso-information';
+const VIEW_MODE_KEY = 'pso-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
@@ -64,6 +79,12 @@ export default function PsoPage() {
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -179,10 +200,36 @@ export default function PsoPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <FileBadge size={18} />
+            </span>
             <h2 className="cg-list-title">PSO Information</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -287,8 +334,118 @@ export default function PsoPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table enr-table">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading PSO records…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">No PSO records found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((record) => (
+                  <article key={record.psoId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        <FileBadge size={18} />
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{record.psoNumber}</h3>
+                        <span className="lv-card-sub">
+                          {record.groupName || '—'}
+                          {record.groupCode ? ` · ${record.groupCode}` : ''}
+                        </span>
+                      </div>
+                      <span className={`enr-status ${statusClass(record.psoStatus)}`}>
+                        {record.psoStatus}
+                      </span>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>Chit Value</span>
+                      <strong>{money(record.chitValue)}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <Calendar size={13} /> PSO Date
+                        </dt>
+                        <dd>{formatDate(record.psoDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <CalendarClock size={13} /> Validity
+                        </dt>
+                        <dd>{formatDate(record.psoValidityDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Building2 size={13} /> Branch
+                        </dt>
+                        <dd>{record.branchName || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Hash size={13} /> Tickets
+                        </dt>
+                        <dd>
+                          {record.numberOfTickets}
+                          {!record.isActive ? ' · Inactive' : ''}
+                        </dd>
+                      </div>
+                      <div className="lv-card-meta-wide">
+                        <dt>
+                          <Landmark size={13} /> Registrar
+                        </dt>
+                        <dd>{record.registrarOffice || '—'}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        onClick={() => navigate(`${LIST_PATH}/${record.psoId}/edit`)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="View"
+                        onClick={() => navigate(`${LIST_PATH}/${record.psoId}/view`)}
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title={record.documentFilePath ? 'Preview document' : 'No document'}
+                        disabled={!record.documentFilePath}
+                        onClick={() => handlePreviewDocument(record)}
+                      >
+                        <FileText size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`lv-card-btn ${record.isActive ? 'is-close' : ''}`}
+                        title={record.isActive ? 'Deactivate' : 'Activate'}
+                        disabled={busyId === record.psoId}
+                        onClick={() => requestToggle(record)}
+                      >
+                        <Power size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -334,7 +491,7 @@ export default function PsoPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td>{formatDate(record.psoDate)}</td>
+                      <td className="is-nowrap">{formatDate(record.psoDate)}</td>
                       <td>
                         <div className="enr-stack">
                           <span className="enr-stack-title">
@@ -347,7 +504,7 @@ export default function PsoPage() {
                       <td className="is-end cg-amount">{money(record.chitValue)}</td>
                       <td className="is-center">{record.numberOfTickets}</td>
                       <td>{record.registrarOffice || '—'}</td>
-                      <td>{formatDate(record.psoValidityDate)}</td>
+                      <td className="is-nowrap">{formatDate(record.psoValidityDate)}</td>
                       <td>
                         <span className={`enr-status ${statusClass(record.psoStatus)}`}>
                           {record.psoStatus}
@@ -412,6 +569,7 @@ export default function PsoPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

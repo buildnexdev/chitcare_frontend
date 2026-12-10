@@ -1,5 +1,11 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
+import {
+  joinAddressLine,
+  restoreAddressLine,
+  stripNamePrefix,
+  stripRelationPrefix,
+} from './registrationHelpers';
 
 export type GuarantorListRecord = {
   guarantorId: number;
@@ -260,6 +266,8 @@ export type GuarantorRegistrationMeta = {
   resDoorNo?: string;
   resStreetName?: string;
   resPhone?: string;
+  resAddressLine1?: string;
+  resCountry?: string;
   office?: Record<string, string>;
   correspond?: Record<string, string>;
   employee?: Record<string, string>;
@@ -453,10 +461,10 @@ export const detailToRegistrationForm = (
   const meta = parseGuarantorRemarksMeta(detail.remarks);
   const form = emptyGuarantorRegistrationForm();
   form.guarantorCode = detail.guarantorCode ?? '';
-  form.guarantorName = detail.guarantorName ?? '';
+  form.guarantorName = stripNamePrefix(detail.guarantorName ?? '');
   form.namePrefix = meta.namePrefix ?? '';
   form.relationType = meta.relationType ?? '';
-  form.fatherHusbandName = detail.fatherHusbandName ?? '';
+  form.fatherHusbandName = stripRelationPrefix(detail.fatherHusbandName ?? '');
   form.gender = detail.gender ?? '';
   form.dateOfBirth = detail.dateOfBirth ? String(detail.dateOfBirth).slice(0, 10) : '';
   form.age = meta.age ?? '';
@@ -481,10 +489,13 @@ export const detailToRegistrationForm = (
   form.resDoorNo = meta.resDoorNo ?? '';
   form.resStreetName = meta.resStreetName ?? '';
   form.resPhone = meta.resPhone ?? '';
-  form.currentAddressLine1 = detail.address?.addressLine1 ?? '';
+  form.currentAddressLine1 =
+    meta.resAddressLine1 ??
+    restoreAddressLine(detail.address?.addressLine1 ?? '', meta.resDoorNo, meta.resStreetName);
   form.currentCity = detail.address?.city ?? '';
   form.currentDistrict = detail.address?.district ?? '';
   form.currentState = detail.address?.state ?? 'Tamil Nadu';
+  form.currentCountry = meta.resCountry ?? 'India';
   form.currentPincode = detail.address?.pincode ?? '';
   const office = meta.office ?? {};
   form.offDoorNo = office.doorNo ?? '';
@@ -539,10 +550,11 @@ export const detailToRegistrationForm = (
 
 export const buildGuarantorRegistrationPayload = (values: GuarantorRegistrationFormValues) => {
   const addressLine1 =
-    [values.resDoorNo, values.resStreetName, values.currentAddressLine1].filter(Boolean).join(', ') ||
-    values.currentAddressLine1 ||
+    joinAddressLine(values.resDoorNo, values.resStreetName, values.currentAddressLine1) ||
     'Address pending';
   const meta: GuarantorRegistrationMeta = {
+    resAddressLine1: values.currentAddressLine1,
+    resCountry: values.currentCountry,
     namePrefix: values.namePrefix,
     relationType: values.relationType,
     age: values.age,
@@ -610,13 +622,11 @@ export const buildGuarantorRegistrationPayload = (values: GuarantorRegistrationF
     },
   };
 
-  const displayName = [values.namePrefix, values.guarantorName].filter(Boolean).join(' ').trim();
-
   return {
     guarantorCode: values.guarantorCode || undefined,
     guarantorType: 'Individual',
-    guarantorName: displayName || values.guarantorName,
-    fatherHusbandName: [values.relationType, values.fatherHusbandName].filter(Boolean).join(' ').trim() || values.fatherHusbandName,
+    guarantorName: stripNamePrefix(values.guarantorName),
+    fatherHusbandName: stripRelationPrefix(values.fatherHusbandName),
     gender: values.gender || null,
     dateOfBirth: values.dateOfBirth || null,
     occupation: values.occupation === 'Other' ? values.occupationOther || 'Other' : values.occupation || null,
@@ -670,6 +680,13 @@ export const guarantorApi = {
       .get(`/guarantors/${guarantorId}`)
       .then((response) => unwrapApiData<GuarantorDetail>(response.data)),
 
+  nextCode: (branchId: number) =>
+    api
+      .get('/guarantors/lookups/next-code', { params: { branchId } })
+      .then((response) =>
+        unwrapApiData<{ prefix: string; guarantorCode: string }>(response.data)
+      ),
+
   create: (payload: Record<string, unknown>) =>
     api
       .post('/guarantors', payload)
@@ -695,6 +712,8 @@ export const guarantorApi = {
       .then((response) =>
         unwrapApiData<{ guarantorId: number; guarantorStatus: string }>(response.data)
       ),
+
+  remove: (guarantorId: number) => api.delete(`/guarantors/${guarantorId}`).then(() => undefined),
 
   createMapping: (guarantorId: number, payload: Record<string, unknown>) =>
     api

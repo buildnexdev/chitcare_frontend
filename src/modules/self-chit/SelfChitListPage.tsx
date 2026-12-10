@@ -3,10 +3,16 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
+  List,
   Pencil,
+  Phone,
   Plus,
   Search,
   Trash2,
+  UserRound,
+  Users,
+  UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,9 +27,30 @@ import { getApiMessage } from '../../services/apiEnvelope';
 import { selfChitApi, type SelfChitRecord } from '../../services/selfChitService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
-const LIST_PATH = '/masters/members/self-chit-entry-list';
 const ENTRY_PATH = '/masters/members/self-chit-entry';
+const VIEW_MODE_KEY = 'self-chit-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
+
+const initials = (name: string | null | undefined) =>
+  (name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || '—';
+
+const personNames = (record: SelfChitRecord) =>
+  (record.persons ?? []).length
+    ? (record.persons ?? []).map((person) => person.memberName ?? '—').join(', ')
+    : '—';
 
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
@@ -42,6 +69,12 @@ export default function SelfChitListPage() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SelfChitRecord | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [dateRange, setDateRange] = useState('current-year');
@@ -141,10 +174,36 @@ export default function SelfChitListPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <UsersRound size={18} />
+            </span>
             <h2 className="cg-list-title">Self Chit List</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -208,8 +267,80 @@ export default function SelfChitListPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table enr-table">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading self chits…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">No self chits found for the selected filters.</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((row) => (
+                  <article key={row.selfChitId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        {initials(row.primaryMemberName)}
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{row.primaryMemberName ?? '—'}</h3>
+                        <span className="lv-card-sub">{row.primaryMemberCode || '—'}</span>
+                      </div>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>Persons</span>
+                      <strong>{row.personCount}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <UserRound size={13} /> S/o D/o
+                        </dt>
+                        <dd>{row.fatherHusbandName ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Phone size={13} /> Mobile
+                        </dt>
+                        <dd>{row.mobileNumber ?? '—'}</dd>
+                      </div>
+                      <div className="lv-card-meta-wide">
+                        <dt>
+                          <Users size={13} /> Names
+                        </dt>
+                        <dd>{personNames(row)}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        onClick={() => openEdit(row)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn is-delete"
+                        title="Delete"
+                        disabled={deleteBusy}
+                        onClick={() => requestDelete(row)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -252,13 +383,7 @@ export default function SelfChitListPage() {
                       <td>{row.fatherHusbandName ?? '—'}</td>
                       <td>{row.mobileNumber ?? '—'}</td>
                       <td className="is-center">{row.personCount}</td>
-                      <td>
-                        {(row.persons ?? []).length
-                          ? (row.persons ?? [])
-                              .map((person) => person.memberName ?? '—')
-                              .join(', ')
-                          : '—'}
-                      </td>
+                      <td>{personNames(row)}</td>
                       <td className="is-center">
                         <button
                           type="button"
@@ -287,6 +412,7 @@ export default function SelfChitListPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

@@ -1,13 +1,21 @@
 import {
+  Building2,
+  CalendarClock,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
   Eye,
+  FileBadge,
   FileText,
+  Flag,
+  LayoutGrid,
+  List,
   Pencil,
+  PiggyBank,
   Plus,
   Search,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,8 +31,15 @@ import {
 } from '../../services/groupCommencementService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/chit-group/group-commencement';
+const VIEW_MODE_KEY = 'group-commencement-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
@@ -50,6 +65,12 @@ export default function GroupCommencementPage() {
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -141,10 +162,36 @@ export default function GroupCommencementPage() {
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Flag size={18} />
+            </span>
             <h2 className="cg-list-title">Group Commencement</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -237,8 +284,109 @@ export default function GroupCommencementPage() {
           </div>
         </div>
 
-        <div className="cg-table-wrap">
-          <table className="cg-table enr-table">
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading commencement records…" size="sm" />
+              </div>
+            ) : records.length === 0 ? (
+              <div className="lv-grid-state">
+                No commencement records found for the selected filters.
+              </div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((record) => (
+                  <article key={record.commencementId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        <Flag size={18} />
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{record.commencementCode}</h3>
+                        <span className="lv-card-sub">
+                          {record.groupName || '—'}
+                          {record.groupCode ? ` · ${record.groupCode}` : ''}
+                        </span>
+                      </div>
+                      <span className={`enr-status ${statusClass(record.status)}`}>
+                        {record.status}
+                      </span>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>Commencement</span>
+                      <strong>{formatDate(record.commencementDate)}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <CalendarClock size={13} /> First Auction
+                        </dt>
+                        <dd>{formatDate(record.firstAuctionDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Users size={13} /> Enrolled
+                        </dt>
+                        <dd>{record.enrolledMembersCount}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <FileBadge size={13} /> PSO
+                        </dt>
+                        <dd>{record.psoNumber || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <PiggyBank size={13} /> FDR
+                        </dt>
+                        <dd>{record.fdrNumber || '—'}</dd>
+                      </div>
+                      <div className="lv-card-meta-wide">
+                        <dt>
+                          <Building2 size={13} /> Branch
+                        </dt>
+                        <dd>{record.branchName || '—'}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">
+                      <button
+                        type="button"
+                        className="lv-card-btn is-edit"
+                        disabled={!canEdit(record.status)}
+                        onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/edit`)}
+                      >
+                        <Pencil size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title="View"
+                        onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/view`)}
+                      >
+                        <Eye size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lv-card-btn"
+                        title={record.documentFilePath ? 'Preview document' : 'No document'}
+                        disabled={!record.documentFilePath}
+                        onClick={() => handlePreviewDocument(record)}
+                      >
+                        <FileText size={14} />
+                      </button>
+                    </footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table">
             <thead>
               <tr>
                 <th className="is-center">S.No</th>
@@ -302,8 +450,8 @@ export default function GroupCommencementPage() {
                           </span>
                         </div>
                       </td>
-                      <td>{formatDate(record.commencementDate)}</td>
-                      <td>{formatDate(record.firstAuctionDate)}</td>
+                      <td className="is-nowrap">{formatDate(record.commencementDate)}</td>
+                      <td className="is-nowrap">{formatDate(record.firstAuctionDate)}</td>
                       <td className="is-center">{record.enrolledMembersCount}</td>
                       <td>
                         <span className={`enr-status ${statusClass(record.status)}`}>
@@ -357,6 +505,7 @@ export default function GroupCommencementPage() {
             </tbody>
           </table>
         </div>
+        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">

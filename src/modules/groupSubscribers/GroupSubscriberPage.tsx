@@ -1,8 +1,15 @@
 import {
+  Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
+  IndianRupee,
+  LayoutGrid,
+  List,
   Pencil,
+  Phone,
   Plus,
   Search,
   ShieldCheck,
@@ -10,10 +17,11 @@ import {
   UserCog,
   UserMinus,
   Users,
+  Wallet,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import { LoadingSpinner } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -25,9 +33,17 @@ import {
   type GroupSubscriberRecord,
   type GroupSummary,
 } from '../../services/groupSubscriberService';
-import '../../styles/employee-list.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/chit-group/group-subscribers';
+const VIEW_MODE_KEY = 'group-subscriber-list-view';
+
+type ViewMode = 'table' | 'grid';
+
+const readViewMode = (): ViewMode =>
+  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '-';
@@ -41,21 +57,29 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
-const statusBadgeClass = (status: string) => {
+const statusClass = (status: string) => {
   switch (status) {
     case 'Active':
     case 'Approved':
     case 'Verified':
-      return 'text-bg-success';
+      return 'is-active';
     case 'Withdrawn':
     case 'Rejected':
-      return 'text-bg-danger';
+      return 'is-inactive';
     case 'Pending':
-      return 'text-bg-warning';
+      return 'is-pending';
     default:
-      return 'text-bg-secondary';
+      return 'is-default';
   }
 };
+
+const initials = (name: string | null | undefined) =>
+  (name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || '?';
 
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
@@ -69,6 +93,14 @@ const escapeCsv = (value: string | number | null | undefined) => {
   return text;
 };
 
+type RowAction =
+  | 'assignTicket'
+  | 'changeAgent'
+  | 'updateGuarantor'
+  | 'verifyKyc'
+  | 'approve'
+  | 'withdraw';
+
 export default function GroupSubscriberPage() {
   const navigate = useNavigate();
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
@@ -77,6 +109,12 @@ export default function GroupSubscriberPage() {
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [groupSummary, setGroupSummary] = useState<GroupSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_MODE_KEY, mode);
+  };
 
   const [records, setRecords] = useState<GroupSubscriberRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -204,16 +242,7 @@ export default function GroupSubscriberPage() {
     await Promise.all([loadRecords(), loadSummary(selectedGroupId)]);
   };
 
-  const runRowAction = async (
-    record: GroupSubscriberRecord,
-    action:
-      | 'assignTicket'
-      | 'changeAgent'
-      | 'updateGuarantor'
-      | 'verifyKyc'
-      | 'approve'
-      | 'withdraw'
-  ) => {
+  const runRowAction = async (record: GroupSubscriberRecord, action: RowAction) => {
     setActionBusy(record.groupMemberId);
     setError(null);
     try {
@@ -364,6 +393,8 @@ export default function GroupSubscriberPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const canLoad = Boolean(selectedGroupId);
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
 
   const summaryCards = useMemo(() => {
     if (!groupSummary) return [];
@@ -372,62 +403,179 @@ export default function GroupSubscriberPage() {
       { label: 'Branch', value: groupSummary.branchName || '-' },
       { label: 'Chit Value', value: money(groupSummary.chitValue) },
       { label: 'Total Tickets', value: String(groupSummary.totalTickets ?? 0) },
-      { label: 'Enrolled Tickets', value: String(groupSummary.enrolledTickets ?? 0) },
-      { label: 'Available Tickets', value: String(groupSummary.availableTickets ?? 0) },
+      { label: 'Enrolled', value: String(groupSummary.enrolledTickets ?? 0) },
+      { label: 'Available', value: String(groupSummary.availableTickets ?? 0) },
       { label: 'Group Status', value: groupSummary.groupStatus || '-' },
     ];
   }, [groupSummary]);
 
+  const emptyMessage = !canLoad
+    ? 'Select a chit group to load subscribers.'
+    : 'No subscribers found for this group.';
+
+  const actionButtons = (record: GroupSubscriberRecord, variant: 'table' | 'grid') => {
+    const busy = actionBusy === record.groupMemberId;
+    const withdrawn = record.memberStatus === 'Withdrawn';
+    const approveDisabled =
+      busy ||
+      withdrawn ||
+      record.approvalStatus === 'Approved' ||
+      record.memberStatus === 'Active';
+    const btn = (tone: string) =>
+      variant === 'grid' ? `lv-card-btn${tone ? ` ${tone}` : ''}` : `cg-action-btn ${tone || 'is-view'}`;
+    const items: {
+      key: string;
+      title: string;
+      icon: ReactNode;
+      tone: string;
+      disabled?: boolean;
+      onClick: () => void;
+    }[] = [
+      {
+        key: 'view',
+        title: 'View',
+        icon: <Eye size={14} />,
+        tone: variant === 'grid' ? '' : 'is-view',
+        onClick: () => navigate(`${LIST_PATH}/${record.groupMemberId}/view`),
+      },
+      {
+        key: 'edit',
+        title: 'Edit',
+        icon: <Pencil size={14} />,
+        tone: 'is-edit',
+        disabled: withdrawn,
+        onClick: () => navigate(`${LIST_PATH}/${record.groupMemberId}/edit`),
+      },
+      {
+        key: 'ticket',
+        title: 'Assign Ticket',
+        icon: <Ticket size={14} />,
+        tone: '',
+        disabled: busy || withdrawn,
+        onClick: () => void runRowAction(record, 'assignTicket'),
+      },
+      {
+        key: 'agent',
+        title: 'Change Agent',
+        icon: <UserCog size={14} />,
+        tone: '',
+        disabled: busy || withdrawn,
+        onClick: () => void runRowAction(record, 'changeAgent'),
+      },
+      {
+        key: 'guarantor',
+        title: 'Update Guarantor',
+        icon: <Users size={14} />,
+        tone: '',
+        disabled: busy || withdrawn,
+        onClick: () => void runRowAction(record, 'updateGuarantor'),
+      },
+      {
+        key: 'kyc',
+        title: 'Verify KYC',
+        icon: <ShieldCheck size={14} />,
+        tone: '',
+        disabled: busy || withdrawn,
+        onClick: () => void runRowAction(record, 'verifyKyc'),
+      },
+      {
+        key: 'approve',
+        title: 'Approve Enrollment',
+        icon: <CheckCircle2 size={14} />,
+        tone: variant === 'grid' ? 'is-approve' : 'is-edit',
+        disabled: approveDisabled,
+        onClick: () => void runRowAction(record, 'approve'),
+      },
+      {
+        key: 'withdraw',
+        title: 'Withdraw',
+        icon: <UserMinus size={14} />,
+        tone: variant === 'grid' ? 'is-delete' : 'is-close',
+        disabled: busy || withdrawn,
+        onClick: () => void runRowAction(record, 'withdraw'),
+      },
+    ];
+    return items.map((item) => (
+      <button
+        key={item.key}
+        type="button"
+        className={btn(item.tone)}
+        title={item.title}
+        aria-label={item.title}
+        disabled={item.disabled}
+        onClick={item.onClick}
+      >
+        {item.icon}
+      </button>
+    ));
+  };
+
   return (
-    <div>
-      <PageHeader
-        title="Group Subscribers"
-        description="Enroll and manage subscribers against a chit group"
-        actions={
-          <>
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <Users size={18} />
+            </span>
+            <h2 className="cg-list-title">Group Subscribers</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
+          </div>
+          <div className="cg-list-header-right">
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <button
               type="button"
-              className="btn btn-outline-secondary"
+              className="lv-head-btn"
               onClick={exportCsv}
               disabled={!records.length}
               title="Export Excel (CSV)"
             >
-              <Download size={16} className="me-1" />
-              Export Excel
+              <Download size={15} />
+              <span>Export</span>
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className="cg-list-add-btn"
               disabled={!selectedGroupId}
+              title={selectedGroupId ? 'Add Subscriber' : 'Select a chit group first'}
               onClick={() =>
                 navigate(`${LIST_PATH}/add?groupId=${encodeURIComponent(selectedGroupId)}`)
               }
-              title="Add Subscriber"
             >
-              <Plus size={16} className="me-1" />
+              <Plus size={16} />
               Add Subscriber
             </button>
-          </>
-        }
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex align-items-center gap-2 mb-3">
-          <Users size={18} className="text-primary" />
-          <div>
-            <h6 className="mb-0">Group Selection</h6>
-            <p className="text-muted small mb-0">
-              Choose a chit group to view enrollment capacity and subscribers
-            </p>
           </div>
-        </div>
-        <div className="row g-2 align-items-end">
-          <div className="col-md-6">
-            <label className="form-label small mb-1">
+        </header>
+
+        <div className="lv-group-bar">
+          <label className="cg-filter-field">
+            <span>
               Chit Group <span className="text-danger">*</span>
-            </label>
+            </span>
             <select
-              className="form-select"
               value={selectedGroupId}
               onChange={(event) => handleGroupSelect(event.target.value)}
             >
@@ -439,48 +587,41 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-        </div>
-        {summaryLoading ? (
-          <p className="text-muted small mt-3 mb-0">Loading group summary...</p>
-        ) : groupSummary ? (
-          <div className="row g-2 mt-3">
-            {summaryCards.map((card) => (
-              <div key={card.label} className="col-6 col-md-3 col-xl">
-                <div className="border rounded p-2 h-100 bg-white">
-                  <div className="text-muted small">{card.label}</div>
-                  <div className="fw-semibold">{card.value}</div>
+          </label>
+          {summaryLoading ? (
+            <span className="lv-summary-hint">Loading group summary…</span>
+          ) : groupSummary ? (
+            <dl className="lv-summary">
+              {summaryCards.map((card) => (
+                <div key={card.label}>
+                  <dt>{card.label}</dt>
+                  <dd title={card.value}>{card.value}</dd>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </div>
+              ))}
+            </dl>
+          ) : (
+            <span className="lv-summary-hint">
+              Choose a chit group to view enrollment capacity and subscribers.
+            </span>
+          )}
+        </div>
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="row g-2 align-items-end">
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Search</label>
-            <div className="input-group">
-              <span className="input-group-text bg-white">
-                <Search size={14} />
-              </span>
-              <input
-                className="form-control"
-                placeholder="Name, code, ticket, mobile..."
-                value={search}
-                disabled={!canLoad}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') applyFilters();
-                }}
-              />
-            </div>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Branch</label>
+        <div className="cg-list-filters lv-filters-auto">
+          <label className="cg-filter-field">
+            <span>Search</span>
+            <input
+              placeholder="Name, code, ticket, mobile…"
+              value={search}
+              disabled={!canLoad}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') applyFilters();
+              }}
+            />
+          </label>
+          <label className="cg-filter-field">
+            <span>Branch</span>
             <select
-              className="form-select"
               value={filterBranchId}
               disabled={!canLoad}
               onChange={(event) => setFilterBranchId(event.target.value)}
@@ -492,11 +633,10 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Agent</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Agent</span>
             <select
-              className="form-select"
               value={filterAgentId}
               disabled={!canLoad}
               onChange={(event) => setFilterAgentId(event.target.value)}
@@ -508,11 +648,10 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Member Status</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Member Status</span>
             <select
-              className="form-select"
               value={filterMemberStatus}
               disabled={!canLoad}
               onChange={(event) => setFilterMemberStatus(event.target.value)}
@@ -524,11 +663,10 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">KYC Status</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>KYC Status</span>
             <select
-              className="form-select"
               value={filterKycStatus}
               disabled={!canLoad}
               onChange={(event) => setFilterKycStatus(event.target.value)}
@@ -540,11 +678,10 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Guarantor Status</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Guarantor</span>
             <select
-              className="form-select"
               value={filterGuarantorStatus}
               disabled={!canLoad}
               onChange={(event) => setFilterGuarantorStatus(event.target.value)}
@@ -556,229 +693,231 @@ export default function GroupSubscriberPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Enrollment From</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Enrolled From</span>
             <input
               type="date"
-              className="form-control"
               value={filterDateFrom}
               disabled={!canLoad}
               onChange={(event) => setFilterDateFrom(event.target.value)}
             />
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Enrollment To</label>
+          </label>
+          <label className="cg-filter-field">
+            <span>Enrolled To</span>
             <input
               type="date"
-              className="form-control"
               value={filterDateTo}
               disabled={!canLoad}
               onChange={(event) => setFilterDateTo(event.target.value)}
             />
-          </div>
-          <div className="col-md-2">
+          </label>
+          <div className="cg-filter-actions">
             <button
               type="button"
-              className="btn btn-primary w-100"
+              className="cg-view-btn"
               onClick={applyFilters}
               disabled={!canLoad}
             >
-              Apply
+              <Search size={14} />
+              View
             </button>
           </div>
         </div>
-      </div>
 
-      {error && <div className="alert alert-danger py-2">{error}</div>}
+        {error && <div className="alert alert-danger py-2 mx-2 my-2">{error}</div>}
 
-      <div className="role-table-wrap">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead>
-              <tr>
-                <th>Ticket Number</th>
-                <th>Subscriber Code</th>
-                <th>Subscriber Name</th>
-                <th>Mobile</th>
-                <th>Subscription Amount</th>
-                <th>Enrollment Date</th>
-                <th>Agent</th>
-                <th>Guarantor</th>
-                <th>KYC Status</th>
-                <th>Paid Installments</th>
-                <th>Due Amount</th>
-                <th>Status</th>
-                <th className="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!canLoad ? (
+        {viewMode === 'grid' ? (
+          <div className="lv-grid-wrap">
+            {loading ? (
+              <div className="lv-grid-state">
+                <LoadingSpinner label="Loading subscribers…" size="sm" />
+              </div>
+            ) : !canLoad || records.length === 0 ? (
+              <div className="lv-grid-state">{emptyMessage}</div>
+            ) : (
+              <div className="lv-grid">
+                {records.map((record) => (
+                  <article key={record.groupMemberId} className="lv-card">
+                    <header className="lv-card-head">
+                      <div className="lv-card-avatar" aria-hidden="true">
+                        {initials(record.memberName)}
+                      </div>
+                      <div className="lv-card-title-wrap">
+                        <h3 className="lv-card-title">{record.memberName || '-'}</h3>
+                        <span className="lv-card-sub">
+                          {record.memberCode || '-'}
+                          {record.ticketNumber ? ` · Ticket ${record.ticketNumber}` : ''}
+                        </span>
+                      </div>
+                      <span className={`enr-status ${statusClass(String(record.memberStatus))}`}>
+                        {record.memberStatus || '-'}
+                      </span>
+                    </header>
+
+                    <div className="lv-card-amount">
+                      <span>Subscription</span>
+                      <strong>{money(record.subscriptionAmount)}</strong>
+                    </div>
+
+                    <dl className="lv-card-meta">
+                      <div>
+                        <dt>
+                          <Phone size={13} /> Mobile
+                        </dt>
+                        <dd>{record.mobileNumber || '-'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Calendar size={13} /> Enrolled
+                        </dt>
+                        <dd>{formatDate(record.enrollmentDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <ShieldCheck size={13} /> KYC
+                        </dt>
+                        <dd>{record.kycStatus || '-'}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <Wallet size={13} /> Paid Inst.
+                        </dt>
+                        <dd>{record.paidInstallments ?? 0}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <IndianRupee size={13} /> Due
+                        </dt>
+                        <dd>{money(record.dueAmount)}</dd>
+                      </div>
+                      <div>
+                        <dt>
+                          <UserCog size={13} /> Agent
+                        </dt>
+                        <dd>{record.agentName || '-'}</dd>
+                      </div>
+                      <div className="lv-card-meta-wide">
+                        <dt>
+                          <Users size={13} /> Guarantor
+                        </dt>
+                        <dd>{record.guarantorName || '-'}</dd>
+                      </div>
+                    </dl>
+
+                    <footer className="lv-card-actions">{actionButtons(record, 'grid')}</footer>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="cg-table-wrap lv-table-wrap">
+            <table className="cg-table enr-table lv-table">
+              <thead>
                 <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    Select a chit group to load subscribers.
-                  </td>
+                  <th className="is-center">S.No</th>
+                  <th>Ticket</th>
+                  <th>Subscriber</th>
+                  <th>Mobile</th>
+                  <th className="is-end">Subscription</th>
+                  <th>Enrolled</th>
+                  <th>Agent</th>
+                  <th>Guarantor</th>
+                  <th>KYC</th>
+                  <th className="is-center">Paid Inst.</th>
+                  <th className="is-end">Due</th>
+                  <th>Status</th>
+                  <th className="is-center">Actions</th>
                 </tr>
-              ) : loading ? (
-                <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={13} className="text-center text-muted py-4">
-                    No subscribers found for this group.
-                  </td>
-                </tr>
-              ) : (
-                records.map((record) => {
-                  const busy = actionBusy === record.groupMemberId;
-                  const withdrawn = record.memberStatus === 'Withdrawn';
-                  return (
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={13} className="cg-table-state">
+                      <LoadingSpinner label="Loading subscribers…" size="sm" />
+                    </td>
+                  </tr>
+                ) : !canLoad || records.length === 0 ? (
+                  <tr>
+                    <td colSpan={13} className="cg-table-state">
+                      {emptyMessage}
+                    </td>
+                  </tr>
+                ) : (
+                  records.map((record, index) => (
                     <tr key={record.groupMemberId}>
+                      <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
                       <td className="fw-semibold">{record.ticketNumber || '-'}</td>
-                      <td>{record.memberCode || '-'}</td>
-                      <td>{record.memberName || '-'}</td>
-                      <td>{record.mobileNumber || '-'}</td>
-                      <td>{money(record.subscriptionAmount)}</td>
-                      <td>{formatDate(record.enrollmentDate)}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{record.memberName || '-'}</span>
+                          <span className="enr-stack-sub">{record.memberCode || '-'}</span>
+                        </div>
+                      </td>
+                      <td className="is-nowrap">{record.mobileNumber || '-'}</td>
+                      <td className="is-end cg-amount">{money(record.subscriptionAmount)}</td>
+                      <td className="is-nowrap">{formatDate(record.enrollmentDate)}</td>
                       <td>{record.agentName || '-'}</td>
                       <td>{record.guarantorName || '-'}</td>
                       <td>
-                        <span className={`badge ${statusBadgeClass(String(record.kycStatus))}`}>
+                        <span className={`enr-status ${statusClass(String(record.kycStatus))}`}>
                           {record.kycStatus || '-'}
                         </span>
                       </td>
-                      <td>{record.paidInstallments ?? 0}</td>
-                      <td>{money(record.dueAmount)}</td>
+                      <td className="is-center">{record.paidInstallments ?? 0}</td>
+                      <td className="is-end cg-amount">{money(record.dueAmount)}</td>
                       <td>
                         <span
-                          className={`badge ${statusBadgeClass(String(record.memberStatus))}`}
+                          className={`enr-status ${statusClass(String(record.memberStatus))}`}
                         >
                           {record.memberStatus || '-'}
                         </span>
                       </td>
-                      <td>
-                        <div className="d-flex justify-content-end flex-wrap gap-1">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="View"
-                            onClick={() =>
-                              navigate(`${LIST_PATH}/${record.groupMemberId}/view`)
-                            }
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            title="Edit"
-                            disabled={withdrawn}
-                            onClick={() =>
-                              navigate(`${LIST_PATH}/${record.groupMemberId}/edit`)
-                            }
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="Assign Ticket"
-                            disabled={busy || withdrawn}
-                            onClick={() => void runRowAction(record, 'assignTicket')}
-                          >
-                            <Ticket size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="Change Agent"
-                            disabled={busy || withdrawn}
-                            onClick={() => void runRowAction(record, 'changeAgent')}
-                          >
-                            <UserCog size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="Update Guarantor"
-                            disabled={busy || withdrawn}
-                            onClick={() => void runRowAction(record, 'updateGuarantor')}
-                          >
-                            <Users size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            title="Verify KYC"
-                            disabled={busy || withdrawn}
-                            onClick={() => void runRowAction(record, 'verifyKyc')}
-                          >
-                            <ShieldCheck size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-success"
-                            title="Approve Enrollment"
-                            disabled={
-                              busy ||
-                              withdrawn ||
-                              record.approvalStatus === 'Approved' ||
-                              record.memberStatus === 'Active'
-                            }
-                            onClick={() => void runRowAction(record, 'approve')}
-                          >
-                            <CheckCircle2 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-danger"
-                            title="Withdraw"
-                            disabled={busy || withdrawn}
-                            onClick={() => void runRowAction(record, 'withdraw')}
-                          >
-                            <UserMinus size={14} />
-                          </button>
+                      <td className="is-center">
+                        <div className="d-flex justify-content-center flex-wrap gap-1">
+                          {actionButtons(record, 'table')}
                         </div>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      <div className="d-flex justify-content-between align-items-center mt-3">
-        <span className="text-muted small">
-          {canLoad
-            ? `Showing ${records.length} of ${total} subscribers`
-            : 'Select a group to begin'}
-        </span>
-        <div className="btn-group">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={!canLoad || page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Prev
-          </button>
-          <button type="button" className="btn btn-sm btn-outline-secondary" disabled>
-            {page} / {totalPages}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={!canLoad || page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            {canLoad ? `Showing ${from}-${to} of ${total}` : 'Select a group to begin'}
+          </div>
+          <div className="cg-footer-controls">
+            <div className="cg-pager">
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={!canLoad || page <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                title="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={!canLoad || page >= totalPages || loading}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                title="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
     </div>
   );
 }

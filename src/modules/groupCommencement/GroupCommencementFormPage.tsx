@@ -8,8 +8,11 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Flag,
   Hash,
+  History,
   Layers3,
+  List,
   MapPin,
   PlayCircle,
   Printer,
@@ -17,6 +20,7 @@ import {
   ShieldCheck,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -45,6 +49,8 @@ import {
 } from '../../services/groupCommencementService';
 import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/chit-group/group-commencement';
 
@@ -418,9 +424,9 @@ export default function GroupCommencementFormPage({
   const canCommence = Boolean(commencementId) && record?.status === 'Approved';
 
   return (
-    <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
+    <div className="sc-page">
+      <section className="sc-card">
+        <FormPageHeader title={title} />
         <Formik
           initialValues={initialValues}
           validationSchema={schema}
@@ -446,25 +452,25 @@ export default function GroupCommencementFormPage({
         >
           {({ values, setFieldValue, isSubmitting, status, setStatus }) => (
             <Form>
-              {status && <div className="alert alert-danger py-2">{status}</div>}
+              {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
               {actionMessage && (
-                <div className="alert alert-success py-2">{actionMessage}</div>
+                <div className="alert alert-success py-2 mx-3 mt-3 mb-0">{actionMessage}</div>
               )}
               {locked && (
-                <div className="alert alert-warning py-2">
+                <div className="alert alert-warning py-2 mx-3 mt-3 mb-0">
                   This group has been commenced. Critical schedule and financial links are
                   locked.
                 </div>
               )}
 
-              <section className="branch-form-section">
-                <h6 className="branch-form-section-title">A. Group Snapshot</h6>
+              <section className="sc-section">
+                <h6 className="sc-section-title">A. Group Snapshot</h6>
                 <FormSectionHint
-                  icon={<Layers3 size={18} />}
+                  icon={<Layers3 size={13} />}
                   subtitle="Select chit group to auto-fill PSO, FDR, and group details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="Commencement Code">
                       <Field
                         name="commencementCode"
@@ -474,7 +480,7 @@ export default function GroupCommencementFormPage({
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-8">
+                  <div className="col-12 col-lg-8">
                     <IconField icon={Layers3} label="Chit Group" required>
                       <Field
                         as="select"
@@ -495,32 +501,32 @@ export default function GroupCommencementFormPage({
                     </IconField>
                     <FieldError name="groupId" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="Group Code">
                       <Field name="groupCode" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Building2} label="Branch">
                       <Field name="branchName" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={FileText} label="Chit Value">
                       <Field name="chitValue" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Users} label="Total Members">
                       <Field name="totalMembers" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Group Duration (months)">
                       <Field name="groupDurationMonths" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Users} label="Enrolled Members">
                       <input
                         className="form-control"
@@ -529,12 +535,12 @@ export default function GroupCommencementFormPage({
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={FileText} label="PSO Number">
                       <Field name="psoNumber" className="form-control" disabled />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="FDR Number">
                       <Field name="fdrNumber" className="form-control" disabled />
                     </IconField>
@@ -542,14 +548,14 @@ export default function GroupCommencementFormPage({
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
-                <h6 className="branch-form-section-title">B. Commencement Schedule</h6>
+              <section className="sc-section">
+                <h6 className="sc-section-title">B. Commencement Schedule</h6>
                 <FormSectionHint
-                  icon={<Calendar size={18} />}
+                  icon={<Calendar size={13} />}
                   subtitle="Commencement and first auction schedule"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Commencement Date">
                       <Field
                         type="date"
@@ -560,7 +566,7 @@ export default function GroupCommencementFormPage({
                     </IconField>
                     <FieldError name="commencementDate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="First Auction Date">
                       <Field
                         type="date"
@@ -571,7 +577,7 @@ export default function GroupCommencementFormPage({
                     </IconField>
                     <FieldError name="firstAuctionDate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Auction Day">
                       <Field
                         as="select"
@@ -588,7 +594,7 @@ export default function GroupCommencementFormPage({
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Clock} label="Auction Time">
                       <Field
                         type="time"
@@ -598,7 +604,7 @@ export default function GroupCommencementFormPage({
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-8">
+                  <div className="col-12 col-lg-8">
                     <IconField icon={MapPin} label="Commencement Venue">
                       <Field
                         name="commencementVenue"
@@ -607,7 +613,7 @@ export default function GroupCommencementFormPage({
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="First Installment Due Date">
                       <Field
                         type="date"
@@ -617,7 +623,7 @@ export default function GroupCommencementFormPage({
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="Collection Start Date">
                       <Field
                         type="date"
@@ -630,14 +636,14 @@ export default function GroupCommencementFormPage({
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
-                <h6 className="branch-form-section-title">C. Assignment & Documents</h6>
+              <section className="sc-section">
+                <h6 className="sc-section-title">C. Assignment & Documents</h6>
                 <FormSectionHint
-                  icon={<Users size={18} />}
+                  icon={<Users size={13} />}
                   subtitle="Manager, agent, remarks and supporting document"
                 />
-                <div className="row g-3">
-                  <div className="col-md-6">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6">
                     <IconField icon={User} label="Group Manager">
                       <Field
                         as="select"
@@ -654,7 +660,7 @@ export default function GroupCommencementFormPage({
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={Users} label="Assigned Agent">
                       <Field
                         as="select"
@@ -671,7 +677,7 @@ export default function GroupCommencementFormPage({
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <CommencementDocumentField
                       readOnly={fieldsDisabled}
                       selectedFile={values.commencementDocument}
@@ -695,13 +701,13 @@ export default function GroupCommencementFormPage({
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
-                <h6 className="branch-form-section-title">D. Verification Checklist</h6>
+              <section className="sc-section">
+                <h6 className="sc-section-title">D. Verification Checklist</h6>
                 <FormSectionHint
-                  icon={<ShieldCheck size={18} />}
+                  icon={<ShieldCheck size={13} />}
                   subtitle="Confirm PSO, FDR, enrollment and documents before approve/commence"
                 />
-                <div className="row g-3">
+                <div className="row g-2 g-md-3">
                   {(
                     [
                       ['psoVerified', 'PSO Verified'],
@@ -710,7 +716,7 @@ export default function GroupCommencementFormPage({
                       ['requiredDocumentsVerified', 'Required Documents Verified'],
                     ] as const
                   ).map(([name, label]) => (
-                    <div className="col-md-6" key={name}>
+                    <div className="col-12 col-md-6" key={name}>
                       <div className="form-check">
                         <Field
                           type="checkbox"
@@ -725,7 +731,7 @@ export default function GroupCommencementFormPage({
                       </div>
                     </div>
                   ))}
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={User} label="Verified By">
                       <Field
                         as="select"
@@ -742,7 +748,7 @@ export default function GroupCommencementFormPage({
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={Calendar} label="Verification Date">
                       <Field
                         type="date"
@@ -768,13 +774,13 @@ export default function GroupCommencementFormPage({
               </section>
 
               {documents.length > 0 && (
-                <section className="branch-form-section mt-4">
-                  <FormSectionHint
-                    icon={<FileText size={18} />}
-                    subtitle="Supporting documents"
-                  />
-                  <div className="table-responsive">
-                    <table className="table table-sm align-middle mb-0">
+                <section className="sc-section">
+                  <h6 className="sc-section-title">
+                    <FileText size={14} />
+                    Supporting documents
+                  </h6>
+                  <div className="sc-table-wrap">
+                    <table className="sc-table">
                       <thead>
                         <tr>
                           <th>File</th>
@@ -787,9 +793,9 @@ export default function GroupCommencementFormPage({
                           const url = resolveUploadUrl(doc.filePath);
                           return (
                             <tr key={doc.docId}>
-                              <td>{doc.fileName}</td>
-                              <td>{formatDateTime(doc.uploadedAt)}</td>
-                              <td className="text-end">
+                              <td data-label="File">{doc.fileName}</td>
+                              <td data-label="Uploaded At">{formatDateTime(doc.uploadedAt)}</td>
+                              <td className="text-end" data-label="Open">
                                 {url ? (
                                   <a href={url} target="_blank" rel="noreferrer">
                                     Open
@@ -808,10 +814,13 @@ export default function GroupCommencementFormPage({
               )}
 
               {history.length > 0 && (
-                <section className="branch-form-section mt-4">
-                  <FormSectionHint icon={<FileText size={18} />} subtitle="Change history" />
-                  <div className="table-responsive">
-                    <table className="table table-sm align-middle mb-0">
+                <section className="sc-section">
+                  <h6 className="sc-section-title">
+                    <History size={14} />
+                    Change history
+                  </h6>
+                  <div className="sc-table-wrap">
+                    <table className="sc-table">
                       <thead>
                         <tr>
                           <th>When</th>
@@ -824,11 +833,11 @@ export default function GroupCommencementFormPage({
                       <tbody>
                         {history.map((item) => (
                           <tr key={item.historyId}>
-                            <td>{formatDateTime(item.changedAt)}</td>
-                            <td>{item.changeType}</td>
-                            <td>{item.fromStatus || '-'}</td>
-                            <td>{item.toStatus || '-'}</td>
-                            <td>{item.remarks || '-'}</td>
+                            <td data-label="When">{formatDateTime(item.changedAt)}</td>
+                            <td data-label="Change">{item.changeType}</td>
+                            <td data-label="From">{item.fromStatus || '-'}</td>
+                            <td data-label="To">{item.toStatus || '-'}</td>
+                            <td data-label="Remarks">{item.remarks || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -837,90 +846,96 @@ export default function GroupCommencementFormPage({
                 </section>
               )}
 
-              <div className="d-flex flex-wrap justify-content-end gap-2 border-top pt-3 mt-3">
+              <footer className="sc-actions sc-actions--wrap">
                 <button
                   type="button"
-                  className="btn btn-outline-secondary"
+                  className="sc-btn sc-btn--ghost"
                   onClick={() => navigate(LIST_PATH)}
                 >
+                  <X size={15} />
                   {readOnly ? 'Back' : 'Cancel'}
                 </button>
                 {readOnly && (
                   <button
                     type="button"
-                    className="btn btn-outline-secondary"
+                    className="sc-btn sc-btn--ghost"
                     onClick={() => window.print()}
                   >
-                    <Printer size={16} className="me-1" />
+                    <Printer size={15} />
                     Print
                   </button>
                 )}
                 {canVerify && (
                   <button
                     type="button"
-                    className="btn btn-outline-primary"
+                    className="sc-btn sc-btn--soft-primary"
                     disabled={Boolean(actionBusy)}
                     onClick={() => void runAction('verify', values, setStatus)}
                   >
-                    <ShieldCheck size={16} className="me-1" />
+                    <ShieldCheck size={15} />
                     {actionBusy === 'verify' ? 'Verifying...' : 'Verify Documents'}
                   </button>
                 )}
                 {canApprove && (
                   <button
                     type="button"
-                    className="btn btn-outline-success"
+                    className="sc-btn sc-btn--soft-success"
                     disabled={Boolean(actionBusy)}
                     onClick={() => void runAction('approve', values, setStatus)}
                   >
-                    <CheckCircle2 size={16} className="me-1" />
+                    <CheckCircle2 size={15} />
                     {actionBusy === 'approve' ? 'Approving...' : 'Approve'}
                   </button>
                 )}
                 {canCommence && (
                   <button
                     type="button"
-                    className="btn btn-success"
+                    className="sc-btn sc-btn--success"
                     disabled={Boolean(actionBusy)}
                     onClick={() => void runAction('commence', values, setStatus)}
                   >
-                    <PlayCircle size={16} className="me-1" />
+                    <PlayCircle size={15} />
                     {actionBusy === 'commence' ? 'Commencing...' : 'Commence Group'}
                   </button>
                 )}
                 {!readOnly && !locked && (
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
+                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                    <Save size={15} />
                     {isSubmitting ? 'Saving...' : 'Save'}
                   </button>
                 )}
-              </div>
+              </footer>
             </Form>
           )}
         </Formik>
-      </div>
+      </section>
     </div>
   );
 }
 
 function FormPageHeader({ title }: { title: string }) {
   return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to group commencement
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
+    <header className="sc-head">
+      <span className="lv-head-icon" aria-hidden="true">
+        <Flag size={18} />
+      </span>
+      <div className="sc-head-text">
+        <h1 className="sc-title">{title}</h1>
+        <p className="sc-subtitle">Group snapshot, commencement schedule, assignments and verification.</p>
       </div>
-    </div>
+      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+        <List size={15} />
+        <span>Go To List</span>
+      </Link>
+    </header>
   );
 }
 
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
-    </div>
+    <p className="sc-section-hint">
+      {icon}
+      {subtitle}
+    </p>
   );
 }

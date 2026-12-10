@@ -1,3 +1,13 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 10/12/2026
+ * @description This file contains the app menu for the application.
+*/
+
+/*
+ * This function is used to define the AppMenuLeaf type.
+*/
 export type AppMenuLeaf = {
   label: string;
   path: string;
@@ -250,17 +260,26 @@ export type AppMenuLeaf = {
     | 'module';
 };
 
+/*
+ * This function is used to define the AppMenuNode type.
+*/
 export type AppMenuNode = {
   label: string;
   children: Array<AppMenuLeaf | AppMenuNode>;
 };
 
+/*
+ * This function is used to define the AppMenuSection type.
+*/
 export type AppMenuSection = {
   id: string;
   label: string;
   children: Array<AppMenuLeaf | AppMenuNode>;
 };
 
+/*
+ * This function is used to define the leaf function.
+*/
 const leaf = (
   section: string,
   label: string,
@@ -281,6 +300,9 @@ const leaf = (
   };
 };
 
+/*
+ * This function is used to define the nestLeaf function.
+*/
 const nestLeaf = (
   section: string,
   group: string,
@@ -307,6 +329,9 @@ const nestLeaf = (
   };
 };
 
+/*
+ * This function is used to define the pathLeaf function.
+*/
 const pathLeaf = (
   path: string,
   label: string,
@@ -317,11 +342,17 @@ const pathLeaf = (
   page,
 });
 
+/*
+ * This function is used to define the pathMatchesLeaf function.
+*/
 const pathMatchesLeaf = (pathname: string, leafPath: string) => {
   const basePath = leafPath.split('?')[0];
   return pathname === basePath || pathname.startsWith(`${basePath}/`);
 };
 
+/*
+ * This function is used to define the transactionMemberLeaves function.
+*/
 const transactionMemberLeaves = (): AppMenuLeaf[] => [
   pathLeaf(
     '/transactions/members/member-receipt-entry',
@@ -508,6 +539,9 @@ const transactionMemberLeaves = (): AppMenuLeaf[] => [
   pathLeaf('/transactions/members/penalties-entry-list', 'Penalties Entry List', 'penaltyList'),
 ];
 
+/*
+ * This function is used to define the transactionGuarantorLeaves function.
+*/
 const transactionGuarantorLeaves = (): AppMenuLeaf[] => [
   pathLeaf(
     '/transactions/guarantors/surety-forms-issue-entry',
@@ -1186,19 +1220,13 @@ export const appMenu: AppMenuSection[] = [
       {
         label: 'Guarantors',
         children: [
-          pathLeaf('/masters/guarantor-management/add', 'Guarantors Registration', 'guarantor'),
-          pathLeaf(
-            '/masters/guarantor-management',
-            'Guarantors Registration List',
-            'guarantorList'
-          ),
+          pathLeaf('/masters/guarantor-management', 'Guarantors Registration', 'guarantorList'),
         ],
       },
       {
         label: 'Agent',
         children: [
-          pathLeaf('/masters/agent-management/add', 'Agent Registration', 'agent'),
-          pathLeaf('/masters/agent-management', 'Agent Registration List', 'agentList'),
+          pathLeaf('/masters/agent-management', 'Agents Registration', 'agentList'),
           pathLeaf(
             '/masters/agent-management/opening-balance',
             'Agent Opening Balance Entry',
@@ -1209,89 +1237,54 @@ export const appMenu: AppMenuSection[] = [
       {
         label: 'Accounts',
         children: [
-          pathLeaf('/masters/account-groups/add', 'Account Group', 'accountGroup'),
-          pathLeaf('/masters/account-groups', 'Account Group List', 'accountGroupList'),
-          pathLeaf('/masters/accounts/add', 'Account', 'account'),
-          pathLeaf('/masters/accounts', 'Account List', 'accountList'),
-          pathLeaf('/masters/cost-categories/add', 'Cost Category Entry', 'costCategory'),
-          pathLeaf('/masters/cost-categories', 'Cost Category Entry List', 'costCategoryList'),
-          pathLeaf('/masters/cost-centers/add', 'Cost Center', 'costCenter'),
-          pathLeaf('/masters/cost-centers', 'Cost Center List', 'costCenterList'),
-          pathLeaf('/masters/standard-narrations/add', 'Standard Narration', 'standardNarration'),
-          pathLeaf(
-            '/masters/standard-narrations',
-            'Standard Narration List',
-            'standardNarrationList'
-          ),
-          pathLeaf('/masters/transaction-types/add', 'Transaction Type', 'transactionType'),
-          pathLeaf(
-            '/masters/transaction-types',
-            'Transactions Types List',
-            'transactionTypeList'
-          ),
-          pathLeaf('/masters/account-budgets/add', 'Account Budget', 'accountBudget'),
-          pathLeaf('/masters/account-budgets', 'Account Budget List', 'accountBudget'),
+          pathLeaf('/masters/account-groups', 'Account Group', 'accountGroupList'),
+          pathLeaf('/masters/accounts', 'Account', 'accountList'),
+          pathLeaf('/masters/cost-categories', 'Cost Category', 'costCategoryList'),
+          pathLeaf('/masters/cost-centers', 'Cost Center', 'costCenterList'),
+          pathLeaf('/masters/standard-narrations', 'Standard Narration', 'standardNarrationList'),
+          pathLeaf('/masters/transaction-types', 'Transaction Type', 'transactionTypeList'),
+          pathLeaf('/masters/account-budgets', 'Account Budget', 'accountBudget'),
           pathLeaf('/masters/accounts/account-tree', 'Account Tree', 'accountTree'),
         ],
       },
       {
         label: 'Staff',
         children: [
-          pathLeaf('/masters/staff-management/new', 'Staff Creation', 'staff'),
-          pathLeaf('/masters/staff-management', 'Staff Creation Entry List', 'staffList'),
-          pathLeaf('/masters/tr-book-entries/new', 'TR Book Entry', 'trBookEntry'),
-          pathLeaf('/masters/tr-book-entries', 'TR Book Entry List', 'trBookEntryList'),
-          pathLeaf('/masters/tr-book-issues/new', 'TR Book Issue', 'trBookIssue'),
-          pathLeaf('/masters/tr-book-issues', 'TR Book Issue List', 'trBookIssueList'),
+          pathLeaf('/masters/staffpage', 'Staff Management', 'staffList'),
+          pathLeaf('/masters/tr-book-entries', 'TR Book Register', 'trBookEntryList'),
+          pathLeaf('/masters/tr-book-issues', 'TR Book Allotment', 'trBookIssueList'),
         ],
       },
       {
         label: 'Suite File',
         children: [
-          pathLeaf('/suite-file-masters/courts/add', 'Court Entry', 'court'),
-          pathLeaf('/suite-file-masters/courts', 'Court Entry List', 'court'),
-          pathLeaf('/suite-file-masters/advocates/add', 'Advocate Entry', 'advocate'),
-          pathLeaf('/suite-file-masters/advocates', 'Advocate Entry List', 'advocate'),
-          pathLeaf('/suite-file-masters/suit-causes/add', 'Suite Cause Entry', 'suitCause'),
-          pathLeaf('/suite-file-masters/suit-causes', 'Suite Cause Entry List', 'suitCause'),
-          pathLeaf(
-            '/suite-file-masters/legal-handovers/add',
-            'Hand Over To Legal Department Entry',
-            'legalHandover'
-          ),
+          pathLeaf('/suite-file-masters/courts', 'Courts', 'court'),
+          pathLeaf('/suite-file-masters/advocates', 'Advocates', 'advocate'),
+          pathLeaf('/suite-file-masters/suit-causes', 'Suit Causes', 'suitCause'),
           pathLeaf(
             '/suite-file-masters/legal-handovers',
-            'Hand Over To Legal Department Entry List',
+            'Hand Over To Legal Department',
             'legalHandover'
           ),
-          pathLeaf('/suite-file-masters/suit-files/add', 'Suite File Info Entry', 'suitFile'),
-          pathLeaf('/suite-file-masters/suit-files', 'Suite File Entry Info List', 'suitFile'),
+          pathLeaf('/suite-file-masters/suit-files', 'Suit File Info', 'suitFile'),
         ],
       },
       {
         label: 'Places',
         children: [
-          pathLeaf('/places/countries/add', 'New Country Creation Entry', 'placeCountry'),
-          pathLeaf('/places/countries', 'New Country Creation Entry List', 'placeCountry'),
-          pathLeaf('/places/states/add', 'New State Creation Entry', 'placeState'),
-          pathLeaf('/places/states', 'New State Creation Entry List', 'placeState'),
-          pathLeaf('/places/districts/add', 'New District Creation Entry', 'placeDistrict'),
-          pathLeaf('/places/districts', 'New District Creation Entry List', 'placeDistrict'),
-          pathLeaf('/places/cities/add', 'New City Creation Entry', 'placeCity'),
-          pathLeaf('/places/cities', 'New City Creation Entry List', 'placeCity'),
-          pathLeaf('/places/routes/add', 'New Route Creation', 'placeRoute'),
-          pathLeaf('/places/routes', 'New Route Creation Entry List', 'placeRoute'),
-          pathLeaf('/places/areas/add', 'New Area Creation', 'placeArea'),
-          pathLeaf('/places/areas', 'New Area Creation Entry List', 'placeArea'),
-          pathLeaf('/places/banks/add', 'Bank Creation', 'placeBank'),
-          pathLeaf('/places/banks', 'Bank List', 'placeBank'),
+          pathLeaf('/places/countries', 'Countries', 'placeCountry'),
+          pathLeaf('/places/states', 'States', 'placeState'),
+          pathLeaf('/places/districts', 'Districts', 'placeDistrict'),
+          pathLeaf('/places/cities', 'Cities', 'placeCity'),
+          pathLeaf('/places/routes', 'Routes', 'placeRoute'),
+          pathLeaf('/places/areas', 'Areas', 'placeArea'),
+          pathLeaf('/places/banks', 'Banks', 'placeBank'),
         ],
       },
       {
         label: 'Banks',
         children: [
-          pathLeaf('/masters/banks/add', 'Bank Entry', 'bank'),
-          pathLeaf('/masters/banks', 'Bank Entry List', 'bank'),
+          pathLeaf('/masters/banks', 'Bank Accounts', 'bank'),
         ],
       },
     ],
@@ -1372,7 +1365,7 @@ export const appMenu: AppMenuSection[] = [
       {
         label: 'Employee Management',
         children: [
-          pathLeaf('/masters/staff-management/new', 'Employee Registration', 'staff'),
+          pathLeaf('/masters/staffpage/new', 'Employee Registration', 'staff'),
           pathLeaf('/hr/employee-information', 'Employee Registration List', 'staff'),
           nestLeaf('hr', 'Employee Management', 'Employee Profile'),
           nestLeaf('hr', 'Employee Management', 'Employee Documents'),

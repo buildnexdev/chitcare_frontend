@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, MapPin, Save, WalletCards, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { Building2, FileText, MapPin, WalletCards } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   accountGroupApi,
@@ -20,7 +27,6 @@ import {
   type AccountEntryValues,
 } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/accounts';
 
@@ -31,11 +37,25 @@ type AccountFormPageProps = {
   accountId?: number;
 };
 
+const optionalPattern = (re: RegExp, message: string) =>
+  Yup.string()
+    .trim()
+    .nullable()
+    .test('pattern', message, (value) => !value || re.test(value));
+
 const schema = Yup.object({
-  accountName: Yup.string().trim().required('Account name is required').max(100),
+  accountName: Yup.string()
+    .trim()
+    .required('Account name is required')
+    .min(2, 'Enter at least 2 characters')
+    .max(100, 'Maximum 100 characters'),
   accountGroupId: Yup.string().required('Account group is required'),
   accessMode: Yup.string().oneOf(['All', 'Limited']).required(),
+  personName: optionalPattern(/^[A-Za-z][A-Za-z .'-]{1,99}$/, 'Enter a valid person name'),
+  pincode: optionalPattern(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pin code'),
+  phone: optionalPattern(/^\d{10,12}$/, 'Enter a valid 10–12 digit phone number'),
   email: Yup.string().trim().email('Enter a valid email').nullable(),
+  panNo: optionalPattern(/^[A-Z]{5}\d{4}[A-Z]$/, 'Enter a valid PAN (e.g. ABCDE1234F)'),
   branchRows: Yup.array().when('accessMode', {
     is: 'Limited',
     then: (branchSchema) =>
@@ -58,6 +78,8 @@ const toBranchRows = (branches: BranchRecord[]): AccountEntryBranchRow[] =>
     balanceType: 'Dr',
   }));
 
+const YES_NO = ['Yes', 'No'] as const;
+
 export default function AccountFormPage({ mode, accountId }: AccountFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
@@ -68,7 +90,6 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const title =
     mode === 'view' ? 'View Account' : mode === 'edit' ? 'Edit Account' : 'Account Creation';
@@ -124,355 +145,308 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
     };
   }, [detail, branches]);
 
-  if (loading || (isEdit && !detail && !loadError)) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading account...</p>
-      </div>
-    );
-  }
+  const waiting = loading || (isEdit && !detail && !loadError);
 
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to list" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
+  const textField = (name: keyof AccountEntryValues, label: string, props: Record<string, unknown> = {}) => (
+    <>
+      <ReqLabel htmlFor={name}>{label}</ReqLabel>
+      <Field id={name} name={name} className="form-control" disabled={readOnly} {...props} />
+      <MasterFieldError name={name} />
+    </>
+  );
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description="Create account name under an account group with branch access and contact details."
-        backTo={LIST_PATH}
-        backLabel="Back to Accounts List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildAccountEntryPayload(values);
-            if (mode === 'edit' && accountId) {
-              await accountApi.update(accountId, payload);
-              setSuccessMessage('Account updated successfully.');
-            } else {
-              await accountApi.create(payload);
-              setSuccessMessage('Account saved successfully.');
-              helpers.resetForm({
-                values: {
-                  ...emptyAccountEntry(),
-                  branchRows: toBranchRows(branches),
-                },
-              });
+    <MasterFormShell
+      icon={<WalletCards size={18} />}
+      title={title}
+      subtitle="Account name under an account group with branch access and contact details."
+      listPath={LIST_PATH}
+    >
+      {waiting || loadError ? (
+        <MasterFormState loading={waiting} error={loadError} />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = buildAccountEntryPayload(values);
+              if (mode === 'edit' && accountId) {
+                await accountApi.update(accountId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Account "${values.accountName.trim()}" updated successfully.` },
+                });
+              } else {
+                await accountApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `Account "${values.accountName.trim()}" created successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save account.'));
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save account.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty, errors, touched }) => (
-          <Form className="emp-entry-form" style={{ maxWidth: 1100 }}>
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <WalletCards size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Accounts Details</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Account name, group, tax type, and branch access
-                  </p>
-                </div>
-              </div>
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Account Name <span className="text-danger">*</span>
-                  </label>
-                  <Field name="accountName" className="form-control" disabled={readOnly} />
-                  <ErrorMessage name="accountName" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Account Group <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    as="select"
-                    name="accountGroupId"
-                    className="form-select"
-                    disabled={readOnly}
-                  >
-                    <option value="">Select account group</option>
-                    {groups.map((group) => (
-                      <option key={group.groupId} value={group.groupId}>
-                        {group.groupName}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage
-                    name="accountGroupId"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Tax Type</label>
-                  <Field as="select" name="taxType" className="form-select" disabled={readOnly}>
-                    {TAX_TYPES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </Field>
-                </div>
-                <div className="col-12">
-                  <label className="form-label d-block">Branch Access</label>
-                  <div className="d-flex flex-wrap gap-3">
-                    <label className="form-check">
-                      <input
-                        type="radio"
-                        className="form-check-input"
-                        checked={values.accessMode === 'All'}
-                        disabled={readOnly}
-                        onChange={() => void setFieldValue('accessMode', 'All')}
-                      />
-                      <span className="form-check-label">Accessible To All Branches</span>
-                    </label>
-                    <label className="form-check">
-                      <input
-                        type="radio"
-                        className="form-check-input"
-                        checked={values.accessMode === 'Limited'}
-                        disabled={readOnly}
-                        onChange={() => void setFieldValue('accessMode', 'Limited')}
-                      />
-                      <span className="form-check-label">Limited Access</span>
-                    </label>
+          }}
+        >
+          {({ values, setFieldValue, isSubmitting, status, dirty, errors, touched }) => (
+            <Form noValidate>
+              <MasterSection icon={<WalletCards size={14} />} title="Account Details">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel required htmlFor="accountName">
+                      Account Name
+                    </ReqLabel>
+                    <Field
+                      id="accountName"
+                      name="accountName"
+                      className="form-control"
+                      placeholder="Enter account name"
+                      maxLength={100}
+                      disabled={readOnly}
+                    />
+                    <MasterFieldError name="accountName" />
                   </div>
-                </div>
-              </div>
-
-              {values.accessMode === 'Limited' ? (
-                <div className="table-responsive mt-3">
-                  <table className="table table-sm align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th style={{ width: 44 }} />
-                        <th>Branch Name</th>
-                        <th style={{ width: 180 }}>Opening Balance</th>
-                        <th style={{ width: 110 }}>Dr/Cr</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {values.branchRows.map((row, index) => (
-                        <tr key={row.branchId}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={row.selected}
-                              disabled={readOnly}
-                              onChange={(event) =>
-                                void setFieldValue(
-                                  `branchRows[${index}].selected`,
-                                  event.target.checked
-                                )
-                              }
-                            />
-                          </td>
-                          <td>
-                            <div className="fw-semibold">{row.branchName}</div>
-                            <div className="text-muted small">{row.branchCode}</div>
-                          </td>
-                          <td>
-                            <Field
-                              name={`branchRows[${index}].openingBalance`}
-                              type="number"
-                              step="0.01"
-                              className="form-control"
-                              disabled={readOnly || !row.selected}
-                            />
-                          </td>
-                          <td>
-                            <Field
-                              as="select"
-                              name={`branchRows[${index}].balanceType`}
-                              className="form-select"
-                              disabled={readOnly || !row.selected}
-                            >
-                              <option value="Dr">Dr</option>
-                              <option value="Cr">Cr</option>
-                            </Field>
-                          </td>
-                        </tr>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel required htmlFor="accountGroupId">
+                      Account Group
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="accountGroupId"
+                      name="accountGroupId"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      <option value="">Select account group</option>
+                      {groups.map((group) => (
+                        <option key={group.groupId} value={group.groupId}>
+                          {group.groupName}
+                        </option>
                       ))}
-                    </tbody>
-                  </table>
-                  {touched.branchRows && typeof errors.branchRows === 'string' ? (
-                    <div className="text-danger small mt-1">{errors.branchRows}</div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <MapPin size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Accounts Address Details</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Contact person, address, tax numbers, and analysis flags
-                  </p>
-                </div>
-              </div>
-              <div className="row g-3">
-                <div className="col-12">
-                  <label className="form-label">PersonName</label>
-                  <Field name="personName" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-12">
-                  <label className="form-label">Address1</label>
-                  <Field name="address1" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-12">
-                  <label className="form-label">Address2</label>
-                  <Field name="address2" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-12">
-                  <label className="form-label">Address3</label>
-                  <Field name="address3" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Pin/Zip Code</label>
-                  <Field name="pincode" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Phone</label>
-                  <Field name="phone" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Email ID</label>
-                  <Field name="email" className="form-control" disabled={readOnly} />
-                  <ErrorMessage name="email" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">CST No</label>
-                  <Field name="cstNo" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">TIN No</label>
-                  <Field name="tinNo" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">MFL No</label>
-                  <Field name="mflNo" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Service Tax No</label>
-                  <Field name="serviceTaxNo" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">PAN No</label>
-                  <Field name="panNo" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label d-block">Bill To Bill Adjustment</label>
-                  <div className="d-flex gap-3">
-                    {(['Yes', 'No'] as const).map((option) => (
-                      <label key={option} className="form-check">
-                        <input
-                          type="radio"
-                          className="form-check-input"
-                          checked={values.billToBillAdjustment === option}
-                          disabled={readOnly}
-                          onChange={() => void setFieldValue('billToBillAdjustment', option)}
-                        />
-                        <span className="form-check-label">{option}</span>
-                      </label>
-                    ))}
+                    </Field>
+                    <MasterFieldError name="accountGroupId" />
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel htmlFor="taxType">Tax Type</ReqLabel>
+                    <Field
+                      as="select"
+                      id="taxType"
+                      name="taxType"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      {TAX_TYPES.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </Field>
                   </div>
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label d-block">Cost Cen. Analysis</label>
-                  <div className="d-flex gap-3">
-                    {(['Yes', 'No'] as const).map((option) => (
-                      <label key={option} className="form-check">
-                        <input
-                          type="radio"
-                          className="form-check-input"
-                          checked={values.costCenterAnalysis === option}
-                          disabled={readOnly}
-                          onChange={() => void setFieldValue('costCenterAnalysis', option)}
-                        />
-                        <span className="form-check-label">{option}</span>
-                      </label>
-                    ))}
+              </MasterSection>
+
+              <MasterSection icon={<Building2 size={14} />} title="Branch Access">
+                <div className="mc-choice-group mb-2">
+                  {(
+                    [
+                      ['All', 'Accessible To All Branches'],
+                      ['Limited', 'Limited Access'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value} className="mc-choice">
+                      <input
+                        type="radio"
+                        name="accessMode"
+                        checked={values.accessMode === value}
+                        disabled={readOnly}
+                        onChange={() => void setFieldValue('accessMode', value)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+
+                {values.accessMode === 'Limited' ? (
+                  <div className="sc-table-wrap">
+                    <table className="sc-table">
+                      <thead>
+                        <tr>
+                          <th className="is-center" style={{ width: 52 }}>
+                            Select
+                          </th>
+                          <th>Branch</th>
+                          <th style={{ width: 200 }}>Opening Balance</th>
+                          <th style={{ width: 120 }}>Dr / Cr</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {values.branchRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="sc-table-empty">
+                              No branches available.
+                            </td>
+                          </tr>
+                        ) : (
+                          values.branchRows.map((row, index) => (
+                            <tr key={row.branchId}>
+                              <td className="is-center">
+                                <input
+                                  type="checkbox"
+                                  className="form-check-input"
+                                  checked={row.selected}
+                                  disabled={readOnly}
+                                  aria-label={`Select ${row.branchName}`}
+                                  onChange={(event) =>
+                                    void setFieldValue(
+                                      `branchRows[${index}].selected`,
+                                      event.target.checked
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <div className="fw-semibold">{row.branchName}</div>
+                                <div className="text-muted small">{row.branchCode}</div>
+                              </td>
+                              <td>
+                                <Field
+                                  name={`branchRows[${index}].openingBalance`}
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  className="form-control form-control-sm text-end"
+                                  disabled={readOnly || !row.selected}
+                                />
+                              </td>
+                              <td>
+                                <Field
+                                  as="select"
+                                  name={`branchRows[${index}].balanceType`}
+                                  className="form-select form-select-sm"
+                                  disabled={readOnly || !row.selected}
+                                >
+                                  <option value="Dr">Dr</option>
+                                  <option value="Cr">Cr</option>
+                                </Field>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                    {touched.branchRows && typeof errors.branchRows === 'string' ? (
+                      <div className="gr-field-error">{errors.branchRows}</div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </MasterSection>
+
+              <MasterSection icon={<MapPin size={14} />} title="Address & Contact">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('personName', 'Contact Person', { placeholder: 'Person name' })}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('phone', 'Phone', {
+                      placeholder: '10-digit number',
+                      inputMode: 'numeric',
+                      maxLength: 12,
+                    })}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('email', 'Email ID', { type: 'email', placeholder: 'name@example.com' })}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('address1', 'Address Line 1')}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('address2', 'Address Line 2')}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('address3', 'Address Line 3')}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-4">
+                    {textField('pincode', 'Pin Code', {
+                      placeholder: '6-digit pin code',
+                      inputMode: 'numeric',
+                      maxLength: 6,
+                    })}
                   </div>
                 </div>
-              </div>
-            </div>
+              </MasterSection>
 
-            {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
+              <MasterSection icon={<FileText size={14} />} title="Tax & Analysis">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-3">
+                    {textField('panNo', 'PAN No', {
+                      placeholder: 'ABCDE1234F',
+                      maxLength: 10,
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        void setFieldValue(
+                          'panNo',
+                          event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                        ),
+                    })}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">{textField('tinNo', 'TIN No')}</div>
+                  <div className="col-12 col-md-6 col-lg-3">{textField('cstNo', 'CST No')}</div>
+                  <div className="col-12 col-md-6 col-lg-3">{textField('mflNo', 'MFL No')}</div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    {textField('serviceTaxNo', 'Service Tax No')}
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel>Bill To Bill Adjustment</ReqLabel>
+                    <div className="mc-choice-group">
+                      {YES_NO.map((option) => (
+                        <label key={option} className="mc-choice">
+                          <input
+                            type="radio"
+                            name="billToBillAdjustment"
+                            checked={values.billToBillAdjustment === option}
+                            disabled={readOnly}
+                            onChange={() => void setFieldValue('billToBillAdjustment', option)}
+                          />
+                          {option}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel>Cost Centre Analysis</ReqLabel>
+                    <div className="mc-choice-group">
+                      {YES_NO.map((option) => (
+                        <label key={option} className="mc-choice">
+                          <input
+                            type="radio"
+                            name="costCenterAnalysis"
+                            checked={values.costCenterAnalysis === option}
+                            disabled={readOnly}
+                            onChange={() => void setFieldValue('costCenterAnalysis', option)}
+                          />
+                          {option}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </MasterSection>
 
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) {
-                    navigate(LIST_PATH);
-                    return;
-                  }
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({
-                    values:
-                      mode === 'edit'
-                        ? initialValues
-                        : { ...emptyAccountEntry(), branchRows: toBranchRows(branches) },
-                  });
-                  setSuccessMessage(null);
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status as string | null}
+                onCancel={() => {
+                  if (!readOnly && dirty && !window.confirm('Discard unsaved changes?')) return;
+                  navigate(LIST_PATH);
                 }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              />
+            </Form>
+          )}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

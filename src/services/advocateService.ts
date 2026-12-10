@@ -118,10 +118,12 @@ export const advocateApi = {
       .patch(`/suite-file/advocates/${advocateId}/status`)
       .then((response) => unwrapApiData<{ advocateId: number; status: string }>(response.data)),
 
-  deactivate: (advocateId: number) =>
+  activate: (advocateId: number) => advocateApi.toggleStatus(advocateId),
+
+  deactivate: (advocateId: number) => advocateApi.toggleStatus(advocateId),
+
+  remove: (advocateId: number) =>
     api
       .delete(`/suite-file/advocates/${advocateId}`)
-      .then((response) =>
-        unwrapApiData<{ advocateId: number; status: string }>(response.data)
-      ),
+      .then((response) => unwrapApiData<{ advocateId: number }>(response.data)),
 };

@@ -127,7 +127,7 @@ export default function EmployeeListPage({
             Search
           </button>
           <Link
-            to="/masters/staff-management/new"
+            to="/masters/staffpage/new"
             className="btn btn-primary page-add-icon-btn"
             title="Add New Employee"
             aria-label="Add New Employee"

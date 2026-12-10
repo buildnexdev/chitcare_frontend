@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 10/12/2026
+ * @description This file contains the service for the access control management.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the PermissionAction type.
+*/
 export type PermissionAction = {
   permissionId: number;
   actionKey: string;
@@ -8,12 +17,18 @@ export type PermissionAction = {
   allowed: boolean;
 };
 
+/*
+ * This function is used to define the PermissionPage type.
+*/
 export type PermissionPage = {
   pageKey: string;
   pageName: string;
   actions: PermissionAction[];
 };
 
+/*
+ * This function is used to define the PermissionSubModule type.
+*/
 export type PermissionSubModule = {
   subModuleKey: string;
   subModuleName: string;
@@ -21,12 +36,18 @@ export type PermissionSubModule = {
   pages: PermissionPage[];
 };
 
+/*
+ * This function is used to define the PermissionModule type.
+*/
 export type PermissionModule = {
   moduleKey: string;
   moduleName: string;
   subModules: PermissionSubModule[];
 };
 
+/*
+ * This function is used to define the AccessAssignmentRecord type.
+*/
 export type AccessAssignmentRecord = {
   assignmentId: number;
   userId: number;
@@ -44,6 +65,9 @@ export type AccessAssignmentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the accessControlApi object.
+*/
 export const accessControlApi = {
   getMatrix: (roleId?: number) =>
     api

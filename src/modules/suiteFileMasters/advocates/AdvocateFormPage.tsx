@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, UserRound, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Formik, Form, Field } from 'formik';
+import { MapPin, Phone, Scale, UserRound } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   advocateApi,
@@ -12,15 +19,18 @@ import {
   type AdvocateRecord,
 } from '../../../services/advocateService';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
-import '../../../styles/employee-form.css';
 
 const LIST_PATH = '/suite-file-masters/advocates';
+const COL = 'col-12 col-md-6 col-lg-4';
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
   advocateName: Yup.string().trim().required('Advocate name is required').max(150),
-  advocateShort: Yup.string().trim().required('Advocate short is required').max(50),
+  advocateShort: Yup.string().trim().required('Short name is required').max(50),
   appointmentDate: Yup.string().required('Appointment date is required'),
+  mobile: Yup.string()
+    .trim()
+    .matches(/^[0-9+\-\s]{6,15}$/, { message: 'Enter a valid mobile number', excludeEmptyString: true }),
   email: Yup.string().trim().email('Enter a valid email').max(150).nullable(),
 });
 
@@ -44,10 +54,45 @@ const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   status: record.status ?? 'Active',
 });
 
+function TextField({
+  name,
+  label,
+  required,
+  readOnly,
+  type = 'text',
+  placeholder,
+}: {
+  name: keyof AdvocateFormValues;
+  label: string;
+  required?: boolean;
+  readOnly: boolean;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className={COL}>
+      <ReqLabel required={required} htmlFor={name}>
+        {label}
+      </ReqLabel>
+      <Field
+        id={name}
+        name={name}
+        type={type}
+        className="form-control"
+        placeholder={placeholder}
+        disabled={readOnly}
+      />
+      <MasterFieldError name={name} />
+    </div>
+  );
+}
+
 export default function AdvocateFormPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
+  const readOnly = searchParams.get('view') === '1' || location.pathname.endsWith('/view');
   const advocateId = id ? Number(id) : null;
   const isEdit = advocateId !== null && !Number.isNaN(advocateId);
 
@@ -55,31 +100,15 @@ export default function AdvocateFormPage() {
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const title = readOnly
-    ? 'View Advocate'
-    : isEdit
-      ? 'Edit Advocate Details Entry'
-      : 'New Advocate Details Entry';
-  const description = readOnly
-    ? 'View advocate information for suite file cases.'
-    : isEdit
-      ? 'Update advocate contact and appointment details.'
-      : 'Create advocate information. One advocate handles one case based on the branch name.';
-
-  const loadBranches = useCallback(async () => {
-    try {
-      const result = await branchApi.list({ page: 1, pageSize: 200 });
-      setBranches(result.data);
-    } catch {
-      setBranches([]);
-    }
-  }, []);
+  const title = readOnly ? 'View Advocate' : isEdit ? 'Edit Advocate' : 'Add Advocate';
 
   useEffect(() => {
-    void loadBranches();
-  }, [loadBranches]);
+    void branchApi
+      .list({ page: 1, pageSize: 200 })
+      .then((result) => setBranches(result.data ?? []))
+      .catch(() => setBranches([]));
+  }, []);
 
   useEffect(() => {
     if (!isEdit || advocateId === null) {
@@ -89,248 +118,167 @@ export default function AdvocateFormPage() {
     let cancelled = false;
     setLoadingRecord(true);
     setLoadError(null);
-    void (async () => {
-      try {
-        const data = await advocateApi.get(advocateId);
+    void advocateApi
+      .get(advocateId)
+      .then((data) => {
         if (!cancelled) setRecord(data);
-      } catch (err: unknown) {
+      })
+      .catch((err: unknown) => {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load advocate.'));
-      } finally {
+      })
+      .finally(() => {
         if (!cancelled) setLoadingRecord(false);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
   }, [advocateId, isEdit]);
 
-  const initialValues = useMemo((): AdvocateFormValues => {
-    if (record) return recordToForm(record);
-    return emptyAdvocateForm();
-  }, [record]);
-
-  if (isEdit && loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading advocate...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Advocates List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
+  const initialValues = useMemo(
+    (): AdvocateFormValues => (record ? recordToForm(record) : emptyAdvocateForm()),
+    [record]
+  );
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Advocates List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = {
-              advocateCode: values.advocateCode.trim() || null,
-              advocateName: values.advocateName.trim(),
-              advocateShort: values.advocateShort.trim(),
-              branchId: Number(values.branchId),
-              appointmentDate: values.appointmentDate,
-              cityId: values.cityId ? Number(values.cityId) : null,
-              cityName: values.cityName.trim() || null,
-              address1: values.address1.trim() || null,
-              address2: values.address2.trim() || null,
-              address3: values.address3.trim() || null,
-              phoneOff1: values.phoneOff1.trim() || null,
-              phoneOff2: values.phoneOff2.trim() || null,
-              phoneRes1: values.phoneRes1.trim() || null,
-              phoneRes2: values.phoneRes2.trim() || null,
-              mobile: values.mobile.trim() || null,
-              email: values.email.trim() || null,
-              status: values.status || 'Active',
-            };
-            if (isEdit && advocateId) {
-              await advocateApi.update(advocateId, payload);
-              setSuccessMessage('Advocate updated successfully.');
-            } else {
-              await advocateApi.create(payload);
-              setSuccessMessage('Advocate saved successfully.');
-              helpers.resetForm({ values: emptyAdvocateForm() });
+    <MasterFormShell
+      icon={<Scale size={18} />}
+      title={title}
+      subtitle="Advocates appointed branch-wise to handle suit cases."
+      listPath={LIST_PATH}
+      listLabel="Advocates"
+    >
+      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
+      {!(isEdit && loadingRecord) && !loadError ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = {
+                advocateCode: values.advocateCode.trim() || null,
+                advocateName: values.advocateName.trim(),
+                advocateShort: values.advocateShort.trim(),
+                branchId: Number(values.branchId),
+                appointmentDate: values.appointmentDate,
+                cityId: values.cityId ? Number(values.cityId) : null,
+                cityName: values.cityName.trim() || null,
+                address1: values.address1.trim() || null,
+                address2: values.address2.trim() || null,
+                address3: values.address3.trim() || null,
+                phoneOff1: values.phoneOff1.trim() || null,
+                phoneOff2: values.phoneOff2.trim() || null,
+                phoneRes1: values.phoneRes1.trim() || null,
+                phoneRes2: values.phoneRes2.trim() || null,
+                mobile: values.mobile.trim() || null,
+                email: values.email.trim() || null,
+                status: values.status || 'Active',
+              };
+              if (isEdit && advocateId) {
+                await advocateApi.update(advocateId, payload);
+              } else {
+                await advocateApi.create(payload);
+              }
+              navigate(LIST_PATH, {
+                state: { flash: `Advocate ${isEdit ? 'updated' : 'created'} successfully.` },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save advocate.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save advocate.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <UserRound size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Advocate Details</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Appointment, address, and contact information
-                  </p>
-                </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Branch Name <span className="text-danger">*</span>
-                  </label>
-                  <Field as="select" name="branchId" className="form-select" disabled={readOnly}>
-                    <option value="">Select branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch.branchID} value={String(branch.branchID)}>
-                        {branch.branchName}
-                      </option>
-                    ))}
-                  </Field>
-                  <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Appointment Date <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="appointmentDate"
-                    type="date"
-                    className="form-control"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage
-                    name="appointmentDate"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Advocate Name <span className="text-danger">*</span>
-                  </label>
-                  <Field name="advocateName" className="form-control" disabled={readOnly} />
-                  <ErrorMessage
+          }}
+        >
+          {({ isSubmitting, status }) => (
+            <Form noValidate>
+              <MasterSection icon={<UserRound size={15} />} title="Advocate Details">
+                <div className="row g-2 g-md-3">
+                  {isEdit ? (
+                    <div className={COL}>
+                      <ReqLabel htmlFor="advocateCode">Advocate Code</ReqLabel>
+                      <Field
+                        id="advocateCode"
+                        name="advocateCode"
+                        className="form-control"
+                        disabled
+                      />
+                    </div>
+                  ) : null}
+                  <div className={COL}>
+                    <ReqLabel required htmlFor="branchId">
+                      Branch
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="branchId"
+                      name="branchId"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      <option value="">Select branch</option>
+                      {branches.map((branch) => (
+                        <option key={branch.branchID} value={String(branch.branchID)}>
+                          {branch.branchName}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="branchId" />
+                  </div>
+                  <TextField
                     name="advocateName"
-                    component="div"
-                    className="text-danger small"
+                    label="Advocate Name"
+                    required
+                    readOnly={readOnly}
                   />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Advocate Short <span className="text-danger">*</span>
-                  </label>
-                  <Field name="advocateShort" className="form-control" disabled={readOnly} />
-                  <ErrorMessage
+                  <TextField
                     name="advocateShort"
-                    component="div"
-                    className="text-danger small"
+                    label="Short Name"
+                    required
+                    readOnly={readOnly}
+                  />
+                  <TextField
+                    name="appointmentDate"
+                    label="Appointment Date"
+                    type="date"
+                    required
+                    readOnly={readOnly}
                   />
                 </div>
-                <div className="col-md-6">
-                  <label className="form-label">Address1</label>
-                  <Field name="address1" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Address2</label>
-                  <Field name="address2" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Address3</label>
-                  <Field name="address3" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">City</label>
-                  <Field name="cityName" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Phone (OFF1)</label>
-                  <Field name="phoneOff1" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Phone (Off2)</label>
-                  <Field name="phoneOff2" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Phone (RES1)</label>
-                  <Field name="phoneRes1" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Phone (RES2)</label>
-                  <Field name="phoneRes2" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Mobile</label>
-                  <Field name="mobile" className="form-control" disabled={readOnly} />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Email-Id</label>
-                  <Field name="email" className="form-control" disabled={readOnly} />
-                  <ErrorMessage name="email" component="div" className="text-danger small" />
-                </div>
-              </div>
-            </div>
+              </MasterSection>
 
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
+              <MasterSection icon={<MapPin size={15} />} title="Address">
+                <div className="row g-2 g-md-3">
+                  <TextField name="address1" label="Address Line 1" readOnly={readOnly} />
+                  <TextField name="address2" label="Address Line 2" readOnly={readOnly} />
+                  <TextField name="address3" label="Address Line 3" readOnly={readOnly} />
+                  <TextField name="cityName" label="City" readOnly={readOnly} />
+                </div>
+              </MasterSection>
 
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyAdvocateForm() });
-                  setSuccessMessage(null);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              <MasterSection icon={<Phone size={15} />} title="Contact">
+                <div className="row g-2 g-md-3">
+                  <TextField name="mobile" label="Mobile" readOnly={readOnly} />
+                  <TextField name="email" label="Email" type="email" readOnly={readOnly} />
+                  <TextField name="phoneOff1" label="Office Phone 1" readOnly={readOnly} />
+                  <TextField name="phoneOff2" label="Office Phone 2" readOnly={readOnly} />
+                  <TextField name="phoneRes1" label="Residence Phone 1" readOnly={readOnly} />
+                  <TextField name="phoneRes2" label="Residence Phone 2" readOnly={readOnly} />
+                </div>
+              </MasterSection>
+
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Advocate' : 'Save Advocate'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

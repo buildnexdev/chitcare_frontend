@@ -15,6 +15,7 @@ export type EmployeeListItem = {
   isActive: number | boolean;
   branchId?: number | null;
   branchName?: string | null;
+  roleName?: string | null;
   department: string | null;
   designation: string | null;
   employeeStatus: string | null;
@@ -46,6 +47,8 @@ export type EmployeeDetail = {
     isActive: boolean;
     fullName: string | null;
     branchID: number | null;
+    roleId?: number | null;
+    roleName?: string | null;
     staffMeta: string | null;
   };
   official: Record<string, unknown> | null;
@@ -104,6 +107,7 @@ export type StaffRegistrationFormValues = {
   alternateMobile: string;
   email: string;
   branchId: string;
+  roleId: string;
   registrationDate: string;
   password: string;
   confirmPassword: string;
@@ -186,6 +190,7 @@ export const emptyStaffRegistrationForm = (): StaffRegistrationFormValues => ({
   alternateMobile: '',
   email: '',
   branchId: '',
+  roleId: '',
   registrationDate: new Date().toISOString().slice(0, 10),
   password: '',
   confirmPassword: '',
@@ -310,6 +315,7 @@ export const detailToStaffRegistrationForm = (detail: EmployeeDetail): StaffRegi
   form.alternateMobile = personal.alternatePhoneNumber ?? '';
   form.email = personal.emailID ?? '';
   form.branchId = personal.branchID ? String(personal.branchID) : '';
+  form.roleId = personal.roleId ? String(personal.roleId) : '';
   form.registrationDate =
     meta.registrationDate ??
     (official.joiningDate ? String(official.joiningDate).slice(0, 10) : form.registrationDate);
@@ -410,7 +416,7 @@ export const buildStaffRegistrationPayload = (
     introducedAsMember: values.introducedAsMember,
     introducedAsAgent: values.introducedAsAgent,
     introducedAsGuarantor: values.introducedAsGuarantor,
-    introducedAsStaff: values.introducedAsStaff,
+    introducedAsStaff: true,
     resDoorNo: values.resDoorNo,
     resStreetName: values.resStreetName,
     resPhone: values.resPhone,
@@ -452,7 +458,7 @@ export const buildStaffRegistrationPayload = (
       othersAllowance: values.othersAllowance,
       deductions: values.deductions,
       netSalary: computeNetSalary(values) || values.netSalary,
-      itPan: values.itPan,
+      itPan: values.itPan.trim().toUpperCase(),
       tanNumber: values.tanNumber,
     },
     business: {
@@ -460,7 +466,7 @@ export const buildStaffRegistrationPayload = (
       businessNature: values.businessNature,
       businessCapital: values.businessCapital,
       businessIncome: values.businessIncome,
-      businessItPan: values.businessItPan,
+      businessItPan: values.businessItPan.trim().toUpperCase(),
     },
   };
 
@@ -494,6 +500,7 @@ export const buildStaffRegistrationPayload = (
     city: values.currentCity || null,
     pincode: values.currentPincode || null,
     branchID: values.branchId ? Number(values.branchId) : null,
+    roleId: values.roleId ? Number(values.roleId) : null,
     staffMeta: encodeStaffRemarksMeta(meta),
     password: values.password.trim() || undefined,
     userName: values.agentCode || undefined,
@@ -522,7 +529,7 @@ export const buildStaffRegistrationPayload = (
   };
 
   const kyc = {
-    panNumber: values.itPan || values.businessItPan || null,
+    panNumber: (values.itPan || values.businessItPan || '').trim().toUpperCase() || null,
   };
 
   const formData = new FormData();

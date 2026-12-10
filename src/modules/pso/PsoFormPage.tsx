@@ -5,12 +5,16 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
+  FileBadge,
   FileText,
   Hash,
+  History,
   IndianRupee,
   Layers3,
+  List,
   Save,
   Shield,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -39,6 +43,8 @@ import {
 } from '../../services/psoService';
 import { IconField } from '../../components/ui';
 import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/chit-group/pso-information';
 
@@ -330,9 +336,9 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
   const existingDocumentUrl = resolveUploadUrl(record?.documentFilePath);
 
   return (
-    <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
+    <div className="sc-page">
+      <section className="sc-card">
+        <FormPageHeader title={title} />
         <Formik
           initialValues={initialValues}
           validationSchema={schema}
@@ -356,15 +362,15 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
         >
           {({ values, setFieldValue, isSubmitting, status }) => (
             <Form>
-              {status && <div className="alert alert-danger py-2">{status}</div>}
+              {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
 
-              <section className="branch-form-section">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<FileText size={18} />}
+                  icon={<FileText size={14} />}
                   subtitle="PSO registration details"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Hash} label="PSO Number" required>
                       <Field
                         name="psoNumber"
@@ -375,7 +381,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="psoNumber" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="PSO Date" required>
                       <Field
                         type="date"
@@ -386,7 +392,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="psoDate" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-4">
                     <IconField icon={Calendar} label="PSO Validity Date" required>
                       <Field
                         type="date"
@@ -397,7 +403,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="psoValidityDate" />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-sm-6 col-lg-6">
                     <IconField icon={Building2} label="Registrar Office" required>
                       <Field
                         as="select"
@@ -415,7 +421,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="registrarOffice" />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-lg-6">
                     <IconField icon={FileText} label="Application Reference Number">
                       <Field
                         name="applicationReferenceNumber"
@@ -427,13 +433,13 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<Layers3 size={18} />}
+                  icon={<Layers3 size={14} />}
                   subtitle="Chit group & sanction values"
                 />
-                <div className="row g-3">
-                  <div className="col-md-6">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6">
                     <IconField icon={Layers3} label="Chit Group" required>
                       <Field
                         as="select"
@@ -457,7 +463,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="groupId" />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-12 col-md-6">
                     <IconField icon={Building2} label="Branch" required>
                       <Field
                         as="select"
@@ -475,7 +481,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="branchId" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-6 col-lg-3">
                     <IconField icon={IndianRupee} label="Chit Value" required>
                       <Field
                         name="chitValue"
@@ -486,7 +492,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="chitValue" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-6 col-lg-3">
                     <IconField icon={Hash} label="Number of Tickets" required>
                       <Field
                         name="numberOfTickets"
@@ -497,7 +503,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="numberOfTickets" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-6 col-lg-3">
                     <IconField icon={Calendar} label="Chit Duration (months)" required>
                       <Field
                         name="chitDuration"
@@ -508,7 +514,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="chitDuration" />
                   </div>
-                  <div className="col-md-3">
+                  <div className="col-6 col-lg-3">
                     <IconField icon={Layers3} label="Number of Installments" required>
                       <Field
                         name="numberOfInstallments"
@@ -522,13 +528,13 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 </div>
               </section>
 
-              <section className="branch-form-section mt-4">
+              <section className="sc-section">
                 <FormSectionHint
-                  icon={<Shield size={18} />}
+                  icon={<Shield size={14} />}
                   subtitle="Security deposit & document"
                 />
-                <div className="row g-3">
-                  <div className="col-md-4">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={Shield} label="Security Deposit Type">
                       <Field
                         as="select"
@@ -545,7 +551,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                       </Field>
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={IndianRupee} label="Security Deposit Amount">
                       <Field
                         name="securityDepositAmount"
@@ -556,7 +562,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="securityDepositAmount" />
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={FileText} label="Security Deposit Reference">
                       <Field
                         name="securityDepositReferenceNumber"
@@ -565,7 +571,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                       />
                     </IconField>
                   </div>
-                  <div className="col-md-4">
+                  <div className="col-12 col-sm-6 col-lg-3">
                     <IconField icon={Shield} label="PSO Status">
                       <Field
                         as="select"
@@ -582,7 +588,7 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                     </IconField>
                     <FieldError name="psoStatus" />
                   </div>
-                  <div className="col-md-8">
+                  <div className="col-12 col-lg-6">
                     <PsoDocumentField
                       readOnly={readOnly}
                       selectedFile={values.psoDocument}
@@ -593,13 +599,13 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                       }}
                     />
                   </div>
-                  <div className="col-12">
+                  <div className="col-12 col-lg-6">
                     <label className="form-label branch-form-label">Remarks</label>
                     <Field
                       as="textarea"
                       name="remarks"
                       className="form-control"
-                      rows={3}
+                      rows={2}
                       disabled={readOnly}
                     />
                   </div>
@@ -607,13 +613,13 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
               </section>
 
               {history.length > 0 && (
-                <section className="branch-form-section mt-4">
+                <section className="sc-section">
                   <FormSectionHint
-                    icon={<FileText size={18} />}
+                    icon={<History size={14} />}
                     subtitle="Change history"
                   />
-                  <div className="table-responsive">
-                    <table className="table table-sm align-middle mb-0">
+                  <div className="sc-table-wrap">
+                    <table className="sc-table">
                       <thead>
                         <tr>
                           <th>When</th>
@@ -626,11 +632,11 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                       <tbody>
                         {history.map((item) => (
                           <tr key={item.historyId}>
-                            <td>{formatDateTime(item.changedAt)}</td>
-                            <td>{item.changeType}</td>
-                            <td>{item.fromStatus || '-'}</td>
-                            <td>{item.toStatus || '-'}</td>
-                            <td>{item.remarks || '-'}</td>
+                            <td data-label="When">{formatDateTime(item.changedAt)}</td>
+                            <td data-label="Change">{item.changeType}</td>
+                            <td data-label="From">{item.fromStatus || '-'}</td>
+                            <td data-label="To">{item.toStatus || '-'}</td>
+                            <td data-label="Remarks">{item.remarks || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -639,47 +645,53 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
                 </section>
               )}
 
-              <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
+              <footer className="sc-actions">
                 <button
                   type="button"
-                  className="btn btn-outline-secondary"
+                  className="sc-btn sc-btn--ghost"
                   onClick={() => navigate(LIST_PATH)}
                 >
+                  <X size={15} />
                   {readOnly ? 'Back' : 'Cancel'}
                 </button>
                 {!readOnly && (
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    <Save size={16} className="me-1" />
+                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                    <Save size={15} />
                     {isSubmitting ? 'Saving...' : 'Save'}
                   </button>
                 )}
-              </div>
+              </footer>
             </Form>
           )}
         </Formik>
-      </div>
+      </section>
     </div>
   );
 }
 
 function FormPageHeader({ title }: { title: string }) {
   return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to PSO information
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
+    <header className="sc-head">
+      <span className="lv-head-icon" aria-hidden="true">
+        <FileBadge size={18} />
+      </span>
+      <div className="sc-head-text">
+        <h1 className="sc-title">{title}</h1>
+        <p className="sc-subtitle">Registration, sanction values and security deposit for the PSO.</p>
       </div>
-    </div>
+      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+        <List size={15} />
+        <span>Go To List</span>
+      </Link>
+    </header>
   );
 }
 
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
+    <div className="sc-section-title">
+      {icon}
+      {subtitle}
     </div>
   );
 }

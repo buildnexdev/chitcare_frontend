@@ -1,13 +1,21 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { FileText, List, Save, X } from 'lucide-react';
+import { Formik, Form, Field } from 'formik';
+import { ClipboardCheck, FileText, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
 import {
+  HANDOVER_STATUSES,
   legalHandoverApi,
   emptyLegalHandoverForm,
   type FinancePreview,
@@ -16,7 +24,6 @@ import {
   type LegalHandoverFormValues,
   type LegalHandoverRecord,
 } from '../../../services/legalHandoverService';
-import '../../../styles/employee-form.css';
 
 const LIST_PATH = '/suite-file-masters/legal-handovers';
 
@@ -145,10 +152,21 @@ const panelFromPreview = (preview: FinancePreview): DuePanel => ({
     preview.dueDays === null || preview.dueDays === undefined ? '' : String(preview.dueDays),
 });
 
+function DueRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="sf-due-row">
+      <span>{label}</span>
+      <strong>{value || '—'}</strong>
+    </div>
+  );
+}
+
 export default function LegalHandoverFormPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
+  const readOnly = searchParams.get('view') === '1' || location.pathname.endsWith('/view');
   const handoverId = id ? Number(id) : null;
   const isEdit = handoverId !== null && !Number.isNaN(handoverId);
 
@@ -160,16 +178,12 @@ export default function LegalHandoverFormPage() {
   const [groupMembers, setGroupMembers] = useState<GroupMemberOption[]>([]);
   const [installmentHistory, setInstallmentHistory] = useState<InstallmentRow[]>([]);
   const [duePanel, setDuePanel] = useState<DuePanel>(emptyDuePanel());
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const title = readOnly
     ? 'View Legal Handover'
     : isEdit
-      ? 'Edit Hand Over To Legal Dept'
-      : 'Hand Over To Legal Dept For Suit Preparation Entry';
-  const description = readOnly
-    ? 'View dues and penalty information handed over for suit preparation.'
-    : 'Enter dues and penalty information for a subscriber before legal suit preparation.';
+      ? 'Edit Legal Handover'
+      : 'Hand Over To Legal Department';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -297,349 +311,305 @@ export default function LegalHandoverFormPage() {
     }
   };
 
-  if (isEdit && loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading legal handover...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Legal Handovers List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Legal Handovers List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildPayload(
-              { ...values, totalClaimAmount: recalcClaim(values) },
-              installmentHistory
-            );
-            if (isEdit && handoverId) {
-              await legalHandoverApi.update(handoverId, payload);
-              setSuccessMessage('Legal handover updated successfully.');
-            } else {
-              await legalHandoverApi.create(payload);
-              setSuccessMessage('Legal handover saved successfully.');
-              helpers.resetForm({ values: emptyLegalHandoverForm() });
-              setDuePanel(emptyDuePanel());
-              setInstallmentHistory([]);
-              setGroupMembers([]);
+    <MasterFormShell
+      icon={<FileText size={18} />}
+      title={title}
+      subtitle="Subscriber dues and penalty details handed over for suit preparation."
+      listPath={LIST_PATH}
+      listLabel="Legal Handovers"
+    >
+      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
+      {!(isEdit && loadingRecord) && !loadError ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = buildPayload(
+                { ...values, totalClaimAmount: recalcClaim(values) },
+                installmentHistory
+              );
+              if (isEdit && handoverId) {
+                await legalHandoverApi.update(handoverId, payload);
+              } else {
+                await legalHandoverApi.create(payload);
+              }
+              navigate(LIST_PATH, {
+                state: {
+                  flash: `Legal handover ${isEdit ? 'updated' : 'created'} successfully.`,
+                },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save handover.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save handover.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <FileText size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Hand Over To Legal Department</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Subscriber selection with member and due information preview
-                  </p>
-                </div>
-              </div>
-
-              <div className="row g-4">
-                <div className="col-lg-6">
-                  <div className="row g-3">
-                    <div className="col-12">
-                      <label className="form-label">
-                        Branch <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="branchId"
-                        className="form-select"
-                        disabled={readOnly}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          void setFieldValue('branchId', event.target.value);
-                          void setFieldValue('chitGroupId', '');
-                          void setFieldValue('groupMemberId', '');
-                          void setFieldValue('chitNumber', '');
-                          void setFieldValue('subscriberName', '');
+          }}
+        >
+          {({ values, setFieldValue, isSubmitting, status }) => (
+            <Form noValidate>
+              <MasterSection icon={<UserRound size={15} />} title="Subscriber & Chit">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-4">
+                    <ReqLabel required htmlFor="branchId">
+                      Branch
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="branchId"
+                      name="branchId"
+                      className="form-select"
+                      disabled={readOnly}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                        void setFieldValue('branchId', event.target.value);
+                        void setFieldValue('chitGroupId', '');
+                        void setFieldValue('groupMemberId', '');
+                        void setFieldValue('chitNumber', '');
+                        void setFieldValue('subscriberName', '');
+                        setGroupMembers([]);
+                        setInstallmentHistory([]);
+                        setDuePanel(emptyDuePanel());
+                      }}
+                    >
+                      <option value="">Select branch</option>
+                      {branches.map((branch) => (
+                        <option key={branch.branchID} value={String(branch.branchID)}>
+                          {branch.branchName}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="branchId" />
+                  </div>
+                  <div className="col-8 col-md-4 col-lg-3">
+                    <ReqLabel required htmlFor="chitGroupId">
+                      Chit Group
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="chitGroupId"
+                      name="chitGroupId"
+                      className="form-select"
+                      disabled={readOnly || !values.branchId}
+                      onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                        const groupId = event.target.value;
+                        void setFieldValue('chitGroupId', groupId);
+                        void setFieldValue('groupMemberId', '');
+                        void setFieldValue('chitNumber', '');
+                        void setFieldValue('subscriberName', '');
+                        setInstallmentHistory([]);
+                        setDuePanel(emptyDuePanel());
+                        if (groupId) {
+                          const result = await legalHandoverApi.groupMembers(Number(groupId));
+                          setGroupMembers(result.data ?? []);
+                        } else {
                           setGroupMembers([]);
-                          setInstallmentHistory([]);
-                          setDuePanel(emptyDuePanel());
-                        }}
-                      >
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage
-                        name="branchId"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-8">
-                      <label className="form-label">
-                        Group & Chit No <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="chitGroupId"
-                        className="form-select"
-                        disabled={readOnly || !values.branchId}
-                        onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
-                          const groupId = event.target.value;
-                          void setFieldValue('chitGroupId', groupId);
-                          void setFieldValue('groupMemberId', '');
-                          void setFieldValue('chitNumber', '');
-                          void setFieldValue('subscriberName', '');
-                          setInstallmentHistory([]);
-                          setDuePanel(emptyDuePanel());
-                          if (groupId) {
-                            const result = await legalHandoverApi.groupMembers(Number(groupId));
-                            setGroupMembers(result.data ?? []);
-                          } else {
-                            setGroupMembers([]);
-                          }
-                        }}
-                      >
-                        <option value="">Select group</option>
-                        {groupsForBranch(values.branchId).map((group) => (
-                          <option key={group.groupId} value={String(group.groupId)}>
-                            {group.groupCode}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage
-                        name="chitGroupId"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-                    <div className="col-4">
-                      <label className="form-label">Chit No</label>
-                      <Field name="chitNumber" className="form-control" disabled />
-                    </div>
-
-                    <div className="col-12">
-                      <label className="form-label">
-                        Subscriber <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="groupMemberId"
-                        className="form-select"
-                        disabled={readOnly || !values.chitGroupId}
-                        onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
-                          const memberId = event.target.value;
-                          void setFieldValue('groupMemberId', memberId);
-                          const member = groupMembers.find(
-                            (item) => String(item.groupMemberId) === memberId
-                          );
-                          if (member) {
-                            void setFieldValue('chitNumber', member.chitNumber ?? '');
-                            void setFieldValue('subscriberName', member.subscriberName);
-                          }
-                          await applyFinancePreview(
-                            memberId,
-                            values.rateOfInterest,
-                            (field, value) => void setFieldValue(field, value),
-                            values.otherCharges
-                          );
-                        }}
-                      >
-                        <option value="">Select subscriber</option>
-                        {groupMembers.map((member) => (
-                          <option
-                            key={member.groupMemberId}
-                            value={String(member.groupMemberId)}
-                          >
-                            {member.chitNumber ?? member.memberCode} — {member.subscriberName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage
-                        name="groupMemberId"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
-
-                    <div className="col-md-6">
-                      <label className="form-label">Chit Agmt. Date</label>
-                      <Field
-                        name="chitAgreementDate"
-                        type="date"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label">Decla. Date</label>
-                      <Field
-                        name="declarationDate"
-                        type="date"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label">
-                        Rate of Interest <span className="text-danger">*</span>
-                      </label>
-                      <Field
-                        name="rateOfInterest"
-                        className="form-control"
-                        disabled={readOnly}
-                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                          void setFieldValue('rateOfInterest', event.target.value);
-                          void applyFinancePreview(
-                            values.groupMemberId,
-                            event.target.value,
-                            (field, value) => void setFieldValue(field, value),
-                            values.otherCharges
-                          );
-                        }}
-                      />
-                      <ErrorMessage
-                        name="rateOfInterest"
-                        component="div"
-                        className="text-danger small"
-                      />
-                    </div>
+                        }
+                      }}
+                    >
+                      <option value="">{values.branchId ? 'Select group' : 'Select branch first'}</option>
+                      {groupsForBranch(values.branchId).map((group) => (
+                        <option key={group.groupId} value={String(group.groupId)}>
+                          {group.groupCode}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="chitGroupId" />
+                  </div>
+                  <div className="col-4 col-md-2 col-lg-1">
+                    <ReqLabel htmlFor="chitNumber">Chit No</ReqLabel>
+                    <Field id="chitNumber" name="chitNumber" className="form-control" disabled />
+                  </div>
+                  <div className="col-12 col-lg-4">
+                    <ReqLabel required htmlFor="groupMemberId">
+                      Subscriber
+                    </ReqLabel>
+                    <Field
+                      as="select"
+                      id="groupMemberId"
+                      name="groupMemberId"
+                      className="form-select"
+                      disabled={readOnly || !values.chitGroupId}
+                      onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
+                        const memberId = event.target.value;
+                        void setFieldValue('groupMemberId', memberId);
+                        const member = groupMembers.find(
+                          (item) => String(item.groupMemberId) === memberId
+                        );
+                        if (member) {
+                          void setFieldValue('chitNumber', member.chitNumber ?? '');
+                          void setFieldValue('subscriberName', member.subscriberName);
+                        }
+                        await applyFinancePreview(
+                          memberId,
+                          values.rateOfInterest,
+                          (field, value) => void setFieldValue(field, value),
+                          values.otherCharges
+                        );
+                      }}
+                    >
+                      <option value="">
+                        {values.chitGroupId ? 'Select subscriber' : 'Select chit group first'}
+                      </option>
+                      {groupMembers.map((member) => (
+                        <option key={member.groupMemberId} value={String(member.groupMemberId)}>
+                          {member.chitNumber ?? member.memberCode} — {member.subscriberName}
+                        </option>
+                      ))}
+                    </Field>
+                    <MasterFieldError name="groupMemberId" />
+                  </div>
+                  <div className="col-12 col-md-4">
+                    <ReqLabel htmlFor="chitAgreementDate">Chit Agreement Date</ReqLabel>
+                    <Field
+                      id="chitAgreementDate"
+                      name="chitAgreementDate"
+                      type="date"
+                      className="form-control"
+                      disabled={readOnly}
+                    />
+                  </div>
+                  <div className="col-12 col-md-4">
+                    <ReqLabel htmlFor="declarationDate">Declaration Date</ReqLabel>
+                    <Field
+                      id="declarationDate"
+                      name="declarationDate"
+                      type="date"
+                      className="form-control"
+                      disabled={readOnly}
+                    />
+                  </div>
+                  <div className="col-12 col-md-4">
+                    <ReqLabel required htmlFor="rateOfInterest">
+                      Rate of Interest (%)
+                    </ReqLabel>
+                    <Field
+                      id="rateOfInterest"
+                      name="rateOfInterest"
+                      inputMode="decimal"
+                      className="form-control"
+                      disabled={readOnly}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        void setFieldValue('rateOfInterest', event.target.value);
+                        void applyFinancePreview(
+                          values.groupMemberId,
+                          event.target.value,
+                          (field, value) => void setFieldValue(field, value),
+                          values.otherCharges
+                        );
+                      }}
+                    />
+                    <MasterFieldError name="rateOfInterest" />
                   </div>
                 </div>
+              </MasterSection>
 
-                <div className="col-lg-6">
-                  <div className="border rounded p-3 mb-3 bg-light">
-                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
-                      Member Information
-                    </h6>
-                    <div className="row g-2 small">
-                      <div className="col-4 text-muted">Name</div>
-                      <div className="col-8 fw-semibold">
-                        {duePanel.memberName || values.subscriberName || '—'}
-                      </div>
-                      <div className="col-4 text-muted">Address</div>
-                      <div className="col-8">{duePanel.memberAddress || '—'}</div>
+              <MasterSection icon={<ClipboardCheck size={15} />} title="Handover Details">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel htmlFor="handoverDate">Handover Date</ReqLabel>
+                    <Field
+                      id="handoverDate"
+                      name="handoverDate"
+                      type="date"
+                      className="form-control"
+                      disabled={readOnly}
+                    />
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel htmlFor="handoverStatus">Status</ReqLabel>
+                    <Field
+                      as="select"
+                      id="handoverStatus"
+                      name="handoverStatus"
+                      className="form-select"
+                      disabled={readOnly}
+                    >
+                      {HANDOVER_STATUSES.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </Field>
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel htmlFor="otherCharges">Other Charges</ReqLabel>
+                    <Field
+                      id="otherCharges"
+                      name="otherCharges"
+                      inputMode="decimal"
+                      className="form-control"
+                      disabled={readOnly}
+                    />
+                  </div>
+                  <div className="col-12 col-md-6 col-lg-3">
+                    <ReqLabel htmlFor="totalClaim">Total Claim Amount</ReqLabel>
+                    <input
+                      id="totalClaim"
+                      className="form-control fw-semibold"
+                      value={money(Number(recalcClaim(values)))}
+                      disabled
+                    />
+                  </div>
+                  <div className="col-12">
+                    <ReqLabel htmlFor="handoverRemarks">Remarks</ReqLabel>
+                    <Field
+                      as="textarea"
+                      id="handoverRemarks"
+                      name="handoverRemarks"
+                      rows={2}
+                      className="form-control"
+                      disabled={readOnly}
+                    />
+                  </div>
+                </div>
+              </MasterSection>
+
+              <MasterSection icon={<Wallet size={15} />} title="Member & Due Information">
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-lg-5">
+                    <div className="sf-due-card">
+                      <h6 className="sf-due-title">Member</h6>
+                      <DueRow
+                        label="Name"
+                        value={duePanel.memberName || values.subscriberName}
+                      />
+                      <DueRow label="Address" value={duePanel.memberAddress} />
                     </div>
                   </div>
-
-                  <div className="border rounded p-3 bg-light">
-                    <h6 className="text-uppercase fw-bold small mb-3 text-secondary">
-                      Due Information
-                    </h6>
-                    <div className="row g-2 small">
-                      <div className="col-5 text-muted">Running Insta.</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.runningInstallment || '—'}
-                      </div>
-                      <div className="col-5 text-muted">Paid Up to</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.paidUpTo || '—'}
-                      </div>
-                      <div className="col-5 text-muted">Payable</div>
-                      <div className="col-7 text-danger fw-semibold">{duePanel.payable || '—'}</div>
-                      <div className="col-5 text-muted">Paid</div>
-                      <div className="col-7 text-danger fw-semibold">{duePanel.paid || '—'}</div>
-                      <div className="col-5 text-muted">Balance</div>
-                      <div className="col-7 text-danger fw-semibold">{duePanel.balance || '—'}</div>
-                      <div className="col-5 text-muted">F.L. Amount</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.flAmount || '—'}
-                      </div>
-                      <div className="col-5 text-muted">Principal Amount</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.principalAmount || '—'}
-                      </div>
-                      <div className="col-5 text-muted">Due From</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.dueFrom || '—'}
-                      </div>
-                      <div className="col-5 text-muted">Due Days</div>
-                      <div className="col-7 text-danger fw-semibold">
-                        {duePanel.dueDays || '—'}
+                  <div className="col-12 col-lg-7">
+                    <div className="sf-due-card">
+                      <h6 className="sf-due-title">Dues</h6>
+                      <div className="sf-due-grid">
+                        <DueRow label="Running Instalment" value={duePanel.runningInstallment} />
+                        <DueRow label="Paid Up To" value={duePanel.paidUpTo} />
+                        <DueRow label="Payable" value={duePanel.payable} />
+                        <DueRow label="Paid" value={duePanel.paid} />
+                        <DueRow label="Balance" value={duePanel.balance} />
+                        <DueRow label="F.L. Amount" value={duePanel.flAmount} />
+                        <DueRow label="Principal Amount" value={duePanel.principalAmount} />
+                        <DueRow label="Due From" value={duePanel.dueFrom} />
+                        <DueRow label="Due Days" value={duePanel.dueDays} />
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </MasterSection>
 
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyLegalHandoverForm() });
-                  setSuccessMessage(null);
-                  if (!isEdit) {
-                    setDuePanel(emptyDuePanel());
-                    setInstallmentHistory([]);
-                    setGroupMembers([]);
-                  }
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Handover' : 'Save Handover'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

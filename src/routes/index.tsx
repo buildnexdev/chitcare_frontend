@@ -1,3 +1,10 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 10/12/2026
+ * @description This file contains the routes for the application.
+ * 
+*/
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { menuLeaves } from '../constants/appMenu';
 import AdminLayout from '../layouts/AdminLayout';
@@ -54,6 +61,7 @@ import GroupSubscriberPage from '../modules/groupSubscribers/GroupSubscriberPage
 import AddGroupSubscriberPage from '../modules/groupSubscribers/addGroupSubscriber/AddGroupSubscriberPage';
 import EditGroupSubscriberPage from '../modules/groupSubscribers/editGroupSubscriber/EditGroupSubscriberPage';
 import ViewGroupSubscriberPage from '../modules/groupSubscribers/viewGroupSubscriber/ViewGroupSubscriberPage';
+import GroupAccountStatementPage from '../modules/groupAccountStatement/GroupAccountStatementPage';
 import GuarantorPage from '../modules/guarantors/GuarantorPage';
 import AddGuarantorPage from '../modules/guarantors/addGuarantor/AddGuarantorPage';
 import EditGuarantorPage from '../modules/guarantors/editGuarantor/EditGuarantorPage';
@@ -106,10 +114,9 @@ import TransactionTypePage from '../modules/transaction-types/TransactionTypePag
 import AddTransactionTypePage from '../modules/transaction-types/addTransactionType/AddTransactionTypePage';
 import EditTransactionTypePage from '../modules/transaction-types/editTransactionType/EditTransactionTypePage';
 import AccountBudgetPage from '../modules/account-budgets/AccountBudgetPage';
-import AddAccountBudgetPage from '../modules/account-budgets/addAccountBudget/AddAccountBudgetPage';
 import AccountTreePage from '../modules/accounts/AccountTreePage';
 import BankPage from '../modules/banks/BankPage';
-import AddBankPage from '../modules/banks/addBank/AddBankPage';
+import BankFormPage from '../modules/banks/BankFormPage';
 import TRBookPage from '../modules/tr-books/TRBookPage';
 import AddTRBookPage from '../modules/tr-books/addTRBook/AddTRBookPage';
 import TRBookRegisterPage from '../modules/tr-books/TRBookRegisterPage';
@@ -400,8 +407,8 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/masters/tr-book-entries/new',
   '/masters/tr-book-issues',
   '/masters/tr-book-issues/new',
-  '/masters/staff-management',
-  '/masters/staff-management/new',
+  '/masters/staffpage',
+  '/masters/staffpage/new',
   '/suite-file-masters/overview',
   '/suite-file-masters/courts',
   '/suite-file-masters/courts/add',
@@ -626,7 +633,7 @@ const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
     case 'transactionTypeList':
       return <TransactionTypePage />;
     case 'accountBudget':
-      return <AddAccountBudgetPage />;
+      return <AccountBudgetPage />;
     case 'accountTree':
       return <AccountTreePage />;
     case 'bank':
@@ -1135,6 +1142,10 @@ export default function AppRoutes() {
           path="/chit-group/group-subscribers/:id/view"
           element={<ViewGroupSubscriberPage />}
         />
+        <Route
+          path="/chit-group/group-account-statement"
+          element={<GroupAccountStatementPage />}
+        />
 
         <Route path="/masters/guarantor-management" element={<GuarantorPage />} />
         <Route path="/masters/guarantor-management/add" element={<AddGuarantorPage />} />
@@ -1182,11 +1193,15 @@ export default function AppRoutes() {
         <Route path="/masters/transaction-types/:id/edit" element={<EditTransactionTypePage />} />
 
         <Route path="/masters/account-budgets" element={<AccountBudgetPage />} />
-        <Route path="/masters/account-budgets/add" element={<AddAccountBudgetPage />} />
+        <Route path="/masters/account-budgets/add" element={<AccountBudgetPage />} />
+        <Route path="/masters/account-budgets/:budgetId/edit" element={<AccountBudgetPage />} />
+        <Route path="/masters/account-budgets/:budgetId/view" element={<AccountBudgetPage />} />
         <Route path="/masters/accounts/account-tree" element={<AccountTreePage />} />
 
         <Route path="/masters/banks" element={<BankPage />} />
-        <Route path="/masters/banks/add" element={<AddBankPage />} />
+        <Route path="/masters/banks/add" element={<BankFormPage />} />
+        <Route path="/masters/banks/:id/edit" element={<BankFormPage />} />
+        <Route path="/masters/banks/:id/view" element={<BankFormPage />} />
 
         <Route path="/masters/tr-book-management" element={<TRBookPage />} />
         <Route path="/masters/tr-book-management/add" element={<AddTRBookPage />} />
@@ -1207,43 +1222,73 @@ export default function AppRoutes() {
         <Route path="/suite-file-masters/courts" element={<CourtPage />} />
         <Route path="/suite-file-masters/courts/add" element={<AddCourtPage />} />
         <Route path="/suite-file-masters/courts/edit/:id" element={<EditCourtPage />} />
+        <Route path="/suite-file-masters/courts/:id/edit" element={<EditCourtPage />} />
+        <Route path="/suite-file-masters/courts/:id/view" element={<EditCourtPage />} />
         <Route path="/suite-file-masters/advocates" element={<AdvocatePage />} />
         <Route path="/suite-file-masters/advocates/add" element={<AddAdvocatePage />} />
         <Route path="/suite-file-masters/advocates/edit/:id" element={<EditAdvocatePage />} />
+        <Route path="/suite-file-masters/advocates/:id/edit" element={<EditAdvocatePage />} />
+        <Route path="/suite-file-masters/advocates/:id/view" element={<EditAdvocatePage />} />
         <Route path="/suite-file-masters/suit-causes" element={<SuitCausePage />} />
         <Route path="/suite-file-masters/suit-causes/add" element={<AddSuitCausePage />} />
         <Route path="/suite-file-masters/suit-causes/edit/:id" element={<EditSuitCausePage />} />
+        <Route path="/suite-file-masters/suit-causes/:id/edit" element={<EditSuitCausePage />} />
+        <Route path="/suite-file-masters/suit-causes/:id/view" element={<EditSuitCausePage />} />
         <Route path="/suite-file-masters/legal-handovers" element={<LegalHandoverPage />} />
         <Route path="/suite-file-masters/legal-handovers/add" element={<AddLegalHandoverPage />} />
         <Route
           path="/suite-file-masters/legal-handovers/edit/:id"
           element={<EditLegalHandoverPage />}
         />
+        <Route
+          path="/suite-file-masters/legal-handovers/:id/edit"
+          element={<EditLegalHandoverPage />}
+        />
+        <Route
+          path="/suite-file-masters/legal-handovers/:id/view"
+          element={<EditLegalHandoverPage />}
+        />
         <Route path="/suite-file-masters/suit-files" element={<SuitFilePage />} />
         <Route path="/suite-file-masters/suit-files/add" element={<AddSuitFilePage />} />
         <Route path="/suite-file-masters/suit-files/edit/:id" element={<EditSuitFilePage />} />
+        <Route path="/suite-file-masters/suit-files/:id/edit" element={<EditSuitFilePage />} />
+        <Route path="/suite-file-masters/suit-files/:id/view" element={<EditSuitFilePage />} />
 
         <Route path="/places/countries" element={<CountryPage />} />
         <Route path="/places/countries/add" element={<AddCountryPage />} />
         <Route path="/places/countries/edit/:id" element={<EditCountryPage />} />
+        <Route path="/places/countries/:id/edit" element={<EditCountryPage />} />
+        <Route path="/places/countries/:id/view" element={<EditCountryPage />} />
         <Route path="/places/states" element={<StatePage />} />
         <Route path="/places/states/add" element={<AddStatePage />} />
         <Route path="/places/states/edit/:id" element={<EditStatePage />} />
+        <Route path="/places/states/:id/edit" element={<EditStatePage />} />
+        <Route path="/places/states/:id/view" element={<EditStatePage />} />
         <Route path="/places/districts" element={<DistrictPage />} />
         <Route path="/places/districts/add" element={<AddDistrictPage />} />
         <Route path="/places/districts/edit/:id" element={<EditDistrictPage />} />
+        <Route path="/places/districts/:id/edit" element={<EditDistrictPage />} />
+        <Route path="/places/districts/:id/view" element={<EditDistrictPage />} />
         <Route path="/places/cities" element={<CityPage />} />
         <Route path="/places/cities/add" element={<AddCityPage />} />
         <Route path="/places/cities/edit/:id" element={<EditCityPage />} />
+        <Route path="/places/cities/:id/edit" element={<EditCityPage />} />
+        <Route path="/places/cities/:id/view" element={<EditCityPage />} />
         <Route path="/places/routes" element={<PlaceRoutePage />} />
         <Route path="/places/routes/add" element={<AddPlaceRoutePage />} />
         <Route path="/places/routes/edit/:id" element={<EditPlaceRoutePage />} />
+        <Route path="/places/routes/:id/edit" element={<EditPlaceRoutePage />} />
+        <Route path="/places/routes/:id/view" element={<EditPlaceRoutePage />} />
         <Route path="/places/areas" element={<PlaceAreaPage />} />
         <Route path="/places/areas/add" element={<AddPlaceAreaPage />} />
         <Route path="/places/areas/edit/:id" element={<EditPlaceAreaPage />} />
+        <Route path="/places/areas/:id/edit" element={<EditPlaceAreaPage />} />
+        <Route path="/places/areas/:id/view" element={<EditPlaceAreaPage />} />
         <Route path="/places/banks" element={<PlaceBankPage />} />
         <Route path="/places/banks/add" element={<AddPlaceBankPage />} />
         <Route path="/places/banks/edit/:id" element={<EditPlaceBankPage />} />
+        <Route path="/places/banks/:id/edit" element={<EditPlaceBankPage />} />
+        <Route path="/places/banks/:id/view" element={<EditPlaceBankPage />} />
 
         <Route path="/subscriber/subscriber-list" element={<SubscriberListPage />} />
         <Route path="/subscriber/member-registration" element={<MemberRegistrationPage />} />
@@ -2059,17 +2104,17 @@ export default function AppRoutes() {
             <Route key={item.path} path={item.path} element={pageElement(item.page)} />
           ))}
 
-        <Route path="/masters/staff-management" element={<StaffPage />} />
-        <Route path="/masters/staff-management/new" element={<AddStaffPage />} />
-        <Route path="/masters/staff-management/:id/edit" element={<EditStaffPage />} />
-        <Route path="/masters/staff-management/:id/view" element={<ViewStaffPage />} />
+        <Route path="/masters/staffpage" element={<StaffPage />} />
+        <Route path="/masters/staffpage/new" element={<AddStaffPage />} />
+        <Route path="/masters/staffpage/:id/edit" element={<EditStaffPage />} />
+        <Route path="/masters/staffpage/:id/view" element={<ViewStaffPage />} />
         <Route path="/hr/employee-information" element={<StaffPage />} />
         <Route path="/hr/employees/new" element={<AddStaffPage />} />
         <Route path="/hr/employee-information/new" element={<AddStaffPage />} />
 
         {/* Legacy path redirects — preserve bookmarks from previous menu */}
-        <Route path="/master" element={<Navigate to="/masters/staff-management" replace />} />
-        <Route path="/master/staff" element={<Navigate to="/masters/staff-management" replace />} />
+        <Route path="/master" element={<Navigate to="/masters/staffpage" replace />} />
+        <Route path="/master/staff" element={<Navigate to="/masters/staffpage" replace />} />
         <Route
           path="/master/customer"
           element={<Navigate to="/masters/member-management" replace />}

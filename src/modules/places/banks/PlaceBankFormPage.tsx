@@ -1,9 +1,16 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Landmark, List, Save, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Formik, Form, Field } from 'formik';
+import { Landmark } from 'lucide-react';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   emptyPlaceBankForm,
@@ -11,14 +18,18 @@ import {
   type PlaceBankFormValues,
   type PlaceBankRecord,
 } from '../../../services/placeService';
-import '../../../styles/employee-form.css';
+import { PLACE_COL } from '../placeHierarchyFields';
+import { usePlaceFormRecord } from '../usePlaceFormRecord';
 
 const LIST_PATH = '/places/banks';
 
 const schema = Yup.object({
   bankName: Yup.string().trim().required('Bank name is required').max(150),
   bankCode: Yup.string().trim().required('Bank code is required').max(50),
-  accountNumber: Yup.string().trim().max(50),
+  accountNumber: Yup.string()
+    .trim()
+    .max(50)
+    .matches(/^[0-9A-Za-z-]*$/, 'Use only letters, numbers and hyphens'),
   placeName: Yup.string().trim().max(150),
 });
 
@@ -31,215 +42,97 @@ const recordToForm = (record: PlaceBankRecord): PlaceBankFormValues => ({
 });
 
 export default function PlaceBankFormPage() {
-  const { id } = useParams();
-  const [searchParams] = useSearchParams();
-  const readOnly = searchParams.get('view') === '1';
-  const bankId = id ? Number(id) : null;
-  const isEdit = bankId !== null && !Number.isNaN(bankId);
-
-  const [record, setRecord] = useState<PlaceBankRecord | null>(null);
-  const [loadingRecord, setLoadingRecord] = useState(isEdit);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const title = readOnly ? 'View Bank Entry' : isEdit ? 'Edit Bank Entry' : 'New Bank Entry';
-  const description = readOnly
-    ? 'View place bank details.'
-    : isEdit
-      ? 'Update bank name, code, account number, and place.'
-      : 'Create a new bank under Places masters.';
-
-  useEffect(() => {
-    if (!isEdit || !bankId) {
-      setLoadingRecord(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingRecord(true);
-    void placeBankApi
-      .get(bankId)
-      .then((data) => {
-        if (!cancelled) setRecord(data);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load bank.'));
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingRecord(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isEdit, bankId]);
+  const navigate = useNavigate();
+  const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(
+    placeBankApi.get,
+    'bank'
+  );
+  const title = readOnly ? 'View Bank' : isEdit ? 'Edit Bank' : 'Add Bank';
 
   const initialValues = useMemo(
     () => (record ? recordToForm(record) : emptyPlaceBankForm()),
     [record]
   );
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading bank...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to Banks List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
+  const textField = (
+    name: keyof PlaceBankFormValues,
+    label: string,
+    placeholder: string,
+    required = false
+  ) => (
+    <div className={PLACE_COL}>
+      <ReqLabel required={required} htmlFor={name}>
+        {label}
+      </ReqLabel>
+      <Field
+        id={name}
+        name={name}
+        className="form-control"
+        placeholder={placeholder}
+        disabled={readOnly}
+      />
+      <MasterFieldError name={name} />
+    </div>
+  );
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to Banks List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          if (readOnly) return;
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = {
-              bankName: values.bankName.trim(),
-              bankCode: values.bankCode.trim(),
-              accountNumber: values.accountNumber.trim() || null,
-              placeName: values.placeName.trim() || null,
-              status: values.status || 'Active',
-            };
-            if (isEdit && bankId) {
-              await placeBankApi.update(bankId, payload);
-              setSuccessMessage('Bank updated successfully.');
-            } else {
-              await placeBankApi.create(payload);
-              setSuccessMessage('Bank saved successfully.');
-              helpers.resetForm({ values: emptyPlaceBankForm() });
+    <MasterFormShell
+      icon={<Landmark size={18} />}
+      title={title}
+      subtitle="Banks referenced by place, cheques and deposits."
+      listPath={LIST_PATH}
+      listLabel="Banks"
+    >
+      <MasterFormState loading={loading} error={error} />
+      {!loading && !error ? (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            try {
+              const payload = {
+                bankName: values.bankName.trim(),
+                bankCode: values.bankCode.trim(),
+                accountNumber: values.accountNumber.trim() || null,
+                placeName: values.placeName.trim() || null,
+                status: values.status || 'Active',
+              };
+              if (isEdit && recordId) await placeBankApi.update(recordId, payload);
+              else await placeBankApi.create(payload);
+              navigate(LIST_PATH, {
+                state: { flash: `Bank ${isEdit ? 'updated' : 'created'} successfully.` },
+              });
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save bank.'));
+            } finally {
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save bank.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <Landmark size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">Bank Details</h3>
-                  <p className="emp-entry-card-sub mb-0">Bank name, code, account, and place</p>
+          }}
+        >
+          {({ isSubmitting, status }) => (
+            <Form noValidate>
+              <MasterSection icon={<Landmark size={15} />} title="Bank Details">
+                <div className="row g-2 g-md-3">
+                  {textField('bankName', 'Bank Name', 'e.g. State Bank of India', true)}
+                  {textField('bankCode', 'Bank Code', 'e.g. SBI', true)}
+                  {textField('accountNumber', 'Account Number', 'Optional')}
+                  {textField('placeName', 'Place', 'e.g. Chennai')}
                 </div>
-              </div>
-
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Bank Name <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="bankName"
-                    className="form-control"
-                    placeholder="e.g. State Bank of Hyderabad"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="bankName" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Bank Code <span className="text-danger">*</span>
-                  </label>
-                  <Field
-                    name="bankCode"
-                    className="form-control"
-                    placeholder="e.g. SBH"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="bankCode" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">A/C No</label>
-                  <Field
-                    name="accountNumber"
-                    className="form-control"
-                    placeholder="Account number"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage
-                    name="accountNumber"
-                    component="div"
-                    className="text-danger small"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">Place</label>
-                  <Field
-                    name="placeName"
-                    className="form-control"
-                    placeholder="e.g. Hyderabad"
-                    disabled={readOnly}
-                  />
-                  <ErrorMessage name="placeName" component="div" className="text-danger small" />
-                </div>
-              </div>
-            </div>
-
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              {!readOnly ? (
-                <button
-                  type="submit"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                  disabled={isSubmitting}
-                >
-                  <Save size={15} />
-                  {isSubmitting ? 'Saving...' : 'Save'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (readOnly) return;
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyPlaceBankForm() });
-                  setSuccessMessage(null);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+              </MasterSection>
+              <MasterFormActions
+                readOnly={readOnly}
+                submitting={isSubmitting}
+                status={status}
+                saveLabel={isEdit ? 'Update Bank' : 'Save Bank'}
+                onCancel={() => navigate(LIST_PATH)}
+              />
+            </Form>
+          )}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

@@ -1,0 +1,169 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 10/12/2026
+ * @description This file contains the components for the master form.
+ */
+
+import { ErrorMessage } from 'formik';
+import { List, Save, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { LoadingSpinner } from '../ui';
+import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
+import '../../styles/master-crud.css';
+
+type MasterFormShellProps = {
+  icon: ReactNode;
+  title: string;
+  subtitle?: string;
+  listPath: string;
+  listLabel?: string;
+  children: ReactNode;
+};
+
+export function MasterFormShell({
+  icon,
+  title,
+  subtitle,
+  listPath,
+  listLabel = 'Go To List',
+  children,
+}: MasterFormShellProps) {
+  return (
+    <div className="sc-page">
+      <section className="sc-card">
+        <header className="sc-head">
+          <span className="lv-head-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <div className="sc-head-text">
+            <h1 className="sc-title">{title}</h1>
+            {subtitle ? <p className="sc-subtitle">{subtitle}</p> : null}
+          </div>
+          <Link to={listPath} className="sc-btn sc-btn--ghost">
+            <List size={15} />
+            <span>{listLabel}</span>
+          </Link>
+        </header>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+export function MasterFormState({
+  loading,
+  error,
+}: {
+  loading?: boolean;
+  error?: string | null;
+}) {
+  if (loading) {
+    return (
+      <div className="sc-section py-4 text-center">
+        <LoadingSpinner label="Loading…" size="sm" />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="sc-section">
+        <div className="alert alert-danger py-2 mb-0">{error}</div>
+      </div>
+    );
+  }
+  return null;
+}
+
+export function MasterSection({
+  icon,
+  title,
+  hint,
+  children,
+}: {
+  icon?: ReactNode;
+  title: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="sc-section">
+      <h6 className="sc-section-title">
+        {icon}
+        {title}
+      </h6>
+      {hint ? <p className="sc-section-hint">{hint}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+export function ReqLabel({
+  children,
+  required,
+  htmlFor,
+}: {
+  children: ReactNode;
+  required?: boolean;
+  htmlFor?: string;
+}) {
+  return (
+    <label className="form-label branch-form-label" htmlFor={htmlFor}>
+      {children}
+      {required ? <span className="req"> *</span> : null}
+    </label>
+  );
+}
+
+export function MasterFieldError({ name }: { name: string }) {
+  return <ErrorMessage name={name} component="div" className="gr-field-error" />;
+}
+
+type MasterFormActionsProps = {
+  readOnly?: boolean;
+  submitting?: boolean;
+  onCancel: () => void;
+  saveLabel?: string;
+  status?: string | null;
+  extra?: ReactNode;
+};
+
+export function MasterFormActions({
+  readOnly,
+  submitting,
+  onCancel,
+  saveLabel = 'Save',
+  status,
+  extra,
+}: MasterFormActionsProps) {
+  return (
+    <>
+      {status ? (
+        <div className="sc-section pt-0">
+          <div className="alert alert-danger py-2 mb-0">{status}</div>
+        </div>
+      ) : null}
+      <footer className="sc-actions sc-actions--wrap">
+        {extra}
+        <button
+          type="button"
+          className="sc-btn sc-btn--ghost"
+          disabled={submitting}
+          onClick={onCancel}
+        >
+          <X size={15} />
+          {readOnly ? 'Close' : 'Cancel'}
+        </button>
+        {!readOnly ? (
+          <button type="submit" className="sc-btn sc-btn--success" disabled={submitting}>
+            <Save size={15} />
+            {submitting ? 'Saving...' : saveLabel}
+          </button>
+        ) : null}
+      </footer>
+    </>
+  );
+}

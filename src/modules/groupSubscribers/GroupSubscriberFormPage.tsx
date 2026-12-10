@@ -2,11 +2,14 @@ import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   FileText,
   Layers3,
+  List,
   Save,
   Shield,
   Ticket,
+  UserPlus,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -37,6 +40,8 @@ import {
   type GroupSummary,
 } from '../../services/groupSubscriberService';
 import '../../styles/employee-form.css';
+import '../../styles/list-views.css';
+import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/chit-group/group-subscribers';
 
@@ -453,9 +458,9 @@ export default function GroupSubscriberFormPage({
   const existingDocumentUrl = resolveUploadUrl(record?.documentFilePath);
 
   return (
-    <div className="emp-page">
-      <FormPageHeader title={title} />
-      <div className="role-table-wrap p-3">
+    <div className="sc-page">
+      <section className="sc-card">
+        <FormPageHeader title={title} />
         <Formik
           initialValues={initialValues}
           validationSchema={schema}
@@ -486,21 +491,21 @@ export default function GroupSubscriberFormPage({
 
             return (
               <Form>
-                {status && <div className="alert alert-danger py-2">{status}</div>}
+                {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
                 {locked && (
-                  <div className="alert alert-warning py-2">
+                  <div className="alert alert-warning py-2 mx-3 mt-3 mb-0">
                     This subscriber has been withdrawn. Enrollment details are locked.
                   </div>
                 )}
 
-                <section className="branch-form-section">
-                  <h6 className="branch-form-section-title">A. Group Details</h6>
+                <section className="sc-section">
+                  <h6 className="sc-section-title">A. Group Details</h6>
                   <FormSectionHint
-                    icon={<Layers3 size={18} />}
+                    icon={<Layers3 size={13} />}
                     subtitle="Select chit group to load capacity and default subscription"
                   />
-                  <div className="row g-3">
-                    <div className="col-md-6">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-lg-6">
                       <label className="form-label branch-form-label">
                         Chit Group <span className="req">*</span>
                       </label>
@@ -523,35 +528,35 @@ export default function GroupSubscriberFormPage({
                       </Field>
                       <FieldError name="groupId" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Group Code</label>
                       <Field name="groupCode" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Branch</label>
                       <Field name="branchName" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Chit Value</label>
                       <Field name="chitValue" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Total Tickets</label>
                       <Field name="totalTickets" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Enrolled Tickets</label>
                       <Field name="enrolledTickets" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Available Tickets</label>
                       <Field name="availableTickets" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Group Status</label>
                       <Field name="groupStatus" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         Monthly Subscription
                       </label>
@@ -560,14 +565,14 @@ export default function GroupSubscriberFormPage({
                   </div>
                 </section>
 
-                <section className="branch-form-section mt-4">
-                  <h6 className="branch-form-section-title">B. Subscriber</h6>
+                <section className="sc-section">
+                  <h6 className="sc-section-title">B. Subscriber</h6>
                   <FormSectionHint
-                    icon={<UserRound size={18} />}
+                    icon={<UserRound size={13} />}
                     subtitle="Select an existing member; contact and agent details autofill"
                   />
-                  <div className="row g-3">
-                    <div className="col-md-6">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-lg-6">
                       <label className="form-label branch-form-label">
                         Subscriber <span className="req">*</span>
                       </label>
@@ -589,15 +594,15 @@ export default function GroupSubscriberFormPage({
                       </Field>
                       <FieldError name="memberId" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Subscriber Code</label>
                       <Field name="memberCode" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Subscriber Name</label>
                       <Field name="memberName" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Mobile</label>
                       <Field
                         name="mobileNumber"
@@ -605,7 +610,7 @@ export default function GroupSubscriberFormPage({
                         disabled={fieldsDisabled}
                       />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Area</label>
                       <Field
                         as="select"
@@ -629,7 +634,7 @@ export default function GroupSubscriberFormPage({
                         ))}
                       </Field>
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Agent</label>
                       <Field
                         as="select"
@@ -645,7 +650,7 @@ export default function GroupSubscriberFormPage({
                         ))}
                       </Field>
                     </div>
-                    <div className="col-md-12">
+                    <div className="col-12">
                       <label className="form-label branch-form-label">Address</label>
                       <Field
                         as="textarea"
@@ -658,14 +663,14 @@ export default function GroupSubscriberFormPage({
                   </div>
                 </section>
 
-                <section className="branch-form-section mt-4">
-                  <h6 className="branch-form-section-title">C. Ticket</h6>
+                <section className="sc-section">
+                  <h6 className="sc-section-title">C. Ticket</h6>
                   <FormSectionHint
-                    icon={<Ticket size={18} />}
+                    icon={<Ticket size={13} />}
                     subtitle="Assign an available ticket and enrollment amounts"
                   />
-                  <div className="row g-3">
-                    <div className="col-md-3">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         Ticket Number <span className="req">*</span>
                       </label>
@@ -684,7 +689,7 @@ export default function GroupSubscriberFormPage({
                       </Field>
                       <FieldError name="ticketNumber" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         Enrollment Date <span className="req">*</span>
                       </label>
@@ -696,7 +701,7 @@ export default function GroupSubscriberFormPage({
                       />
                       <FieldError name="enrollmentDate" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         Subscription Amount <span className="req">*</span>
                       </label>
@@ -707,7 +712,7 @@ export default function GroupSubscriberFormPage({
                       />
                       <FieldError name="subscriptionAmount" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         First Installment Due
                       </label>
@@ -719,7 +724,7 @@ export default function GroupSubscriberFormPage({
                       />
                       <FieldError name="firstInstallmentDueDate" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Enrollment Fee</label>
                       <Field
                         name="enrollmentFee"
@@ -731,14 +736,14 @@ export default function GroupSubscriberFormPage({
                   </div>
                 </section>
 
-                <section className="branch-form-section mt-4">
-                  <h6 className="branch-form-section-title">D. Guarantor</h6>
+                <section className="sc-section">
+                  <h6 className="sc-section-title">D. Guarantor</h6>
                   <FormSectionHint
-                    icon={<Users size={18} />}
+                    icon={<Users size={13} />}
                     subtitle="Optional guarantor with verification status"
                   />
-                  <div className="row g-3">
-                    <div className="col-md-6">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-lg-6">
                       <label className="form-label branch-form-label">Guarantor</label>
                       <Field
                         as="select"
@@ -760,11 +765,11 @@ export default function GroupSubscriberFormPage({
                         ))}
                       </Field>
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Guarantor Name</label>
                       <Field name="guarantorName" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Contact</label>
                       <Field
                         name="guarantorContact"
@@ -772,7 +777,7 @@ export default function GroupSubscriberFormPage({
                         disabled={fieldsDisabled}
                       />
                     </div>
-                    <div className="col-md-4">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Relationship</label>
                       <Field
                         name="guarantorRelationship"
@@ -780,7 +785,7 @@ export default function GroupSubscriberFormPage({
                         disabled={fieldsDisabled}
                       />
                     </div>
-                    <div className="col-md-4">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         Verification Status
                       </label>
@@ -800,14 +805,14 @@ export default function GroupSubscriberFormPage({
                   </div>
                 </section>
 
-                <section className="branch-form-section mt-4">
-                  <h6 className="branch-form-section-title">E. Documents & Approval</h6>
+                <section className="sc-section">
+                  <h6 className="sc-section-title">E. Documents & Approval</h6>
                   <FormSectionHint
-                    icon={<Shield size={18} />}
+                    icon={<Shield size={13} />}
                     subtitle="KYC, enrollment document, and approval status"
                   />
-                  <div className="row g-3">
-                    <div className="col-md-3">
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">
                         KYC Status <span className="req">*</span>
                       </label>
@@ -825,23 +830,23 @@ export default function GroupSubscriberFormPage({
                       </Field>
                       <FieldError name="kycStatus" />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Approval Status</label>
                       <Field name="approvalStatus" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Approved By</label>
                       <Field name="approvedByName" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Approved Date</label>
                       <Field name="approvedAt" className="form-control" disabled />
                     </div>
-                    <div className="col-md-3">
+                    <div className="col-12 col-sm-6 col-lg-3">
                       <label className="form-label branch-form-label">Member Status</label>
                       <Field name="memberStatus" className="form-control" disabled />
                     </div>
-                    <div className="col-md-6">
+                    <div className="col-12 col-lg-6">
                       <label className="form-label branch-form-label">
                         Enrollment Document
                       </label>
@@ -879,7 +884,7 @@ export default function GroupSubscriberFormPage({
                         as="textarea"
                         name="remarks"
                         className="form-control"
-                        rows={3}
+                        rows={2}
                         disabled={fieldsDisabled}
                       />
                     </div>
@@ -887,10 +892,13 @@ export default function GroupSubscriberFormPage({
                 </section>
 
                 {history.length > 0 && (
-                  <section className="branch-form-section mt-4">
-                    <FormSectionHint icon={<FileText size={18} />} subtitle="Change history" />
-                    <div className="table-responsive">
-                      <table className="table table-sm align-middle mb-0">
+                  <section className="sc-section">
+                    <h6 className="sc-section-title">
+                      <FileText size={14} />
+                      Change history
+                    </h6>
+                    <div className="sc-table-wrap">
+                      <table className="sc-table">
                         <thead>
                           <tr>
                             <th>When</th>
@@ -903,11 +911,11 @@ export default function GroupSubscriberFormPage({
                         <tbody>
                           {history.map((item) => (
                             <tr key={item.historyId}>
-                              <td>{formatDateTime(item.changedAt)}</td>
-                              <td>{item.changeType}</td>
-                              <td>{item.fromStatus || '-'}</td>
-                              <td>{item.toStatus || '-'}</td>
-                              <td>{item.remarks || '-'}</td>
+                              <td data-label="When">{formatDateTime(item.changedAt)}</td>
+                              <td data-label="Change">{item.changeType}</td>
+                              <td data-label="From">{item.fromStatus || '-'}</td>
+                              <td data-label="To">{item.toStatus || '-'}</td>
+                              <td data-label="Remarks">{item.remarks || '-'}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -916,48 +924,54 @@ export default function GroupSubscriberFormPage({
                   </section>
                 )}
 
-                <div className="d-flex justify-content-end gap-2 border-top pt-3 mt-3">
+                <footer className="sc-actions">
                   <button
                     type="button"
-                    className="btn btn-outline-secondary"
+                    className="sc-btn sc-btn--ghost"
                     onClick={() => navigate(LIST_PATH)}
                   >
+                    <X size={15} />
                     {readOnly ? 'Back' : 'Cancel'}
                   </button>
                   {!readOnly && !locked && (
-                    <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                      <Save size={16} className="me-1" />
+                    <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                      <Save size={15} />
                       {isSubmitting ? 'Saving...' : 'Save'}
                     </button>
                   )}
-                </div>
+                </footer>
               </Form>
             );
           }}
         </Formik>
-      </div>
+      </section>
     </div>
   );
 }
 
 function FormPageHeader({ title }: { title: string }) {
   return (
-    <div className="emp-page-header mb-3">
-      <div>
-        <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-          ← Back to group subscribers
-        </Link>
-        <h2 className="h4 mb-0 mt-1">{title}</h2>
+    <header className="sc-head">
+      <span className="lv-head-icon" aria-hidden="true">
+        <UserPlus size={18} />
+      </span>
+      <div className="sc-head-text">
+        <h1 className="sc-title">{title}</h1>
+        <p className="sc-subtitle">Enroll a member into a chit group with ticket, guarantor and KYC.</p>
       </div>
-    </div>
+      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
+        <List size={15} />
+        <span>Go To List</span>
+      </Link>
+    </header>
   );
 }
 
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
-    <div className="d-flex align-items-center gap-2 mb-3">
-      <span className="text-primary">{icon}</span>
-      <p className="text-muted small mb-0">{subtitle}</p>
-    </div>
+    <p className="sc-section-hint">
+      {icon}
+      {subtitle}
+    </p>
   );
 }

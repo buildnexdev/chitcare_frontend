@@ -1,9 +1,17 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { BookMarked, List, Save, X } from 'lucide-react';
+import { Formik, Form, Field, type FieldProps } from 'formik';
+import { BookMarked, Hash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { notifyError } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   buildStaffTRBookEntryPayload,
@@ -12,9 +20,9 @@ import {
   type StaffTRBookEntryRecord,
   type StaffTRBookEntryValues,
 } from '../../services/staffTrBookService';
-import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/tr-book-entries';
+const MAX_RECEIPT_NO = 99999999;
 
 type FormMode = 'create' | 'edit';
 
@@ -23,36 +31,68 @@ type TRBookEntryFormPageProps = {
   entryId?: number;
 };
 
+const wholeNumber = (label: string) =>
+  Yup.number()
+    .transform((value, original) => (original === '' ? undefined : value))
+    .typeError(`${label} must be a number`)
+    .integer(`${label} must be a whole number`)
+    .min(1, `${label} must be at least 1`)
+    .max(MAX_RECEIPT_NO, `${label} is too large`)
+    .required(`${label} is required`);
+
 const schema = Yup.object({
-  bookSeries: Yup.string().trim().required('Book Series is required').max(50),
-  bookNo: Yup.number()
-    .typeError('Book No must be a number')
-    .integer('Book No must be a whole number')
-    .min(1, 'Book No must be at least 1')
-    .required('Book No is required'),
-  fromNo: Yup.number()
-    .typeError('From must be a number')
-    .integer('From must be a whole number')
-    .required('From is required'),
-  toNo: Yup.number()
-    .typeError('To must be a number')
-    .integer('To must be a whole number')
-    .required('To is required')
-    .moreThan(Yup.ref('fromNo'), 'To must be greater than From'),
+  bookSeries: Yup.string()
+    .trim()
+    .required('Book Series is required')
+    .max(50, 'Book Series must be at most 50 characters')
+    .matches(
+      /^[A-Za-z0-9][A-Za-z0-9 _/-]*$/,
+      'Use letters, numbers, space, - _ / only'
+    ),
+  bookNo: wholeNumber('Book No'),
+  fromNo: wholeNumber('Receipt From'),
+  toNo: wholeNumber('Receipt To').moreThan(
+    Yup.ref('fromNo'),
+    'Receipt To must be greater than Receipt From'
+  ),
 });
 
+function DigitsField({
+  name,
+  placeholder,
+  disabled,
+}: {
+  name: keyof StaffTRBookEntryValues;
+  placeholder: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Field name={name}>
+      {({ field, form, meta }: FieldProps<string, StaffTRBookEntryValues>) => (
+        <input
+          {...field}
+          id={name}
+          className={`form-control${meta.touched && meta.error ? ' is-invalid' : ''}`}
+          placeholder={placeholder}
+          inputMode="numeric"
+          maxLength={8}
+          disabled={disabled}
+          onChange={(event) =>
+            void form.setFieldValue(name, event.target.value.replace(/\D/g, ''))
+          }
+        />
+      )}
+    </Field>
+  );
+}
+
 export default function TRBookEntryFormPage({ mode, entryId }: TRBookEntryFormPageProps) {
+  const navigate = useNavigate();
   const isEdit = mode === 'edit';
 
   const [detail, setDetail] = useState<StaffTRBookEntryRecord | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  const title = isEdit ? 'Edit TR Book Entry' : 'TR Book Entry';
-  const description = isEdit
-    ? 'Update the staff receipt book series, number, and range.'
-    : 'Create a staff receipt book entry with series, book number, and from/to range.';
 
   useEffect(() => {
     if (!isEdit || !entryId || Number.isNaN(entryId)) {
@@ -87,141 +127,132 @@ export default function TRBookEntryFormPage({ mode, entryId }: TRBookEntryFormPa
     };
   }, [detail]);
 
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading TR book entry...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} backTo={LIST_PATH} backLabel="Back to TR Book Entry List" />
-        <div className="alert alert-danger">{loadError}</div>
-      </div>
-    );
-  }
+  const locked = Boolean(detail?.isIssued);
 
   return (
-    <div className="emp-page">
-      <PageHeader
-        title={title}
-        description={description}
-        backTo={LIST_PATH}
-        backLabel="Back to TR Book Entry List"
-      />
-
-      <Formik
-        enableReinitialize
-        initialValues={initialValues}
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          helpers.setStatus(null);
-          try {
-            const payload = buildStaffTRBookEntryPayload(values);
-            if (isEdit && entryId) {
-              await staffTrBookEntryApi.update(entryId, payload);
-              setSuccessMessage('TR book entry updated successfully.');
-            } else {
-              await staffTrBookEntryApi.create(payload);
-              setSuccessMessage('TR book entry saved successfully.');
-              helpers.resetForm({ values: emptyStaffTRBookEntry() });
+    <MasterFormShell
+      icon={<BookMarked size={18} />}
+      title={isEdit ? 'Edit TR Book' : 'Register TR Book'}
+      subtitle={
+        isEdit
+          ? 'Update the staff receipt book series, number and receipt range.'
+          : 'Register a staff receipt book with its series, book number and receipt range.'
+      }
+      listPath={LIST_PATH}
+    >
+      {loading || loadError ? (
+        <MasterFormState loading={loading} error={loadError} />
+      ) : (
+        <Formik
+          enableReinitialize
+          initialValues={initialValues}
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            helpers.setStatus(null);
+            try {
+              const payload = buildStaffTRBookEntryPayload(values);
+              const label = `${values.bookSeries.trim()} / Book ${values.bookNo}`;
+              if (isEdit && entryId) {
+                await staffTrBookEntryApi.update(entryId, payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `TR book entry "${label}" updated successfully.` },
+                });
+              } else {
+                await staffTrBookEntryApi.create(payload);
+                navigate(LIST_PATH, {
+                  state: { flash: `TR book entry "${label}" created successfully.` },
+                });
+              }
+            } catch (err: unknown) {
+              const message = getApiMessage(err, 'Unable to save TR book entry.');
+              helpers.setStatus(message);
+              notifyError('Save failed', message);
+              helpers.setSubmitting(false);
             }
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save TR book entry.'));
-          } finally {
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ isSubmitting, status, resetForm, dirty }) => (
-          <Form className="emp-entry-form">
-            <div className="emp-entry-card">
-              <div className="emp-entry-card-head">
-                <span className="emp-entry-card-icon">
-                  <BookMarked size={16} />
-                </span>
-                <div>
-                  <h3 className="emp-entry-card-title">General Information</h3>
-                  <p className="emp-entry-card-sub mb-0">
-                    Book series, book number, and receipt number range
-                  </p>
-                </div>
-              </div>
+          }}
+        >
+          {({ values, isSubmitting, status, dirty }) => {
+            const from = Number(values.fromNo);
+            const to = Number(values.toNo);
+            const leaves = values.fromNo && values.toNo && to > from ? to - from + 1 : 0;
+            return (
+              <Form noValidate>
+                <MasterSection
+                  icon={<BookMarked size={14} />}
+                  title="Book Details"
+                  hint={
+                    locked
+                      ? 'This book is already issued to a staff member, so Series and Book No are locked.'
+                      : undefined
+                  }
+                >
+                  <div className="row g-2 g-md-3">
+                    <div className="col-12 col-md-6">
+                      <ReqLabel required htmlFor="bookSeries">
+                        Book Series
+                      </ReqLabel>
+                      <Field
+                        id="bookSeries"
+                        name="bookSeries"
+                        className="form-control"
+                        placeholder="e.g. TR1"
+                        maxLength={50}
+                        disabled={locked}
+                      />
+                      <MasterFieldError name="bookSeries" />
+                    </div>
+                    <div className="col-12 col-md-6">
+                      <ReqLabel required htmlFor="bookNo">
+                        Book No
+                      </ReqLabel>
+                      <DigitsField name="bookNo" placeholder="e.g. 1" disabled={locked} />
+                      <MasterFieldError name="bookNo" />
+                    </div>
+                  </div>
+                </MasterSection>
 
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Book Series <span className="text-danger">*</span>
-                  </label>
-                  <Field name="bookSeries" className="form-control" placeholder="e.g. tr1" />
-                  <ErrorMessage name="bookSeries" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Book No <span className="text-danger">*</span>
-                  </label>
-                  <Field name="bookNo" className="form-control" placeholder="e.g. 1" />
-                  <ErrorMessage name="bookNo" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    From <span className="text-danger">*</span>
-                  </label>
-                  <Field name="fromNo" className="form-control" placeholder="e.g. 1" />
-                  <ErrorMessage name="fromNo" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    To <span className="text-danger">*</span>
-                  </label>
-                  <Field name="toNo" className="form-control" placeholder="e.g. 101" />
-                  <ErrorMessage name="toNo" component="div" className="text-danger small" />
-                </div>
-              </div>
-            </div>
+                <MasterSection
+                  icon={<Hash size={14} />}
+                  title="Receipt Range"
+                  hint="Receipt numbers must not overlap another book in the same series."
+                >
+                  <div className="row g-2 g-md-3 align-items-start">
+                    <div className="col-12 col-md-4">
+                      <ReqLabel required htmlFor="fromNo">
+                        Receipt From
+                      </ReqLabel>
+                      <DigitsField name="fromNo" placeholder="e.g. 1" />
+                      <MasterFieldError name="fromNo" />
+                    </div>
+                    <div className="col-12 col-md-4">
+                      <ReqLabel required htmlFor="toNo">
+                        Receipt To
+                      </ReqLabel>
+                      <DigitsField name="toNo" placeholder="e.g. 100" />
+                      <MasterFieldError name="toNo" />
+                    </div>
+                    <div className="col-12 col-md-4">
+                      <div className="mc-stat is-blue mt-md-4">
+                        <span>Total Leaves</span>
+                        <strong>{leaves || '—'}</strong>
+                      </div>
+                    </div>
+                  </div>
+                </MasterSection>
 
-            {status ? <div className="alert alert-danger py-2 mb-3">{status}</div> : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-3">{successMessage}</div>
-            ) : null}
-
-            <div className="emp-entry-actions">
-              <button
-                type="submit"
-                className="btn btn-primary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-              >
-                <Save size={15} />
-                {isSubmitting ? 'Saving...' : 'Save'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4"
-                disabled={isSubmitting}
-                onClick={() => {
-                  if (dirty && !window.confirm('Discard unsaved changes?')) return;
-                  resetForm({ values: isEdit ? initialValues : emptyStaffTRBookEntry() });
-                  setSuccessMessage(null);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2 px-4"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status as string | null}
+                  onCancel={() => {
+                    if (dirty && !window.confirm('Discard unsaved changes?')) return;
+                    navigate(LIST_PATH);
+                  }}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

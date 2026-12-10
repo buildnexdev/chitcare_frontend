@@ -8,6 +8,7 @@ export type StaffTRBookEntryRecord = {
   fromNo: number;
   toNo: number;
   status: string;
+  isIssued?: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;
   createdBy?: number | null;
@@ -119,6 +120,9 @@ export const staffTrBookEntryApi = {
     api
       .put(`/staff-tr-book-entries/${entryId}`, payload)
       .then((response) => unwrapApiData<{ entryId: number }>(response.data)),
+
+  remove: (entryId: number) =>
+    api.delete(`/staff-tr-book-entries/${entryId}`).then(() => undefined),
 };
 
 export const staffTrBookIssueApi = {
@@ -149,6 +153,9 @@ export const staffTrBookIssueApi = {
     api
       .put(`/staff-tr-book-issues/${issueId}`, payload)
       .then((response) => unwrapApiData<{ issueId: number }>(response.data)),
+
+  remove: (issueId: number) =>
+    api.delete(`/staff-tr-book-issues/${issueId}`).then(() => undefined),
 
   lookupSeries: () =>
     api

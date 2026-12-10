@@ -1,9 +1,12 @@
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { List, Pencil, Target } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { masterStatusClass } from '../../components/masters/MasterCrudList';
+import { MasterFormShell, MasterFormState } from '../../components/masters/MasterForm';
 import { costCenterApi, type CostCenterDetail } from '../../services/costCenterService';
-import '../../styles/employee-form.css';
-import '../../styles/employee-list.css';
+import '../../styles/enrollment-list.css';
+
+const LIST_PATH = '/masters/cost-centers';
 
 type TabKey =
   | 'overview'
@@ -38,14 +41,16 @@ const money = (value: number | null | undefined) =>
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
 const Info = ({ label, value }: { label: string; value: ReactNode }) => (
-  <div className="col-md-4 mb-3">
-    <div className="text-muted small">{label}</div>
-    <div className="fw-semibold">{value || '-'}</div>
+  <div className="col-12 col-sm-6 col-lg-4 mb-2">
+    <div className="mc-info">
+      <span>{label}</span>
+      <strong>{value || '-'}</strong>
+    </div>
   </div>
 );
 
 const EmptyState = ({ message }: { message: string }) => (
-  <div className="text-muted py-4 text-center">{message}</div>
+  <div className="sc-table-empty py-4 text-center">{message}</div>
 );
 
 export default function CostCenterProfilePage() {
@@ -76,77 +81,76 @@ export default function CostCenterProfilePage() {
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) {
-    return <div className="text-muted p-4"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>;
-  }
-
-  if (error || !detail) {
+  if (loading || error || !detail) {
     return (
-      <div className="p-4">
-        <div className="alert alert-danger">{error || 'Cost center not found'}</div>
-        <button
-          type="button"
-          className="btn btn-outline-secondary"
-          onClick={() => navigate('/masters/cost-centers')}
-        >
-          Back to list
-        </button>
-      </div>
+      <MasterFormShell
+        icon={<Target size={18} />}
+        title="Cost Center Profile"
+        listPath={LIST_PATH}
+      >
+        <MasterFormState
+          loading={loading}
+          error={loading ? null : error || 'Cost center not found'}
+        />
+      </MasterFormShell>
     );
   }
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary me-2"
-            onClick={() => navigate('/masters/cost-centers')}
-          >
-            <ArrowLeft size={14} className="me-1" />
-            Back
-          </button>
-          <h2 className="h4 mb-0">
-            {detail.costCenterName}{' '}
-            <span className="text-muted fs-6">({detail.costCenterCode})</span>
-          </h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            {detail.costCenterType} · {detail.companyName ?? 'Chit Solution'} · {detail.status}
-          </p>
-        </div>
-        <div className="page-header-actions">
-          <button
-            type="button"
-            className="btn btn-outline-primary btn-sm"
-            onClick={() =>
-              navigate('/masters/cost-centers', {
-                state: { openEditId: detail.costCenterId },
-              })
-            }
-          >
-            <Pencil size={14} className="me-1" />
-            Edit
-          </button>
-        </div>
-      </div>
-
-      <ul className="nav nav-tabs mb-3">
-        {TABS.map((item) => (
-          <li className="nav-item" key={item.key}>
+    <div className="sc-page">
+      <section className="sc-card">
+        <header className="sc-head">
+          <span className="lv-head-icon" aria-hidden="true">
+            <Target size={18} />
+          </span>
+          <div className="sc-head-text">
+            <h1 className="sc-title">
+              {detail.costCenterName}{' '}
+              <span className="mc-badge is-muted align-middle">{detail.costCenterCode}</span>
+            </h1>
+            <p className="sc-subtitle">
+              {detail.costCenterType} · {detail.companyName ?? 'Chit Solution'} ·{' '}
+              <span className={`enr-status ${masterStatusClass(detail.status)}`}>
+                {detail.status}
+              </span>
+            </p>
+          </div>
+          <div className="d-flex gap-2">
             <button
               type="button"
-              className={`nav-link ${tab === item.key ? 'active' : ''}`}
+              className="sc-btn sc-btn--ghost"
+              onClick={() => navigate(LIST_PATH)}
+            >
+              <List size={15} />
+              <span>Go To List</span>
+            </button>
+            <button
+              type="button"
+              className="sc-btn sc-btn--soft-primary"
+              onClick={() => navigate(`${LIST_PATH}/${detail.costCenterId}/edit`)}
+            >
+              <Pencil size={15} />
+              <span>Edit</span>
+            </button>
+          </div>
+        </header>
+
+        <nav className="mc-tabs" role="tablist">
+          {TABS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              className={`mc-tab${tab === item.key ? ' is-active' : ''}`}
               onClick={() => setTab(item.key)}
             >
               {item.label}
             </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </nav>
 
-      <div className="role-table-wrap p-3">
+      <div className="sc-section">
         {tab === 'overview' ? (
           <div className="row">
             <Info label="Cost Center Code" value={detail.costCenterCode} />
@@ -169,12 +173,12 @@ export default function CostCenterProfilePage() {
             <Info label="Display Order" value={detail.displayOrder} />
             <Info label="System Cost Center" value={yesNo(detail.isSystemCostCenter)} />
             <div className="col-12 mt-2">
-              <h6 className="mb-2">Child Cost Centers</h6>
+              <h6 className="sc-section-title mt-2">Child Cost Centers</h6>
               {detail.childCostCenters.length === 0 ? (
                 <EmptyState message="No child cost centers." />
               ) : (
-                <div className="table-responsive">
-                  <table className="table table-sm align-middle mb-0">
+                <div className="sc-table-wrap">
+                  <table className="sc-table">
                     <thead>
                       <tr>
                         <th>Code</th>
@@ -294,8 +298,8 @@ export default function CostCenterProfilePage() {
           detail.statusHistory.length === 0 ? (
             <EmptyState message="No activity history yet." />
           ) : (
-            <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0">
+            <div className="sc-table-wrap">
+              <table className="sc-table">
                 <thead>
                   <tr>
                     <th>When</th>
@@ -321,6 +325,7 @@ export default function CostCenterProfilePage() {
           )
         ) : null}
       </div>
+      </section>
     </div>
   );
 }

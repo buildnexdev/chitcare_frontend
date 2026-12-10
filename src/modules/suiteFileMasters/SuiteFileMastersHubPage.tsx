@@ -4,17 +4,17 @@ import '../../styles/employee-list.css';
 
 const suitFileLinks = [
   {
-    label: 'Court Entry',
+    label: 'Courts',
     path: '/suite-file-masters/courts',
     hint: 'Branch-wise court masters',
   },
   {
-    label: 'Advocate Entry',
+    label: 'Advocates',
     path: '/suite-file-masters/advocates',
     hint: 'Appointed legal advocates',
   },
   {
-    label: 'Suit Cause',
+    label: 'Suit Causes',
     path: '/suite-file-masters/suit-causes',
     hint: 'Case reason / category',
   },
@@ -24,7 +24,7 @@ const suitFileLinks = [
     hint: 'Subscriber dues handover workflow',
   },
   {
-    label: 'Suit File Information Entry',
+    label: 'Suit File Info',
     path: '/suite-file-masters/suit-files',
     hint: 'Filed suit case records',
   },

@@ -304,4 +304,9 @@ export const bankApi = {
     api
       .patch(`/banks/${bankId}/status`)
       .then((response) => unwrapApiData<{ bankId: number; status: string }>(response.data)),
+
+  remove: (bankId: number) =>
+    api
+      .delete(`/banks/${bankId}`)
+      .then((response) => unwrapApiData<{ bankId: number }>(response.data)),
 };
