@@ -35,7 +35,6 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 
-const LIST_PATH = '/masters/members/enrolment-entry-list';
 const ENTRY_PATH = '/masters/members/enrolment-entry';
 const VIEW_MODE_KEY = 'enrollment-list-view';
 
