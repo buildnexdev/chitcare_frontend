@@ -1,0 +1,486 @@
+/* Security module pages (roles, permissions, login history, audit logs) */
+.sec-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sec-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.sec-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: #94a3b8;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.sec-search .form-control {
+  padding-left: 36px;
+}
+
+.sec-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid #d8e0ea;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.sec-view-toggle button {
+  width: 32px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+}
+
+.sec-view-toggle button.is-active {
+  background: #fff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.sec-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #eef2f7;
+}
+
+/* Status pills */
+.sec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sec-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sec-pill--success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.sec-pill--danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.sec-pill--muted {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.sec-pill--info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sec-pill--warning {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.sec-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: #334155;
+}
+
+.sec-sub {
+  display: block;
+  color: #64748b;
+  font-size: 0.74rem;
+}
+
+.sec-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.sec-icon-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+}
+
+/* Pager */
+.sec-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.sec-pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec-pager-controls .form-select {
+  width: 76px;
+  height: 32px;
+  font-size: 0.8rem;
+}
+
+.sec-pager-page {
+  min-width: 64px;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Role cards */
+.sec-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.sec-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sec-role-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 8px 20px -14px rgba(37, 99, 235, 0.6);
+}
+
+.sec-role-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sec-role-card h4 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.sec-role-card p {
+  flex: 1 1 auto;
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.sec-role-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+/* Permission matrix */
+.sec-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+
+.sec-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.sec-step.is-active {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+button.sec-step {
+  cursor: pointer;
+}
+
+button.sec-step:hover {
+  color: #0f172a;
+}
+
+.sec-submodule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.sec-submodule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sec-submodule:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 20px -14px rgba(37, 99, 235, 0.6);
+  transform: translateY(-1px);
+}
+
+.sec-submodule-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.sec-submodule-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sec-submodule-copy strong {
+  display: block;
+  color: #0f172a;
+  font-size: 0.88rem;
+}
+
+.sec-submodule-copy span {
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.sec-submodule-arrow {
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.sec-matrix th.sec-matrix-action,
+.sec-matrix td.sec-matrix-action {
+  width: 84px;
+  text-align: center;
+}
+
+.sec-matrix .form-check-input {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+  cursor: pointer;
+}
+
+.sec-matrix .form-check-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.sec-matrix thead tr.sec-matrix-all th {
+  top: 37px;
+  background: #f8fafc;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.sec-matrix-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.sec-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid #eef2f7;
+  background: #f8fafc;
+}
+
+.sec-savebar-note {
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.sec-savebar-note.is-dirty {
+  color: #c2410c;
+}
+
+/* Detail dialog */
+.sec-modal .modal-content {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.sec-modal .modal-header {
+  padding: 12px 16px;
+  background: linear-gradient(180deg, #f8fafc 0%, #fff 100%);
+}
+
+.sec-modal .modal-body {
+  padding: 12px 16px;
+}
+
+.sec-modal .modal-footer {
+  padding: 10px 16px;
+}
+
+.sec-modal .modal-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.sec-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sec-diff-label {
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sec-diff pre {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 0.76rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sec-diff-old pre {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.sec-diff-new pre {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+/* Role form */
+.sec-form {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.sec-form textarea.form-control {
+  height: auto;
+  min-height: 120px;
+}
+
+.sec-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 18px -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid #eef2f7;
+  background: #f8fafc;
+}
+
+@media (max-width: 767.98px) {
+  .sec-search {
+    max-width: none;
+  }
+
+  .sec-toolbar-actions,
+  .sec-filter-actions,
+  .sec-form-actions {
+    width: 100%;
+  }
+
+  .sec-filter-actions .btn,
+  .sec-form-actions .btn {
+    flex: 1 1 0;
+  }
+
+  .sec-diff {
+    grid-template-columns: 1fr;
+  }
+
+  .sec-pager {
+    justify-content: center;
+  }
+}

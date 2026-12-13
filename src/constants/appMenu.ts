@@ -164,6 +164,7 @@ export type AppMenuLeaf = {
     | 'subscriberWiseDailyAccountCopy'
     | 'advanceReceiptCollectionRegister'
     | 'advanceReceiptCollectionAdjustments'
+    | 'consolidationReport'
     | 'memberReceipt'
     | 'memberReceiptList'
     | 'dailyReceipt'
@@ -257,6 +258,7 @@ export type AppMenuLeaf = {
     | 'assignUserRights'
     | 'loginHistory'
     | 'auditLogs'
+    | 'attendance'
     | 'module';
 };
 
@@ -1147,14 +1149,14 @@ const consolidationLeaves = (): AppMenuLeaf[] =>
     'Day To Day Collection',
     'Group Wise Recovery Analysis',
     'Newly Commenced Auction Turnover',
-  ].map((label) => leaf('consolidation', label));
+  ].map((label) => leaf('consolidation', label, 'consolidationReport'));
 
 const hrAttendanceLeaves = (): AppMenuLeaf[] =>
   [
     'Attendance Entry',
     'Attendance List',
     'Attendance Summary',
-  ].map((label) => nestLeaf('hr', 'Attendance', label));
+  ].map((label) => nestLeaf('hr', 'Attendance', label, 'attendance'));
 
 const hrLeaveLeaves = (): AppMenuLeaf[] =>
   [
@@ -1328,12 +1330,6 @@ export const appMenu: AppMenuSection[] = [
     children: [
       pathLeaf('/organization/branch-management/add', 'Branch Entry', 'branch'),
       pathLeaf('/organization/branch-management', 'Branch Entry List', 'branch'),
-      pathLeaf('/settings/accounts-posting', 'Accounts Posting', 'accountsPosting'),
-      pathLeaf('/utilities/footers/footers-entry', 'Footers Entry', 'footerEntry'),
-      pathLeaf('/utilities/footers/footers-entry-list', 'Footers Entry List', 'footerEntryList'),
-      pathLeaf('/settings/footer-configuration', 'Configure Footers', 'footerConfiguration'),
-      pathLeaf('/utilities/wrong-postings', 'Wrong Postings', 'wrongPosting'),
-      pathLeaf('/utilities/database-backup', 'Database Backup', 'databaseBackup'),
       pathLeaf(
         '/settings/receipt-cancellation/add',
         'Cancel Member Receipts Entry',
@@ -1364,21 +1360,11 @@ export const appMenu: AppMenuSection[] = [
     children: [
       {
         label: 'Employee Management',
-        children: [
-          pathLeaf('/masters/staffpage/new', 'Employee Registration', 'staff'),
-          pathLeaf('/hr/employee-information', 'Employee Registration List', 'staff'),
-          nestLeaf('hr', 'Employee Management', 'Employee Profile'),
-          nestLeaf('hr', 'Employee Management', 'Employee Documents'),
-        ],
+        children: [pathLeaf('/hr/employee-information', 'Employee Management', 'staff')],
       },
       {
-        label: 'Department & Designation',
-        children: [
-          pathLeaf('/organization/department-management/add', 'Department Entry', 'department'),
-          pathLeaf('/organization/department-management', 'Department List', 'department'),
-          pathLeaf('/organization/designation-management/add', 'Designation Entry', 'designation'),
-          pathLeaf('/organization/designation-management', 'Designation List', 'designation'),
-        ],
+        label: 'Department',
+        children: [pathLeaf('/organization/department-management', 'Department', 'department')],
       },
       { label: 'Attendance', children: hrAttendanceLeaves() },
       { label: 'Leave Management', children: hrLeaveLeaves() },

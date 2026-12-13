@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ListChecks, SlidersHorizontal, UserRoundCog } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,11 +10,17 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
+  ReportSegment,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  ReportToggle,
 } from './reportShared';
 
 const PAGE_PATH = '/reports/enrolments/collection-agent-member-list';
@@ -57,6 +64,15 @@ export default function CollectionAgentMembersListPage() {
     () => (lookups?.agents ?? []).filter((a) => !a.branchId || String(a.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const agentName = useMemo(
+    () => branchAgents.find((a) => String(a.agentId) === agentId)?.agentName ?? '',
+    [branchAgents, agentId]
+  );
+  const groupCount = useMemo(() => new Set(rows.map((r) => r.group)).size, [rows]);
 
   const generate = async () => {
     setError(null);
@@ -85,20 +101,57 @@ export default function CollectionAgentMembersListPage() {
 
   const colSpan = addressPrint ? 8 : 7;
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Collection Agent Wise Members List',
+    fileName: `collection-agent-members-${agentName || agentId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Agent', agentName || '—'],
+      ['Date Range', dateRange],
+      ['Groups', groupChoice],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Group' },
+      { header: 'Chit No' },
+      { header: 'Subscriber Name' },
+      { header: 'Enrol Date' },
+      { header: 'Position' },
+      { header: 'City' },
+      ...(addressPrint ? [{ header: 'Address' }] : []),
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      row.group,
+      row.chitNumber,
+      row.subscriberName,
+      formatDate(row.enrolDate),
+      row.position || '',
+      row.city || '',
+      ...(addressPrint ? [row.address || ''] : []),
+    ]),
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Collection Agent Member List"
-        description="Reports → Enrolments → Collection Agent Members list"
+        description="Members assigned to a collection agent, with their chit position."
+        icon={UserRoundCog}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Collection Agent Wise Members List">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, agent and options, then generate the list."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
-        <div className="row g-3 align-items-end">
-          <div className="col-md-3">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -110,7 +163,7 @@ export default function CollectionAgentMembersListPage() {
                 setAgentId('');
               }}
             >
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -118,7 +171,7 @@ export default function CollectionAgentMembersListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Agent
             </label>
@@ -127,7 +180,7 @@ export default function CollectionAgentMembersListPage() {
               value={agentId}
               onChange={(e) => setAgentId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">Select agent</option>
               {branchAgents.map((a) => (
                 <option key={a.agentId} value={a.agentId}>
                   {a.agentName}
@@ -135,7 +188,7 @@ export default function CollectionAgentMembersListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select
               className="form-select"
@@ -149,40 +202,31 @@ export default function CollectionAgentMembersListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Groups</label>
-            <div className="d-flex flex-wrap gap-3">
-              {(lookups?.groupChoices ?? ['Running', 'Closed', 'Both']).map((choice) => (
-                <label key={choice} className="form-check mb-0">
-                  <input
-                    type="radio"
-                    className="form-check-input"
-                    checked={groupChoice === choice}
-                    onChange={() => setGroupChoice(choice)}
-                  />
-                  <span className="form-check-label ms-1">{choice}</span>
-                </label>
-              ))}
-            </div>
+            <ReportSegment
+              ariaLabel="Groups"
+              options={lookups?.groupChoices ?? ['Running', 'Closed', 'Both']}
+              value={groupChoice}
+              onChange={setGroupChoice}
+            />
           </div>
-          <div className="col-md-3">
-            <div className="form-check">
-              <input
-                id="caAddressPrint"
-                type="checkbox"
-                className="form-check-input"
-                checked={addressPrint}
-                onChange={(e) => setAddressPrint(e.target.checked)}
-              />
-              <label className="form-check-label" htmlFor="caAddressPrint">
-                Address Print
-              </label>
-            </div>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">Options</label>
+            <ReportToggle
+              id="caAddressPrint"
+              label="Print member address"
+              checked={addressPrint}
+              onChange={setAddressPrint}
+            />
           </div>
         </div>
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -190,54 +234,65 @@ export default function CollectionAgentMembersListPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Collection Agent Wise Members List">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm table-striped align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Collection Agent Wise Members List"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Agent{' '}
+              <strong>{agentName || '—'}</strong> · {dateRange} · {groupChoice} groups
+            </>
+          }
+          icon={ListChecks}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Members" value={rows.length} tone="primary" />
+              <ReportStat label="Groups" value={groupCount} />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>S.NO.</th>
+                  <th className="text-end">S.No</th>
                   <th>Group</th>
-                  <th>ChitNo</th>
-                  <th>SubName</th>
-                  <th>EnlDate</th>
+                  <th>Chit No</th>
+                  <th>Subscriber Name</th>
+                  <th>Enrol Date</th>
                   <th>Position</th>
                   <th>City</th>
                   {addressPrint ? <th>Address</th> : null}
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={colSpan} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={colSpan} className="text-center text-muted py-3">
-                      No members found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={colSpan}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No members found for this agent."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.group}-${row.chitNumber}-${row.sno}`}>
-                      <td>{row.sno}</td>
-                      <td>{row.group}</td>
+                      <td className="text-end">{row.sno}</td>
+                      <td className="fw-semibold">{row.group}</td>
                       <td>{row.chitNumber}</td>
                       <td>{row.subscriberName}</td>
                       <td>{formatDate(row.enrolDate)}</td>
-                      <td>{row.position || ''}</td>
-                      <td>{row.city || ''}</td>
-                      {addressPrint ? <td>{row.address || ''}</td> : null}
+                      <td>{row.position || '—'}</td>
+                      <td>{row.city || '—'}</td>
+                      {addressPrint ? <td>{row.address || '—'}</td> : null}
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and collection agent above, then click Generate to view the members list." />
+      )}
     </div>
   );
 }

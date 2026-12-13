@@ -1,8 +1,29 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Building2, Globe2, LayoutDashboard, Save, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import {
+  Building2,
+  CalendarClock,
+  FileBadge,
+  Globe2,
+  ImageIcon,
+  LayoutDashboard,
+  Loader2,
+  MapPin,
+  RotateCcw,
+  Save,
+  Settings2,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import * as Yup from 'yup';
-import { PlaceHierarchyFields } from '../../places/placeHierarchyFields';
+import {
+  MasterFieldError,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
+import { notifyError, notifySuccess } from '../../../components/ui';
+import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   buildGeneralSettingsPayload,
   emptyGeneralSettingsForm,
@@ -11,70 +32,175 @@ import {
   type GeneralSettingsFormValues,
   type GeneralSettingsLookups,
 } from '../../../services/generalSettingsService';
-import '../../../styles/employee-form.css';
+import { resolveBackNavigation } from '../../../utils/backNavigation';
+import { PlaceHierarchyFields } from '../../places/placeHierarchyFields';
+import '../../utilities/utilityTools.css';
+
+const PAGE_PATH = '/settings/general-settings';
+const LOGO_MAX_BYTES = 1_500_000;
+
+const GST_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+const CIN_RE = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/;
+const WEBSITE_RE = /^(https?:\/\/)?([\w-]+\.)+[A-Za-z]{2,}(:\d+)?(\/\S*)?$/;
+
+const optionalFormat = (pattern: RegExp, message: string) =>
+  Yup.string()
+    .trim()
+    .test('format', message, (value) => !value || pattern.test(value));
 
 const schema = Yup.object({
-  companyName: Yup.string().trim().required('Company name is required').max(150),
-  companyShortName: Yup.string().trim().max(50).nullable(),
-  companyCode: Yup.string().trim().max(30).nullable(),
-  emailAddress: Yup.string().trim().email('Enter a valid email').nullable(),
-  website: Yup.string().trim().max(200).nullable(),
-  pincode: Yup.string().trim().max(12).nullable(),
-  phoneNumber: Yup.string().trim().max(20).nullable(),
-  gstNumber: Yup.string().trim().max(30).nullable(),
-  panNumber: Yup.string().trim().max(20).nullable(),
-  cinNumber: Yup.string().trim().max(30).nullable(),
+  companyName: Yup.string()
+    .trim()
+    .required('Company name is required')
+    .min(2, 'Minimum 2 characters')
+    .max(150, 'Max 150 characters'),
+  companyShortName: Yup.string().trim().max(50, 'Max 50 characters'),
+  companyCode: optionalFormat(/^[A-Za-z0-9_-]+$/, 'Only letters, digits, - and _').max(
+    30,
+    'Max 30 characters'
+  ),
+  companyAddress: Yup.string().trim().max(500, 'Max 500 characters'),
+  pincode: Yup.string()
+    .trim()
+    .max(12, 'Max 12 characters')
+    .test('pincode', 'Enter a valid 6-digit pincode', function (value) {
+      if (!value) return true;
+      const country = String(this.parent.regionalCountry ?? '').trim().toLowerCase();
+      return country && country !== 'india' ? /^[A-Za-z0-9 -]{3,12}$/.test(value) : /^\d{6}$/.test(value);
+    }),
+  phoneNumber: Yup.string()
+    .trim()
+    .max(20, 'Max 20 characters')
+    .test('phone', 'Enter a valid phone number (10–15 digits)', (value) => {
+      if (!value) return true;
+      const digits = value.replace(/\D/g, '');
+      return /^\+?[\d\s-]+$/.test(value) && digits.length >= 10 && digits.length <= 15;
+    }),
+  emailAddress: Yup.string().trim().email('Enter a valid email').max(150, 'Max 150 characters'),
+  website: optionalFormat(WEBSITE_RE, 'Enter a valid website (e.g. www.example.com)').max(
+    200,
+    'Max 200 characters'
+  ),
+  gstNumber: optionalFormat(GST_RE, 'Enter a valid 15-character GSTIN (e.g. 33ABCDE1234F1Z5)').test(
+    'gst-pan',
+    'GSTIN does not match the PAN number',
+    function (value) {
+      const pan = String(this.parent.panNumber ?? '').trim();
+      if (!value || !pan || !GST_RE.test(value) || !PAN_RE.test(pan)) return true;
+      return value.slice(2, 12) === pan;
+    }
+  ),
+  panNumber: optionalFormat(PAN_RE, 'Enter a valid PAN (e.g. ABCDE1234F)'),
+  cinNumber: optionalFormat(CIN_RE, 'Enter a valid 21-character CIN'),
+  currency: Yup.string()
+    .trim()
+    .required('Currency is required')
+    .matches(/^[A-Za-z]{3}$/, 'Use the 3-letter currency code (e.g. INR)'),
+  currencySymbol: Yup.string().trim().required('Currency symbol is required').max(10, 'Max 10 characters'),
   decimalPlaces: Yup.number()
-    .transform((value, original) => (original === '' || original === null ? null : value))
+    .transform((value, original) => (original === '' || original === null ? undefined : value))
+    .typeError('Enter a number')
+    .required('Decimal places is required')
     .integer('Enter whole numbers')
-    .min(0)
-    .max(6)
-    .nullable(),
-  defaultPageSize: Yup.string().oneOf(['10', '25', '50', '100']).required(),
-  dateFormat: Yup.string().oneOf(['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD']).required(),
-  timeFormat: Yup.string().oneOf(['12 Hours', '24 Hours']).required(),
+    .min(0, 'Minimum 0')
+    .max(6, 'Maximum 6'),
+  defaultLandingPage: Yup.string()
+    .trim()
+    .required('Default landing page is required')
+    .max(150, 'Max 150 characters')
+    .matches(/^\/[\w\-/]*$/, 'Must be an app path starting with / (e.g. /dashboard/overview)'),
+  defaultPageSize: Yup.string().oneOf(['10', '25', '50', '100'], 'Select a page size').required(),
+  dateFormat: Yup.string()
+    .oneOf(['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD'], 'Select a date format')
+    .required(),
+  timeFormat: Yup.string().oneOf(['12 Hours', '24 Hours'], 'Select a time format').required(),
   numberFormat: Yup.string()
-    .oneOf(['Indian (1,00,000)', 'International (100,000)'])
+    .oneOf(['Indian (1,00,000)', 'International (100,000)'], 'Select a number format')
     .required(),
 });
 
-function FormSectionHint({
-  icon,
-  title,
-  subtitle,
+type Values = GeneralSettingsFormValues;
+
+const previewDate = (format: string) => {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = String(d.getFullYear());
+  if (format === 'MM-DD-YYYY') return `${mm}-${dd}-${yyyy}`;
+  if (format === 'YYYY-MM-DD') return `${yyyy}-${mm}-${dd}`;
+  return `${dd}-${mm}-${yyyy}`;
+};
+
+const previewTime = (format: string) =>
+  new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: format !== '24 Hours',
+  });
+
+const previewNumber = (values: Values) => {
+  const places = Math.min(6, Math.max(0, Number.parseInt(String(values.decimalPlaces), 10) || 0));
+  const locale = values.numberFormat.startsWith('International') ? 'en-US' : 'en-IN';
+  const amount = (1234567.891).toLocaleString(locale, {
+    minimumFractionDigits: places,
+    maximumFractionDigits: places,
+  });
+  return `${values.currencySymbol || ''}${amount}`;
+};
+
+function SelectField({
+  name,
+  label,
+  options,
+  required,
+  col = 'col-12 col-md-6 col-lg-4',
+  children,
 }: {
-  icon: ReactNode;
-  title: string;
-  subtitle: string;
+  name: keyof Values;
+  label: string;
+  options?: string[];
+  required?: boolean;
+  col?: string;
+  children?: ReactNode;
 }) {
   return (
-    <div className="d-flex align-items-start gap-2 mb-3">
-      <span className="text-primary mt-1">{icon}</span>
-      <div>
-        <h6 className="branch-form-section-title mb-1">{title}</h6>
-        <p className="text-muted small mb-0">{subtitle}</p>
-      </div>
+    <div className={col}>
+      <ReqLabel required={required} htmlFor={name}>
+        {label}
+      </ReqLabel>
+      <Field as="select" id={name} name={name} className="form-select">
+        {children ??
+          options?.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+      </Field>
+      <MasterFieldError name={name} />
     </div>
   );
 }
 
 export default function GeneralSettingsPage() {
-  const [initialValues, setInitialValues] = useState<GeneralSettingsFormValues>(
-    emptyGeneralSettingsForm()
-  );
+  const nav = resolveBackNavigation(PAGE_PATH);
+  const backTo = nav?.backTo || '/';
+
+  const [initialValues, setInitialValues] = useState<Values>(emptyGeneralSettingsForm());
   const [lookups, setLookups] = useState<GeneralSettingsLookups>({
     branches: [],
     financialYears: [],
     countries: [],
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
+    setLogoError(null);
     try {
       const [settings, lookupData] = await Promise.all([
         generalSettingsApi.get(),
@@ -84,12 +210,7 @@ export default function GeneralSettingsPage() {
       setLookups(lookupData);
       setFormKey((value) => value + 1);
     } catch (err: unknown) {
-      const message =
-        ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
-          ?.message ??
-          (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
-        'Unable to load general settings.';
-      setError(message);
+      setLoadError(getApiMessage(err, 'Unable to load general settings.'));
     } finally {
       setLoading(false);
     }
@@ -99,425 +220,503 @@ export default function GeneralSettingsPage() {
     void load();
   }, [load]);
 
+  const handleSubmit = async (values: Values, helpers: FormikHelpers<Values>) => {
+    helpers.setStatus(null);
+    try {
+      const saved = await generalSettingsApi.save(buildGeneralSettingsPayload(values));
+      setInitialValues(recordToForm(saved));
+      setFormKey((value) => value + 1);
+      notifySuccess('Settings saved successfully.');
+    } catch (err: unknown) {
+      const message = getApiMessage(err, 'Unable to save general settings.');
+      helpers.setStatus(message);
+      notifyError('Save failed', message);
+    } finally {
+      helpers.setSubmitting(false);
+    }
+  };
+
   const onLogoChange = (
     event: ChangeEvent<HTMLInputElement>,
-    setFieldValue: (field: string, value: string) => void
+    setValues: (updater: (cur: Values) => Values) => unknown
   ) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
-    if (file.size > 1_500_000) {
-      setError('Company logo must be under 1.5 MB.');
+    if (!file.type.startsWith('image/')) {
+      setLogoError('Company logo must be an image file.');
       return;
     }
+    if (file.size > LOGO_MAX_BYTES) {
+      setLogoError('Company logo must be under 1.5 MB.');
+      return;
+    }
+    setLogoError(null);
     const reader = new FileReader();
     reader.onload = () => {
-      setFieldValue('companyLogo', String(reader.result ?? ''));
+      const companyLogo = String(reader.result ?? '');
+      void setValues((cur) => ({ ...cur, companyLogo }));
     };
     reader.readAsDataURL(file);
   };
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">General Settings</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Company, regional, application and default values
-          </p>
-        </div>
-      </div>
-
-      {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-      {success ? <div className="alert alert-success py-2">{success}</div> : null}
-      {loading ? <div className="text-muted py-4"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div> : null}
-
-      {!loading ? (
-        <Formik
+    <MasterFormShell
+      icon={<Settings2 size={18} />}
+      title="General Settings"
+      subtitle="Utilities → General Settings"
+      listPath={backTo}
+      listLabel={nav ? nav.backLabel : 'Back'}
+    >
+      {loading || loadError ? (
+        <MasterFormState loading={loading} error={loadError} />
+      ) : (
+        <Formik<Values>
           key={formKey}
           initialValues={initialValues}
           validationSchema={schema}
           enableReinitialize
-          onSubmit={async (values, helpers) => {
-            setError(null);
-            setSuccess(null);
-            try {
-              const saved = await generalSettingsApi.save(buildGeneralSettingsPayload(values));
-              setInitialValues(recordToForm(saved));
-              setFormKey((value) => value + 1);
-              setSuccess('Settings saved successfully.');
-            } catch (err: unknown) {
-              const message =
-                ((err as { response?: { data?: { message?: string; error?: string } } })?.response
-                  ?.data?.message ??
-                  (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
-                'Unable to save general settings.';
-              setError(message);
-            } finally {
-              helpers.setSubmitting(false);
-            }
-          }}
+          onSubmit={handleSubmit}
         >
-          {({ values, isSubmitting, setFieldValue }) => (
-            <Form className="emp-page">
-              <section className="branch-form-section">
-                <FormSectionHint
-                  icon={<Building2 size={18} />}
-                  title="A. Company Information"
-                  subtitle="Legal identity, address and tax identifiers"
+          {({ values, errors, touched, isSubmitting, status, setFieldValue, setValues, dirty }) => {
+            const invalid = (name: keyof Values) =>
+              touched[name] && errors[name] ? ' is-invalid' : '';
+            const textField = (
+              name: keyof Values,
+              label: string,
+              options: {
+                required?: boolean;
+                maxLength?: number;
+                col?: string;
+                placeholder?: string;
+                upper?: boolean;
+                inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'url';
+              } = {}
+            ) => (
+              <div className={options.col ?? 'col-12 col-md-6 col-lg-4'}>
+                <ReqLabel required={options.required} htmlFor={name}>
+                  {label}
+                </ReqLabel>
+                <Field
+                  id={name}
+                  name={name}
+                  maxLength={options.maxLength}
+                  placeholder={options.placeholder}
+                  inputMode={options.inputMode}
+                  className={`form-control${invalid(name)}`}
+                  onChange={
+                    options.upper
+                      ? (event: ChangeEvent<HTMLInputElement>) => {
+                          const next = event.target.value.toUpperCase().replace(/\s/g, '');
+                          void setValues((cur) => ({ ...cur, [name]: next }));
+                        }
+                      : undefined
+                  }
                 />
-                <div className="row g-3">
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">
-                      Company Name <span className="req">*</span>
-                    </label>
-                    <Field name="companyName" className="form-control" />
-                    <ErrorMessage name="companyName" component="div" className="text-danger small" />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Company Short Name</label>
-                    <Field name="companyShortName" className="form-control" />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Company Code</label>
-                    <Field name="companyCode" className="form-control" />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Company Logo</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="form-control"
-                      onChange={(event) => onLogoChange(event, setFieldValue)}
-                    />
-                    {values.companyLogo ? (
-                      <div className="mt-2">
-                        <img
-                          src={values.companyLogo}
-                          alt="Company logo preview"
-                          style={{ maxHeight: 64, maxWidth: 160, objectFit: 'contain' }}
-                        />
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-danger"
-                          onClick={() => void setFieldValue('companyLogo', '')}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label branch-form-label">Company Address</label>
-                    <Field
-                      as="textarea"
-                      name="companyAddress"
-                      className="form-control"
-                      rows={3}
-                    />
-                  </div>
-                  <PlaceHierarchyFields
-                    level="area"
-                    initial={{
-                      countryId: values.countryId,
-                      stateId: values.stateId,
-                      districtId: values.districtId,
-                      cityId: values.cityId,
-                    }}
-                    setFieldValue={(field, value) => void setFieldValue(field, value)}
-                    readOnly={false}
-                  />
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Pincode</label>
-                    <Field name="pincode" className="form-control" />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Phone Number</label>
-                    <Field name="phoneNumber" className="form-control" />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Email Address</label>
-                    <Field name="emailAddress" className="form-control" />
-                    <ErrorMessage
-                      name="emailAddress"
-                      component="div"
-                      className="text-danger small"
-                    />
-                  </div>
-                  <div className="col-md-3">
-                    <label className="form-label branch-form-label">Website</label>
-                    <Field name="website" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">GST Number</label>
-                    <Field name="gstNumber" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">PAN Number</label>
-                    <Field name="panNumber" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">CIN Number</label>
-                    <Field name="cinNumber" className="form-control" />
-                  </div>
-                </div>
-              </section>
-
-              <section className="branch-form-section">
-                <FormSectionHint
-                  icon={<Globe2 size={18} />}
-                  title="B. Regional Settings"
-                  subtitle="Language, timezone, date/time and currency formats"
-                />
-                <div className="row g-3">
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Country</label>
-                    <Field as="select" name="regionalCountry" className="form-select">
-                      <option value="">Select country</option>
-                      {lookups.countries.map((country) => (
-                        <option key={country.countryId} value={country.countryName}>
-                          {country.countryName}
-                        </option>
-                      ))}
-                      {!lookups.countries.some((c) => c.countryName === values.regionalCountry) &&
-                      values.regionalCountry ? (
-                        <option value={values.regionalCountry}>{values.regionalCountry}</option>
-                      ) : null}
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Language</label>
-                    <Field as="select" name="defaultLanguage" className="form-select">
-                      <option value="English">English</option>
-                      <option value="Tamil">Tamil</option>
-                      <option value="Hindi">Hindi</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Time Zone</label>
-                    <Field as="select" name="timeZone" className="form-select">
-                      <option value="Asia/Kolkata">Asia/Kolkata</option>
-                      <option value="Asia/Dubai">Asia/Dubai</option>
-                      <option value="UTC">UTC</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Date Format</label>
-                    <Field as="select" name="dateFormat" className="form-select">
-                      <option value="DD-MM-YYYY">DD-MM-YYYY</option>
-                      <option value="MM-DD-YYYY">MM-DD-YYYY</option>
-                      <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Time Format</label>
-                    <Field as="select" name="timeFormat" className="form-select">
-                      <option value="12 Hours">12 Hours</option>
-                      <option value="24 Hours">24 Hours</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Currency</label>
-                    <Field name="currency" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Currency Symbol</label>
-                    <Field name="currencySymbol" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Decimal Places</label>
-                    <Field name="decimalPlaces" type="number" min={0} max={6} className="form-control" />
-                    <ErrorMessage
-                      name="decimalPlaces"
-                      component="div"
-                      className="text-danger small"
-                    />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Number Format</label>
-                    <Field as="select" name="numberFormat" className="form-select">
-                      <option value="Indian (1,00,000)">Indian (1,00,000)</option>
-                      <option value="International (100,000)">International (100,000)</option>
-                    </Field>
-                  </div>
-                </div>
-              </section>
-
-              <section className="branch-form-section">
-                <FormSectionHint
-                  icon={<LayoutDashboard size={18} />}
-                  title="C. Application Preferences"
-                  subtitle="Dashboard, theme and confirmation behaviour"
-                />
-                <div className="row g-3">
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Dashboard</label>
-                    <Field as="select" name="defaultDashboard" className="form-select">
-                      <option value="Overview">Overview</option>
-                      <option value="Collections">Collections</option>
-                      <option value="Auctions">Auctions</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Landing Page</label>
-                    <Field name="defaultLandingPage" className="form-control" />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Page Size</label>
-                    <Field as="select" name="defaultPageSize" className="form-select">
-                      <option value="10">10</option>
-                      <option value="25">25</option>
-                      <option value="50">50</option>
-                      <option value="100">100</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Theme</label>
-                    <Field as="select" name="defaultTheme" className="form-select">
-                      <option value="Default">Default</option>
-                      <option value="Compact">Compact</option>
-                      <option value="Contrast">Contrast</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">First Day of Week</label>
-                    <Field as="select" name="firstDayOfWeek" className="form-select">
-                      <option value="Sunday">Sunday</option>
-                      <option value="Monday">Monday</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4 d-flex align-items-end">
-                    <div className="form-check">
-                      <Field
-                        type="checkbox"
-                        name="enableDarkMode"
-                        className="form-check-input"
-                        id="enableDarkMode"
-                      />
-                      <label className="form-check-label" htmlFor="enableDarkMode">
-                        Enable Dark Mode
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="form-check">
-                      <Field
-                        type="checkbox"
-                        name="enableConfirmBeforeDelete"
-                        className="form-check-input"
-                        id="enableConfirmBeforeDelete"
-                      />
-                      <label className="form-check-label" htmlFor="enableConfirmBeforeDelete">
-                        Enable Confirmation Before Delete
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="form-check">
-                      <Field
-                        type="checkbox"
-                        name="enableConfirmBeforeLogout"
-                        className="form-check-input"
-                        id="enableConfirmBeforeLogout"
-                      />
-                      <label className="form-check-label" htmlFor="enableConfirmBeforeLogout">
-                        Enable Confirmation Before Logout
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section className="branch-form-section mb-0">
-                <FormSectionHint
-                  icon={<SlidersHorizontal size={18} />}
-                  title="D. Default Application Values"
-                  subtitle="Branch, financial year and transaction defaults"
-                />
-                <div className="row g-3">
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Branch</label>
-                    <Field as="select" name="defaultBranchId" className="form-select">
-                      <option value="">Select branch</option>
-                      {lookups.branches.map((branch) => (
-                        <option key={branch.branchId} value={String(branch.branchId)}>
-                          {branch.branchCode} — {branch.branchName}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Financial Year</label>
-                    <Field as="select" name="defaultFinancialYearId" className="form-select">
-                      <option value="">Select financial year</option>
-                      {lookups.financialYears.map((year) => (
-                        <option key={year.financialYearId} value={String(year.financialYearId)}>
-                          {year.yearCode} — {year.yearName}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Receipt Date</label>
-                    <Field as="select" name="defaultReceiptDate" className="form-select">
-                      <option value="Today">Today</option>
-                      <option value="Last Working Day">Last Working Day</option>
-                      <option value="Blank">Blank</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Voucher Date</label>
-                    <Field as="select" name="defaultVoucherDate" className="form-select">
-                      <option value="Today">Today</option>
-                      <option value="Last Working Day">Last Working Day</option>
-                      <option value="Blank">Blank</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Transaction Mode</label>
-                    <Field as="select" name="defaultTransactionMode" className="form-select">
-                      <option value="Cash">Cash</option>
-                      <option value="Bank">Bank</option>
-                      <option value="UPI">UPI</option>
-                      <option value="Cheque">Cheque</option>
-                    </Field>
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label branch-form-label">Default Print Format</label>
-                    <Field as="select" name="defaultPrintFormat" className="form-select">
-                      <option value="PDF">PDF</option>
-                      <option value="HTML">HTML</option>
-                      <option value="Thermal">Thermal</option>
-                    </Field>
-                  </div>
-                </div>
-              </section>
-
-              <div className="d-flex justify-content-end gap-2 mt-4">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={() => void load()}
-                  disabled={isSubmitting}
-                >
-                  Reset
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  <Save size={16} className="me-1" />
-                  {isSubmitting ? 'Saving…' : 'Save Changes'}
-                </button>
+                <MasterFieldError name={name} />
               </div>
-            </Form>
-          )}
-        </Formik>
-      ) : null}
+            );
+            const toggle = (name: keyof Values, title: string, description: string) => (
+              <label className="ut-toggle" htmlFor={name}>
+                <span className="ut-toggle-text">
+                  <strong>{title}</strong>
+                  <span>{description}</span>
+                </span>
+                <span className="form-check form-switch">
+                  <Field type="checkbox" role="switch" id={name} name={name} className="form-check-input" />
+                </span>
+              </label>
+            );
 
-      {!loading ? (
-        <div className="text-muted small mt-3 d-flex align-items-center gap-2">
-          <Settings2 size={14} />
-          Changes are written to company, preference and default settings tables with history.
-        </div>
-      ) : null}
-    </div>
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection
+                      icon={<Building2 size={15} />}
+                      title="Company Information"
+                      hint="Legal identity shown on receipts, reports and printouts."
+                    >
+                      <div className="row g-2 g-md-3">
+                        {textField('companyName', 'Company Name', {
+                          required: true,
+                          maxLength: 150,
+                          col: 'col-12 col-md-6',
+                        })}
+                        {textField('companyShortName', 'Short Name', { maxLength: 50, col: 'col-6 col-md-3' })}
+                        {textField('companyCode', 'Company Code', { maxLength: 30, col: 'col-6 col-md-3' })}
+                        <div className="col-12">
+                          <ReqLabel htmlFor="companyLogoFile">Company Logo</ReqLabel>
+                          <div className="ut-logo">
+                            <span className="ut-logo-preview">
+                              {values.companyLogo ? (
+                                <img src={values.companyLogo} alt="Company logo preview" />
+                              ) : (
+                                <ImageIcon size={20} />
+                              )}
+                            </span>
+                            <div className="ut-logo-body">
+                              <input
+                                id="companyLogoFile"
+                                type="file"
+                                accept="image/*"
+                                className={`form-control${logoError ? ' is-invalid' : ''}`}
+                                onChange={(event) => onLogoChange(event, setValues)}
+                              />
+                              <div className="d-flex align-items-center gap-2 mt-1">
+                                <span className="small text-muted">PNG / JPG / SVG, up to 1.5 MB.</span>
+                                {values.companyLogo ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-link text-danger p-0"
+                                    onClick={() => void setFieldValue('companyLogo', '')}
+                                  >
+                                    Remove logo
+                                  </button>
+                                ) : null}
+                              </div>
+                              {logoError ? <div className="gr-field-error">{logoError}</div> : null}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<MapPin size={15} />}
+                      title="Address & Contact"
+                      hint="Registered office address and the contact details printed on documents."
+                    >
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12">
+                          <ReqLabel htmlFor="companyAddress">Company Address</ReqLabel>
+                          <Field
+                            as="textarea"
+                            id="companyAddress"
+                            name="companyAddress"
+                            rows={2}
+                            maxLength={500}
+                            className={`form-control${invalid('companyAddress')}`}
+                          />
+                          <MasterFieldError name="companyAddress" />
+                        </div>
+                        <PlaceHierarchyFields
+                          level="area"
+                          initial={{
+                            countryId: values.countryId,
+                            stateId: values.stateId,
+                            districtId: values.districtId,
+                            cityId: values.cityId,
+                          }}
+                          setFieldValue={(field, value) => void setFieldValue(field, value)}
+                          readOnly={false}
+                        />
+                        {textField('pincode', 'Pincode', {
+                          maxLength: 12,
+                          inputMode: 'numeric',
+                          placeholder: 'e.g. 600001',
+                        })}
+                        {textField('phoneNumber', 'Phone Number', {
+                          maxLength: 20,
+                          inputMode: 'tel',
+                          placeholder: 'e.g. +91 98765 43210',
+                        })}
+                        {textField('emailAddress', 'Email Address', {
+                          maxLength: 150,
+                          inputMode: 'email',
+                          placeholder: 'info@company.com',
+                        })}
+                        {textField('website', 'Website', {
+                          maxLength: 200,
+                          inputMode: 'url',
+                          placeholder: 'www.company.com',
+                          col: 'col-12 col-md-6',
+                        })}
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<FileBadge size={15} />}
+                      title="Tax & Registration"
+                      hint="Entered in capitals. GSTIN characters 3–12 must match the PAN."
+                    >
+                      <div className="row g-2 g-md-3">
+                        {textField('gstNumber', 'GST Number', {
+                          maxLength: 15,
+                          upper: true,
+                          placeholder: '33ABCDE1234F1Z5',
+                        })}
+                        {textField('panNumber', 'PAN Number', {
+                          maxLength: 10,
+                          upper: true,
+                          placeholder: 'ABCDE1234F',
+                        })}
+                        {textField('cinNumber', 'CIN Number', {
+                          maxLength: 21,
+                          upper: true,
+                          placeholder: 'U65992TN2020PTC123456',
+                        })}
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<Globe2 size={15} />}
+                      title="Regional Settings"
+                      hint="Language, time zone and how dates, times and amounts are displayed."
+                    >
+                      <div className="row g-2 g-md-3">
+                        <SelectField name="regionalCountry" label="Country">
+                          <option value="">Select country</option>
+                          {lookups.countries.map((country) => (
+                            <option key={country.countryId} value={country.countryName}>
+                              {country.countryName}
+                            </option>
+                          ))}
+                          {values.regionalCountry &&
+                          !lookups.countries.some((c) => c.countryName === values.regionalCountry) ? (
+                            <option value={values.regionalCountry}>{values.regionalCountry}</option>
+                          ) : null}
+                        </SelectField>
+                        <SelectField
+                          name="defaultLanguage"
+                          label="Default Language"
+                          options={['English', 'Tamil', 'Hindi']}
+                        />
+                        <SelectField
+                          name="timeZone"
+                          label="Time Zone"
+                          options={['Asia/Kolkata', 'Asia/Dubai', 'UTC']}
+                        />
+                        <SelectField
+                          name="dateFormat"
+                          label="Date Format"
+                          required
+                          options={['DD-MM-YYYY', 'MM-DD-YYYY', 'YYYY-MM-DD']}
+                        />
+                        <SelectField
+                          name="timeFormat"
+                          label="Time Format"
+                          required
+                          options={['12 Hours', '24 Hours']}
+                        />
+                        <SelectField
+                          name="numberFormat"
+                          label="Number Format"
+                          required
+                          options={['Indian (1,00,000)', 'International (100,000)']}
+                        />
+                        {textField('currency', 'Currency', {
+                          required: true,
+                          maxLength: 3,
+                          upper: true,
+                          placeholder: 'INR',
+                        })}
+                        {textField('currencySymbol', 'Currency Symbol', {
+                          required: true,
+                          maxLength: 10,
+                          placeholder: '₹',
+                        })}
+                        <div className="col-12 col-md-6 col-lg-4">
+                          <ReqLabel required htmlFor="decimalPlaces">
+                            Decimal Places
+                          </ReqLabel>
+                          <Field
+                            id="decimalPlaces"
+                            name="decimalPlaces"
+                            type="number"
+                            min={0}
+                            max={6}
+                            className={`form-control${invalid('decimalPlaces')}`}
+                          />
+                          <MasterFieldError name="decimalPlaces" />
+                        </div>
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<LayoutDashboard size={15} />}
+                      title="Application Preferences"
+                      hint="Dashboard, theme and confirmation behaviour for all users."
+                    >
+                      <div className="row g-2 g-md-3 mb-3">
+                        <SelectField
+                          name="defaultDashboard"
+                          label="Default Dashboard"
+                          options={['Overview', 'Collections', 'Auctions']}
+                        />
+                        {textField('defaultLandingPage', 'Default Landing Page', {
+                          required: true,
+                          maxLength: 150,
+                          placeholder: '/dashboard/overview',
+                        })}
+                        <SelectField
+                          name="defaultPageSize"
+                          label="Default Page Size"
+                          required
+                          options={['10', '25', '50', '100']}
+                        />
+                        <SelectField
+                          name="defaultTheme"
+                          label="Default Theme"
+                          options={['Default', 'Compact', 'Contrast']}
+                        />
+                        <SelectField
+                          name="firstDayOfWeek"
+                          label="First Day of Week"
+                          options={['Sunday', 'Monday']}
+                        />
+                      </div>
+                      <div className="ut-toggle-list">
+                        {toggle('enableDarkMode', 'Dark Mode', 'Use the dark colour theme by default.')}
+                        {toggle(
+                          'enableConfirmBeforeDelete',
+                          'Confirm Before Delete',
+                          'Ask for confirmation before deleting records.'
+                        )}
+                        {toggle(
+                          'enableConfirmBeforeLogout',
+                          'Confirm Before Logout',
+                          'Ask for confirmation before signing out.'
+                        )}
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<SlidersHorizontal size={15} />}
+                      title="Default Application Values"
+                      hint="Pre-filled values for new transactions and vouchers."
+                    >
+                      <div className="row g-2 g-md-3">
+                        <SelectField name="defaultBranchId" label="Default Branch">
+                          <option value="">Select branch</option>
+                          {lookups.branches.map((branch) => (
+                            <option key={branch.branchId} value={String(branch.branchId)}>
+                              {branch.branchCode} — {branch.branchName}
+                            </option>
+                          ))}
+                        </SelectField>
+                        <SelectField name="defaultFinancialYearId" label="Default Financial Year">
+                          <option value="">Select financial year</option>
+                          {lookups.financialYears.map((year) => (
+                            <option key={year.financialYearId} value={String(year.financialYearId)}>
+                              {year.yearCode} — {year.yearName}
+                            </option>
+                          ))}
+                        </SelectField>
+                        <SelectField
+                          name="defaultTransactionMode"
+                          label="Default Transaction Mode"
+                          options={['Cash', 'Bank', 'UPI', 'Cheque']}
+                        />
+                        <SelectField
+                          name="defaultReceiptDate"
+                          label="Default Receipt Date"
+                          options={['Today', 'Last Working Day', 'Blank']}
+                        />
+                        <SelectField
+                          name="defaultVoucherDate"
+                          label="Default Voucher Date"
+                          options={['Today', 'Last Working Day', 'Blank']}
+                        />
+                        <SelectField
+                          name="defaultPrintFormat"
+                          label="Default Print Format"
+                          options={['PDF', 'HTML', 'Thermal']}
+                        />
+                      </div>
+                    </MasterSection>
+                  </div>
+
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="ut-side-logo" aria-hidden="true">
+                          {values.companyLogo ? (
+                            <img src={values.companyLogo} alt="" />
+                          ) : (
+                            <Building2 size={18} />
+                          )}
+                        </span>
+                        <div>
+                          <div className="rc-side-name">{values.companyName.trim() || 'Company name'}</div>
+                          <div className="rc-side-sub">
+                            {[values.companyShortName.trim(), values.companyCode.trim()]
+                              .filter(Boolean)
+                              .join(' · ') || 'Short name · Code'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rc-side-title">
+                        <CalendarClock size={14} /> Format Preview
+                      </div>
+                      <div className="rc-side-stats">
+                        <div className="rc-side-stat is-blue">
+                          <span>Date</span>
+                          <strong>{previewDate(values.dateFormat)}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Time</span>
+                          <strong>{previewTime(values.timeFormat)}</strong>
+                        </div>
+                      </div>
+                      <div className="rc-side-stat is-green">
+                        <span>Amount</span>
+                        <strong>{previewNumber(values)}</strong>
+                      </div>
+
+                      <dl className="rc-side-meta">
+                        <dt>Email</dt>
+                        <dd>{values.emailAddress.trim() || '—'}</dd>
+                        <dt>Phone</dt>
+                        <dd>{values.phoneNumber.trim() || '—'}</dd>
+                        <dt>GSTIN</dt>
+                        <dd>{values.gstNumber.trim() || '—'}</dd>
+                        <dt>Time zone</dt>
+                        <dd>{values.timeZone || '—'}</dd>
+                        <dt>Page size</dt>
+                        <dd>{values.defaultPageSize} rows</dd>
+                      </dl>
+
+                      <div className="ut-note">
+                        <Settings2 size={15} />
+                        <span>
+                          Changes are written to the company, preference and default settings tables,
+                          and every changed field is kept in settings history.
+                        </span>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+
+                {status ? (
+                  <div className="sc-section pt-0">
+                    <div className="alert alert-danger py-2 mb-0">{status}</div>
+                  </div>
+                ) : null}
+                <footer className="sc-actions sc-actions--wrap">
+                  {dirty ? (
+                    <span className="small text-muted me-auto align-self-center">You have unsaved changes.</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn--ghost"
+                    disabled={isSubmitting}
+                    onClick={() => void load()}
+                  >
+                    <RotateCcw size={15} />
+                    Reset
+                  </button>
+                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 size={15} className="ut-spin" /> : <Save size={15} />}
+                    {isSubmitting ? 'Saving…' : 'Save Changes'}
+                  </button>
+                </footer>
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

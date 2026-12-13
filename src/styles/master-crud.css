@@ -212,6 +212,43 @@
   height: 30px;
 }
 
+/* Desktop / tablet: keep title, filters and Add button on a single row. */
+@media (min-width: 768px) {
+  .cg-list-header {
+    flex-wrap: nowrap;
+  }
+
+  .cg-list-header-left,
+  .cg-list-header-right {
+    flex-shrink: 0;
+  }
+
+  .mc-head-filters {
+    flex-wrap: nowrap;
+  }
+
+  .mc-head-field {
+    flex: 1 1 130px;
+    min-width: 84px;
+    max-width: 190px;
+  }
+
+  .mc-head-field.is-search {
+    flex-basis: 170px;
+    max-width: 240px;
+  }
+
+  .mc-head-filters .cg-view-btn,
+  .mc-head-filters .mc-clear-btn {
+    flex-shrink: 0;
+  }
+
+  .mc-head-filters .cg-view-btn {
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
+
 @media (max-width: 767.98px) {
   .mc-head-filters {
     order: 3;
@@ -226,14 +263,14 @@
 
 /* Account budget add / edit / view page */
 .ab-page-body {
-  padding: 14px 16px 0;
+  padding: 10px 12px 0;
   background: #f5f7fb;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 10px 10px;
 }
 
 .ab-page .branch-form-section {
-  margin-bottom: 12px;
-  padding: 12px 14px 14px;
+  margin-bottom: 10px;
+  padding: 10px 12px 12px;
   border: 1px solid #e6ebf2;
   border-radius: 10px;
   background: #fff;

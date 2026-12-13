@@ -8,25 +8,28 @@ import {
 } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { todayIso } from '../enrollments/reportShared';
-import { NoticeActions, NoticePageFrame } from './noticeShared';
+import { FileCheck2, FileSignature } from 'lucide-react';
+import { formatDate, todayIso } from '../enrollments/reportShared';
+import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
 type Kind = 'a' | 'b';
 
 const meta: Record<
   Kind,
-  { path: string; title: string; formTitle: string; api: 'specimenA' | 'specimenB' }
+  { path: string; title: string; formTitle: string; description: string; api: 'specimenA' | 'specimenB' }
 > = {
   a: {
     path: '/reports/notices/specimen-a',
     title: 'Specimen – A',
     formTitle: 'Specimen-A',
+    description: 'Specimen-A intimation letters to prized subscribers after the auction.',
     api: 'specimenA',
   },
   b: {
     path: '/reports/notices/specimen-b',
     title: 'Specimen – B',
     formTitle: 'Specimen-B',
+    description: 'Specimen-B letters referencing the Form-A date for prized subscribers.',
     api: 'specimenB',
   },
 };
@@ -109,7 +112,8 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
   return (
     <NoticePageFrame
       title={cfg.title}
-      description={`Reports → Notices → ${cfg.title}`}
+      description={cfg.description}
+      icon={kind === 'a' ? FileSignature : FileCheck2}
       backTo={nav?.backTo}
       backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       formTitle={cfg.formTitle}
@@ -117,14 +121,20 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
       letters={letters}
       generated={generated}
       loading={loading}
+      subtitle={
+        <>
+          Group <strong>{branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode || '—'}</strong> ·{' '}
+          {formatDate(noticeDate)} · {daysAfterAuction} days after auction · {noticeType}
+        </>
+      }
     >
       <div className="row g-3">
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Branch
           </label>
           <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Select</option>
+            <option value="">Select branch</option>
             {(lookups?.branches ?? []).map((b) => (
               <option key={b.branchId} value={b.branchId}>
                 {b.branchName}
@@ -132,7 +142,7 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Group
           </label>
@@ -145,32 +155,32 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Ticket Nos</label>
           <div className="d-flex gap-1">
             <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
             <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
           </div>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Notice Date</label>
           <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
         </div>
         {kind === 'b' ? (
-          <div className="col-md-2">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Form-A Date</label>
             <input type="date" className="form-control" value={formADate} onChange={(e) => setFormADate(e.target.value)} />
           </div>
         ) : null}
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Days After Auction</label>
           <input className="form-control" value={daysAfterAuction} onChange={(e) => setDaysAfterAuction(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">No. Of Copies</label>
           <input className="form-control" value={copies} onChange={(e) => setCopies(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Notice Type</label>
           <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
             {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
@@ -184,6 +194,7 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
       <NoticeActions
         loading={loading}
         canPrint={letters.length > 0}
+        onExportPdf={() => exportLettersPdf(cfg.formTitle, letters)}
         onView={() => void loadLetters()}
         onBack={() => navigate(nav?.backTo || '/')}
         onMainMenu={() => navigate('/')}

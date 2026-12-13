@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
+/**
+ * @author: [buildnexdev.in]
+ * @description: This page displays the BP adjustment register.
+ * @version: 1.0.0
+ * @since: 2026-12-11
+*/
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookOpen, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,29 +17,36 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/adjustments/bp-adjustment-register';
 
 export default function BpAdjustmentRegisterPage() {
+
+  // Handle with Use Navigate Hook
   const navigate = useNavigate();
+
+  /******************* Handle with Use State Hooks *******************/
   const nav = resolveBackNavigation(PAGE_PATH);
   const [lookups, setLookups] = useState<AdjustmentReportLookups | null>(null);
   const [branchId, setBranchId] = useState('');
   const [reportOrder, setReportOrder] = useState('Date');
   const [dateRange, setDateRange] = useState('Current Year');
   const [rows, setRows] = useState<BpAdjustmentRow[]>([]);
-  const [totals, setTotals] = useState({
-    rectAmt: 0,
-    subAmt: 0,
-    penalty: 0,
-    verifCharges: 0,
-  });
+  const [totals, setTotals] = useState({ rectAmt: 0, subAmt: 0, penalty: 0, verifCharges: 0 });
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +62,11 @@ export default function BpAdjustmentRegisterPage() {
       }
     })();
   }, []);
+
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -73,27 +92,72 @@ export default function BpAdjustmentRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'B.P Adjustment Register',
+    fileName: `bp-adjustment-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+      ['Order', reportOrder],
+    ],
+    columns: [
+      { header: 'Receipt Date' },
+      { header: 'Receipt No' },
+      { header: 'Chit Reference' },
+      { header: 'Subscriber' },
+      { header: 'Rect Amt', align: 'right' },
+      { header: 'Bidder Chit Ref' },
+      { header: 'Sub Amt', align: 'right' },
+      { header: 'Penalty', align: 'right' },
+      { header: 'Verif. Charges', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      formatDate(row.receiptDate),
+      row.receiptNo,
+      row.chitReference,
+      row.subscriberName,
+      money(row.rectAmt),
+      row.bidderChitRef,
+      money(row.subAmt),
+      money(row.penalty),
+      money(row.verifCharges),
+    ]),
+    footer: [
+      'Total',
+      '',
+      '',
+      '',
+      money(totals.rectAmt),
+      '',
+      money(totals.subAmt),
+      money(totals.penalty),
+      money(totals.verifCharges),
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="B.P Adjustment Register"
-        description="Reports → Adjustments → B.P Adjustment Register"
+        description="Subscriptions adjusted from bid payable (prize money) of successful bidders."
+        icon={BookOpen}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="BP Adjustment Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, order and period, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -101,13 +165,9 @@ export default function BpAdjustmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Report Order</label>
-            <select
-              className="form-select"
-              value={reportOrder}
-              onChange={(e) => setReportOrder(e.target.value)}
-            >
+            <select className="form-select" value={reportOrder} onChange={(e) => setReportOrder(e.target.value)}>
               {(lookups?.reportOrders ?? ['Date']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -115,13 +175,9 @@ export default function BpAdjustmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['Current Year']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -132,6 +188,9 @@ export default function BpAdjustmentRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -139,67 +198,66 @@ export default function BpAdjustmentRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="BP Adjustment Report">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="BP Adjustment Report"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange} · Ordered by {reportOrder}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Adjustments" value={rows.length} />
+              <ReportStat label="Subscription" value={money(totals.subAmt)} tone="primary" />
+              <ReportStat label="Penalty" value={money(totals.penalty)} tone="warning" />
+              <ReportStat label="Receipt Total" value={money(totals.rectAmt)} tone="success" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th colSpan={2} className="text-center">
-                    Receipts
-                  </th>
-                  <th rowSpan={2}>Chit Reference</th>
-                  <th rowSpan={2}>Subscriber Name</th>
-                  <th rowSpan={2} className="text-end">
-                    RectAmt
-                  </th>
-                  <th rowSpan={2}>BidderChitRef</th>
-                  <th rowSpan={2} className="text-end">
-                    SubAmt
-                  </th>
-                  <th rowSpan={2} className="text-end">
-                    Penalty
-                  </th>
-                  <th rowSpan={2} className="text-end">
-                    Verif Charges
-                  </th>
-                </tr>
-                <tr>
-                  <th>Date</th>
-                  <th>No</th>
+                  <th>Receipt Date</th>
+                  <th>Receipt No</th>
+                  <th>Chit Reference</th>
+                  <th>Subscriber</th>
+                  <th className="text-end">Rect Amt</th>
+                  <th>Bidder Chit Ref</th>
+                  <th className="text-end">Sub Amt</th>
+                  <th className="text-end">Penalty</th>
+                  <th className="text-end">Verif. Charges</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No B.P adjustments for the selected period."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${idx}`}>
                       <td>{formatDate(row.receiptDate)}</td>
-                      <td>{row.receiptNo}</td>
+                      <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{row.chitReference}</td>
                       <td>{row.subscriberName}</td>
-                      <td className="text-end">{money(row.rectAmt)}</td>
-                      <td>{row.bidderChitRef}</td>
+                      <td className="text-end fw-semibold">{money(row.rectAmt)}</td>
+                      <td>
+                        <span className="rpt-pill">{row.bidderChitRef || '—'}</span>
+                      </td>
                       <td className="text-end">{money(row.subAmt)}</td>
                       <td className="text-end">{money(row.penalty)}</td>
                       <td className="text-end">{money(row.verifCharges)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.rectAmt)}</td>
                     <td />
@@ -213,7 +271,9 @@ export default function BpAdjustmentRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the B.P adjustment register." />
+      )}
     </div>
   );
 }

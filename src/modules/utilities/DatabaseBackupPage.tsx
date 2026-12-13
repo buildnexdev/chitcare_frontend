@@ -1,16 +1,37 @@
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import {
+  Archive,
+  DatabaseBackup,
+  History,
+  Info,
+  Loader2,
+  NotebookPen,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../components/ui';
+import * as Yup from 'yup';
+import {
+  MasterFieldError,
+  MasterFormShell,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   databaseBackupApi,
   type DatabaseBackupRecord,
 } from '../../services/databaseBackupService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
-import '../../styles/employee-form.css';
-import '../../styles/member-receipt.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import './utilityTools.css';
 
 const PAGE_PATH = '/utilities/database-backup';
+const NAME_MAX = 150;
+const NOTE_MAX = 500;
 
 const formatBytes = (value: number) => {
   if (!value) return '0 B';
@@ -19,26 +40,43 @@ const formatBytes = (value: number) => {
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
 };
 
+const formatStamp = (value: string | null) =>
+  value ? String(value).slice(0, 19).replace('T', ' ') : '—';
+
+const statusTone = (status: string) => {
+  const key = status.toLowerCase();
+  if (key === 'completed') return 'is-active';
+  if (key === 'failed') return 'is-inactive';
+  return 'is-pending';
+};
+
+type Values = { backupName: string; note: string };
+
+const schema = Yup.object({
+  backupName: Yup.string()
+    .trim()
+    .max(NAME_MAX, `Max ${NAME_MAX} characters`)
+    .matches(/^[A-Za-z0-9 _.()\-/:]*$/, 'Use letters, digits, spaces and - _ . ( ) / : only'),
+  note: Yup.string().trim().max(NOTE_MAX, `Max ${NOTE_MAX} characters`),
+});
+
 export default function DatabaseBackupPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);
+  const backTo = nav?.backTo || '/';
 
   const [records, setRecords] = useState<DatabaseBackupRecord[]>([]);
-  const [backupName, setBackupName] = useState('');
-  const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const result = await databaseBackupApi.list();
       setRecords(result.data ?? []);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load backups.'));
+      setLoadError(getApiMessage(err, 'Unable to load backups.'));
       setRecords([]);
     } finally {
       setLoading(false);
@@ -49,124 +87,192 @@ export default function DatabaseBackupPage() {
     void loadRecords();
   }, [loadRecords]);
 
+  const handleSubmit = async (values: Values, helpers: FormikHelpers<Values>) => {
+    helpers.setStatus(null);
+    try {
+      await databaseBackupApi.create({
+        backupName: values.backupName.trim() || undefined,
+        note: values.note.trim() || undefined,
+      });
+      notifySuccess('Database backup created successfully.');
+      helpers.resetForm({ values: { backupName: '', note: '' } });
+      await loadRecords();
+    } catch (err: unknown) {
+      const message = getApiMessage(err, 'Unable to create database backup.');
+      helpers.setStatus(message);
+      notifyError('Backup failed', message);
+    } finally {
+      helpers.setSubmitting(false);
+    }
+  };
+
+  const latest = records[0];
+  const totalSize = records.reduce((sum, row) => sum + Number(row.fileSize || 0), 0);
+
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader
-        title="Database Backups"
-        description="Utilities → Database Backup"
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
+    <MasterFormShell
+      icon={<DatabaseBackup size={18} />}
+      title="Database Backups"
+      subtitle="Utilities → Database Backup"
+      listPath={backTo}
+      listLabel={nav ? nav.backLabel : 'Back'}
+    >
+      <Formik<Values>
+        initialValues={{ backupName: '', note: '' }}
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, errors, touched, isSubmitting, status }) => {
+          const invalid = (name: keyof Values) => (touched[name] && errors[name] ? ' is-invalid' : '');
+          return (
+            <Form noValidate>
+              <MasterSection
+                icon={<NotebookPen size={15} />}
+                title="Create Backup"
+                hint="Give the backup an optional label and note so it is easy to identify later."
+              >
+                <div className="row g-2 g-md-3">
+                  <div className="col-12 col-md-5">
+                    <ReqLabel htmlFor="backupName">Backup Name</ReqLabel>
+                    <Field
+                      id="backupName"
+                      name="backupName"
+                      maxLength={NAME_MAX}
+                      disabled={isSubmitting}
+                      placeholder="Optional — auto-named with date & time if blank"
+                      className={`form-control${invalid('backupName')}`}
+                    />
+                    <MasterFieldError name="backupName" />
+                  </div>
+                  <div className="col-12 col-md-7">
+                    <ReqLabel htmlFor="note">Note</ReqLabel>
+                    <Field
+                      as="textarea"
+                      id="note"
+                      name="note"
+                      rows={2}
+                      maxLength={NOTE_MAX}
+                      disabled={isSubmitting}
+                      placeholder="e.g. Before month-end closing"
+                      className={`form-control${invalid('note')}`}
+                    />
+                    <div className="ut-char-count">
+                      {values.note.length}/{NOTE_MAX}
+                    </div>
+                    <MasterFieldError name="note" />
+                  </div>
+                </div>
+                <div className="ut-note mt-2">
+                  <Info size={15} />
+                  <span>
+                    Creating a backup writes a new backup file on the server and adds it to the list
+                    below. It does not change any existing data.
+                  </span>
+                </div>
+              </MasterSection>
 
-      <div className="member-receipt-panel mb-3">
-        <h6 className="member-receipt-panel-title text-warning">Database Backup Details</h6>
+              {status ? (
+                <div className="sc-section pt-0">
+                  <div className="alert alert-danger py-2 mb-0">{status}</div>
+                </div>
+              ) : null}
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        {success ? <div className="alert alert-success py-2">{success}</div> : null}
+              <MasterSection icon={<History size={15} />} title="Recent Backups">
+                <div className="ut-stats">
+                  <div className="mc-stat is-blue">
+                    <span>Backups Listed</span>
+                    <strong>{records.length}</strong>
+                  </div>
+                  <div className="mc-stat is-green">
+                    <span>Last Backup</span>
+                    <strong>{latest ? formatStamp(latest.createdAt) : '—'}</strong>
+                  </div>
+                  <div className="mc-stat is-amber">
+                    <span>Total Size</span>
+                    <strong>{formatBytes(totalSize)}</strong>
+                  </div>
+                </div>
 
-        <div className="row g-3 mb-3">
-          <div className="col-12 col-md-6">
-            <label className="form-label small mb-1">Backup Name</label>
-            <input
-              className="form-control"
-              value={backupName}
-              onChange={(event) => setBackupName(event.target.value)}
-              placeholder="Optional backup label"
-            />
-          </div>
-          <div className="col-12 col-md-6">
-            <label className="form-label small mb-1">Note</label>
-            <input
-              className="form-control"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </div>
-        </div>
+                <div className="ut-section-head">
+                  <span className="small text-muted">Showing the latest 50 backups, newest first.</span>
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn--ghost ut-btn-sm"
+                    disabled={loading || isSubmitting}
+                    onClick={() => void loadRecords()}
+                  >
+                    <RefreshCw size={14} />
+                    Refresh
+                  </button>
+                </div>
 
-        <div className="d-flex flex-wrap gap-2 justify-content-between">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              setError(null);
-              setSuccess(null);
-              void databaseBackupApi
-                .create({
-                  backupName: backupName.trim() || undefined,
-                  note: note.trim() || undefined,
-                })
-                .then(() => {
-                  setSuccess('Database backup created successfully.');
-                  setBackupName('');
-                  setNote('');
-                  return loadRecords();
-                })
-                .catch((err: unknown) =>
-                  setError(getApiMessage(err, 'Unable to create database backup.'))
-                )
-                .finally(() => setBusy(false));
-            }}
-          >
-            Create Backup
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={() => navigate(nav?.backTo || '/')}
-          >
-            Go To Back
-          </button>
-        </div>
-      </div>
+                {loadError ? <div className="alert alert-danger py-2 mb-2">{loadError}</div> : null}
 
-      <div className="role-table-wrap p-3">
-        <h3 className="h6 mb-3 text-uppercase fw-bold">Recent Backups</h3>
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Date</th>
-                <th>Name</th>
-                <th>File</th>
-                <th>Status</th>
-                <th className="text-end">Size</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                  </td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center text-muted py-4">
-                    No backups yet.
-                  </td>
-                </tr>
-              ) : (
-                records.map((row) => (
-                  <tr key={row.backupId}>
-                    <td>
-                      {row.createdAt
-                        ? String(row.createdAt).slice(0, 19).replace('T', ' ')
-                        : '—'}
-                    </td>
-                    <td>{row.backupName}</td>
-                    <td>{row.fileName || '—'}</td>
-                    <td>{row.status}</td>
-                    <td className="text-end">{formatBytes(row.fileSize)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+                <div className="ut-table-wrap">
+                  <table className="cg-table enr-table">
+                    <thead>
+                      <tr>
+                        <th className="is-center">S.No</th>
+                        <th>Date</th>
+                        <th>Name</th>
+                        <th>Note</th>
+                        <th>File</th>
+                        <th>Status</th>
+                        <th className="is-num">Size</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {loading ? (
+                        <tr>
+                          <td colSpan={7} className="cg-table-state">
+                            <LoadingSpinner label="Loading backups…" size="sm" />
+                          </td>
+                        </tr>
+                      ) : records.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="cg-table-state">
+                            No backups yet. Create the first one above.
+                          </td>
+                        </tr>
+                      ) : (
+                        records.map((row, index) => (
+                          <tr key={row.backupId}>
+                            <td className="is-center">{index + 1}</td>
+                            <td className="text-nowrap">{formatStamp(row.createdAt)}</td>
+                            <td className="fw-semibold">{row.backupName}</td>
+                            <td>{row.note || <span className="ut-muted">—</span>}</td>
+                            <td className="ut-file">{row.fileName || '—'}</td>
+                            <td>
+                              <span className={`enr-status ${statusTone(row.status)}`}>{row.status}</span>
+                            </td>
+                            <td className="is-num">{formatBytes(row.fileSize)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </MasterSection>
+
+              <footer className="sc-actions sc-actions--wrap">
+                <button
+                  type="button"
+                  className="sc-btn sc-btn--ghost"
+                  disabled={isSubmitting}
+                  onClick={() => navigate(backTo)}
+                >
+                  <X size={15} />
+                  Close
+                </button>
+                <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 size={15} className="ut-spin" /> : <Archive size={15} />}
+                  {isSubmitting ? 'Creating Backup…' : 'Create Backup'}
+                </button>
+              </footer>
+            </Form>
+          );
+        }}
+      </Formik>
+    </MasterFormShell>
   );
 }

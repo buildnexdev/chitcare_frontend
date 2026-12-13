@@ -1,7 +1,31 @@
-import { Download, Eye, Search, ShieldAlert } from 'lucide-react';
+import {
+  Eye,
+  FileDown,
+  FileSearch,
+  FileSpreadsheet,
+  ListFilter,
+  Lock,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { auditLogApi, type AuditLogRecord } from '../../services/auditLogService';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../reports/enrollments/reportExport';
+import {
+  formatDate,
+  ReportCard,
+  ReportDetails,
+  ReportStat,
+  ReportTableState,
+} from '../reports/enrollments/reportShared';
+import { formatDateTime, SecurityModal, SecurityPager, SecuritySearch } from './securityShared';
 import '../../styles/employee-list.css';
 
 type LookupState = {
@@ -31,55 +55,43 @@ const emptyFilters = (): Filters => ({
   search: '',
 });
 
-const downloadCsv = (filename: string, rows: AuditLogRecord[]) => {
-  const headers = [
-    'User',
-    'Module',
-    'Page',
-    'Action',
-    'Record ID',
-    'Old Value',
-    'New Value',
-    'Branch',
-    'IP Address',
-    'Date Time',
-  ];
-  const escape = (value: unknown) => {
-    const text = value == null ? '' : String(value);
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-  const lines = [
-    headers.join(','),
-    ...rows.map((row) =>
-      [
-        row.userName,
-        row.moduleName,
-        row.pageName,
-        row.action,
-        row.recordId,
-        row.oldValue,
-        row.newValue,
-        row.branchName,
-        row.ipAddress,
-        row.dateTime,
-      ]
-        .map(escape)
-        .join(',')
-    ),
-  ];
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+const listParams = (filters: Filters) => ({
+  search: filters.search || undefined,
+  userId: filters.userId || undefined,
+  moduleName: filters.moduleName || undefined,
+  action: filters.action || undefined,
+  branchId: filters.branchId || undefined,
+  dateFrom: filters.dateFrom || undefined,
+  dateTo: filters.dateTo || undefined,
+});
+
+const actionTone = (action: string) => {
+  const key = action.toLowerCase();
+  if (key.includes('delete') || key.includes('remove') || key.includes('cancel')) return 'danger';
+  if (key.includes('create') || key.includes('add') || key.includes('insert')) return 'success';
+  if (key.includes('update') || key.includes('edit')) return 'info';
+  if (key.includes('login') || key.includes('logout')) return 'warning';
+  return 'muted';
+};
+
+const actionPill = (action: string) => (
+  <span className={`sec-pill sec-pill--${actionTone(action)}`}>{action || '—'}</span>
+);
+
+const prettyValue = (value: string | null | undefined) => {
+  if (!value) return '—';
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
 };
 
 export default function AuditLogsPage() {
   const [records, setRecords] = useState<AuditLogRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [filters, setFilters] = useState<Filters>(emptyFilters());
   const [applied, setApplied] = useState<Filters>(emptyFilters());
   const [lookups, setLookups] = useState<LookupState>({
@@ -89,362 +101,341 @@ export default function AuditLogsPage() {
     branches: [],
   });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<AuditLogRecord | null>(null);
-  const pageSize = 20;
 
-  const loadLookups = useCallback(async () => {
-    try {
-      const result = (await auditLogApi.lookups()) as LookupState;
-      setLookups({
-        users: result.users ?? [],
-        modules: result.modules ?? [],
-        actions: result.actions ?? [],
-        branches: result.branches ?? [],
-      });
-    } catch {
-      setLookups({ users: [], modules: [], actions: [], branches: [] });
-    }
+  useEffect(() => {
+    void (async () => {
+      try {
+        const result = (await auditLogApi.lookups()) as LookupState;
+        setLookups({
+          users: result.users ?? [],
+          modules: result.modules ?? [],
+          actions: result.actions ?? [],
+          branches: result.branches ?? [],
+        });
+      } catch {
+        setLookups({ users: [], modules: [], actions: [], branches: [] });
+      }
+    })();
   }, []);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await auditLogApi.list({
-        page,
-        pageSize,
-        search: applied.search || undefined,
-        userId: applied.userId || undefined,
-        moduleName: applied.moduleName || undefined,
-        action: applied.action || undefined,
-        branchId: applied.branchId || undefined,
-        dateFrom: applied.dateFrom || undefined,
-        dateTo: applied.dateTo || undefined,
-      });
+      const result = await auditLogApi.list({ page, pageSize, ...listParams(applied) });
       setRecords(result.data);
       setTotal(result.total);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to load audit logs.'));
+      setRecords([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [page, applied]);
-
-  useEffect(() => {
-    void loadLookups();
-  }, [loadLookups]);
+  }, [page, pageSize, applied]);
 
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
+  const setFilter = (key: keyof Filters, value: string) =>
+    setFilters((prev) => ({ ...prev, [key]: value }));
+
   const applySearch = () => {
+    if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
+      setError('Date From cannot be after Date To.');
+      return;
+    }
     setPage(1);
     setApplied({ ...filters, search: filters.search.trim() });
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const resetFilters = () => {
+    setFilters(emptyFilters());
+    setApplied(emptyFilters());
+    setPage(1);
+  };
+
+  const buildExport = (rows: AuditLogRecord[]): ReportExportInput => {
+    const userName = lookups.users.find((user) => String(user.userId) === applied.userId)?.name;
+    const branchName = lookups.branches.find((branch) => String(branch.branchId) === applied.branchId)?.branchName;
+    return {
+      title: 'Audit Logs',
+      fileName: 'audit-logs',
+      orientation: 'landscape',
+      meta: [
+        ['User', userName ?? 'All users'],
+        ['Module', applied.moduleName || 'All modules'],
+        ['Action', applied.action || 'All actions'],
+        ['Branch', branchName ?? 'All branches'],
+        ['Period', `${applied.dateFrom ? formatDate(applied.dateFrom) : 'Start'} to ${applied.dateTo ? formatDate(applied.dateTo) : 'Today'}`],
+      ],
+      columns: [
+        { header: 'S.No', align: 'center' },
+        { header: 'Date / Time' },
+        { header: 'User' },
+        { header: 'Module' },
+        { header: 'Page' },
+        { header: 'Action' },
+        { header: 'Record ID' },
+        { header: 'Branch' },
+        { header: 'IP Address' },
+      ],
+      rows: rows.map((row, index) => [
+        index + 1,
+        formatDateTime(row.dateTime),
+        row.userName || '—',
+        row.moduleName || '—',
+        row.pageName || '—',
+        row.action || '—',
+        row.recordId || '—',
+        row.branchName || '—',
+        row.ipAddress || '—',
+      ]),
+    };
+  };
+
+  const runExport = async (kind: 'pdf' | 'excel') => {
+    setExporting(kind);
+    try {
+      const exportPageSize = 100;
+      const rows: AuditLogRecord[] = [];
+      let current = 1;
+      let exportTotal = 0;
+      do {
+        const result = await auditLogApi.list({ page: current, pageSize: exportPageSize, ...listParams(applied) });
+        rows.push(...result.data);
+        exportTotal = result.total;
+        current += 1;
+      } while (rows.length < exportTotal && current <= 50);
+      if (!rows.length) {
+        showNotification('Export', 'No audit logs to export.', 'warning');
+        return;
+      }
+      const input = buildExport(rows);
+      if (kind === 'pdf') exportReportPdf(input);
+      else exportReportExcel(input);
+    } catch (err: unknown) {
+      showNotification('Export failed', getApiMessage(err, 'Unable to export audit logs.'), 'danger');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const countTone = (tone: string) => records.filter((row) => actionTone(row.action) === tone).length;
 
   return (
-    <div>
-      <div className="page-header-row">
-        <div className="page-header-copy">
-          <h2 className="h4 mb-0">Audit Logs</h2>
-          <span className="page-header-sep">·</span>
-          <p className="text-muted mb-0 page-header-sub">
-            Read-only system activity trail — view and export only
-          </p>
-        </div>
-        <div className="page-header-actions">
-          <span className="badge text-bg-secondary align-self-center">
-            <ShieldAlert size={14} className="me-1" />
-            Read-only
+    <div className="emp-list-page">
+      <PageHeader
+        title="Audit Logs"
+        description="Every create, update and delete made in the system — who, what, when and where."
+        icon={FileSearch}
+        actions={
+          <span className="sec-pill sec-pill--muted">
+            <Lock size={12} />
+            Read only
           </span>
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            disabled={records.length === 0}
-            onClick={() => downloadCsv(`audit-logs-page-${page}.csv`, records)}
-          >
-            <Download size={16} className="me-1" />
-            Export
-          </button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="alert alert-info py-2">
-        Audit logs cannot be edited or deleted. Use filters and export for investigation.
-      </div>
-
-      <div className="card border-0 shadow-sm mb-3">
-        <div className="card-body">
-          <div className="row g-3 align-items-end">
-            <div className="col-md-3">
-              <label className="form-label">User</label>
-              <select
-                className="form-select"
-                value={filters.userId}
-                onChange={(event) => setFilters((prev) => ({ ...prev, userId: event.target.value }))}
-              >
-                <option value="">All users</option>
-                {lookups.users.map((user) => (
-                  <option key={user.userId} value={String(user.userId)}>
-                    {user.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-3">
-              <label className="form-label">Module</label>
-              <select
-                className="form-select"
-                value={filters.moduleName}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, moduleName: event.target.value }))
-                }
-              >
-                <option value="">All modules</option>
-                {lookups.modules.map((moduleName) => (
-                  <option key={moduleName} value={moduleName}>
-                    {moduleName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-2">
-              <label className="form-label">Action</label>
-              <select
-                className="form-select"
-                value={filters.action}
-                onChange={(event) => setFilters((prev) => ({ ...prev, action: event.target.value }))}
-              >
-                <option value="">All actions</option>
-                {lookups.actions.map((action) => (
-                  <option key={action} value={action}>
-                    {action}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-2">
-              <label className="form-label">Branch</label>
-              <select
-                className="form-select"
-                value={filters.branchId}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, branchId: event.target.value }))
-                }
-              >
-                <option value="">All branches</option>
-                {lookups.branches.map((branch) => (
-                  <option key={branch.branchId} value={String(branch.branchId)}>
-                    {branch.branchName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-md-2">
-              <label className="form-label">Date From</label>
-              <input
-                type="date"
-                className="form-control"
-                value={filters.dateFrom}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, dateFrom: event.target.value }))
-                }
-              />
-            </div>
-            <div className="col-md-2">
-              <label className="form-label">Date To</label>
-              <input
-                type="date"
-                className="form-control"
-                value={filters.dateTo}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, dateTo: event.target.value }))
-                }
-              />
-            </div>
-            <div className="col-md-7">
-              <label className="form-label">Search</label>
-              <div className="input-group">
-                <span className="input-group-text bg-white">
-                  <Search size={16} />
-                </span>
-                <input
-                  type="search"
-                  className="form-control"
-                  placeholder="User, module, page, record ID..."
-                  value={filters.search}
-                  onChange={(event) =>
-                    setFilters((prev) => ({ ...prev, search: event.target.value }))
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') applySearch();
-                  }}
-                />
-              </div>
-            </div>
-            <div className="col-md-3">
-              <button type="button" className="btn btn-primary w-100" onClick={applySearch}>
-                <Search size={16} className="me-1" />
-                Search
-              </button>
-            </div>
+      <ReportCard
+        title="Filters"
+        subtitle="Audit logs cannot be edited or deleted. Filter and export them for investigation."
+        icon={ListFilter}
+      >
+        <div className="row g-3">
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label" htmlFor="al-user">User</label>
+            <select id="al-user" className="form-select" value={filters.userId} onChange={(event) => setFilter('userId', event.target.value)}>
+              <option value="">All users</option>
+              {lookups.users.map((user) => (
+                <option key={user.userId} value={String(user.userId)}>
+                  {user.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label" htmlFor="al-module">Module</label>
+            <select id="al-module" className="form-select" value={filters.moduleName} onChange={(event) => setFilter('moduleName', event.target.value)}>
+              <option value="">All modules</option>
+              {lookups.modules.map((moduleName) => (
+                <option key={moduleName} value={moduleName}>
+                  {moduleName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label" htmlFor="al-action">Action</label>
+            <select id="al-action" className="form-select" value={filters.action} onChange={(event) => setFilter('action', event.target.value)}>
+              <option value="">All actions</option>
+              {lookups.actions.map((action) => (
+                <option key={action} value={action}>
+                  {action}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label" htmlFor="al-branch">Branch</label>
+            <select id="al-branch" className="form-select" value={filters.branchId} onChange={(event) => setFilter('branchId', event.target.value)}>
+              <option value="">All branches</option>
+              {lookups.branches.map((branch) => (
+                <option key={branch.branchId} value={String(branch.branchId)}>
+                  {branch.branchName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6 col-6">
+            <label className="form-label" htmlFor="al-from">Date From</label>
+            <input id="al-from" type="date" className="form-control" value={filters.dateFrom} onChange={(event) => setFilter('dateFrom', event.target.value)} />
+          </div>
+          <div className="col-lg-3 col-md-6 col-6">
+            <label className="form-label" htmlFor="al-to">Date To</label>
+            <input id="al-to" type="date" className="form-control" value={filters.dateTo} onChange={(event) => setFilter('dateTo', event.target.value)} />
           </div>
         </div>
+        <div className="sec-filter-actions">
+          <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
+            <RotateCcw size={15} />
+            Reset
+          </button>
+          <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={applySearch}>
+            <Search size={15} />
+            Search
+          </button>
+        </div>
+      </ReportCard>
+
+      <div className="rpt-stats">
+        <ReportStat label="Total Entries" value={total} tone="primary" />
+        <ReportStat label="Created (page)" value={countTone('success')} tone="success" />
+        <ReportStat label="Updated (page)" value={countTone('info')} />
+        <ReportStat label="Deleted (page)" value={countTone('danger')} tone="warning" />
       </div>
 
-      {error && <div className="alert alert-danger py-2">{error}</div>}
+      <ReportCard
+        title="Activity Trail"
+        subtitle="Click the eye icon to compare the old and new values."
+        icon={ShieldAlert}
+      >
+        <div className="sec-toolbar">
+          <SecuritySearch
+            value={filters.search}
+            placeholder="Search user, module, page or record ID, then press Enter…"
+            onChange={(value) => setFilter('search', value)}
+            onSubmit={applySearch}
+          />
+          <div className="sec-toolbar-actions">
+            <button type="button" className="btn btn-outline-success rpt-btn" disabled={exporting !== null || total === 0} onClick={() => void runExport('excel')}>
+              {exporting === 'excel' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileSpreadsheet size={15} />}
+              Excel
+            </button>
+            <button type="button" className="btn btn-outline-danger rpt-btn" disabled={exporting !== null || total === 0} onClick={() => void runExport('pdf')}>
+              {exporting === 'pdf' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileDown size={15} />}
+              PDF
+            </button>
+          </div>
+        </div>
 
-      {loading ? (
-        <div className="emp-row-empty"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      ) : records.length === 0 ? (
-        <div className="emp-row-empty">No audit logs found.</div>
-      ) : (
-        <div className="table-responsive role-table-wrap">
-          <table className="table role-table align-middle mb-0">
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+
+        <div className="rpt-table-wrap">
+          <table className="table rpt-table align-middle text-nowrap">
             <thead>
               <tr>
+                <th>S.No</th>
+                <th>Date / Time</th>
                 <th>User</th>
-                <th>Module</th>
-                <th>Page</th>
-                <th>Action</th>
+                <th>Module / Page</th>
+                <th className="text-center">Action</th>
                 <th>Record ID</th>
                 <th>Branch</th>
-                <th>IP</th>
-                <th>Date/Time</th>
-                <th className="text-end">Actions</th>
+                <th>IP Address</th>
+                <th className="text-center">View</th>
               </tr>
             </thead>
             <tbody>
-              {records.map((record) => (
-                <tr key={record.auditLogId}>
-                  <td className="fw-semibold">{record.userName || '-'}</td>
-                  <td>{record.moduleName || '-'}</td>
-                  <td>{record.pageName || '-'}</td>
-                  <td>
-                    <span className="badge text-bg-light border">{record.action}</span>
-                  </td>
-                  <td>{record.recordId || '-'}</td>
-                  <td>{record.branchName || '-'}</td>
-                  <td>{record.ipAddress || '-'}</td>
-                  <td>{record.dateTime ? String(record.dateTime).slice(0, 19) : '-'}</td>
-                  <td className="text-end">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-secondary"
-                      title="View Details"
-                      onClick={() => setDetail(record)}
-                    >
-                      <Eye size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              <ReportTableState colSpan={9} loading={loading} empty={records.length === 0} emptyText="No audit logs found for these filters." />
+              {!loading
+                ? records.map((record, index) => (
+                    <tr key={record.auditLogId}>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
+                      <td>{formatDateTime(record.dateTime)}</td>
+                      <td className="fw-semibold">{record.userName || '—'}</td>
+                      <td>
+                        {record.moduleName || '—'}
+                        <span className="sec-sub">{record.pageName || ''}</span>
+                      </td>
+                      <td className="text-center">{actionPill(record.action)}</td>
+                      <td>
+                        <span className="sec-code">{record.recordId || '—'}</span>
+                      </td>
+                      <td>{record.branchName || '—'}</td>
+                      <td>
+                        <span className="sec-code">{record.ipAddress || '—'}</span>
+                      </td>
+                      <td className="text-center">
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary sec-icon-btn"
+                          title="View details"
+                          aria-label={`View audit entry ${record.auditLogId}`}
+                          onClick={() => setDetail(record)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                : null}
             </tbody>
           </table>
         </div>
-      )}
 
-      <div className="d-flex justify-content-between align-items-center mt-3">
-        <span className="text-muted small">
-          Showing {records.length} of {total} records (read-only)
-        </span>
-        <div className="btn-group">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Prev
-          </button>
-          <button type="button" className="btn btn-sm btn-outline-secondary" disabled>
-            {page} / {totalPages}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+        <SecurityPager
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          loading={loading}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      </ReportCard>
 
       {detail ? (
-        <>
-          <div className="modal-backdrop fade show" onClick={() => setDetail(null)} />
-          <div className="modal fade show d-block" tabIndex={-1} role="dialog">
-            <div className="modal-dialog modal-lg modal-dialog-centered">
-              <div className="modal-content">
-                <div className="modal-header">
-                  <h5 className="modal-title">Audit Log Details</h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    aria-label="Close"
-                    onClick={() => setDetail(null)}
-                  />
-                </div>
-                <div className="modal-body">
-                  <dl className="row mb-3 small">
-                    <dt className="col-3">User</dt>
-                    <dd className="col-9">{detail.userName || '-'}</dd>
-                    <dt className="col-3">Module / Page</dt>
-                    <dd className="col-9">
-                      {(detail.moduleName || '-') + ' / ' + (detail.pageName || '-')}
-                    </dd>
-                    <dt className="col-3">Action</dt>
-                    <dd className="col-9">{detail.action}</dd>
-                    <dt className="col-3">Record ID</dt>
-                    <dd className="col-9">{detail.recordId || '-'}</dd>
-                    <dt className="col-3">Branch</dt>
-                    <dd className="col-9">{detail.branchName || '-'}</dd>
-                    <dt className="col-3">IP</dt>
-                    <dd className="col-9">{detail.ipAddress || '-'}</dd>
-                    <dt className="col-3">Date/Time</dt>
-                    <dd className="col-9">
-                      {detail.dateTime ? String(detail.dateTime).slice(0, 19) : '-'}
-                    </dd>
-                  </dl>
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">Old Value</label>
-                      <pre
-                        className="border rounded p-2 bg-light small mb-0"
-                        style={{ whiteSpace: 'pre-wrap', maxHeight: 220, overflow: 'auto' }}
-                      >
-                        {detail.oldValue || '-'}
-                      </pre>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label fw-semibold">New Value</label>
-                      <pre
-                        className="border rounded p-2 bg-light small mb-0"
-                        style={{ whiteSpace: 'pre-wrap', maxHeight: 220, overflow: 'auto' }}
-                      >
-                        {detail.newValue || '-'}
-                      </pre>
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setDetail(null)}
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
+        <SecurityModal title="Audit Entry Details" size="lg" onClose={() => setDetail(null)}>
+          <div className="mb-3">{actionPill(detail.action)}</div>
+          <ReportDetails
+            items={[
+              ['User', detail.userName || '—'],
+              ['Date / Time', formatDateTime(detail.dateTime)],
+              ['Module', detail.moduleName || '—'],
+              ['Page', detail.pageName || '—'],
+              ['Record ID', detail.recordId || '—'],
+              ['Branch', detail.branchName || '—'],
+              ['IP Address', detail.ipAddress || '—'],
+            ]}
+          />
+          <div className="sec-diff">
+            <div className="sec-diff-old">
+              <div className="sec-diff-label">Old Value</div>
+              <pre>{prettyValue(detail.oldValue)}</pre>
+            </div>
+            <div className="sec-diff-new">
+              <div className="sec-diff-label">New Value</div>
+              <pre>{prettyValue(detail.newValue)}</pre>
             </div>
           </div>
-        </>
+        </SecurityModal>
       ) : null}
     </div>
   );

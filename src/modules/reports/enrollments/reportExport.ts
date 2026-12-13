@@ -1,0 +1,119 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
+type Cell = string | number | null | undefined;
+
+export type ReportColumn = {
+  header: string;
+  align?: 'left' | 'right' | 'center';
+};
+
+export type ReportExportInput = {
+  title: string;
+  fileName: string;
+  meta: [string, string][];
+  columns: ReportColumn[];
+  rows: Cell[][];
+  footer?: Cell[];
+  orientation?: 'portrait' | 'landscape';
+};
+
+const escapeHtml = (value: Cell) =>
+  String(value ?? '').replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c
+  );
+
+const saveBlob = (content: BlobPart, type: string, fileName: string) => {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+};
+
+export const exportReportExcel = ({ title, fileName, meta, columns, rows, footer }: ReportExportInput) => {
+  const cell = (value: Cell, col: ReportColumn | undefined, tag: 'td' | 'th' = 'td') =>
+    `<${tag} align="${col?.align ?? 'left'}">${escapeHtml(value)}</${tag}>`;
+  const metaRows = meta
+    .map(([k, v]) => `<tr><td><b>${escapeHtml(k)}</b></td><td colspan="${columns.length - 1}">${escapeHtml(v)}</td></tr>`)
+    .join('');
+  const head = `<tr>${columns.map((c) => `<th style="background:#dbeafe">${escapeHtml(c.header)}</th>`).join('')}</tr>`;
+  const body = rows
+    .map((row) => `<tr>${row.map((v, i) => cell(v, columns[i])).join('')}</tr>`)
+    .join('');
+  const foot = footer
+    ? `<tr style="font-weight:bold;background:#f1f5f9">${footer.map((v, i) => cell(v, columns[i], 'th')).join('')}</tr>`
+    : '';
+  const html = `<html><head><meta charset="utf-8"></head><body>
+    <table border="1">
+      <tr><th colspan="${columns.length}" style="font-size:14pt">${escapeHtml(title)}</th></tr>
+      ${metaRows}
+      <tr><td colspan="${columns.length}"></td></tr>
+      ${head}${body}${foot}
+    </table></body></html>`;
+  saveBlob(`\uFEFF${html}`, 'application/vnd.ms-excel;charset=utf-8', `${fileName}.xls`);
+};
+
+export const exportReportPdf = ({
+  title,
+  fileName,
+  meta,
+  columns,
+  rows,
+  footer,
+  orientation = 'landscape',
+}: ReportExportInput) => {
+  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text(title, pageWidth / 2, 40, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text(meta.map(([k, v]) => `${k}: ${v}`).join('    '), pageWidth / 2, 58, { align: 'center' });
+
+  const align = (col: ReportColumn) => col.align ?? 'left';
+  const columnStyles = Object.fromEntries(
+    columns.map((col, i) => [i, { halign: align(col) }])
+  );
+
+  autoTable(doc, {
+    startY: 72,
+    head: [columns.map((c) => c.header)],
+    body: rows.map((row) => row.map((v) => String(v ?? ''))),
+    foot: footer ? [footer.map((v) => String(v ?? ''))] : undefined,
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 5, lineColor: [203, 213, 225], lineWidth: 0.5 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255, fontStyle: 'bold' },
+    footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles,
+    didParseCell: (data) => {
+      if (data.section !== 'body') {
+        data.cell.styles.halign = align(columns[data.column.index]);
+      }
+    },
+    didDrawPage: () => {
+      const pageHeight = doc.internal.pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Generated ${new Date().toLocaleString('en-IN')}`, 40, pageHeight - 20);
+      doc.text(
+        `Page ${doc.getCurrentPageInfo().pageNumber}`,
+        pageWidth - 40,
+        pageHeight - 20,
+        { align: 'right' }
+      );
+    },
+  });
+
+  doc.save(`${fileName}.pdf`);
+};

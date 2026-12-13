@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClipboardList, Database, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,15 +11,32 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/dcr-summary';
+
+const amountKeys = [
+  ['cash', 'Cash'],
+  ['cheque', 'Cheque'],
+  ['bpAdj', 'B.P. Adj & Adv'],
+  ['sfCash', 'S.F. Cash'],
+  ['sfCheque', 'S.F. Cheque'],
+  ['sfAdj', 'S.F. Adj'],
+  ['total', 'Total'],
+] as const;
 
 export default function DcrSummaryPage() {
   const navigate = useNavigate();
@@ -44,6 +62,11 @@ export default function DcrSummaryPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId || !date) {
@@ -66,24 +89,44 @@ export default function DcrSummaryPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `D.C.R Summary — ${formatDate(date)}`,
+    fileName: `dcr-summary-${branchName || branchId}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+    ],
+    columns: [
+      { header: 'Description' },
+      ...amountKeys.map(([, label]) => ({ header: label, align: 'right' as const })),
+    ],
+    rows: lines.map((line) => [line.description, ...amountKeys.map(([key]) => money(line[key]))]),
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="D.C.R Summary"
-        description="Reports → Collections → DCR Summary"
+        description="Summary of the day's collections by type and payment mode."
+        icon={Database}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Daily Collection Register Summary Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the summary."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -91,7 +134,7 @@ export default function DcrSummaryPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Date
             </label>
@@ -100,6 +143,9 @@ export default function DcrSummaryPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && lines.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -107,54 +153,53 @@ export default function DcrSummaryPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title={`DCR Summary — ${formatDate(date)}`}>
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title={`D.C.R Summary — ${formatDate(date)}`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Date <strong>{formatDate(date)}</strong>
+            </>
+          }
+          icon={ClipboardList}
+        >
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Description</th>
-                  <th className="text-end">Cash</th>
-                  <th className="text-end">Cheque</th>
-                  <th className="text-end">B.P. Adj & B.P. Adv</th>
-                  <th className="text-end">S.F. Cash</th>
-                  <th className="text-end">S.F. Cheque</th>
-                  <th className="text-end">S.F. Adj</th>
-                  <th className="text-end">Total</th>
+                  {amountKeys.map(([key, label]) => (
+                    <th key={key} className="text-end">
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : lines.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={8}
+                  loading={loading}
+                  empty={lines.length === 0}
+                  emptyText="No collections found for the selected date."
+                />
+                {!loading &&
                   lines.map((line) => (
-                    <tr key={line.description} className={line.bold ? 'fw-semibold' : undefined}>
+                    <tr key={line.description} className={line.bold ? 'rpt-row-total' : undefined}>
                       <td>{line.description}</td>
-                      <td className="text-end">{money(line.cash)}</td>
-                      <td className="text-end">{money(line.cheque)}</td>
-                      <td className="text-end">{money(line.bpAdj)}</td>
-                      <td className="text-end">{money(line.sfCash)}</td>
-                      <td className="text-end">{money(line.sfCheque)}</td>
-                      <td className="text-end">{money(line.sfAdj)}</td>
-                      <td className="text-end">{money(line.total)}</td>
+                      {amountKeys.map(([key]) => (
+                        <td key={key} className={`text-end${key === 'total' ? ' fw-semibold' : ''}`}>
+                          {money(line[key])}
+                        </td>
+                      ))}
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the D.C.R summary." />
+      )}
     </div>
   );
 }

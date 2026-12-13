@@ -8,8 +8,9 @@ import {
 } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { todayIso } from '../enrollments/reportShared';
-import { NoticeActions, NoticePageFrame } from './noticeShared';
+import { Scale } from 'lucide-react';
+import { formatDate, ReportToggle, todayIso } from '../enrollments/reportShared';
+import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
 const PAGE_PATH = '/reports/notices/legal-notice';
 
@@ -93,7 +94,8 @@ export default function LegalNoticePage() {
   return (
     <NoticePageFrame
       title="Legal Notice"
-      description="Reports → Notices → Legal Notice"
+      description="Legal notices to long-term defaulters, with interest and incidental charges."
+      icon={Scale}
       backTo={nav?.backTo}
       backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       formTitle="Legal Notice"
@@ -101,14 +103,20 @@ export default function LegalNoticePage() {
       letters={letters}
       generated={generated}
       loading={loading}
+      subtitle={
+        <>
+          Group <strong>{branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode || '—'}</strong> ·{' '}
+          {formatDate(noticeDate)} · Interest {rateOfInterest}% · {dueDays} due days
+        </>
+      }
     >
       <div className="row g-3">
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Branch
           </label>
           <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Select</option>
+            <option value="">Select branch</option>
             {(lookups?.branches ?? []).map((b) => (
               <option key={b.branchId} value={b.branchId}>
                 {b.branchName}
@@ -116,7 +124,7 @@ export default function LegalNoticePage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Group
           </label>
@@ -129,34 +137,34 @@ export default function LegalNoticePage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Ticket Nos</label>
           <div className="d-flex gap-1">
             <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
             <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
           </div>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Notice Date</label>
           <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Defaults Greater than Months</label>
           <input className="form-control" value={defaultsGreaterThan} onChange={(e) => setDefaultsGreaterThan(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Incidental Charges</label>
           <input className="form-control" value={incidentalCharges} onChange={(e) => setIncidentalCharges(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Rate Of Interest</label>
           <input className="form-control" value={rateOfInterest} onChange={(e) => setRateOfInterest(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Due Days</label>
           <input className="form-control" value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-3 col-md-6">
           <label className="form-label small mb-1">Notice Type</label>
           <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
             {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
@@ -166,21 +174,21 @@ export default function LegalNoticePage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2 d-flex align-items-end">
-          <label className="form-check">
-            <input
-              type="checkbox"
-              className="form-check-input"
+        <div className="col-12">
+          <div className="rpt-toggles">
+            <ReportToggle
+              id="legalPostIncCharges"
+              label="Post incidental charges"
               checked={postIncCharges}
-              onChange={(e) => setPostIncCharges(e.target.checked)}
+              onChange={setPostIncCharges}
             />
-            <span className="form-check-label">Post Inc Charges</span>
-          </label>
+          </div>
         </div>
       </div>
       <NoticeActions
         loading={loading}
         canPrint={letters.length > 0}
+        onExportPdf={() => exportLettersPdf('Legal Notice', letters)}
         onView={() => void loadLetters()}
         onBack={() => navigate(nav?.backTo || '/')}
         onMainMenu={() => navigate('/')}

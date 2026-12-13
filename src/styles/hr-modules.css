@@ -1,0 +1,373 @@
+/* HR modules: leave, payroll and HR reports */
+.hr-page .hr-filters {
+  margin-bottom: 10px;
+}
+
+.hr-page .hr-readonly {
+  display: flex;
+  align-items: center;
+  min-height: var(--cc-btn-min, 30px);
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.hr-page .hr-balance {
+  margin-top: 14px;
+}
+
+.hr-page .hr-group-title {
+  margin: 4px 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.hr-page .hr-reason {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hr-page .att-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hr-page .att-month-nav .form-control {
+  min-width: 0;
+}
+
+.hr-page .hr-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  font-size: 0.86rem;
+}
+
+.hr-page .rpt-table tr.is-selected td {
+  background: #f0f7ff;
+}
+
+.hr-form-section header h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.hr-form-section header p {
+  margin: 2px 0 8px;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+/* Payslip */
+.hr-payslip {
+  max-width: 760px;
+  margin: 12px 0;
+  padding: 18px 20px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+}
+
+.hr-payslip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #1d4ed8;
+}
+
+.hr-payslip-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.hr-payslip-head p {
+  margin: 2px 0 0;
+  color: #475569;
+}
+
+.hr-payslip-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+
+.hr-payslip-meta dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.hr-payslip-meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hr-payslip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.hr-payslip-grid table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.hr-payslip-grid th,
+.hr-payslip-grid td {
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.hr-payslip-grid thead th {
+  background: #eff6ff;
+}
+
+.hr-payslip-grid tfoot td {
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.hr-payslip-net {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.hr-payslip-net strong {
+  font-size: 1.2rem;
+}
+
+.hr-payslip-foot {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .hr-payslip,
+  .hr-payslip * {
+    visibility: visible;
+  }
+
+  .hr-payslip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+  }
+}
+
+/* Support tickets */
+.hr-page .hr-row-link {
+  cursor: pointer;
+}
+
+.hr-page .hr-row-link:hover td {
+  background: #f0f7ff;
+}
+
+.tk-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tk-msg {
+  max-width: 88%;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tk-msg p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tk-msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.tk-msg-head strong {
+  color: #0f172a;
+}
+
+.tk-msg-head em {
+  font-style: normal;
+  font-weight: 500;
+  color: #1d4ed8;
+}
+
+.tk-msg--staff {
+  align-self: flex-end;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.tk-msg--internal {
+  border-style: dashed;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.tk-system {
+  align-self: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+/* Ticket image attachments */
+.tk-attach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-attach-hint {
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.tk-attach-list,
+.tk-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-attach-list li {
+  position: relative;
+  width: 150px;
+}
+
+.tk-attach-open {
+  display: block;
+  width: 150px;
+  height: 110px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.tk-attach-open:hover {
+  border-color: #2563eb;
+}
+
+.tk-attach-open img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tk-attach-name {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  color: #475569;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-attach-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+}
+
+.tk-gallery {
+  margin-top: 8px;
+}
+
+.tk-gallery button {
+  width: 160px;
+  height: 115px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.tk-gallery button:hover {
+  border-color: #2563eb;
+}
+
+.tk-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tk-preview {
+  display: grid;
+  place-items: center;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.tk-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}

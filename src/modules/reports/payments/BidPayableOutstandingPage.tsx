@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CalendarClock, SlidersHorizontal, WalletCards } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
 
@@ -44,6 +53,12 @@ export default function BidPayableOutstandingPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const rowCount = useMemo(() => groups.reduce((n, g) => n + g.rows.length, 0), [groups]);
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -71,27 +86,86 @@ export default function BidPayableOutstandingPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Bid Payable Outstanding',
+    fileName: `bid-payable-outstanding-${branchName || branchId}-${asOnDate}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['As on', formatDate(asOnDate)],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Subscriber' },
+      { header: 'Chit Reference' },
+      { header: 'Auction Date' },
+      { header: 'Chit Amt', align: 'right' },
+      { header: 'Bid Amt', align: 'right' },
+      { header: 'Payable', align: 'right' },
+      { header: 'Paid', align: 'right' },
+      { header: 'Outstanding', align: 'right' },
+    ],
+    rows: groups.flatMap((group) => [
+      [group.monthLabel, '', '', '', '', '', '', '', ''],
+      ...group.rows.map((row, idx) => [
+        idx + 1,
+        row.subscriberName,
+        row.chitReference,
+        formatDate(row.auctionDate),
+        money(row.chitAmt),
+        money(row.bidAmt),
+        money(row.payable),
+        money(row.paid),
+        money(row.outstanding),
+      ]),
+      [
+        `Subtotal — ${group.monthLabel}`,
+        '',
+        '',
+        '',
+        money(group.subtotals.chitAmt),
+        '',
+        money(group.subtotals.payable),
+        '',
+        money(group.subtotals.outstanding),
+      ],
+    ]),
+    footer: [
+      'Grand Total',
+      '',
+      '',
+      '',
+      money(totals.chitAmt),
+      '',
+      money(totals.payable),
+      '',
+      money(totals.outstanding),
+    ],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Bid Payable Outstanding"
-        description="Reports → Payments → Bid Payable Outstanding"
+        description="Prize money still payable to bidders, grouped by auction month."
+        icon={CalendarClock}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Bid Payable Outstanding Filters">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and as-on date, then generate the outstanding report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -99,9 +173,9 @@ export default function BidPayableOutstandingPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> As On Date
+              <span className="text-danger">*</span> As on Date
             </label>
             <input
               type="date"
@@ -113,6 +187,9 @@ export default function BidPayableOutstandingPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rowCount > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -120,16 +197,34 @@ export default function BidPayableOutstandingPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title={`Bid Payable Outstanding (as on ${formatDate(asOnDate)})`}>
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Bid Payable Outstanding"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · As on {formatDate(asOnDate)}
+            </>
+          }
+          icon={WalletCards}
+        >
+          {!loading && rowCount > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Months" value={groups.length} />
+              <ReportStat label="Bidders" value={rowCount} />
+              <ReportStat label="Chit Amount" value={money(totals.chitAmt)} />
+              <ReportStat label="Payable" value={money(totals.payable)} tone="primary" />
+              <ReportStat label="Outstanding" value={money(totals.outstanding)} tone="warning" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>SNO</th>
-                  <th>Subscriber Name</th>
-                  <th>Chit Referenc</th>
-                  <th>Acn. Date</th>
-                  <th className="text-end">Chit Amt.</th>
+                  <th className="text-end">S.No</th>
+                  <th>Subscriber</th>
+                  <th>Chit Reference</th>
+                  <th>Auction Date</th>
+                  <th className="text-end">Chit Amt</th>
                   <th className="text-end">Bid Amt</th>
                   <th className="text-end">Payable</th>
                   <th className="text-end">Paid</th>
@@ -137,52 +232,46 @@ export default function BidPayableOutstandingPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : groups.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
-                  groups.map((group) => (
-                    <Fragment key={group.monthLabel}>
-                      <tr className="table-secondary fw-semibold">
-                        <td colSpan={9}>{group.monthLabel}</td>
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rowCount === 0}
+                  emptyText="No bid payable outstanding as on the selected date."
+                />
+                {!loading &&
+                  groups.flatMap((group) => [
+                    <tr key={`month-${group.monthLabel}`}>
+                      <td colSpan={9} className="fw-semibold text-primary">
+                        {group.monthLabel}
+                        <span className="rpt-pill ms-2">{group.rows.length} bidders</span>
+                      </td>
+                    </tr>,
+                    ...group.rows.map((row, idx) => (
+                      <tr key={`${group.monthLabel}-${row.chitReference}-${idx}`}>
+                        <td className="text-end">{idx + 1}</td>
+                        <td>{row.subscriberName}</td>
+                        <td className="fw-semibold">{row.chitReference}</td>
+                        <td>{formatDate(row.auctionDate)}</td>
+                        <td className="text-end">{money(row.chitAmt)}</td>
+                        <td className="text-end">{money(row.bidAmt)}</td>
+                        <td className="text-end">{money(row.payable)}</td>
+                        <td className="text-end">{money(row.paid)}</td>
+                        <td className="text-end fw-semibold">{money(row.outstanding)}</td>
                       </tr>
-                      {group.rows.map((row, idx) => (
-                        <tr key={`${group.monthLabel}-${idx}`}>
-                          <td>{idx + 1}</td>
-                          <td>{row.subscriberName}</td>
-                          <td>{row.chitReference}</td>
-                          <td>{formatDate(row.auctionDate)}</td>
-                          <td className="text-end">{money(row.chitAmt)}</td>
-                          <td className="text-end">{money(row.bidAmt)}</td>
-                          <td className="text-end">{money(row.payable)}</td>
-                          <td className="text-end">{money(row.paid)}</td>
-                          <td className="text-end">{money(row.outstanding)}</td>
-                        </tr>
-                      ))}
-                      <tr className="fw-semibold">
-                        <td colSpan={4}>Subtotal — {group.monthLabel}</td>
-                        <td className="text-end">{money(group.subtotals.chitAmt)}</td>
-                        <td />
-                        <td className="text-end">{money(group.subtotals.payable)}</td>
-                        <td />
-                        <td className="text-end">{money(group.subtotals.outstanding)}</td>
-                      </tr>
-                    </Fragment>
-                  ))
-                )}
+                    )),
+                    <tr key={`sub-${group.monthLabel}`} className="rpt-row-total">
+                      <td colSpan={4}>Subtotal — {group.monthLabel}</td>
+                      <td className="text-end">{money(group.subtotals.chitAmt)}</td>
+                      <td />
+                      <td className="text-end">{money(group.subtotals.payable)}</td>
+                      <td />
+                      <td className="text-end">{money(group.subtotals.outstanding)}</td>
+                    </tr>,
+                  ])}
               </tbody>
-              {groups.length > 0 ? (
+              {!loading && rowCount > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Grand Total</td>
                     <td className="text-end">{money(totals.chitAmt)}</td>
                     <td />
@@ -196,7 +285,9 @@ export default function BidPayableOutstandingPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and as-on date above, then click Generate to view the bid payable outstanding." />
+      )}
     </div>
   );
 }

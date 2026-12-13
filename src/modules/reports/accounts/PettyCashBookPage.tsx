@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Coins, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,9 +10,35 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
+import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/petty-cash-book';
+
+type PettyCashRow = {
+  date: string | null;
+  particulars: string;
+  voucherType: string;
+  voucherNo: string;
+  debit: number;
+  credit: number;
+  closingBalance: string;
+};
 
 export default function PettyCashBookPage() {
   const navigate = useNavigate();
@@ -21,18 +48,8 @@ export default function PettyCashBookPage() {
   const [fromDate, setFromDate] = useState(`${new Date().getFullYear()}-04-01`);
   const [toDate, setToDate] = useState(todayIso());
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
-  const [rows, setRows] = useState<
-    Array<{
-      date: string | null;
-      particulars: string;
-      voucherType: string;
-      voucherNo: string;
-      debit: number;
-      credit: number;
-      closingBalance: string;
-    }>
-  >([]);
+  const [resultBranch, setResultBranch] = useState('');
+  const [rows, setRows] = useState<PettyCashRow[]>([]);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +57,13 @@ export default function PettyCashBookPage() {
   useEffect(() => {
     void accountReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const period = `${formatDate(fromDate)} to ${formatDate(toDate)}`;
+  const totalDebit = useMemo(() => rows.reduce((n, r) => n + Number(r.debit || 0), 0), [rows]);
+  const totalCredit = useMemo(() => rows.reduce((n, r) => n + Number(r.credit || 0), 0), [rows]);
+  const closingBalance = rows[rows.length - 1]?.closingBalance ?? '';
 
   const generate = async () => {
     setError(null);
@@ -56,7 +80,7 @@ export default function PettyCashBookPage() {
         toDate,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setRows(result.data ?? []);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate petty cash book.'));
@@ -66,13 +90,54 @@ export default function PettyCashBookPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Petty Cash Book',
+    fileName: fileSlug('petty-cash-book', displayBranch, fromDate, toDate),
+    meta: [
+      ['Company', company?.companyName ?? '—'],
+      ['Branch', displayBranch],
+      ['Period', period],
+    ],
+    columns: [
+      { header: 'Date' },
+      { header: 'Particulars' },
+      { header: 'Vou. Type' },
+      { header: 'Voucher No' },
+      { header: 'Debit', align: 'right' },
+      { header: 'Credit', align: 'right' },
+      { header: 'Closing Balance', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      formatDate(row.date),
+      row.particulars,
+      row.voucherType,
+      row.voucherNo,
+      row.debit ? money(row.debit) : '',
+      row.credit ? money(row.credit) : '',
+      row.closingBalance,
+    ]),
+    footer: ['Total', '', '', '', money(totalDebit), money(totalCredit), closingBalance],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
-      <PageHeader title="Petty Cash Book" description="Reports → Accounts → Petty Cash Book" backTo={nav?.backTo} backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'} />
-      <ReportCard title="Petty Cash Book">
+      <PageHeader
+        title="Petty Cash Book"
+        description="Day-to-day petty cash receipts and payments with running balance for a period."
+        icon={Wallet}
+        backTo={nav?.backTo}
+        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      />
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the petty cash book."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? []).map((b) => (
@@ -82,58 +147,99 @@ export default function PettyCashBookPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
-            <label className="form-label small mb-1">From Date</label>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">
+              <span className="text-danger">*</span> From Date
+            </label>
             <input type="date" className="form-control" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           </div>
-          <div className="col-md-4">
-            <label className="form-label small mb-1">To Date</label>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">
+              <span className="text-danger">*</span> To Date
+            </label>
             <input type="date" className="form-control" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
         </div>
-        <ReportActions generating={loading} onGenerate={() => void generate()} onBack={() => navigate(nav?.backTo || '/')} onMainMenu={() => navigate('/')} />
+        <ReportActions
+          generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
+          onGenerate={() => void generate()}
+          onBack={() => navigate(nav?.backTo || '/')}
+          onMainMenu={() => navigate('/')}
+        />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Petty Cash Book - Ledger">
-          <div className="text-center mb-2">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">{company?.companyAddress}</div>
-            <div className="small">Branch: {branchName} | Date: {formatDate(fromDate)} To {formatDate(toDate)}</div>
-          </div>
-          {loading ? <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div> : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>Date</th>
-                    <th>Particulars</th>
-                    <th>Vou. Type</th>
-                    <th>Voucher No.</th>
-                    <th className="text-end">Debit</th>
-                    <th className="text-end">Credit</th>
-                    <th className="text-end">Closing Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? rows.map((row, idx) => (
+        <ReportCard
+          title="Petty Cash Book"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · {period}
+            </>
+          }
+          icon={Coins}
+        >
+          <CompanyReportHeader company={company} title="Petty Cash Book" meta={period} />
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Entries" value={rows.length} />
+              <ReportStat label="Total Debit" value={money(totalDebit)} tone="primary" />
+              <ReportStat label="Total Credit" value={money(totalCredit)} tone="warning" />
+              <ReportStat label="Closing Balance" value={closingBalance || '—'} tone="success" />
+            </div>
+          ) : null}
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Particulars</th>
+                  <th>Vou. Type</th>
+                  <th>Voucher No</th>
+                  <th className="text-end">Debit</th>
+                  <th className="text-end">Credit</th>
+                  <th className="text-end">Closing Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={7}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No petty cash entries found for the selected period."
+                />
+                {!loading &&
+                  rows.map((row, idx) => (
                     <tr key={`${row.voucherNo}-${idx}`}>
                       <td>{formatDate(row.date)}</td>
                       <td>{row.particulars}</td>
-                      <td>{row.voucherType}</td>
-                      <td>{row.voucherNo}</td>
+                      <td>{row.voucherType ? <span className="rpt-pill">{row.voucherType}</span> : null}</td>
+                      <td className="fw-semibold">{row.voucherNo}</td>
                       <td className="text-end">{row.debit ? money(row.debit) : ''}</td>
                       <td className="text-end">{row.credit ? money(row.credit) : ''}</td>
-                      <td className="text-end">{row.closingBalance}</td>
+                      <td className="text-end fw-semibold">{row.closingBalance}</td>
                     </tr>
-                  )) : (
-                    <tr><td colSpan={7} className="text-center text-muted">No records found.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={4}>Total</td>
+                    <td className="text-end">{money(totalDebit)}</td>
+                    <td className="text-end">{money(totalCredit)}</td>
+                    <td className="text-end">{closingBalance}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the petty cash book." />
+      )}
     </div>
   );
 }

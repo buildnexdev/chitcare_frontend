@@ -132,6 +132,7 @@ export const branchApi = {
       page?: number;
       pageSize?: number;
       search?: string;
+      status?: string;
       includeUnpublished?: boolean;
     } = {}
   ) =>
@@ -141,6 +142,7 @@ export const branchApi = {
           page: options.page,
           pageSize: options.pageSize,
           search: options.search,
+          status: options.status,
           includeUnpublished: options.includeUnpublished ? '1' : undefined,
         },
       })
@@ -153,6 +155,11 @@ export const branchApi = {
             total: number;
           }>(response.data)
       ),
+
+  get: (branchID: number) =>
+    api
+      .get(`/branches/${branchID}`)
+      .then((response) => unwrapApiData<BranchRecord>(response.data)),
 
   managers: () =>
     api

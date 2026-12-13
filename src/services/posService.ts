@@ -21,6 +21,15 @@ export const posApi = {
       .get('/pos/agents', { params: { branchId } })
       .then((r) => unwrapApiData<PosAgentRecord[]>(r.data)),
 
+  fetchOutstanding: async (branchId: number, agentId: number) => {
+    const response = await api.post(
+      '/pos/download',
+      { branchId, agentId },
+      { responseType: 'blob' }
+    );
+    return JSON.parse(await (response.data as Blob).text()) as PosDownloadPayload;
+  },
+
   downloadOutstanding: async (branchId: number, agentId: number) => {
     const response = await api.post(
       '/pos/download',

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CalendarClock, ChartColumn, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
 
@@ -51,6 +61,12 @@ export default function AuctionChartPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const dayLabel = `${auctionDay || 'All days'} · Week ${weekNo}`;
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -76,23 +92,81 @@ export default function AuctionChartPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `Auction Chart — ${formatDate(date)}`,
+    fileName: `auction-chart-${branchName || branchId}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+      ['Auction Day', dayLabel],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Group' },
+      { header: 'Chit Amount', align: 'right' },
+      { header: 'Auction Time' },
+      { header: 'Auc. No' },
+      { header: 'LM Bid', align: 'right' },
+      { header: 'Eligible Members' },
+      { header: 'CM Bid', align: 'right' },
+      { header: 'S. Bidder' },
+      { header: 'Dividend', align: 'right' },
+      { header: 'Inst. Amt', align: 'right' },
+      { header: 'Remarks' },
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      row.groupName,
+      money(row.chitAmount),
+      row.auctionTime,
+      row.aucNo || '',
+      money(row.lmBid),
+      row.eligibleMembers,
+      money(row.cmBid),
+      row.sBidder || '',
+      money(row.dividend),
+      money(row.instAmt),
+      row.remarks || '',
+    ]),
+    footer: [
+      'Total',
+      '',
+      money(totals.chitAmount),
+      '',
+      '',
+      money(totals.lmBid),
+      '',
+      money(totals.cmBid),
+      '',
+      money(totals.dividend),
+      money(totals.instAmt),
+      '',
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Auction Chart"
-        description="Reports → Auctions → Auction Chart"
+        description="Day-wise auction schedule with last and current month bids."
+        icon={ChartColumn}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Auction Chart">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, date and auction day, then generate the chart."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -100,37 +174,41 @@ export default function AuctionChartPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Date</label>
             <input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="col-md-4">
-            <label className="form-label small mb-1">Auction Day & Week No.</label>
-            <div className="d-flex gap-2">
-              <select
-                className="form-select"
-                value={auctionDay}
-                onChange={(e) => setAuctionDay(e.target.value)}
-              >
-                <option value="">All</option>
-                {(lookups?.weekDays ?? []).map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-              <select className="form-select" value={weekNo} onChange={(e) => setWeekNo(e.target.value)}>
-                {(lookups?.weekNos ?? ['1', '2', '3', '4', '5']).map((w) => (
-                  <option key={w} value={w}>
-                    {w}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label small mb-1">Auction Day</label>
+            <select
+              className="form-select"
+              value={auctionDay}
+              onChange={(e) => setAuctionDay(e.target.value)}
+            >
+              <option value="">All days</option>
+              {(lookups?.weekDays ?? []).map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label small mb-1">Week No.</label>
+            <select className="form-select" value={weekNo} onChange={(e) => setWeekNo(e.target.value)}>
+              {(lookups?.weekNos ?? ['1', '2', '3', '4', '5']).map((w) => (
+                <option key={w} value={w}>
+                  Week {w}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -138,62 +216,71 @@ export default function AuctionChartPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Auction Chart">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title={`Auction Chart — ${formatDate(date)}`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dayLabel}
+            </>
+          }
+          icon={CalendarClock}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Groups" value={rows.length} />
+              <ReportStat label="Chit Value" value={money(totals.chitAmount)} />
+              <ReportStat label="Current Bids" value={money(totals.cmBid)} tone="warning" />
+              <ReportStat label="Dividend" value={money(totals.dividend)} tone="success" />
+              <ReportStat label="Inst. Amount" value={money(totals.instAmt)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>SNo.</th>
-                  <th>GroupName</th>
-                  <th className="text-end">ChitAmount</th>
+                  <th className="text-end">S.No</th>
+                  <th>Group</th>
+                  <th className="text-end">Chit Amount</th>
                   <th>Auction Time</th>
-                  <th>Auc.No.</th>
-                  <th className="text-end">LMBid</th>
+                  <th>Auc. No</th>
+                  <th className="text-end">LM Bid</th>
                   <th>Eligible Members</th>
-                  <th className="text-end">CMBid</th>
-                  <th>SBidder</th>
+                  <th className="text-end">CM Bid</th>
+                  <th>S. Bidder</th>
                   <th className="text-end">Dividend</th>
-                  <th className="text-end">Inst.Amt.</th>
+                  <th className="text-end">Inst. Amt</th>
                   <th>Remarks</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={12} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={12} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={12}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No auctions scheduled for the selected day."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.groupName}-${row.sno}`}>
-                      <td>{row.sno}</td>
-                      <td>{row.groupName}</td>
+                      <td className="text-end">{row.sno}</td>
+                      <td className="fw-semibold">{row.groupName}</td>
                       <td className="text-end">{money(row.chitAmount)}</td>
-                      <td>{row.auctionTime}</td>
-                      <td>{row.aucNo || ''}</td>
+                      <td>{row.auctionTime || '—'}</td>
+                      <td>{row.aucNo || '—'}</td>
                       <td className="text-end">{money(row.lmBid)}</td>
-                      <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>
-                        {row.eligibleMembers}
-                      </td>
+                      <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{row.eligibleMembers}</td>
                       <td className="text-end">{money(row.cmBid)}</td>
-                      <td>{row.sBidder || ''}</td>
+                      <td>{row.sBidder || '—'}</td>
                       <td className="text-end">{money(row.dividend)}</td>
-                      <td className="text-end">{money(row.instAmt)}</td>
+                      <td className="text-end fw-semibold">{money(row.instAmt)}</td>
                       <td>{row.remarks || ''}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={2}>Total</td>
                     <td className="text-end">{money(totals.chitAmount)}</td>
                     <td colSpan={2} />
@@ -211,7 +298,9 @@ export default function AuctionChartPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, date and auction day above, then click Generate to view the auction chart." />
+      )}
     </div>
   );
 }

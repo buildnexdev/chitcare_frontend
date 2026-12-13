@@ -1,27 +1,25 @@
-import { Formik, Form, Field, ErrorMessage, type FormikHelpers } from 'formik';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
-  Globe2,
-  Hash,
-  Landmark,
-  List,
-  MapPin,
+  CheckCircle2,
   MapPinned,
+  Pencil,
   Phone,
   Save,
-  User,
   Wallet,
-  X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import {
-  IconField,
-  MultiSelectDropdown,
-  PageHeader,
-  showNotification,
-} from '../../../components/ui';
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../../components/masters/MasterForm';
+import { AuditMeta, MultiSelectDropdown, notifySuccess } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   branchApi,
@@ -30,50 +28,88 @@ import {
   type BranchAccountOption,
   type BranchFormValues,
   type BranchManager,
+  type BranchRecord,
 } from '../../../services/branchService';
-import '../../../styles/employee-form.css';
-import '../../../styles/member-receipt.css';
+import './branch-ui.css';
 
 const LIST_PATH = '/organization/branch-management';
+const COL = 'col-12 col-md-6';
+const COL_THIRD = 'col-12 col-md-6 col-xl-4';
+const ACCOUNT_IDS_MAX = 150;
+
+const joinIds = (values: Array<string | undefined>) =>
+  values
+    .map((item) => (item ?? '').trim())
+    .filter(Boolean)
+    .join(',');
+
+const fitsAccountColumn = (value: Array<string | undefined> | undefined) =>
+  joinIds(value ?? []).length <= ACCOUNT_IDS_MAX;
 
 const schema = Yup.object({
-  branchName: Yup.string().trim().required('Branch name is required'),
-  branchCode: Yup.string().trim().required('Branch code is required'),
+  branchName: Yup.string()
+    .trim()
+    .required('Branch name is required')
+    .min(2, 'Branch name must be at least 2 characters')
+    .max(150, 'Branch name must be at most 150 characters'),
+  branchCode: Yup.string()
+    .trim()
+    .required('Branch code is required')
+    .max(20, 'Branch code must be at most 20 characters')
+    .matches(/^[A-Za-z0-9][A-Za-z0-9\-_/]*$/, 'Use letters, digits, - _ or / only'),
+  branchAddressLine1: Yup.string().trim().max(255, 'Address must be at most 255 characters'),
+  branchAddressLine2: Yup.string().trim().max(255, 'Address must be at most 255 characters'),
+  branchAddressLine3: Yup.string().trim().max(255, 'Address must be at most 255 characters'),
   branchPincode: Yup.string()
     .trim()
     .required('Pin code is required')
-    .matches(/^\d{6}$/, 'Enter a valid 6-digit pin code'),
+    .matches(/^[1-9]\d{5}$/, 'Enter a valid 6-digit pin code'),
+  branchCity: Yup.string().trim().max(100, 'City must be at most 100 characters'),
+  branchDistrict: Yup.string().trim().max(100, 'District must be at most 100 characters'),
+  branchState: Yup.string().trim().max(100, 'State must be at most 100 characters'),
+  branchCountry: Yup.string().trim().max(100, 'Country must be at most 100 characters'),
   branchPhoneNumber: Yup.string()
     .trim()
-    .test(
-      'phone-10',
-      'Phone must be exactly 10 digits',
-      (value) => !value || /^\d{10}$/.test(value)
-    ),
+    .matches(/^\d{10}$/, 'Phone must be exactly 10 digits'),
+  branchMailId: Yup.string()
+    .trim()
+    .email('Enter a valid email address')
+    .max(255, 'Email must be at most 255 characters'),
+  bankAccountIds: Yup.array()
+    .of(Yup.string())
+    .test('fits', 'Too many bank accounts selected', fitsAccountColumn),
+  branchAccountIds: Yup.array()
+    .of(Yup.string())
+    .test('fits', 'Too many branch accounts selected', fitsAccountColumn),
 });
 
-const joinIds = (values: string[]) =>
-  values
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .join(',');
+type LookupStatus = 'idle' | 'loading' | 'done' | 'error';
 
 function PincodeAutoFill({
   branchName,
   branchCode,
   pincode,
-  setFieldValue,
+  disabled,
+  setValues,
+  onStatusChange,
 }: {
   branchName: string;
   branchCode: string;
   pincode: string;
-  setFieldValue: FormikHelpers<BranchFormValues>['setFieldValue'];
+  disabled?: boolean;
+  setValues: FormikHelpers<BranchFormValues>['setValues'];
+  onStatusChange?: (status: LookupStatus) => void;
 }) {
-  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+  const [status, setStatus] = useState<LookupStatus>('idle');
+
+  useEffect(() => {
+    onStatusChange?.(status);
+  }, [status, onStatusChange]);
   const [message, setMessage] = useState<string | null>(null);
   const lastFetched = useRef('');
 
   useEffect(() => {
+    if (disabled) return;
     const nameOk = branchName.trim().length > 0;
     const codeOk = branchCode.trim().length > 0;
     const pin = pincode.trim();
@@ -85,8 +121,7 @@ function PincodeAutoFill({
       return;
     }
 
-    const key = `${nameOk}:${codeOk}:${pin}`;
-    if (lastFetched.current === key) return;
+    if (lastFetched.current === pin) return;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -96,17 +131,23 @@ function PincodeAutoFill({
         try {
           const result = await branchApi.lookupPincode(pin);
           if (cancelled) return;
-          lastFetched.current = key;
-          await setFieldValue('branchCity', result.city || result.area || '');
-          await setFieldValue('branchDistrict', result.district || '');
-          await setFieldValue('branchState', result.state || '');
-          await setFieldValue('branchCountry', result.country || 'India');
+          lastFetched.current = pin;
+          await setValues((current) => ({
+            ...current,
+            branchCity: result.city || result.area || '',
+            branchDistrict: result.district || '',
+            branchState: result.state || '',
+            branchCountry: result.country || 'India',
+          }));
           setStatus('done');
           setMessage('City, district, state and country filled from pincode.');
         } catch (err: unknown) {
           if (cancelled) return;
+          lastFetched.current = pin;
           setStatus('error');
-          setMessage(getApiMessage(err, 'Unable to fetch pincode details.'));
+          setMessage(
+            `${getApiMessage(err, 'Unable to fetch pincode details.')} Enter city, district, state and country manually.`
+          );
         }
       })();
     }, 400);
@@ -115,48 +156,46 @@ function PincodeAutoFill({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [branchName, branchCode, pincode, setFieldValue]);
+  }, [branchName, branchCode, pincode, disabled, setValues]);
 
   if (!message) return null;
 
   return (
-    <div
-      className={`small mt-1 ${
-        status === 'error' ? 'text-danger' : status === 'done' ? 'text-success' : 'text-muted'
-      }`}
-    >
+    <div className={`br-pin-status is-${status}`} role="status">
       {status === 'loading' ? (
-        <span className="d-inline-flex align-items-center gap-2">
-          <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-          {message}
-        </span>
-      ) : (
-        message
-      )}
+        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+      ) : null}
+      {message}
     </div>
   );
 }
 
 export default function BranchFormPage() {
   const { branchID } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const branchId = branchID ? Number(branchID) : null;
   const isEdit = branchId !== null && !Number.isNaN(branchId);
+  const readOnly = isEdit && location.pathname.endsWith('/view');
 
   const [initialValues, setInitialValues] = useState<BranchFormValues>(emptyBranchForm());
+  const [auditRecord, setAuditRecord] = useState<BranchRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [managers, setManagers] = useState<BranchManager[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BranchAccountOption[]>([]);
   const [branchAccounts, setBranchAccounts] = useState<BranchAccountOption[]>([]);
   const submitModeRef = useRef<'save' | 'save-new'>('save');
+  const [lookupStatus, setLookupStatus] = useState<LookupStatus>('idle');
+  const handleLookupStatus = useCallback((status: LookupStatus) => setLookupStatus(status), []);
+  const manualLocation = !readOnly && lookupStatus === 'error';
 
-  const title = useMemo(() => (isEdit ? 'Edit Branch Entry' : 'Branch Entry'), [isEdit]);
+  const title = readOnly ? 'View Branch' : isEdit ? 'Edit Branch Entry' : 'Branch Entry';
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     void (async () => {
       try {
         const [managerResult, accountResult] = await Promise.all([
@@ -173,14 +212,13 @@ export default function BranchFormPage() {
         setBranchAccounts(accountResult.branchAccounts ?? []);
 
         if (isEdit && branchId !== null) {
-          const result = await branchApi.list({
-            page: 1,
-            pageSize: 500,
-            includeUnpublished: true, // allow edit of unpublished via direct URL
-          });
-          const record = result.data.find((row) => row.branchID === branchId);
-          if (!record) throw new Error('Branch not found.');
-          if (!cancelled) setInitialValues(branchRecordToForm(record));
+          const record = await branchApi.get(branchId);
+          if (!cancelled) {
+            setInitialValues(branchRecordToForm(record));
+            setAuditRecord(record);
+          }
+        } else if (!cancelled) {
+          setAuditRecord(null);
         }
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load branch.'));
@@ -210,22 +248,29 @@ export default function BranchFormPage() {
     [branchAccounts]
   );
 
-  const resolveStoredIds = (stored: string[], options: BranchAccountOption[]) => {
-    if (!stored.length) return [] as string[];
-    return stored
-      .map((token) => {
-        if (options.some((item) => String(item.accountId) === token)) return token;
-        const byName = options.find(
-          (item) =>
-            item.accountName === token ||
-            item.label === token ||
-            item.accountCode === token ||
-            `${item.accountCode} — ${item.accountName}` === token
-        );
-        return byName ? String(byName.accountId) : token;
-      })
-      .filter(Boolean);
-  };
+  const formValues = useMemo<BranchFormValues>(() => {
+    const resolveStoredIds = (stored: string[], options: BranchAccountOption[]) => {
+      if (!stored.length) return [] as string[];
+      return stored
+        .map((token) => {
+          if (options.some((item) => String(item.accountId) === token)) return token;
+          const byName = options.find(
+            (item) =>
+              item.accountName === token ||
+              item.label === token ||
+              item.accountCode === token ||
+              `${item.accountCode} — ${item.accountName}` === token
+          );
+          return byName ? String(byName.accountId) : token;
+        })
+        .filter(Boolean);
+    };
+    return {
+      ...initialValues,
+      bankAccountIds: resolveStoredIds(initialValues.bankAccountIds, bankAccounts),
+      branchAccountIds: resolveStoredIds(initialValues.branchAccountIds, branchAccounts),
+    };
+  }, [initialValues, bankAccounts, branchAccounts]);
 
   const buildPayload = (values: BranchFormValues) => ({
     branchCode: values.branchCode.trim(),
@@ -247,306 +292,412 @@ export default function BranchFormPage() {
     isPublish: true,
   });
 
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Loading…" />
-        <div className="ui-inline-loader" role="status" aria-label="Loading">
-          <span className="ui-loading-spinner-ring" aria-hidden="true" />
-          <span>Loading…</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Go To List
-        </Link>
-      </div>
-    );
-  }
-
-  const formValues: BranchFormValues = {
-    ...initialValues,
-    bankAccountIds: resolveStoredIds(initialValues.bankAccountIds, bankAccounts),
-    branchAccountIds: resolveStoredIds(initialValues.branchAccountIds, branchAccounts),
-  };
+  const textInput = (
+    name: keyof BranchFormValues,
+    label: string,
+    {
+      required,
+      placeholder,
+      className = COL,
+      maxLength,
+      locked,
+      type = 'text',
+    }: {
+      required?: boolean;
+      placeholder?: string;
+      className?: string;
+      maxLength?: number;
+      locked?: boolean;
+      type?: string;
+    } = {}
+  ) => (
+    <div className={className}>
+      <ReqLabel required={required} htmlFor={name}>
+        {label}
+      </ReqLabel>
+      <Field
+        id={name}
+        name={name}
+        type={type}
+        className="form-control"
+        placeholder={placeholder}
+        maxLength={maxLength}
+        readOnly={locked}
+        disabled={readOnly}
+      />
+      <MasterFieldError name={name} />
+    </div>
+  );
 
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader title={title} description="Utilities → Branch Entry" />
-
-      <Formik
-        initialValues={formValues}
-        enableReinitialize
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          const payload = buildPayload(values);
-          try {
-            if (isEdit && branchId) {
-              await branchApi.update(branchId, payload);
-              setSuccessMessage('Branch updated successfully.');
-              showNotification('Branch updated', 'Branch details saved successfully.', 'success');
+    <MasterFormShell
+      icon={<Building2 size={18} />}
+      title={title}
+      subtitle="Utilities → Branch Entry"
+      listPath={LIST_PATH}
+      listLabel="Go To List"
+    >
+      <MasterFormState loading={loading} error={loadError} />
+      {!loading && !loadError ? (
+        <Formik
+          initialValues={formValues}
+          enableReinitialize
+          validationSchema={schema}
+          onSubmit={async (values, helpers) => {
+            if (readOnly) return;
+            helpers.setStatus(null);
+            const payload = buildPayload(values);
+            try {
+              if (isEdit && branchId) {
+                await branchApi.update(branchId, payload);
+                navigate(LIST_PATH, { state: { flash: 'Branch updated successfully.' } });
+                return;
+              }
+              await branchApi.create(payload);
+              if (submitModeRef.current === 'save-new') {
+                notifySuccess('Branch saved', 'New branch created successfully.');
+                helpers.resetForm({ values: emptyBranchForm() });
+              } else {
+                navigate(LIST_PATH, { state: { flash: 'Branch saved successfully.' } });
+              }
+            } catch (err: unknown) {
+              helpers.setStatus(getApiMessage(err, 'Unable to save branch.'));
+            } finally {
+              submitModeRef.current = 'save';
               helpers.setSubmitting(false);
-              return;
             }
-            await branchApi.create(payload);
-            setSuccessMessage('Branch saved successfully.');
-            showNotification('Branch saved', 'New branch created successfully.', 'success');
-            if (submitModeRef.current === 'save-new') {
-              helpers.resetForm({ values: emptyBranchForm() });
-            } else {
-              navigate(LIST_PATH);
-            }
-            submitModeRef.current = 'save';
-            helpers.setSubmitting(false);
-          } catch (err: unknown) {
-            const message = getApiMessage(err, 'Unable to save branch.');
-            helpers.setStatus(message);
-            showNotification('Save failed', message, 'danger');
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({
-          isSubmitting,
-          status,
-          setStatus,
-          submitForm,
-          resetForm,
-          values,
-          setFieldValue,
-        }) => (
-          <Form className="member-receipt-form">
-            {typeof status === 'string' && status && status !== 'save-new' ? (
-              <div className="alert alert-danger py-2 mb-0">{status}</div>
-            ) : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
+          }}
+        >
+          {({ values, setFieldValue, setValues, isSubmitting, status, submitForm, setStatus }) => {
+            const manager = managers.find(
+              (item) => String(item.userID) === String(values.branchManagerID)
+            );
+            const place = [values.branchCity, values.branchDistrict, values.branchState]
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .join(', ');
 
-            <div className="member-receipt-panel mb-3">
-              <h6 className="member-receipt-panel-title text-danger text-uppercase">
-                Branch Details
-              </h6>
-              <div className="row g-3">
-                <div className="col-md-6">
-                  <IconField icon={Building2} label="Branch Name" required>
-                    <Field name="branchName" className="form-control" />
-                  </IconField>
-                  <ErrorMessage name="branchName" component="div" className="text-danger small" />
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={Hash} label="Branch Code" required>
-                    <Field name="branchCode" className="form-control" />
-                  </IconField>
-                  <ErrorMessage name="branchCode" component="div" className="text-danger small" />
-                </div>
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection icon={<Building2 size={15} />} title="Branch Details">
+                      <div className="row g-2 g-md-3">
+                        {textInput('branchName', 'Branch Name', {
+                          required: true,
+                          placeholder: 'e.g. Coimbatore Main',
+                          maxLength: 150,
+                        })}
+                        <div className={COL}>
+                          <ReqLabel required htmlFor="branchCode">
+                            Branch Code
+                          </ReqLabel>
+                          <Field
+                            id="branchCode"
+                            name="branchCode"
+                            className="form-control text-uppercase"
+                            placeholder="e.g. BR-002"
+                            maxLength={20}
+                            disabled={readOnly}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue(
+                                'branchCode',
+                                event.target.value.toUpperCase().replace(/\s+/g, '')
+                              )
+                            }
+                          />
+                          <MasterFieldError name="branchCode" />
+                        </div>
+                        <div className={COL}>
+                          <ReqLabel htmlFor="branchManagerID">Branch Manager</ReqLabel>
+                          <Field
+                            as="select"
+                            id="branchManagerID"
+                            name="branchManagerID"
+                            className="form-select"
+                            disabled={readOnly}
+                          >
+                            <option value="">Select manager</option>
+                            {managers.map((item) => (
+                              <option key={item.userID} value={item.userID}>
+                                {item.fullName}
+                                {item.employeeCode ? ` (${item.employeeCode})` : ''}
+                                {item.designation ? ` — ${item.designation}` : ''}
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                        <div className={COL}>
+                          <ReqLabel htmlFor="branch-is-active">Status</ReqLabel>
+                          <div className="form-check form-switch br-switch">
+                            <Field
+                              type="checkbox"
+                              name="isActive"
+                              id="branch-is-active"
+                              className="form-check-input"
+                              role="switch"
+                              disabled={readOnly}
+                            />
+                            <label className="form-check-label" htmlFor="branch-is-active">
+                              {values.isActive ? 'Active' : 'Inactive'}
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </MasterSection>
 
-                <div className="col-md-6">
-                  <IconField icon={MapPin} label="Address 1">
-                    <Field name="branchAddressLine1" className="form-control" />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={MapPinned} label="Address 2">
-                    <Field name="branchAddressLine2" className="form-control" />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={Landmark} label="Address 3">
-                    <Field name="branchAddressLine3" className="form-control" />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={Phone} label="Phone">
-                    <Field name="branchPhoneNumber">
-                      {({
-                        field,
-                        form,
-                      }: {
-                        field: { name: string; value: string };
-                        form: { setFieldValue: (name: string, value: string) => void };
-                      }) => (
-                        <input
-                          {...field}
-                          type="tel"
-                          inputMode="numeric"
-                          className="form-control"
-                          placeholder="10-digit mobile number"
-                          maxLength={10}
-                          value={field.value ?? ''}
-                          onChange={(event) => {
-                            const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
-                            void form.setFieldValue(field.name, digits);
-                          }}
+                    <MasterSection
+                      icon={<MapPinned size={15} />}
+                      title="Address & Location"
+                      hint="Enter branch name, code and a 6-digit pin code to auto-fill city, district, state and country."
+                    >
+                      <div className="row g-2 g-md-3">
+                        {textInput('branchAddressLine1', 'Address 1', {
+                          className: COL_THIRD,
+                          placeholder: 'Door no, street',
+                          maxLength: 255,
+                        })}
+                        {textInput('branchAddressLine2', 'Address 2', {
+                          className: COL_THIRD,
+                          placeholder: 'Area, locality',
+                          maxLength: 255,
+                        })}
+                        {textInput('branchAddressLine3', 'Address 3', {
+                          className: COL_THIRD,
+                          placeholder: 'Landmark',
+                          maxLength: 255,
+                        })}
+                        <div className={COL_THIRD}>
+                          <ReqLabel required htmlFor="branchPincode">
+                            Pin Code
+                          </ReqLabel>
+                          <Field
+                            id="branchPincode"
+                            name="branchPincode"
+                            className="form-control"
+                            inputMode="numeric"
+                            placeholder="6-digit pin code"
+                            maxLength={6}
+                            disabled={readOnly}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue(
+                                'branchPincode',
+                                event.target.value.replace(/\D/g, '').slice(0, 6)
+                              )
+                            }
+                          />
+                          <MasterFieldError name="branchPincode" />
+                          <PincodeAutoFill
+                            branchName={values.branchName}
+                            branchCode={values.branchCode}
+                            pincode={values.branchPincode}
+                            disabled={readOnly}
+                            setValues={setValues}
+                            onStatusChange={handleLookupStatus}
+                          />
+                        </div>
+                        {textInput('branchCity', 'City', {
+                          className: COL_THIRD,
+                          placeholder: manualLocation ? 'Enter city' : 'Auto-filled',
+                          maxLength: 100,
+                          locked: !manualLocation,
+                        })}
+                        {textInput('branchDistrict', 'District', {
+                          className: COL_THIRD,
+                          placeholder: manualLocation ? 'Enter district' : 'Auto-filled',
+                          maxLength: 100,
+                          locked: !manualLocation,
+                        })}
+                        {textInput('branchState', 'State', {
+                          className: COL_THIRD,
+                          placeholder: manualLocation ? 'Enter state' : 'Auto-filled',
+                          maxLength: 100,
+                          locked: !manualLocation,
+                        })}
+                        {textInput('branchCountry', 'Country', {
+                          className: COL_THIRD,
+                          placeholder: manualLocation ? 'Enter country' : 'Auto-filled',
+                          maxLength: 100,
+                          locked: !manualLocation,
+                        })}
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection icon={<Phone size={15} />} title="Contact">
+                      <div className="row g-2 g-md-3">
+                        <div className={COL}>
+                          <ReqLabel htmlFor="branchPhoneNumber">Phone</ReqLabel>
+                          <Field
+                            id="branchPhoneNumber"
+                            name="branchPhoneNumber"
+                            type="tel"
+                            inputMode="numeric"
+                            className="form-control"
+                            placeholder="10-digit mobile number"
+                            maxLength={10}
+                            disabled={readOnly}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue(
+                                'branchPhoneNumber',
+                                event.target.value.replace(/\D/g, '').slice(0, 10)
+                              )
+                            }
+                          />
+                          <MasterFieldError name="branchPhoneNumber" />
+                        </div>
+                        {textInput('branchMailId', 'Email', {
+                          type: 'email',
+                          placeholder: 'branch@example.com',
+                          maxLength: 255,
+                        })}
+                      </div>
+                    </MasterSection>
+
+                    <MasterSection
+                      icon={<Wallet size={15} />}
+                      title="Accounts"
+                      hint="Map the ledger accounts this branch posts to. Multiple accounts can be selected."
+                    >
+                      <div className="row g-2 g-md-3">
+                        <div className={COL}>
+                          <ReqLabel>Bank Accounts</ReqLabel>
+                          <MultiSelectDropdown
+                            options={bankOptions}
+                            value={values.bankAccountIds}
+                            onChange={(next) => void setFieldValue('bankAccountIds', next)}
+                            placeholder="Select bank accounts"
+                            disabled={readOnly}
+                          />
+                          <MasterFieldError name="bankAccountIds" />
+                        </div>
+                        <div className={COL}>
+                          <ReqLabel>Branch Accounts</ReqLabel>
+                          <MultiSelectDropdown
+                            options={branchAccountOptions}
+                            value={values.branchAccountIds}
+                            onChange={(next) => void setFieldValue('branchAccountIds', next)}
+                            placeholder="Select branch accounts"
+                            disabled={readOnly}
+                          />
+                          <MasterFieldError name="branchAccountIds" />
+                        </div>
+                      </div>
+                    </MasterSection>
+                  </div>
+
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="rc-side-avatar" aria-hidden="true">
+                          <Building2 size={16} />
+                        </span>
+                        <div>
+                          <div className="rc-side-name">
+                            {values.branchName.trim() || 'New branch'}
+                          </div>
+                          <div className="rc-side-sub">
+                            {values.branchCode.trim() || 'Branch code not set'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rc-side-stats">
+                        <div className={`rc-side-stat ${values.isActive ? 'is-green' : 'is-red'}`}>
+                          <span>Status</span>
+                          <strong>{values.isActive ? 'Active' : 'Inactive'}</strong>
+                        </div>
+                        <div className="rc-side-stat is-blue">
+                          <span>Pin Code</span>
+                          <strong>{values.branchPincode || '—'}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Bank A/c</span>
+                          <strong>{values.bankAccountIds.length}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Branch A/c</span>
+                          <strong>{values.branchAccountIds.length}</strong>
+                        </div>
+                      </div>
+
+                      <dl className="rc-side-meta">
+                        <dt>Location</dt>
+                        <dd>{place || '—'}</dd>
+                        <dt>Country</dt>
+                        <dd>{values.branchCountry || '—'}</dd>
+                        <dt>Manager</dt>
+                        <dd>{manager?.fullName || '—'}</dd>
+                        <dt>Phone</dt>
+                        <dd>{values.branchPhoneNumber || '—'}</dd>
+                        <dt>Email</dt>
+                        <dd>{values.branchMailId || '—'}</dd>
+                      </dl>
+
+                      {auditRecord ? (
+                        <AuditMeta
+                          id={auditRecord.branchID}
+                          isActive={values.isActive}
+                          isPublish={auditRecord.isPublish ?? values.isPublish}
+                          createdBy={auditRecord.createdByName ?? auditRecord.createdBy}
+                          createdOn={auditRecord.createdAt}
+                          updatedBy={auditRecord.updatedByName ?? auditRecord.updatedBy}
+                          updatedOn={auditRecord.updatedAt}
+                          branchId={auditRecord.branchID}
                         />
+                      ) : (
+                        <AuditMeta isActive={values.isActive} isPublish={values.isPublish} />
                       )}
-                    </Field>
-                  </IconField>
-                  <ErrorMessage
-                    name="branchPhoneNumber"
-                    component="div"
-                    className="text-danger small"
-                  />
+
+                      {!readOnly ? (
+                        <p className="br-side-note">
+                          <CheckCircle2 size={14} aria-hidden="true" />
+                          Fields marked <span className="req">*</span> are required.
+                        </p>
+                      ) : null}
+                    </div>
+                  </aside>
                 </div>
 
-                <div className="col-md-6">
-                  <IconField icon={Hash} label="Pin Code" required>
-                    <Field
-                      name="branchPincode"
-                      className="form-control"
-                      placeholder="6-digit pincode"
-                      maxLength={6}
-                    />
-                  </IconField>
-                  <ErrorMessage name="branchPincode" component="div" className="text-danger small" />
-                  <PincodeAutoFill
-                    branchName={values.branchName}
-                    branchCode={values.branchCode}
-                    pincode={values.branchPincode}
-                    setFieldValue={setFieldValue}
-                  />
-                  <div className="form-text">
-                    Enter branch name, code and 6-digit pincode to auto-fill city, district, state
-                    and country.
-                  </div>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={User} label="Branch Manager">
-                    <Field as="select" name="branchManagerID" className="form-select">
-                      <option value="">Select manager</option>
-                      {managers.map((manager) => (
-                        <option key={manager.userID} value={manager.userID}>
-                          {manager.fullName}
-                          {manager.employeeCode ? ` (${manager.employeeCode})` : ''}
-                          {manager.designation ? ` — ${manager.designation}` : ''}
-                        </option>
-                      ))}
-                    </Field>
-                  </IconField>
-                </div>
-
-                <div className="col-md-6">
-                  <IconField icon={MapPin} label="City">
-                    <Field name="branchCity" className="form-control" readOnly />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={MapPinned} label="District">
-                    <Field name="branchDistrict" className="form-control" readOnly />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={MapPinned} label="State">
-                    <Field name="branchState" className="form-control" readOnly />
-                  </IconField>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={Globe2} label="Country">
-                    <Field name="branchCountry" className="form-control" readOnly />
-                  </IconField>
-                </div>
-
-                <div className="col-md-6">
-                  <IconField icon={Wallet} label="Bank Account">
-                    <MultiSelectDropdown
-                      options={bankOptions}
-                      value={values.bankAccountIds}
-                      onChange={(next) => void setFieldValue('bankAccountIds', next)}
-                      placeholder="Select bank accounts"
-                    />
-                  </IconField>
-                  <div className="form-text">Multi-select bank ledger accounts</div>
-                </div>
-                <div className="col-md-6">
-                  <IconField icon={Building2} label="Branch Account">
-                    <MultiSelectDropdown
-                      options={branchAccountOptions}
-                      value={values.branchAccountIds}
-                      onChange={(next) => void setFieldValue('branchAccountIds', next)}
-                      placeholder="Select branch accounts"
-                    />
-                  </IconField>
-                  <div className="form-text">Multi-select branch ledger accounts</div>
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label small mb-1 d-block">Is Active</label>
-                  <div className="form-check form-switch mt-2">
-                    <Field
-                      type="checkbox"
-                      name="isActive"
-                      className="form-check-input"
-                      id="branch-is-active"
-                    />
-                    <label className="form-check-label" htmlFor="branch-is-active">
-                      {values.isActive ? 'Active' : 'Inactive'}
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="d-flex flex-wrap gap-2 justify-content-center">
-              {!isEdit ? (
-                <button
-                  type="button"
-                  className="btn btn-success d-inline-flex align-items-center gap-2"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    submitModeRef.current = 'save-new';
-                    setStatus(undefined);
-                    void submitForm();
-                  }}
-                >
-                  <Save size={15} />
-                  Save &amp; New
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    submitModeRef.current = 'save';
-                    setStatus(undefined);
-                    void submitForm();
-                  }}
-                >
-                  <Save size={15} />
-                  Save
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                onClick={() => {
-                  resetForm({ values: emptyBranchForm() });
-                  setSuccessMessage(null);
-                  navigate(LIST_PATH);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <Link
-                to={LIST_PATH}
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              >
-                <List size={15} />
-                Go To List
-              </Link>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                <MasterFormActions
+                  readOnly={readOnly}
+                  submitting={isSubmitting}
+                  status={typeof status === 'string' ? status : null}
+                  saveLabel={isEdit ? 'Update Branch' : 'Save Branch'}
+                  onCancel={() => navigate(LIST_PATH)}
+                  extra={
+                    readOnly && branchId ? (
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn--ghost"
+                        onClick={() => navigate(`${LIST_PATH}/${branchId}/edit`)}
+                      >
+                        <Pencil size={15} />
+                        Edit
+                      </button>
+                    ) : !isEdit ? (
+                      <button
+                        type="button"
+                        className="sc-btn sc-btn--ghost"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          submitModeRef.current = 'save-new';
+                          setStatus(null);
+                          void submitForm().finally(() => {
+                            submitModeRef.current = 'save';
+                          });
+                        }}
+                      >
+                        <Save size={15} />
+                        Save &amp; New
+                      </button>
+                    ) : null
+                  }
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      ) : null}
+    </MasterFormShell>
   );
 }

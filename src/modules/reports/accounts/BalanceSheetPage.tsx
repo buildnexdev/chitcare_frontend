@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Landmark, Scale, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,9 +10,32 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  todayIso,
+} from '../enrollments/reportShared';
+import {
+  CompanyReportHeader,
+  fileSlug,
+  lookupBranchName,
+  StatementSideTable,
+  type StatementLine,
+} from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/balance-sheet';
+
+type Line = StatementLine;
 
 export default function BalanceSheetPage() {
   const navigate = useNavigate();
@@ -20,9 +44,9 @@ export default function BalanceSheetPage() {
   const [branchId, setBranchId] = useState('');
   const [uptoDate, setUptoDate] = useState(todayIso());
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
-  const [liabilities, setLiabilities] = useState<Array<{ particulars: string; amount: number }>>([]);
-  const [assets, setAssets] = useState<Array<{ particulars: string; amount: number }>>([]);
+  const [resultBranch, setResultBranch] = useState('');
+  const [liabilities, setLiabilities] = useState<Line[]>([]);
+  const [assets, setAssets] = useState<Line[]>([]);
   const [liabilityTotal, setLiabilityTotal] = useState(0);
   const [assetTotal, setAssetTotal] = useState(0);
   const [generated, setGenerated] = useState(false);
@@ -36,6 +60,11 @@ export default function BalanceSheetPage() {
       .catch(() => setLookups(null));
   }, []);
 
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const difference = liabilityTotal - assetTotal;
+  const hasData = liabilities.length > 0 || assets.length > 0;
+
   const generate = async () => {
     setError(null);
     setLoading(true);
@@ -46,7 +75,7 @@ export default function BalanceSheetPage() {
         uptoDate,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setLiabilities(result.liabilities ?? []);
       setAssets(result.assets ?? []);
       setLiabilityTotal(result.liabilityTotal ?? 0);
@@ -58,20 +87,51 @@ export default function BalanceSheetPage() {
     }
   };
 
-  const maxRows = Math.max(liabilities.length, assets.length);
+  const exportInput = (): ReportExportInput => {
+    const maxRows = Math.max(liabilities.length, assets.length);
+    return {
+      title: 'Balance Sheet',
+      fileName: fileSlug('balance-sheet', displayBranch, uptoDate),
+      meta: [
+        ['Company', company?.companyName ?? '—'],
+        ['Branch', displayBranch],
+        ['As on', formatDate(uptoDate)],
+      ],
+      columns: [
+        { header: 'Liabilities' },
+        { header: 'Amount', align: 'right' },
+        { header: 'Assets' },
+        { header: 'Amount', align: 'right' },
+      ],
+      rows: Array.from({ length: maxRows }).map((_, idx) => [
+        liabilities[idx]?.particulars ?? '',
+        liabilities[idx] ? money(liabilities[idx].amount) : '',
+        assets[idx]?.particulars ?? '',
+        assets[idx] ? money(assets[idx].amount) : '',
+      ]),
+      footer: ['Total', money(liabilityTotal), 'Total', money(assetTotal)],
+      orientation: 'portrait',
+    };
+  };
 
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Balance Sheet"
-        description="Reports → Accounts → Balance Sheet"
+        description="Liabilities and assets of the company as on a selected date."
+        icon={Scale}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Balance Sheet">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the balance sheet."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? [{ branchId: 0, branchName: 'All Branches', branchCode: 'ALL' }]).map(
@@ -83,65 +143,69 @@ export default function BalanceSheetPage() {
               )}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input type="date" className="form-control" value={uptoDate} onChange={(e) => setUptoDate(e.target.value)} />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && hasData}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Balance Sheet">
-          <div className="text-center mb-2">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">{company?.companyAddress}</div>
-            <div className="fw-semibold mt-1">Balance Sheet</div>
-            <div className="small d-flex justify-content-between px-2">
-              <span>Branch: {branchName}</span>
-              <span>Date: {formatDate(uptoDate)}</span>
+        <ReportCard
+          title="Balance Sheet"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · As on {formatDate(uptoDate)}
+            </>
+          }
+          icon={Landmark}
+        >
+          <CompanyReportHeader company={company} title="Balance Sheet" meta={`As on ${formatDate(uptoDate)}`} />
+          {!loading && hasData ? (
+            <div className="rpt-stats">
+              <ReportStat label="Total Liabilities" value={money(liabilityTotal)} tone="warning" />
+              <ReportStat label="Total Assets" value={money(assetTotal)} tone="primary" />
+              <ReportStat
+                label="Difference"
+                value={money(Math.abs(difference))}
+                tone={Math.abs(difference) < 0.005 ? 'success' : 'warning'}
+              />
+            </div>
+          ) : null}
+          <div className="row g-3">
+            <div className="col-lg-6">
+              <StatementSideTable
+                heading="Liabilities"
+                lines={liabilities}
+                total={liabilityTotal}
+                loading={loading}
+                emptyText="No liabilities found as on the selected date."
+              />
+            </div>
+            <div className="col-lg-6">
+              <StatementSideTable
+                heading="Assets"
+                lines={assets}
+                total={assetTotal}
+                loading={loading}
+                emptyText="No assets found as on the selected date."
+              />
             </div>
           </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>Liabilities</th>
-                    <th className="text-end">Amount</th>
-                    <th>Assets</th>
-                    <th className="text-end">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: maxRows || 1 }).map((_, idx) => (
-                    <tr key={idx}>
-                      <td>{liabilities[idx]?.particulars ?? ''}</td>
-                      <td className="text-end">
-                        {liabilities[idx] ? money(liabilities[idx].amount) : ''}
-                      </td>
-                      <td>{assets[idx]?.particulars ?? ''}</td>
-                      <td className="text-end">{assets[idx] ? money(assets[idx].amount) : ''}</td>
-                    </tr>
-                  ))}
-                  <tr className="fw-semibold">
-                    <td>Total</td>
-                    <td className="text-end">{money(liabilityTotal)}</td>
-                    <td>Total</td>
-                    <td className="text-end">{money(assetTotal)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the balance sheet." />
+      )}
     </div>
   );
 }

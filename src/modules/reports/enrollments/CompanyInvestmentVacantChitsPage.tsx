@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PiggyBank, SlidersHorizontal, TableProperties } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,16 +10,29 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from './reportShared';
 
 const PAGE_PATH = '/reports/enrolments/company-investment-on-vacant-chits';
+
+const emptyTotals = {
+  memDirect: 0,
+  memCancelled: 0,
+  total: 0,
+  totalInvestment: 0,
+  dividend: 0,
+  bidAmt: 0,
+};
 
 export default function CompanyInvestmentVacantChitsPage() {
   const navigate = useNavigate();
@@ -28,14 +42,7 @@ export default function CompanyInvestmentVacantChitsPage() {
   const [branchId, setBranchId] = useState('');
   const [date, setDate] = useState(todayIso());
   const [rows, setRows] = useState<VacantChitInvestmentRow[]>([]);
-  const [totals, setTotals] = useState({
-    memDirect: 0,
-    memCancelled: 0,
-    total: 0,
-    totalInvestment: 0,
-    dividend: 0,
-    bidAmt: 0,
-  });
+  const [totals, setTotals] = useState(emptyTotals);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,16 +78,7 @@ export default function CompanyInvestmentVacantChitsPage() {
         date,
       });
       setRows(result.data ?? []);
-      setTotals(
-        result.totals ?? {
-          memDirect: 0,
-          memCancelled: 0,
-          total: 0,
-          totalInvestment: 0,
-          dividend: 0,
-          bidAmt: 0,
-        }
-      );
+      setTotals(result.totals ?? emptyTotals);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate company investment report.'));
       setRows([]);
@@ -89,20 +87,80 @@ export default function CompanyInvestmentVacantChitsPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `Company Investment On Vacant Chits As On ${formatDate(date)}`,
+    fileName: `company-investment-vacant-chits-${branchName || branchId}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+    ],
+    columns: [
+      { header: 'Chit Group' },
+      { header: 'C.I', align: 'right' },
+      { header: 'Vacant (Direct)' },
+      { header: 'Mem', align: 'right' },
+      { header: 'Vacant (Cancelled)' },
+      { header: 'Mem', align: 'right' },
+      { header: 'Total', align: 'right' },
+      { header: 'Chit Value' },
+      { header: 'Monthly Inst', align: 'right' },
+      { header: 'Invest On Each', align: 'right' },
+      { header: 'Total Investment', align: 'right' },
+      { header: 'Dividend', align: 'right' },
+      { header: 'Bid Amt', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.chitGroup,
+      row.currentInstallment,
+      row.vacantDirect || '',
+      row.memDirect,
+      row.vacantCancelled || '0',
+      row.memCancelled,
+      row.total,
+      row.chitValue,
+      money(row.monthlyInst),
+      money(row.investOnEach),
+      money(row.totalInvestment),
+      money(row.dividend),
+      money(row.bidAmt),
+    ]),
+    footer: [
+      'Total',
+      '',
+      '',
+      totals.memDirect,
+      '',
+      totals.memCancelled,
+      totals.total,
+      '',
+      '',
+      '',
+      money(totals.totalInvestment),
+      money(totals.dividend),
+      money(totals.bidAmt),
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Company Investment on Vacant Chits"
-        description="Reports → Enrolments → Company Investment on Vacant Chits"
+        description="Company's investment in vacant tickets across chit groups as on a date."
+        icon={PiggyBank}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Company Investment On Vacant Chits Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -111,7 +169,7 @@ export default function CompanyInvestmentVacantChitsPage() {
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -119,9 +177,9 @@ export default function CompanyInvestmentVacantChitsPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Date
+              <span className="text-danger">*</span> As On Date
             </label>
             <input
               type="date"
@@ -134,6 +192,9 @@ export default function CompanyInvestmentVacantChitsPage() {
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -141,14 +202,33 @@ export default function CompanyInvestmentVacantChitsPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title={`Company Investment On Vacant Chits As On ${formatDate(date)}`}>
-          <div className="small text-muted mb-2">
-            Branch: <strong>{branchName || '—'}</strong> · Report Date:{' '}
-            <strong>{formatDate(date)}</strong>
-          </div>
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title={`Company Investment On Vacant Chits As On ${formatDate(date)}`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Date{' '}
+              <strong>{formatDate(date)}</strong>
+            </>
+          }
+          icon={TableProperties}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Groups" value={rows.length} />
+              <ReportStat label="Vacant Tickets" value={totals.total} tone="warning" />
+              <ReportStat
+                label="Total Investment"
+                value={money(totals.totalInvestment)}
+                tone="primary"
+              />
+              <ReportStat label="Dividend" value={money(totals.dividend)} tone="success" />
+              <ReportStat label="Bid Amount" value={money(totals.bidAmt)} />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Chit Group</th>
                   <th className="text-end">C.I</th>
@@ -166,22 +246,16 @@ export default function CompanyInvestmentVacantChitsPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={13} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="text-center text-muted py-3">
-                      No vacant chits found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={13}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No vacant chits found for the selected date."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={row.chitGroup}>
-                      <td>{row.chitGroup}</td>
+                      <td className="fw-semibold">{row.chitGroup}</td>
                       <td className="text-end">{row.currentInstallment}</td>
                       <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>
                         {row.vacantDirect || '—'}
@@ -189,20 +263,21 @@ export default function CompanyInvestmentVacantChitsPage() {
                       <td className="text-end">{row.memDirect}</td>
                       <td>{row.vacantCancelled || '0'}</td>
                       <td className="text-end">{row.memCancelled}</td>
-                      <td className="text-end">{row.total}</td>
+                      <td className="text-end">
+                        <span className="rpt-pill rpt-pill--warning">{row.total}</span>
+                      </td>
                       <td>{row.chitValue}</td>
                       <td className="text-end">{money(row.monthlyInst)}</td>
                       <td className="text-end">{money(row.investOnEach)}</td>
-                      <td className="text-end">{money(row.totalInvestment)}</td>
+                      <td className="text-end fw-semibold">{money(row.totalInvestment)}</td>
                       <td className="text-end">{money(row.dividend)}</td>
                       <td className="text-end">{money(row.bidAmt)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={3}>Total</td>
                     <td className="text-end">{totals.memDirect}</td>
                     <td />
@@ -219,7 +294,9 @@ export default function CompanyInvestmentVacantChitsPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view company investment on vacant chits." />
+      )}
     </div>
   );
 }

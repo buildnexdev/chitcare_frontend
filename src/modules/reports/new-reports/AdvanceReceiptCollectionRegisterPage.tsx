@@ -1,15 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ReceiptText, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { newReportApi, type NewReportLookups } from '../../../services/newReportService';
 import type { CompanyInfo } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSegment,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
 import { CompanyReportHeader } from '../accounts/accountsReportShared';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/new-reports/advance-receipt-collection-register';
+
+const optionalMoney = (value: number) => (value ? money(value) : '');
 
 export default function AdvanceReceiptCollectionRegisterPage() {
   const navigate = useNavigate();
@@ -20,7 +39,7 @@ export default function AdvanceReceiptCollectionRegisterPage() {
   const [reportOrder, setReportOrder] = useState('Receipts');
   const [collectionMode, setCollectionMode] = useState('ALL');
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
+  const [resultBranch, setResultBranch] = useState('');
   const [rows, setRows] = useState<
     Array<{
       sno: number;
@@ -43,6 +62,12 @@ export default function AdvanceReceiptCollectionRegisterPage() {
     void newReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
 
+  const selectedBranch = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const branchName = resultBranch || selectedBranch;
+
   const generate = async () => {
     setError(null);
     if (!branchId || !date) {
@@ -59,7 +84,7 @@ export default function AdvanceReceiptCollectionRegisterPage() {
         collectionMode,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setRows(result.data ?? []);
       setTotals(result.totals);
     } catch (err: unknown) {
@@ -70,23 +95,66 @@ export default function AdvanceReceiptCollectionRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Advance Receipt Collection Register',
+    fileName: `advance-receipt-register-${branchName || branchId}-${date}`,
+    meta: [
+      ['Company', company?.companyName || '—'],
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+      ['Order By', reportOrder],
+      ['Mode', collectionMode],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Tr No' },
+      { header: 'Receipt No' },
+      { header: 'Mode' },
+      { header: 'Subscriber' },
+      { header: 'Cash', align: 'right' },
+      { header: 'Cheque', align: 'right' },
+      { header: 'RTGS / NEFT', align: 'right' },
+    ],
+    rows: [
+      ...rows.map((row) => [
+        row.sno,
+        row.trNo,
+        row.recNo,
+        row.mode,
+        row.subscriberName,
+        optionalMoney(row.cash),
+        optionalMoney(row.cheque),
+        optionalMoney(row.rtgsNeft),
+      ]),
+      ['Total', '', '', '', '', money(totals.cash), money(totals.cheque), money(totals.rtgsNeft)],
+    ],
+    footer: ['Grand Total', '', '', '', '', '', '', money(totals.grand)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Advance Receipt Collection Register"
-        description="Reports → New Reports → Advance Receipt Collection Register"
+        description="Advance receipts collected on a day, split by cash, cheque and RTGS / NEFT."
+        icon={ReceiptText}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Advance Receipt Collection Register">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, date, sort order and collection mode, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -94,23 +162,22 @@ export default function AdvanceReceiptCollectionRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Date
             </label>
             <input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Report Order</label>
-            <select className="form-select" value={reportOrder} onChange={(e) => setReportOrder(e.target.value)}>
-              {(lookups?.reportOrders ?? ['Receipts', 'Subscriber', 'Tr No']).map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label small mb-1">Order By</label>
+            <ReportSegment
+              options={lookups?.reportOrders ?? ['Receipts', 'Subscriber', 'Tr No']}
+              value={reportOrder}
+              onChange={setReportOrder}
+              ariaLabel="Report order"
+            />
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Collection Mode</label>
             <select
               className="form-select"
@@ -127,82 +194,97 @@ export default function AdvanceReceiptCollectionRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Advance Receipt Collection Register">
-          <CompanyReportHeader
-            company={company}
-            title="Advance Receipt Collection Register"
-            meta={`Branch: ${branchName} | Date: ${formatDate(date)}`}
-          />
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>S.No</th>
-                    <th>Tr No</th>
-                    <th>Rec No</th>
-                    <th>Mode</th>
-                    <th>Subscriber</th>
-                    <th className="text-end">Cash</th>
-                    <th className="text-end">Cheque</th>
-                    <th className="text-end">RTGS/NEFT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? (
-                    rows.map((row) => (
-                      <tr key={row.sno}>
-                        <td>{row.sno}</td>
-                        <td>{row.trNo}</td>
-                        <td>{row.recNo}</td>
-                        <td>{row.mode}</td>
-                        <td>{row.subscriberName}</td>
-                        <td className="text-end">{row.cash ? money(row.cash) : ''}</td>
-                        <td className="text-end">{row.cheque ? money(row.cheque) : ''}</td>
-                        <td className="text-end">{row.rtgsNeft ? money(row.rtgsNeft) : ''}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={8} className="text-center text-muted">
-                        No records found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                {rows.length ? (
-                  <tfoot>
-                    <tr className="fw-semibold">
-                      <td colSpan={5} className="text-end">
-                        Total
-                      </td>
-                      <td className="text-end">{money(totals.cash)}</td>
-                      <td className="text-end">{money(totals.cheque)}</td>
-                      <td className="text-end">{money(totals.rtgsNeft)}</td>
-                    </tr>
-                    <tr className="fw-semibold">
-                      <td colSpan={5} className="text-end">
-                        Grand Total
-                      </td>
-                      <td colSpan={3} className="text-end">
-                        {money(totals.grand)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
+        <ReportCard
+          title="Advance Receipt Collection Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {formatDate(date)} · {collectionMode} · Ordered by{' '}
+              {reportOrder}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading ? <CompanyReportHeader company={company} title="Advance Receipt Collection Register" /> : null}
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Receipts" value={rows.length} />
+              <ReportStat label="Cash" value={money(totals.cash)} tone="success" />
+              <ReportStat label="Cheque" value={money(totals.cheque)} tone="warning" />
+              <ReportStat label="RTGS / NEFT" value={money(totals.rtgsNeft)} />
+              <ReportStat label="Grand Total" value={money(totals.grand)} tone="primary" />
             </div>
-          )}
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th className="text-end">S.No</th>
+                  <th>Tr No</th>
+                  <th>Receipt No</th>
+                  <th>Mode</th>
+                  <th>Subscriber</th>
+                  <th className="text-end">Cash</th>
+                  <th className="text-end">Cheque</th>
+                  <th className="text-end">RTGS / NEFT</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={8}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No advance receipts collected on this date."
+                />
+                {!loading &&
+                  rows.map((row) => (
+                    <tr key={row.sno}>
+                      <td className="text-end">{row.sno}</td>
+                      <td>{row.trNo}</td>
+                      <td className="fw-semibold">{row.recNo}</td>
+                      <td>{row.mode ? <span className="rpt-pill">{row.mode}</span> : '—'}</td>
+                      <td>{row.subscriberName}</td>
+                      <td className="text-end">{optionalMoney(row.cash)}</td>
+                      <td className="text-end">{optionalMoney(row.cheque)}</td>
+                      <td className="text-end">{optionalMoney(row.rtgsNeft)}</td>
+                    </tr>
+                  ))}
+                {!loading && rows.length > 0 ? (
+                  <tr className="rpt-row-total">
+                    <td colSpan={5}>Total</td>
+                    <td className="text-end">{money(totals.cash)}</td>
+                    <td className="text-end">{money(totals.cheque)}</td>
+                    <td className="text-end">{money(totals.rtgsNeft)}</td>
+                  </tr>
+                ) : null}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Grand Total</td>
+                    <td colSpan={3} className="text-end">
+                      {money(totals.grand)}
+                    </td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the advance receipt register." />
+      )}
     </div>
   );
 }

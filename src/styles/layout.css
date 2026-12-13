@@ -12,16 +12,35 @@
   --cc-text: #0f172a;
   --cc-muted: #64748b;
   --cc-border: rgba(15, 23, 42, 0.08);
-  --cc-sidebar-width: 200px;
+  --cc-sidebar-width: 150px;
   --cc-sidebar-item: #e8eef8;
   --cc-sidebar-radius: 18px;
+
+  /* Density scale — keep tap targets ≥32px while cutting page gaps */
+  --cc-space-1: 4px;
+  --cc-space-2: 8px;
+  --cc-space-3: 12px;
+  --cc-space-4: 16px;
+  --cc-space-5: 20px;
+  --cc-gap: 10px;
+  --cc-gap-sm: 6px;
+  --cc-pad-page: 8px 10px 6px;
+  --cc-pad-panel: 9px 11px;
+  --cc-pad-card: 9px 11px;
+  --cc-pad-card-head: 8px 11px;
+  --cc-pad-table: 5px 8px;
+  --cc-pad-modal: 10px 14px;
+  --cc-radius-sm: 8px;
+  --cc-radius: 10px;
+  --cc-btn-min: 30px;
 }
 
 .app-shell {
   display: flex;
-  width: 100vw;
-  height: 100vh;
-  max-height: 100vh;
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
   overflow: hidden;
   background: var(--cc-bg);
   font-family: Manrope, Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
@@ -31,7 +50,7 @@
   width: var(--cc-sidebar-width);
   min-width: var(--cc-sidebar-width);
   max-width: var(--cc-sidebar-width);
-  height: 100vh;
+  height: auto;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -102,14 +121,14 @@
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
   min-width: 0;
   background: transparent;
 }
 
 .brand-lockup-emblem {
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
@@ -126,7 +145,7 @@
 }
 
 .brand-lockup-name {
-  font-size: 1.05rem;
+  font-size: 0.84rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -142,16 +161,16 @@
 }
 
 .brand-lockup-tag {
-  font-size: 0.62rem;
+  font-size: 0.5rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(226, 232, 240, 0.72);
   line-height: 1.2;
 }
 
 .sidebar-brand {
-  padding: 18px 16px 16px;
+  padding: 10px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -181,8 +200,8 @@
 }
 
 .sidebar-brand-icon {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 12px;
   display: grid;
   place-items: center;
@@ -199,7 +218,7 @@
 }
 
 .sidebar-brand-name {
-  font-size: 0.98rem;
+  font-size: 0.86rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -395,7 +414,7 @@
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 10px 18px;
+  padding: 2px 5px 12px;
   scrollbar-width: thin;
   scrollbar-color: rgba(147, 197, 253, 0.25) transparent;
 }
@@ -420,9 +439,9 @@
 }
 
 .sidebar-section-label {
-  padding: 14px 10px 8px;
+  padding: 10px 8px 6px;
   color: #7dd3fc;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -478,13 +497,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 10px;
+  gap: 6px;
+  padding: 6px 6px;
   border-radius: 12px;
   border: 0;
   background: transparent;
   color: var(--cc-sidebar-item);
-  font-size: 0.9rem;
+  font-size: 0.78rem;
   font-weight: 650;
   cursor: pointer;
   text-decoration: none;
@@ -515,13 +534,13 @@
 .sidebar-group-toggle-main {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 
 .sidebar-group-icon {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 9px;
   display: grid;
   place-items: center;
@@ -610,6 +629,75 @@
   text-overflow: ellipsis;
 }
 
+.sidebar-tab-group {
+  margin: 0 0 6px;
+}
+
+.sidebar-tab-group + .sidebar-tab-group {
+  padding-top: 6px;
+  border-top: 1px solid rgba(147, 197, 253, 0.08);
+}
+
+.sidebar-tab-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px;
+  color: rgba(191, 219, 254, 0.55);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.sidebar-tab {
+  margin-bottom: 2px;
+}
+
+.sidebar-tab.is-current {
+  background: transparent;
+  box-shadow: none;
+}
+
+.sidebar-tab .sidebar-group-toggle {
+  padding: 5px 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sidebar-tab .sidebar-group-toggle-main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.sidebar-tab .sidebar-group-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+
+.sidebar-tab .sidebar-group-toggle-main > span:last-child {
+  min-width: 0;
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.app-sidebar.is-collapsed .sidebar-tab-heading {
+  display: none;
+}
+
 .sidebar-nested-group {
   margin: 2px 0;
   border-radius: 10px;
@@ -679,8 +767,8 @@
 .app-main {
   flex: 1 1 0;
   min-width: 0;
-  height: 100vh;
-  max-height: 100vh;
+  height: auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1065,7 +1153,7 @@
   align-items: center;
   gap: 10px;
   padding: 11px 16px;
-  font-size: 0.9rem;
+  font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -1273,7 +1361,7 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
-  padding: 14px 16px 12px;
+  padding: var(--cc-pad-page);
   display: flex;
   flex-direction: column;
 }
@@ -1285,9 +1373,112 @@
   overflow: auto;
   background: var(--cc-surface);
   border: 1px solid var(--cc-border);
-  border-radius: 10px;
+  border-radius: var(--cc-radius);
   box-shadow: none;
-  padding: 16px 18px;
+  padding: var(--cc-pad-panel);
+}
+
+/* App-wide dense Bootstrap surfaces */
+.app-shell .card {
+  margin-bottom: var(--cc-space-3);
+  border-radius: var(--cc-radius);
+}
+
+.app-shell .card-header {
+  padding: var(--cc-pad-card-head);
+}
+
+.app-shell .card-body {
+  padding: var(--cc-pad-card);
+}
+
+.app-shell .card-footer {
+  padding: 10px 14px;
+}
+
+.app-shell .modal-header,
+.app-shell .modal-footer {
+  padding: var(--cc-pad-modal);
+}
+
+.app-shell .modal-body {
+  padding: 12px 16px;
+}
+
+.app-shell .modal-content {
+  border-radius: 12px;
+}
+
+.app-shell .offcanvas-header {
+  padding: 12px 14px;
+}
+
+.app-shell .offcanvas-body {
+  padding: 12px 14px;
+}
+
+.app-shell .table > :not(caption) > * > * {
+  padding: var(--cc-pad-table);
+}
+
+.app-shell .btn {
+  min-height: var(--cc-btn-min);
+  padding: 0.22rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.app-shell .btn-sm {
+  min-height: 28px;
+  padding: 0.18rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.app-shell .btn-lg {
+  min-height: 40px;
+}
+
+.app-shell .btn.btn-icon,
+.app-shell .sec-icon-btn,
+.app-shell .header-icon-btn {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.app-shell .form-label {
+  margin-bottom: 4px;
+  font-size: 0.78rem;
+}
+
+.app-shell .form-control,
+.app-shell .form-select {
+  min-height: 30px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.82rem;
+}
+
+.app-shell .row {
+  --bs-gutter-x: 0.75rem;
+  --bs-gutter-y: 0.65rem;
+}
+
+.app-shell .mb-3 {
+  margin-bottom: 0.75rem !important;
+}
+
+.app-shell .mb-4 {
+  margin-bottom: 1rem !important;
+}
+
+.app-shell .g-3,
+.app-shell .gy-3 {
+  --bs-gutter-y: 0.65rem;
+}
+
+.app-shell .g-4,
+.app-shell .gy-4 {
+  --bs-gutter-y: 0.85rem;
 }
 
 .content-panel--hub {
@@ -1359,7 +1550,8 @@
     position: fixed;
     left: 0;
     top: 0;
-    height: 100vh;
+    bottom: 0;
+    height: auto;
     z-index: 50;
     border-radius: 0 var(--cc-sidebar-radius) var(--cc-sidebar-radius) 0;
   }
@@ -1384,15 +1576,32 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
   z-index: 80;
 }
 
 .hr-modal {
   width: min(760px, 100%);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 24px);
   overflow: auto;
-  border-radius: 16px;
+  border-radius: 12px;
+}
+
+@media (max-width: 575.98px) {
+  .app-content {
+    padding: 8px 8px 6px;
+  }
+
+  .content-panel {
+    padding: 10px 10px;
+    border-radius: 8px;
+  }
+
+  .app-shell .card-body,
+  .app-shell .modal-body,
+  .app-shell .offcanvas-body {
+    padding: 10px 12px;
+  }
 }
 
 .hr-crud .table th {
@@ -1400,4 +1609,11 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: #1e40af;
+}
+
+/* App-wide compact scale: shrinks every rem-based size ~12% */
+html {
+  font-size: 14px;
+  /* Overall UI scale (like browser zoom ~85%): every page gets a smaller, denser view */
+  zoom: 0.85;
 }

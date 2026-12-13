@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Scale, SlidersHorizontal, TableProperties } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,7 +10,24 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSegment,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
+import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/trial-balance';
 
@@ -22,7 +40,7 @@ export default function TrialBalancePage() {
   const [toDate, setToDate] = useState(todayIso());
   const [expandLevel, setExpandLevel] = useState('1 Level');
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
+  const [resultBranch, setResultBranch] = useState('');
   const [rows, setRows] = useState<Array<{ particulars: string; debit: number; credit: number }>>([]);
   const [totals, setTotals] = useState({ debit: 0, credit: 0 });
   const [generated, setGenerated] = useState(false);
@@ -32,6 +50,11 @@ export default function TrialBalancePage() {
   useEffect(() => {
     void accountReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const difference = totals.debit - totals.credit;
+  const period = `${formatDate(fromDate)} to ${formatDate(toDate)}`;
 
   const generate = async () => {
     setError(null);
@@ -45,7 +68,7 @@ export default function TrialBalancePage() {
         expandLevel,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setRows(result.rows ?? []);
       setTotals(result.totals ?? { debit: 0, credit: 0 });
     } catch (err: unknown) {
@@ -56,18 +79,47 @@ export default function TrialBalancePage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Trial Balance',
+    fileName: fileSlug('trial-balance', displayBranch, fromDate, toDate),
+    meta: [
+      ['Company', company?.companyName ?? '—'],
+      ['Branch', displayBranch],
+      ['Period', period],
+      ['Expand Up To', expandLevel],
+    ],
+    columns: [
+      { header: 'Particulars' },
+      { header: 'Debit', align: 'right' },
+      { header: 'Credit', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.particulars,
+      row.debit ? money(row.debit) : '',
+      row.credit ? money(row.credit) : '',
+    ]),
+    footer: ['Total', money(totals.debit), money(totals.credit)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Trial Balance"
-        description="Reports → Accounts → Trial Balance"
+        description="Debit and credit balances of all ledger accounts for a period."
+        icon={Scale}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Trial Balance">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, period and detail level, then generate the trial balance."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-3">
+        <div className="row g-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? []).map((b) => (
@@ -77,66 +129,99 @@ export default function TrialBalancePage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">From Date</label>
             <input type="date" className="form-control" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">To Date</label>
             <input type="date" className="form-control" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Expand Up To</label>
-            <select className="form-select" value={expandLevel} onChange={(e) => setExpandLevel(e.target.value)}>
-              {(lookups?.expandLevels ?? ['1 Level', '2 Level', 'All']).map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
+            <ReportSegment
+              options={lookups?.expandLevels ?? ['1 Level', '2 Level', 'All']}
+              value={expandLevel}
+              onChange={setExpandLevel}
+              ariaLabel="Expand up to"
+            />
           </div>
         </div>
-        <ReportActions generating={loading} onGenerate={() => void generate()} onBack={() => navigate(nav?.backTo || '/')} onMainMenu={() => navigate('/')} />
+        <ReportActions
+          generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
+          onGenerate={() => void generate()}
+          onBack={() => navigate(nav?.backTo || '/')}
+          onMainMenu={() => navigate('/')}
+        />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="TRIAL BALANCE">
-          <div className="text-center mb-2">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">Branch: {branchName} | Date: {formatDate(fromDate)} To {formatDate(toDate)}</div>
-          </div>
-          {loading ? <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div> : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>PARTICULARS</th>
-                    <th className="text-end">DEBIT</th>
-                    <th className="text-end">CREDIT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? rows.map((row) => (
+        <ReportCard
+          title="Trial Balance"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · {period} · {expandLevel}
+            </>
+          }
+          icon={TableProperties}
+        >
+          <CompanyReportHeader company={company} title="Trial Balance" meta={period} />
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Accounts" value={rows.length} />
+              <ReportStat label="Total Debit" value={money(totals.debit)} tone="primary" />
+              <ReportStat label="Total Credit" value={money(totals.credit)} tone="warning" />
+              <ReportStat
+                label="Difference"
+                value={money(Math.abs(difference))}
+                tone={Math.abs(difference) < 0.005 ? 'success' : 'warning'}
+              />
+            </div>
+          ) : null}
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th>Particulars</th>
+                  <th className="text-end">Debit</th>
+                  <th className="text-end">Credit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={3}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No ledger balances found for the selected period."
+                />
+                {!loading &&
+                  rows.map((row) => (
                     <tr key={row.particulars}>
                       <td>{row.particulars}</td>
                       <td className="text-end">{row.debit ? money(row.debit) : ''}</td>
                       <td className="text-end">{row.credit ? money(row.credit) : ''}</td>
                     </tr>
-                  )) : (
-                    <tr><td colSpan={3} className="text-center text-muted">No records found.</td></tr>
-                  )}
-                </tbody>
-                {rows.length ? (
-                  <tfoot>
-                    <tr className="fw-semibold">
-                      <td>TOTAL</td>
-                      <td className="text-end">{money(totals.debit)}</td>
-                      <td className="text-end">{money(totals.credit)}</td>
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
-            </div>
-          )}
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td className="text-end">{money(totals.debit)}</td>
+                    <td className="text-end">{money(totals.credit)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, period and detail level above, then click Generate to view the trial balance." />
+      )}
     </div>
   );
 }

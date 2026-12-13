@@ -1,0 +1,14 @@
+.ap-post-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.ap-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  color: #475569;
+}

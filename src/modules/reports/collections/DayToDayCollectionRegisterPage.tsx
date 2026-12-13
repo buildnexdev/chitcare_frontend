@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookOpen, SlidersHorizontal, TableProperties } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/day-to-day-register';
@@ -31,6 +40,18 @@ const emptyTotals: DayToDayForm2Row = {
   monthlyChitSuspense: 0,
   dividend: 0,
 };
+
+const amountKeys = [
+  ['chitCollection', 'Chit Collection'],
+  ['penalty', 'Penalty'],
+  ['postage', 'Postage'],
+  ['bankCharges', 'Bank Charges'],
+  ['chitRegnReceipt', 'Chit Regn Receipt'],
+  ['total', 'Total'],
+  ['dailyChitSuspense', 'Daily Chit Suspense'],
+  ['monthlyChitSuspense', 'Monthly Chit Suspense'],
+  ['dividend', 'Dividend'],
+] as const;
 
 export default function DayToDayCollectionRegisterPage() {
   const navigate = useNavigate();
@@ -57,6 +78,11 @@ export default function DayToDayCollectionRegisterPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -80,24 +106,48 @@ export default function DayToDayCollectionRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Day To Day Collection Register (Form II)',
+    fileName: `day-to-day-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Rect Date' },
+      ...amountKeys.map(([, label]) => ({ header: label, align: 'right' as const })),
+    ],
+    rows: rows.map((row) => [
+      formatDate(row.rectDate),
+      ...amountKeys.map(([key]) => money(row[key])),
+    ]),
+    footer: ['Total', ...amountKeys.map(([key]) => money(totals[key]))],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Day To Day Register"
-        description="Reports → Collections → Day To Day Collection Register Form II"
+        description="Date-wise summary of chit collections, charges and suspense (Form II)."
+        icon={BookOpen}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Day To Day Collection Register (Form2)">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date range, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -105,7 +155,7 @@ export default function DayToDayCollectionRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['All', 'Current Month', 'Current Year']).map((item) => (
@@ -118,6 +168,9 @@ export default function DayToDayCollectionRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -125,66 +178,69 @@ export default function DayToDayCollectionRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Day To Day Collection Register (Form2)">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Day To Day Collection Register (Form II)"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={TableProperties}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Days" value={rows.length} />
+              <ReportStat
+                label="Chit Collection"
+                value={money(totals.chitCollection)}
+                tone="success"
+              />
+              <ReportStat label="Penalty" value={money(totals.penalty)} />
+              <ReportStat label="Dividend" value={money(totals.dividend)} tone="primary" />
+              <ReportStat label="Total" value={money(totals.total)} tone="warning" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>RectDate</th>
-                  <th className="text-end">Chit Collection</th>
-                  <th className="text-end">Penalty</th>
-                  <th className="text-end">Postage</th>
-                  <th className="text-end">Bank Charges</th>
-                  <th className="text-end">Chit Regn Receipt</th>
-                  <th className="text-end">Total</th>
-                  <th className="text-end">Daily Chit Suspense</th>
-                  <th className="text-end">Monthly Chit Suspense</th>
-                  <th className="text-end">Dividend</th>
+                  <th>Rect Date</th>
+                  {amountKeys.map(([key, label]) => (
+                    <th key={key} className="text-end">
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={10} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((row) => (
-                    <tr key={row.rectDate ?? 'row'}>
-                      <td>{formatDate(row.rectDate)}</td>
-                      <td className="text-end">{money(row.chitCollection)}</td>
-                      <td className="text-end">{money(row.penalty)}</td>
-                      <td className="text-end">{money(row.postage)}</td>
-                      <td className="text-end">{money(row.bankCharges)}</td>
-                      <td className="text-end">{money(row.chitRegnReceipt)}</td>
-                      <td className="text-end">{money(row.total)}</td>
-                      <td className="text-end">{money(row.dailyChitSuspense)}</td>
-                      <td className="text-end">{money(row.monthlyChitSuspense)}</td>
-                      <td className="text-end">{money(row.dividend)}</td>
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No collections found for the selected range."
+                />
+                {!loading &&
+                  rows.map((row, idx) => (
+                    <tr key={row.rectDate ?? idx}>
+                      <td className="fw-semibold">{formatDate(row.rectDate)}</td>
+                      {amountKeys.map(([key]) => (
+                        <td key={key} className={`text-end${key === 'total' ? ' fw-semibold' : ''}`}>
+                          {money(row[key])}
+                        </td>
+                      ))}
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td>Total</td>
-                    <td className="text-end">{money(totals.chitCollection)}</td>
-                    <td className="text-end">{money(totals.penalty)}</td>
-                    <td className="text-end">{money(totals.postage)}</td>
-                    <td className="text-end">{money(totals.bankCharges)}</td>
-                    <td className="text-end">{money(totals.chitRegnReceipt)}</td>
-                    <td className="text-end">{money(totals.total)}</td>
-                    <td className="text-end">{money(totals.dailyChitSuspense)}</td>
-                    <td className="text-end">{money(totals.monthlyChitSuspense)}</td>
-                    <td className="text-end">{money(totals.dividend)}</td>
+                    {amountKeys.map(([key]) => (
+                      <td key={key} className="text-end">
+                        {money(totals[key])}
+                      </td>
+                    ))}
                   </tr>
                 </tfoot>
               ) : null}
@@ -192,7 +248,9 @@ export default function DayToDayCollectionRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date range above, then click Generate to view the day to day register." />
+      )}
     </div>
   );
 }

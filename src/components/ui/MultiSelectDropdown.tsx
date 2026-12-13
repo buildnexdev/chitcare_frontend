@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, X } from 'lucide-react';
+
+const MENU_MAX_HEIGHT = 320;
 
 export type MultiSelectOption = {
   value: string;
@@ -26,16 +29,60 @@ export default function MultiSelectDropdown({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
 
   useEffect(() => {
     const onDocClick = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuStyle(null);
+      return;
+    }
+    const place = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const gap = 4;
+      const spaceBelow = window.innerHeight - rect.bottom - gap - 8;
+      const spaceAbove = rect.top - gap - 8;
+      const openUp = spaceBelow < Math.min(MENU_MAX_HEIGHT, 220) && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(160, Math.min(MENU_MAX_HEIGHT, openUp ? spaceAbove : spaceBelow));
+      setMenuStyle({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+        ...(openUp
+          ? { bottom: window.innerHeight - rect.top + gap }
+          : { top: rect.bottom + gap }),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   const selected = useMemo(
     () => options.filter((option) => value.includes(option.value)),
@@ -102,8 +149,15 @@ export default function MultiSelectDropdown({
         <ChevronDown size={16} className="ui-multi-select-caret" />
       </button>
 
-      {open ? (
-        <div className="ui-multi-select-menu" role="listbox" aria-multiselectable="true">
+      {open && menuStyle
+        ? createPortal(
+        <div
+          ref={menuRef}
+          className="ui-multi-select-menu is-floating"
+          style={menuStyle}
+          role="listbox"
+          aria-multiselectable="true"
+        >
           <div className="ui-multi-select-search">
             <input
               type="search"
@@ -145,8 +199,10 @@ export default function MultiSelectDropdown({
               </button>
             </div>
           ) : null}
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

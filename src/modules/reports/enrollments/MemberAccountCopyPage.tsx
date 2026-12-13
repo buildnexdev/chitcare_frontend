@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileText, ListOrdered, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,12 +10,18 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportDetails,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  ReportToggle,
   todayIso,
 } from './reportShared';
 
@@ -26,6 +33,39 @@ const paths = {
   receipt: '/reports/enrolments/member-account-copy',
   installment: '/reports/enrolments/member-account-copy-inst-no-wise',
 } as const;
+
+const receiptColumns: ReportExportInput['columns'] = [
+  { header: 'Date' },
+  { header: 'Receipt No' },
+  { header: 'Mode' },
+  { header: 'Cheque No' },
+  { header: 'Month & Year' },
+  { header: 'Dividend', align: 'right' },
+  { header: 'Net Payable', align: 'right' },
+  { header: 'Inst Amt', align: 'right' },
+  { header: 'Sub Amt', align: 'right' },
+  { header: 'Disc', align: 'right' },
+  { header: 'Charges', align: 'right' },
+  { header: 'Rect. Total', align: 'right' },
+  { header: 'Credit / Due', align: 'right' },
+  { header: 'Remarks' },
+];
+
+const installmentColumns: ReportExportInput['columns'] = [
+  { header: 'Date' },
+  { header: 'Tr No' },
+  { header: 'No' },
+  { header: 'Cash / Cheque' },
+  { header: 'Month & Year' },
+  { header: 'Dividend', align: 'right' },
+  { header: 'Inst Amt', align: 'right' },
+  { header: 'Sub Amt', align: 'right' },
+  { header: 'Charges', align: 'right' },
+  { header: 'Rec. Total', align: 'right' },
+  { header: 'Divnd Cut', align: 'right' },
+  { header: 'D.Slip #' },
+  { header: 'D.S. Date' },
+];
 
 export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   const pagePath = paths[mode];
@@ -72,6 +112,10 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -104,29 +148,82 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   };
 
   const header = result?.header;
+  const receipts = result?.receipts ?? [];
+  const totalReceived = receipts.reduce((sum, row) => sum + Number(row.rectTotal || 0), 0);
+  const totalDividend = receipts.reduce((sum, row) => sum + Number(row.dividend || 0), 0);
+  const title = installmentWise ? 'Member Account Copy (Inst No Wise)' : 'Member Account Copy';
+
+  const exportInput = (): ReportExportInput => ({
+    title,
+    fileName: `member-account-copy${installmentWise ? '-inst' : ''}-${header?.chitReference || ticketNumber}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Chit Reference', header?.chitReference || '—'],
+      ['Subscriber', header?.subscriberName || '—'],
+      ['Upto', allReceipts ? 'All receipts' : formatDate(uptoDate)],
+      ['Balance', header ? `${money(Math.abs(header.balance))} ${header.balanceSide}` : '—'],
+    ],
+    columns: installmentWise ? installmentColumns : receiptColumns,
+    rows: receipts.map((row) =>
+      installmentWise
+        ? [
+            formatDate(row.date),
+            row.trNo || '',
+            row.receiptNo,
+            row.chequeNo || row.mode || '',
+            row.monthYear || '',
+            money(row.dividend),
+            money(row.instAmt),
+            money(row.subAmt),
+            money(row.charges),
+            money(row.rectTotal),
+            money(row.dividendCut ?? 0),
+            row.dSlipNo || '',
+            formatDate(row.dsDate),
+          ]
+        : [
+            formatDate(row.date),
+            row.receiptNo,
+            row.mode,
+            row.chequeNo || '',
+            row.monthYear || '',
+            money(row.dividend),
+            money(row.netPayable),
+            money(row.instAmt),
+            money(row.subAmt),
+            money(row.disc),
+            money(row.charges),
+            money(row.rectTotal),
+            money(row.creditOrDue),
+            row.remarks || '',
+          ]
+    ),
+  });
 
   return (
     <div className="emp-list-page">
       <PageHeader
-        title={
-          installmentWise
-            ? 'Member Account Copy (Inst No Wise)'
-            : 'Member Account Copy'
-        }
+        title={title}
         description={
           installmentWise
-            ? 'Reports → Enrolments → Member Account Copy (Installment Number Wise)'
-            : 'Reports → Enrolments → Member Account Copy (Receipt Date Wise)'
+            ? 'Complete account statement of a member ticket, arranged by installment number.'
+            : 'Complete account statement of a member ticket, arranged by receipt date.'
         }
+        icon={installmentWise ? ListOrdered : FileText}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Account Copy">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, group and ticket, pick the sections to include, then generate."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -138,7 +235,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                 setGroupId('');
               }}
             >
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -146,7 +243,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Group
             </label>
@@ -155,7 +252,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
               value={groupId}
               onChange={(e) => setGroupId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">Select group</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -163,9 +260,9 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Ticket number
+              <span className="text-danger">*</span> Ticket Number
             </label>
             <input
               className="form-control"
@@ -174,7 +271,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
               placeholder="e.g. 2"
             />
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input
               type="date"
@@ -184,57 +281,48 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
               disabled={allReceipts}
             />
           </div>
-          <div className="col-12 d-flex flex-wrap gap-3">
-            <label className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
+          <div className="col-12">
+            <label className="form-label small mb-1">Include in report</label>
+            <div className="rpt-toggles">
+              <ReportToggle
+                id="macAllReceipts"
+                label="All receipts"
                 checked={allReceipts}
-                onChange={(e) => setAllReceipts(e.target.checked)}
+                onChange={setAllReceipts}
               />
-              <span className="form-check-label ms-1">All Receipts</span>
-            </label>
-            <label className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
+              <ReportToggle
+                id="macGuarantor"
+                label="Guarantor"
                 checked={guarantor}
-                onChange={(e) => setGuarantor(e.target.checked)}
+                onChange={setGuarantor}
               />
-              <span className="form-check-label ms-1">Guarantor</span>
-            </label>
-            <label className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
+              <ReportToggle
+                id="macAuction"
+                label="Auction particulars"
                 checked={auctionParticulars}
-                onChange={(e) => setAuctionParticulars(e.target.checked)}
+                onChange={setAuctionParticulars}
               />
-              <span className="form-check-label ms-1">Auction Particulars</span>
-            </label>
-            <label className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
+              <ReportToggle
+                id="macDue"
+                label="Due information"
                 checked={dueInformation}
-                onChange={(e) => setDueInformation(e.target.checked)}
+                onChange={setDueInformation}
               />
-              <span className="form-check-label ms-1">Due Information</span>
-            </label>
-            <label className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
+              <ReportToggle
+                id="macPayment"
+                label="Payment position"
                 checked={paymentPosition}
-                onChange={(e) => setPaymentPosition(e.target.checked)}
+                onChange={setPaymentPosition}
               />
-              <span className="form-check-label ms-1">Payment Position</span>
-            </label>
+            </div>
           </div>
         </div>
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && Boolean(header)}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -242,222 +330,231 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Account Copy Result">
+        <ReportCard
+          title={installmentWise ? 'Account Copy — Installment Wise' : 'Account Copy — Receipt Wise'}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Upto{' '}
+              <strong>{allReceipts ? 'All receipts' : formatDate(uptoDate)}</strong>
+            </>
+          }
+          icon={installmentWise ? ListOrdered : FileText}
+        >
           {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
+            <div className="ui-inline-loader" role="status" aria-label="Loading">
+              <span className="ui-loading-spinner-ring" aria-hidden="true" />
+              <span>Loading…</span>
+            </div>
           ) : !header ? (
-            <div className="text-center text-muted py-3">No data.</div>
+            <div className="rpt-placeholder">
+              <strong>No account found</strong>
+              <p>Check the group and ticket number, then generate again.</p>
+            </div>
           ) : (
             <>
-              <div className="row g-2 small mb-3">
-                <div className="col-md-6">
-                  <div>
-                    <strong>{header.subscriberName}</strong>
-                  </div>
-                  <div>S/o / W/o: {header.fatherSpouseName || '—'}</div>
-                  <div>{header.address || '—'}</div>
-                  {header.guarantor ? (
-                    <div className="mt-1">
-                      Guarantor: {header.guarantor.name || '—'}{' '}
-                      {header.guarantor.contact ? `(${header.guarantor.contact})` : ''}
-                    </div>
-                  ) : null}
-                </div>
-                <div className="col-md-6">
-                  <div>Chit Reference: {header.chitReference}</div>
-                  <div>Group Value: {money(header.groupValue)}</div>
-                  <div>No of Installments: {header.noOfInstallments}</div>
-                  <div>
-                    Bye Law No & Date: {header.byeLawNo || '—'}, {formatDate(header.byeLawDate)}
-                  </div>
-                  <div>Commencement: {formatDate(header.commencement)}</div>
-                  <div>Closing Date: {formatDate(header.closingDate)}</div>
-                  <div>
-                    Balance: {money(Math.abs(header.balance))} {header.balanceSide}
-                  </div>
-                  <div>Enrol Date: {formatDate(header.enrolDate)}</div>
-                  <div>L.P. Date: {formatDate(header.lpDate)}</div>
-                  <div>Paid Up To: {header.paidUpTo}</div>
-                  <div>Position: {header.position}</div>
-                </div>
+              <div className="rpt-stats">
+                <ReportStat label="Chit Value" value={money(header.groupValue)} />
+                <ReportStat label="Paid Up To" value={header.paidUpTo} tone="primary" />
+                <ReportStat label="Total Received" value={money(totalReceived)} tone="success" />
+                <ReportStat label="Total Dividend" value={money(totalDividend)} />
+                <ReportStat
+                  label={`Balance (${header.balanceSide || '—'})`}
+                  value={money(Math.abs(header.balance))}
+                  tone="warning"
+                />
               </div>
 
-              <div className="table-responsive mb-3">
-                <table className="table table-bordered table-sm align-middle mb-0">
-                  <thead className="table-primary">
-                    {installmentWise ? (
-                      <tr>
-                        <th>Date</th>
-                        <th>Tr No</th>
-                        <th>No</th>
-                        <th>Cash/Cheque</th>
-                        <th>Month & Year</th>
-                        <th className="text-end">Dividend</th>
-                        <th className="text-end">Inst_Amt</th>
-                        <th className="text-end">Sub.Amt</th>
-                        <th className="text-end">Charges</th>
-                        <th className="text-end">RecTotal</th>
-                        <th className="text-end">Divnd Cut</th>
-                        <th>DSlip#</th>
-                        <th>DSDate</th>
-                      </tr>
-                    ) : (
-                      <tr>
-                        <th>Date</th>
-                        <th>Receipt No</th>
-                        <th>Mode</th>
-                        <th>Cheque No</th>
-                        <th>Month & Year</th>
-                        <th className="text-end">Dividend</th>
-                        <th className="text-end">Net Payable</th>
-                        <th className="text-end">Inst Amt</th>
-                        <th className="text-end">Sub Amt</th>
-                        <th className="text-end">Disc</th>
-                        <th className="text-end">Charges</th>
-                        <th className="text-end">Rect. Total</th>
-                        <th className="text-end">Credit or Due</th>
-                        <th>Remarks</th>
-                      </tr>
-                    )}
+              <h4 className="rpt-section-title">Subscriber</h4>
+              <ReportDetails
+                items={[
+                  ['Subscriber Name', header.subscriberName],
+                  ['S/o / W/o', header.fatherSpouseName || '—'],
+                  ['Address', header.address || '—'],
+                  ...(header.guarantor
+                    ? ([
+                        [
+                          'Guarantor',
+                          `${header.guarantor.name || '—'}${
+                            header.guarantor.contact ? ` (${header.guarantor.contact})` : ''
+                          }`,
+                        ],
+                      ] as [string, string][])
+                    : []),
+                ]}
+              />
+
+              <h4 className="rpt-section-title">Chit Details</h4>
+              <ReportDetails
+                items={[
+                  ['Chit Reference', header.chitReference],
+                  ['No. of Installments', header.noOfInstallments],
+                  ['Bye-Law No & Date', `${header.byeLawNo || '—'}, ${formatDate(header.byeLawDate)}`],
+                  ['Commencement', formatDate(header.commencement)],
+                  ['Closing Date', formatDate(header.closingDate)],
+                  ['Enrol Date', formatDate(header.enrolDate)],
+                  ['L.P. Date', formatDate(header.lpDate)],
+                  ['Position', header.position],
+                ]}
+              />
+
+              <h4 className="rpt-section-title">
+                {installmentWise ? 'Installments' : 'Receipts'}
+              </h4>
+              <div className="rpt-table-wrap">
+                <table className="table rpt-table align-middle">
+                  <thead>
+                    <tr>
+                      {(installmentWise ? installmentColumns : receiptColumns).map((col) => (
+                        <th
+                          key={col.header}
+                          className={col.align === 'right' ? 'text-end' : undefined}
+                        >
+                          {col.header}
+                        </th>
+                      ))}
+                    </tr>
                   </thead>
                   <tbody>
-                    {(result?.receipts ?? []).length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={installmentWise ? 13 : 14}
-                          className="text-center text-muted py-3"
-                        >
-                          No receipts found.
-                        </td>
-                      </tr>
-                    ) : installmentWise ? (
-                      result?.receipts.map((row, idx) => (
-                        <tr key={`${row.receiptNo}-${idx}`}>
-                          <td>{formatDate(row.date)}</td>
-                          <td>{row.trNo || '—'}</td>
-                          <td>{row.receiptNo}</td>
-                          <td>{row.chequeNo || row.mode || '—'}</td>
-                          <td>{row.monthYear || '—'}</td>
-                          <td className="text-end">{money(row.dividend)}</td>
-                          <td className="text-end">{money(row.instAmt)}</td>
-                          <td className="text-end">{money(row.subAmt)}</td>
-                          <td className="text-end">{money(row.charges)}</td>
-                          <td className="text-end">{money(row.rectTotal)}</td>
-                          <td className="text-end">{money(row.dividendCut ?? 0)}</td>
-                          <td>{row.dSlipNo || '—'}</td>
-                          <td>{formatDate(row.dsDate)}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      result?.receipts.map((row, idx) => (
-                        <tr key={`${row.receiptNo}-${idx}`}>
-                          <td>{formatDate(row.date)}</td>
-                          <td>{row.receiptNo}</td>
-                          <td>{row.mode}</td>
-                          <td>{row.chequeNo || '—'}</td>
-                          <td>{row.monthYear || '—'}</td>
-                          <td className="text-end">{money(row.dividend)}</td>
-                          <td className="text-end">{money(row.netPayable)}</td>
-                          <td className="text-end">{money(row.instAmt)}</td>
-                          <td className="text-end">{money(row.subAmt)}</td>
-                          <td className="text-end">{money(row.disc)}</td>
-                          <td className="text-end">{money(row.charges)}</td>
-                          <td className="text-end">{money(row.rectTotal)}</td>
-                          <td className="text-end">{money(row.creditOrDue)}</td>
-                          <td>{row.remarks || '—'}</td>
-                        </tr>
-                      ))
-                    )}
+                    <ReportTableState
+                      colSpan={installmentWise ? 13 : 14}
+                      loading={false}
+                      empty={receipts.length === 0}
+                      emptyText="No receipts found."
+                    />
+                    {installmentWise
+                      ? receipts.map((row, idx) => (
+                          <tr key={`${row.receiptNo}-${idx}`}>
+                            <td>{formatDate(row.date)}</td>
+                            <td>{row.trNo || '—'}</td>
+                            <td className="fw-semibold">{row.receiptNo}</td>
+                            <td>{row.chequeNo || row.mode || '—'}</td>
+                            <td>{row.monthYear || '—'}</td>
+                            <td className="text-end">{money(row.dividend)}</td>
+                            <td className="text-end">{money(row.instAmt)}</td>
+                            <td className="text-end">{money(row.subAmt)}</td>
+                            <td className="text-end">{money(row.charges)}</td>
+                            <td className="text-end fw-semibold">{money(row.rectTotal)}</td>
+                            <td className="text-end">{money(row.dividendCut ?? 0)}</td>
+                            <td>{row.dSlipNo || '—'}</td>
+                            <td>{formatDate(row.dsDate)}</td>
+                          </tr>
+                        ))
+                      : receipts.map((row, idx) => (
+                          <tr key={`${row.receiptNo}-${idx}`}>
+                            <td>{formatDate(row.date)}</td>
+                            <td className="fw-semibold">{row.receiptNo}</td>
+                            <td>{row.mode}</td>
+                            <td>{row.chequeNo || '—'}</td>
+                            <td>{row.monthYear || '—'}</td>
+                            <td className="text-end">{money(row.dividend)}</td>
+                            <td className="text-end">{money(row.netPayable)}</td>
+                            <td className="text-end">{money(row.instAmt)}</td>
+                            <td className="text-end">{money(row.subAmt)}</td>
+                            <td className="text-end">{money(row.disc)}</td>
+                            <td className="text-end">{money(row.charges)}</td>
+                            <td className="text-end fw-semibold">{money(row.rectTotal)}</td>
+                            <td className="text-end">{money(row.creditOrDue)}</td>
+                            <td>{row.remarks || '—'}</td>
+                          </tr>
+                        ))}
                   </tbody>
                 </table>
               </div>
 
-              <div className="row g-3 mb-3">
-                {result?.dueInformation ? (
-                  <div className="col-md-6">
-                    <h6 className="fw-semibold">Due Information</h6>
-                    <table className="table table-bordered table-sm mb-0">
-                      <tbody>
-                        <tr>
-                          <th>Installment No</th>
-                          <td>{result.dueInformation.installmentNo}</td>
-                        </tr>
-                        <tr>
-                          <th>Month</th>
-                          <td>{result.dueInformation.month || '—'}</td>
-                        </tr>
-                        <tr>
-                          <th>Dividend</th>
-                          <td className="text-end">{money(result.dueInformation.dividend)}</td>
-                        </tr>
-                        <tr>
-                          <th>Net Due</th>
-                          <td className="text-end">{money(result.dueInformation.netDue)}</td>
-                        </tr>
-                        <tr>
-                          <th>Total Due</th>
-                          <td className="text-end">{money(result.dueInformation.totalDue)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                ) : null}
+              {result?.dueInformation || result?.auctionParticulars ? (
+                <div className="row g-3">
+                  {result?.dueInformation ? (
+                    <div className="col-md-6">
+                      <h4 className="rpt-section-title">Due Information</h4>
+                      <div className="rpt-table-wrap">
+                        <table className="rpt-kv-table">
+                          <tbody>
+                            <tr>
+                              <th>Installment No</th>
+                              <td>{result.dueInformation.installmentNo}</td>
+                            </tr>
+                            <tr>
+                              <th>Month</th>
+                              <td>{result.dueInformation.month || '—'}</td>
+                            </tr>
+                            <tr>
+                              <th>Dividend</th>
+                              <td className="text-end">{money(result.dueInformation.dividend)}</td>
+                            </tr>
+                            <tr>
+                              <th>Net Due</th>
+                              <td className="text-end">{money(result.dueInformation.netDue)}</td>
+                            </tr>
+                            <tr>
+                              <th>Total Due</th>
+                              <td className="text-end fw-bold">
+                                {money(result.dueInformation.totalDue)}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : null}
 
-                {result?.auctionParticulars ? (
-                  <div className="col-md-6">
-                    <h6 className="fw-semibold">Auction Particulars</h6>
-                    <table className="table table-bordered table-sm mb-0">
-                      <tbody>
-                        <tr>
-                          <th>Date Of Auction</th>
-                          <td>{formatDate(result.auctionParticulars.dateOfAuction)}</td>
-                        </tr>
-                        <tr>
-                          <th>Chit Amount</th>
-                          <td className="text-end">
-                            {money(result.auctionParticulars.chitAmount)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Less Company Commission</th>
-                          <td className="text-end">
-                            {money(result.auctionParticulars.companyCommission)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Less Dividend to Members</th>
-                          <td className="text-end">
-                            {money(result.auctionParticulars.dividendToMembers)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Bid Payable</th>
-                          <td className="text-end">
-                            {money(result.auctionParticulars.bidPayable)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Paid Amount</th>
-                          <td className="text-end">
-                            {money(result.auctionParticulars.paidAmount)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <th>Payment Date</th>
-                          <td>{formatDate(result.auctionParticulars.paymentDate)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                ) : null}
-              </div>
+                  {result?.auctionParticulars ? (
+                    <div className="col-md-6">
+                      <h4 className="rpt-section-title">Auction Particulars</h4>
+                      <div className="rpt-table-wrap">
+                        <table className="rpt-kv-table">
+                          <tbody>
+                            <tr>
+                              <th>Date Of Auction</th>
+                              <td>{formatDate(result.auctionParticulars.dateOfAuction)}</td>
+                            </tr>
+                            <tr>
+                              <th>Chit Amount</th>
+                              <td className="text-end">
+                                {money(result.auctionParticulars.chitAmount)}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th>Less Company Commission</th>
+                              <td className="text-end">
+                                {money(result.auctionParticulars.companyCommission)}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th>Less Dividend to Members</th>
+                              <td className="text-end">
+                                {money(result.auctionParticulars.dividendToMembers)}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th>Bid Payable</th>
+                              <td className="text-end fw-bold">
+                                {money(result.auctionParticulars.bidPayable)}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th>Paid Amount</th>
+                              <td className="text-end">
+                                {money(result.auctionParticulars.paidAmount)}
+                              </td>
+                            </tr>
+                            <tr>
+                              <th>Payment Date</th>
+                              <td>{formatDate(result.auctionParticulars.paymentDate)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
               {(result?.paymentPosition ?? []).length > 0 ? (
-                <div className="mb-2">
-                  <h6 className="fw-semibold">Bid Payment Details</h6>
-                  <div className="table-responsive">
-                    <table className="table table-bordered table-sm mb-0">
-                      <thead className="table-light">
+                <>
+                  <h4 className="rpt-section-title">Bid Payment Details</h4>
+                  <div className="rpt-table-wrap">
+                    <table className="table rpt-table align-middle">
+                      <thead>
                         <tr>
                           <th>Payment Date</th>
                           <th>Pymt Series</th>
@@ -474,7 +571,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                             <td>{formatDate(row.paymentDate)}</td>
                             <td>{row.pymtSeries}</td>
                             <td>{row.pymtNo}</td>
-                            <td className="text-end">{money(row.pymtAmt)}</td>
+                            <td className="text-end fw-semibold">{money(row.pymtAmt)}</td>
                             <td>{row.chequeNo || '—'}</td>
                             <td>{formatDate(row.issuedDate)}</td>
                             <td>{row.bankName || '—'}</td>
@@ -483,14 +580,16 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </>
               ) : null}
 
               <ReportSignatures />
             </>
           )}
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, group and ticket number above, then click Generate to view the member account copy." />
+      )}
     </div>
   );
 }

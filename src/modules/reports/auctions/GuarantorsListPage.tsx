@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +11,18 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/auctions/guarantors-list';
@@ -59,6 +68,14 @@ export default function GuarantorsListPage() {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const withGuarantor = useMemo(
+    () => rows.filter((r) => String(r.guarantorText || '').trim() !== '').length,
+    [rows]
+  );
 
   const generate = async () => {
     setError(null);
@@ -84,23 +101,53 @@ export default function GuarantorsListPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Group Wise Guarantors List',
+    fileName: `guarantors-list-${header?.group || groupId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Town', header?.town || '—'],
+      ['Group', header?.group || '—'],
+      ['Date', formatDate(header?.date)],
+    ],
+    columns: [
+      { header: 'Ticket No' },
+      { header: 'Subscriber' },
+      { header: 'Guarantor' },
+      { header: 'Address' },
+    ],
+    rows: rows.map((row) => [
+      row.ticketNo,
+      row.subscriberName,
+      row.guarantorText || '—',
+      row.addressText || '—',
+    ]),
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Guarantors List"
-        description="Reports → Auctions → Guarantors LIST"
+        description="Guarantor details for every ticket in a chit group."
+        icon={ShieldCheck}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Group Wise Guarantors List">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and group, then generate the guarantors list."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -108,12 +155,12 @@ export default function GuarantorsListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Group Name
             </label>
             <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select group</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -124,6 +171,9 @@ export default function GuarantorsListPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -131,52 +181,66 @@ export default function GuarantorsListPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Group Wise Guarantors List">
-          {header ? (
-            <div className="small mb-2">
-              <strong>TOWN:</strong> {header.town || '—'} · <strong>GROUP:</strong>{' '}
-              {header.group || '—'} · <strong>DATE:</strong> {formatDate(header.date)}
+        <ReportCard
+          title="Group Wise Guarantors List"
+          subtitle={
+            header ? (
+              <>
+                Town <strong>{header.town || '—'}</strong> · Group{' '}
+                <strong>{header.group || '—'}</strong> · {formatDate(header.date)}
+              </>
+            ) : (
+              <>
+                Branch <strong>{branchName || '—'}</strong>
+              </>
+            )
+          }
+          icon={UsersRound}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Tickets" value={rows.length} />
+              <ReportStat label="With Guarantor" value={withGuarantor} tone="success" />
+              <ReportStat label="Without Guarantor" value={rows.length - withGuarantor} tone="warning" />
             </div>
           ) : null}
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Ticket No</th>
-                  <th>Subscriber Name</th>
+                  <th>Subscriber</th>
                   <th>Guarantor</th>
                   <th>Address</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={4}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No tickets found for the selected group."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={row.ticketNo}>
-                      <td>{row.ticketNo}</td>
+                      <td className="fw-semibold">{row.ticketNo}</td>
                       <td>{row.subscriberName}</td>
-                      <td style={{ whiteSpace: 'pre-line' }}>{row.guarantorText || '—'}</td>
+                      <td style={{ whiteSpace: 'pre-line' }}>
+                        {row.guarantorText || <span className="rpt-pill rpt-pill--warning">Not added</span>}
+                      </td>
                       <td style={{ whiteSpace: 'pre-line' }}>{row.addressText || '—'}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and group above, then click Generate to view the guarantors list." />
+      )}
     </div>
   );
 }

@@ -8,8 +8,9 @@ import {
 } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { todayIso } from '../enrollments/reportShared';
-import { NoticeActions, NoticePageFrame } from './noticeShared';
+import { Undo2 } from 'lucide-react';
+import { formatDate, todayIso } from '../enrollments/reportShared';
+import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
 const PAGE_PATH = '/reports/notices/cheque-return-letter';
 
@@ -67,7 +68,8 @@ export default function ChequeReturnLetterPage() {
   return (
     <NoticePageFrame
       title="Cheque Return Letter"
-      description="Reports → Notices → Cheque Return Letter"
+      description="Intimation letters to subscribers whose cheques were returned unpaid."
+      icon={Undo2}
       backTo={nav?.backTo}
       backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       formTitle="Cheque Return Notice"
@@ -75,14 +77,20 @@ export default function ChequeReturnLetterPage() {
       letters={letters}
       generated={generated}
       loading={loading}
+      subtitle={
+        <>
+          Cheque <strong>{chequeNo || '—'}</strong> · Receipt {receiptNo} · Charges {chargeAmount} ·{' '}
+          {formatDate(noticeDate)}
+        </>
+      }
     >
       <div className="row g-3">
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Branch
           </label>
           <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Select</option>
+            <option value="">Select branch</option>
             {(lookups?.branches ?? []).map((b) => (
               <option key={b.branchId} value={b.branchId}>
                 {b.branchName}
@@ -90,19 +98,19 @@ export default function ChequeReturnLetterPage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Cheque No
           </label>
           <input className="form-control" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Receipt No
           </label>
           <input className="form-control" value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Charge Amount
           </label>
@@ -112,11 +120,11 @@ export default function ChequeReturnLetterPage() {
             onChange={(e) => setChargeAmount(e.target.value)}
           />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Notice Date</label>
           <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Notice Type</label>
           <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
             {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
@@ -130,6 +138,7 @@ export default function ChequeReturnLetterPage() {
       <NoticeActions
         loading={loading}
         canPrint={letters.length > 0}
+        onExportPdf={() => exportLettersPdf('Cheque Return Letter', letters)}
         onView={() => void loadLetters()}
         onBack={() => navigate(nav?.backTo || '/')}
         onMainMenu={() => navigate('/')}

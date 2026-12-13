@@ -1,12 +1,19 @@
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { List, Save, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FocusEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
+import { Building2, CalendarCheck, Handshake, NotebookPen, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader } from '../../components/ui';
-import api from '../../services/apiClient';
-import { getApiMessage, type ApiEnvelope } from '../../services/apiEnvelope';
+import {
+  MasterFieldError,
+  MasterFormActions,
+  MasterFormShell,
+  MasterFormState,
+  MasterSection,
+  ReqLabel,
+} from '../../components/masters/MasterForm';
+import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import { suitFileApi, type SuitFileRecord } from '../../services/suitFileService';
 import {
   buildSuitFileSettlementPayload,
   emptySuitFileSettlementForm,
@@ -15,10 +22,35 @@ import {
   suitFileSettlementApi,
   type SuitFileSettlementFormValues,
 } from '../../services/suitFileSettlementService';
-import '../../styles/employee-form.css';
 import '../../styles/member-receipt.css';
+import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/suite-file/suite-file-settlement-entry-list';
+const REMARKS_MAX = 500;
+
+const formatDate = (value: string | null | undefined) =>
+  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
+
+const clearedSuitFile: Partial<SuitFileSettlementFormValues> = {
+  suitFileId: '',
+  subscriberName: '',
+  chitReference: '',
+  memberAddress: '',
+  sfDate: '',
+  sfAmount: '',
+  decreeDate: '',
+  decreeAmount: '0',
+  intAsOnDecree: '0',
+  interestAsOnEp: '0',
+  totalInterest: '0',
+  noOfDays: '0',
+};
+
+const newForm = (): SuitFileSettlementFormValues => ({
+  ...emptySuitFileSettlementForm(),
+  settleDate: todayIso(),
+  settleAmount: '',
+});
 
 export default function SuitFileSettlementFormPage() {
   const { id } = useParams();
@@ -26,33 +58,88 @@ export default function SuitFileSettlementFormPage() {
   const settlementId = id ? Number(id) : null;
   const isEdit = settlementId !== null && !Number.isNaN(settlementId);
 
+  const [initialValues, setInitialValues] = useState<SuitFileSettlementFormValues>(newForm);
+  const [loadingRecord, setLoadingRecord] = useState(isEdit);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [branches, setBranches] = useState<BranchRecord[]>([]);
+  const [suitFiles, setSuitFiles] = useState<SuitFileRecord[]>([]);
+  const [loadingSuitFiles, setLoadingSuitFiles] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  /** Suit file number whose details were last loaded successfully. */
+  const verifiedNo = useRef('');
+  const previewSeq = useRef(0);
+
   const schema = useMemo(
     () =>
       Yup.object({
         branchId: Yup.string().required('Branch is required'),
-        suitFileNo: Yup.string().required('Suit file number is required'),
-        settleDate: Yup.string().required('Settlement date is required'),
+        suitFileNo: Yup.string()
+          .trim()
+          .required('Suit file is required')
+          .max(40, 'Max 40 characters')
+          .test(
+            'verified',
+            'Suit file details could not be loaded — pick a valid suit file',
+            (value) => !value || verifiedNo.current === value.trim()
+          ),
+        settleDate: Yup.string()
+          .required('Settlement date is required')
+          .test('not-future', 'Settlement date cannot be in the future', (value) =>
+            !value ? true : value <= todayIso()
+          )
+          .test('after-sf', 'Settlement date cannot be before the suit file date', function (value) {
+            const filed = String(this.parent.sfDate ?? '').slice(0, 10);
+            return !value || !filed || value >= filed;
+          }),
+        settleType: Yup.string()
+          .oneOf([...SETTLE_TYPE_OPTIONS], 'Select a valid settle type')
+          .required('Settle type is required'),
+        settleAmount: moneyField('Settle amount')
+          .required('Settle amount is required')
+          .test('gt0', 'Settle amount must be greater than 0', (value) => num(value) > 0)
+          .test('within-due', 'Settle amount cannot exceed decree amount + total interest', function (value) {
+            const due = num(this.parent.decreeAmount) + num(this.parent.totalInterest);
+            return due <= 0 || num(value) <= due + 0.005;
+          }),
+        authorizedBy: Yup.string()
+          .trim()
+          .max(120, 'Max 120 characters')
+          .matches(/^[A-Za-z .'-]*$/, "Only letters, spaces and . ' -"),
+        remarks: Yup.string().trim().max(REMARKS_MAX, `Max ${REMARKS_MAX} characters`),
       }),
     []
   );
 
-  const [initialValues, setInitialValues] = useState<SuitFileSettlementFormValues>(
-    emptySuitFileSettlementForm()
-  );
-  const [loadingRecord, setLoadingRecord] = useState(isEdit);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [branches, setBranches] = useState<BranchRecord[]>([]);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-
-  const title = isEdit ? 'Edit Suit File Settlement Entry' : 'Suit File Settlement Entry';
+  const loadSuitFiles = useCallback(async (branchId: string) => {
+    if (!branchId) {
+      setSuitFiles([]);
+      return;
+    }
+    setLoadingSuitFiles(true);
+    try {
+      const result = await suitFileApi.list({ branchId: Number(branchId), page: 1, pageSize: 200 });
+      setSuitFiles(result.data ?? []);
+    } catch {
+      setSuitFiles([]);
+    } finally {
+      setLoadingSuitFiles(false);
+    }
+  }, []);
 
   useEffect(() => {
     void branchApi
       .list({ page: 1, pageSize: 200 })
-      .then((result) => setBranches(result.data))
+      .then((result) => {
+        setBranches(result.data);
+        if (!isEdit && result.data.length === 1) {
+          const only = String(result.data[0].branchID);
+          setInitialValues((current) => ({ ...current, branchId: current.branchId || only }));
+          void loadSuitFiles(only);
+        }
+      })
       .catch(() => setBranches([]));
-  }, []);
+  }, [isEdit, loadSuitFiles]);
 
   useEffect(() => {
     if (!isEdit || settlementId === null) {
@@ -61,10 +148,15 @@ export default function SuitFileSettlementFormPage() {
     }
     let cancelled = false;
     setLoadingRecord(true);
+    setLoadError(null);
     void suitFileSettlementApi
       .get(settlementId)
       .then((record) => {
-        if (!cancelled) setInitialValues(recordToSuitFileSettlementForm(record));
+        if (cancelled) return;
+        const form = recordToSuitFileSettlementForm(record);
+        verifiedNo.current = form.suitFileNo.trim();
+        setInitialValues(form);
+        if (form.branchId) void loadSuitFiles(form.branchId);
       })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load settlement.'));
@@ -75,258 +167,317 @@ export default function SuitFileSettlementFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [isEdit, settlementId]);
+  }, [isEdit, settlementId, loadSuitFiles]);
 
   const loadPreview = async (
     branchId: string,
     suitFileNo: string,
-    setFieldValue: (field: string, value: string) => void
+    patch: (next: Partial<SuitFileSettlementFormValues>) => void
   ) => {
+    const seq = ++previewSeq.current;
+    verifiedNo.current = '';
     setPreviewError(null);
-    if (!branchId || !suitFileNo.trim()) return;
+    patch({ suitFileNo, ...clearedSuitFile });
+    if (!branchId || !suitFileNo.trim()) {
+      setLoadingPreview(false);
+      return;
+    }
+    setLoadingPreview(true);
     try {
       const preview = await suitFileSettlementApi.preview(Number(branchId), suitFileNo.trim());
-      void setFieldValue('suitFileId', String(preview.suitFileId));
-      void setFieldValue('suitFileNo', preview.suitFileNo || suitFileNo.trim());
-      void setFieldValue('subscriberName', preview.subscriberName ?? '');
-      void setFieldValue('chitReference', preview.chitReference ?? '');
-      void setFieldValue('memberAddress', preview.memberAddress ?? '');
-      void setFieldValue('sfDate', preview.sfDate ?? '');
-      void setFieldValue('sfAmount', String(preview.sfAmount ?? ''));
-      void setFieldValue('decreeDate', preview.decreeDate ?? '');
-      void setFieldValue('decreeAmount', String(preview.decreeAmount ?? 0));
-      void setFieldValue('intAsOnDecree', String(preview.intAsOnDecree ?? 0));
-      void setFieldValue('interestAsOnEp', String(preview.interestAsOnEp ?? 0));
-      void setFieldValue('totalInterest', String(preview.totalInterest ?? 0));
-      void setFieldValue('noOfDays', String(preview.noOfDays ?? 0));
+      if (seq !== previewSeq.current) return;
+      const resolvedNo = preview.suitFileNo || suitFileNo.trim();
+      verifiedNo.current = resolvedNo.trim();
+      patch({
+        suitFileNo: resolvedNo,
+        suitFileId: String(preview.suitFileId),
+        subscriberName: preview.subscriberName ?? '',
+        chitReference: preview.chitReference ?? '',
+        memberAddress: preview.memberAddress ?? '',
+        sfDate: preview.sfDate ? String(preview.sfDate).slice(0, 10) : '',
+        sfAmount: String(preview.sfAmount ?? ''),
+        decreeDate: preview.decreeDate ? String(preview.decreeDate).slice(0, 10) : '',
+        decreeAmount: String(preview.decreeAmount ?? 0),
+        intAsOnDecree: String(preview.intAsOnDecree ?? 0),
+        interestAsOnEp: String(preview.interestAsOnEp ?? 0),
+        totalInterest: String(preview.totalInterest ?? 0),
+        noOfDays: String(preview.noOfDays ?? 0),
+      });
     } catch (err: unknown) {
+      if (seq !== previewSeq.current) return;
       setPreviewError(getApiMessage(err, 'Suit file not found.'));
+    } finally {
+      if (seq === previewSeq.current) setLoadingPreview(false);
     }
   };
 
-  if (loadingRecord) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Loading…" />
-        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title={title} description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Go To List
-        </Link>
-      </div>
-    );
-  }
+  const handleSubmit = async (
+    values: SuitFileSettlementFormValues,
+    helpers: FormikHelpers<SuitFileSettlementFormValues>
+  ) => {
+    helpers.setStatus(null);
+    try {
+      const payload = buildSuitFileSettlementPayload(values);
+      if (isEdit && settlementId) {
+        await suitFileSettlementApi.update(settlementId, payload);
+        navigate(LIST_PATH, { state: { flash: 'Suit file settlement updated successfully.' } });
+        return;
+      }
+      await suitFileSettlementApi.create(payload);
+      navigate(LIST_PATH, {
+        state: { flash: `Settlement saved for suit file ${values.suitFileNo.trim()}.` },
+      });
+    } catch (err: unknown) {
+      helpers.setStatus(getApiMessage(err, 'Unable to save settlement.'));
+      helpers.setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader
-        title={title}
-        description="Transactions → Suite File → Suit File Settlement Entry"
-      />
+    <MasterFormShell
+      icon={<Handshake size={18} />}
+      title={isEdit ? 'Edit Suit File Settlement' : 'New Suit File Settlement'}
+      subtitle="Transactions → Suite Files → Suit File Settlements"
+      listPath={LIST_PATH}
+    >
+      {loadingRecord || loadError ? (
+        <MasterFormState loading={loadingRecord} error={loadError} />
+      ) : (
+        <Formik
+          initialValues={initialValues}
+          enableReinitialize
+          validationSchema={schema}
+          onSubmit={handleSubmit}
+        >
+          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
+            const invalid = (name: keyof SuitFileSettlementFormValues) =>
+              touched[name] && errors[name] ? ' is-invalid' : '';
+            const patch = (next: Partial<SuitFileSettlementFormValues>) =>
+              void setValues((current) => ({ ...current, ...next }), true);
+            return (
+              <Form noValidate>
+                <div className="rc-entry-grid">
+                  <div className="rc-entry-main">
+                    <MasterSection icon={<Building2 size={15} />} title="Suit File">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-5">
+                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+                          <Field
+                            as="select"
+                            id="branchId"
+                            name="branchId"
+                            className={`form-select${invalid('branchId')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const branchId = event.target.value;
+                              previewSeq.current += 1;
+                              verifiedNo.current = '';
+                              setLoadingPreview(false);
+                              setPreviewError(null);
+                              patch({ branchId, suitFileNo: '', ...clearedSuitFile });
+                              void loadSuitFiles(branchId);
+                            }}
+                          >
+                            <option value="">Select branch</option>
+                            {branches.map((branch) => (
+                              <option key={branch.branchID} value={String(branch.branchID)}>
+                                {branch.branchName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="branchId" />
+                        </div>
+                        <div className="col-12 col-md-7">
+                          <ReqLabel required htmlFor="suitFileNo">Suit File</ReqLabel>
+                          <Field
+                            as="select"
+                            id="suitFileNo"
+                            name="suitFileNo"
+                            disabled={!values.branchId || loadingSuitFiles}
+                            className={`form-select${invalid('suitFileNo')}`}
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              void loadPreview(values.branchId, event.target.value, patch);
+                            }}
+                          >
+                            <option value="">
+                              {!values.branchId
+                                ? 'Select branch first'
+                                : loadingSuitFiles
+                                  ? 'Loading suit files…'
+                                  : suitFiles.length
+                                    ? 'Select suit file'
+                                    : 'No suit files in this branch'}
+                            </option>
+                            {values.suitFileNo &&
+                            !suitFiles.some(
+                              (file) =>
+                                file.suitFileCode === values.suitFileNo ||
+                                file.suitNumber === values.suitFileNo
+                            ) ? (
+                              <option value={values.suitFileNo}>{values.suitFileNo}</option>
+                            ) : null}
+                            {suitFiles.map((file) => (
+                              <option key={file.suitFileId} value={file.suitFileCode}>
+                                {file.suitFileCode}
+                                {file.suitNumber ? ` (${file.suitNumber})` : ''} — {file.subscriberName}
+                              </option>
+                            ))}
+                          </Field>
+                          <MasterFieldError name="suitFileNo" />
+                          {loadingPreview ? (
+                            <small className="text-muted">Loading suit file details…</small>
+                          ) : null}
+                        </div>
+                        {previewError ? (
+                          <div className="col-12">
+                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
+                          </div>
+                        ) : null}
+                      </div>
+                    </MasterSection>
 
-      <Formik
-        initialValues={initialValues}
-        enableReinitialize
-        validationSchema={schema}
-        onSubmit={async (values, helpers) => {
-          setSuccessMessage(null);
-          const payload = buildSuitFileSettlementPayload(values);
-          try {
-            if (isEdit && settlementId) {
-              await suitFileSettlementApi.update(settlementId, payload);
-              setSuccessMessage('Suit Filed Settlement Inserted successfully.');
-              helpers.setSubmitting(false);
-              return;
-            }
-            const response = await api.post('/suit-file-settlements', payload);
-            const envelope = response.data as ApiEnvelope<{ settlementId: number }>;
-            setSuccessMessage(
-              envelope.message || 'Suit Filed Settlement Inserted successfully.'
-            );
-            helpers.resetForm({ values: emptySuitFileSettlementForm() });
-            helpers.setSubmitting(false);
-          } catch (err: unknown) {
-            helpers.setStatus(getApiMessage(err, 'Unable to save settlement.'));
-            helpers.setSubmitting(false);
-          }
-        }}
-      >
-        {({ values, setFieldValue, isSubmitting, status, resetForm }) => (
-          <Form className="member-receipt-form">
-            {status ? <div className="alert alert-danger py-2 mb-0">{status}</div> : null}
-            {previewError ? (
-              <div className="alert alert-warning py-2 mb-0">{previewError}</div>
-            ) : null}
-            {successMessage ? (
-              <div className="alert alert-success py-2 mb-0">{successMessage}</div>
-            ) : null}
+                    <MasterSection icon={<CalendarCheck size={15} />} title="Settlement Details">
+                      <div className="row g-2 g-md-3">
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="settleDate">Settle Date</ReqLabel>
+                          <Field
+                            id="settleDate"
+                            name="settleDate"
+                            type="date"
+                            max={todayIso()}
+                            min={values.sfDate || undefined}
+                            className={`form-control${invalid('settleDate')}`}
+                          />
+                          <MasterFieldError name="settleDate" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required htmlFor="settleAmount">Settle Amount (₹)</ReqLabel>
+                          <Field
+                            id="settleAmount"
+                            name="settleAmount"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            className={`form-control text-end${invalid('settleAmount')}`}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('settleAmount', sanitizeMoney(event.target.value))
+                            }
+                          />
+                          <MasterFieldError name="settleAmount" />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <ReqLabel required>Settle Type</ReqLabel>
+                          <div className="mc-choice-group" role="radiogroup" aria-label="Settle type">
+                            {SETTLE_TYPE_OPTIONS.map((option) => (
+                              <label key={option} className="mc-choice">
+                                <Field type="radio" name="settleType" value={option} />
+                                <span>{option}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <MasterFieldError name="settleType" />
+                        </div>
+                        <div className="col-12 col-md-6">
+                          <ReqLabel htmlFor="authorizedBy">Authorized By</ReqLabel>
+                          <Field
+                            id="authorizedBy"
+                            name="authorizedBy"
+                            maxLength={120}
+                            placeholder="Approver name"
+                            className={`form-control${invalid('authorizedBy')}`}
+                          />
+                          <MasterFieldError name="authorizedBy" />
+                        </div>
+                      </div>
+                    </MasterSection>
 
-            <div className="row g-3 align-items-start">
-              <div className="col-12 col-xl-7">
-                <div className="member-receipt-panel">
-                  <h6 className="member-receipt-panel-title">Settlement Entry</h6>
-                  <div className="row g-2">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small mb-1">
-                        <span className="text-danger">*</span> Branch
-                      </label>
-                      <Field as="select" name="branchId" className="form-select form-select-sm">
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                      <ErrorMessage name="branchId" component="div" className="text-danger small" />
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small mb-1">
-                        <span className="text-danger">*</span> Suit File No
-                      </label>
+                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
                       <Field
-                        name="suitFileNo"
-                        className="form-control form-control-sm"
-                        onBlur={(event: FocusEvent<HTMLInputElement>) => {
-                          void loadPreview(values.branchId, event.target.value, setFieldValue);
-                        }}
-                      />
-                      <ErrorMessage name="suitFileNo" component="div" className="text-danger small" />
-                    </div>
-                    <div className="col-6 col-md-4">
-                      <label className="form-label small mb-1">
-                        <span className="text-danger">*</span> Settle Date
-                      </label>
-                      <Field type="date" name="settleDate" className="form-control form-control-sm" />
-                      <ErrorMessage name="settleDate" component="div" className="text-danger small" />
-                    </div>
-                    <div className="col-6 col-md-4">
-                      <label className="form-label small mb-1">Settle Type</label>
-                      <Field as="select" name="settleType" className="form-select form-select-sm">
-                        {SETTLE_TYPE_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                    <div className="col-6 col-md-4">
-                      <label className="form-label small mb-1">Settle Amount</label>
-                      <Field name="settleAmount" className="form-control form-control-sm text-end" />
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small mb-1">Authorized By</label>
-                      <Field name="authorizedBy" className="form-control form-control-sm" />
-                    </div>
-                    <div className="col-12 col-md-6">
-                      <label className="form-label small mb-1">Remarks</label>
-                      <Field as="textarea" name="remarks" className="form-control form-control-sm" rows={2} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="col-12 col-xl-5">
-                <div className="member-receipt-panel h-100">
-                  <h6 className="member-receipt-panel-title">Member / Suit File / Decree Info</h6>
-                  <div className="row g-2">
-                    <div className="col-12">
-                      <label className="form-label small mb-1">Name</label>
-                      <Field name="subscriberName" className="form-control form-control-sm" readOnly />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small mb-1">Chit Reference</label>
-                      <Field name="chitReference" className="form-control form-control-sm" readOnly />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small mb-1">Address</label>
-                      <Field
+                        id="remarks"
+                        name="remarks"
                         as="textarea"
-                        name="memberAddress"
-                        className="form-control form-control-sm"
-                        rows={2}
-                        readOnly
+                        rows={3}
+                        maxLength={REMARKS_MAX}
+                        placeholder="Settlement terms, reference, notes…"
+                        className={`form-control${invalid('remarks')}`}
                       />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">SF Date</label>
-                      <Field type="date" name="sfDate" className="form-control form-control-sm" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">SF Amount</label>
-                      <Field name="sfAmount" className="form-control form-control-sm text-end" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">Decree Date</label>
-                      <Field type="date" name="decreeDate" className="form-control form-control-sm" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">Decree Amount</label>
-                      <Field name="decreeAmount" className="form-control form-control-sm text-end" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">Int. as on Decree</label>
-                      <Field name="intAsOnDecree" className="form-control form-control-sm text-end" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">Interest as on EP</label>
-                      <Field name="interestAsOnEp" className="form-control form-control-sm text-end" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">Total Interest</label>
-                      <Field name="totalInterest" className="form-control form-control-sm text-end" readOnly />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small mb-1">No of Days</label>
-                      <Field name="noOfDays" className="form-control form-control-sm text-end" readOnly />
-                    </div>
+                      <div className="d-flex justify-content-between">
+                        <MasterFieldError name="remarks" />
+                        <small className="text-muted ms-auto">
+                          {values.remarks.length}/{REMARKS_MAX}
+                        </small>
+                      </div>
+                    </MasterSection>
                   </div>
-                </div>
-              </div>
-            </div>
 
-            <div className="d-flex flex-wrap gap-2 mt-3">
-              <button
-                type="submit"
-                className="btn btn-primary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting}
-              >
-                <Save size={15} />
-                Save
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting}
-                onClick={() => {
-                  setSuccessMessage(null);
-                  setPreviewError(null);
-                  resetForm({ values: emptySuitFileSettlementForm() });
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                onClick={() => navigate(LIST_PATH)}
-              >
-                <List size={15} />
-                Go To List
-              </button>
-            </div>
-          </Form>
-        )}
-      </Formik>
-    </div>
+                  <aside className="rc-entry-side">
+                    <div className="rc-side-card">
+                      <div className="rc-side-head">
+                        <span className="rc-side-avatar" aria-hidden="true">
+                          <UserRound size={16} />
+                        </span>
+                        <div>
+                          <div className="rc-side-name">
+                            {loadingPreview
+                              ? 'Loading suit file…'
+                              : values.subscriberName || 'No suit file selected'}
+                          </div>
+                          <div className="rc-side-sub">
+                            {values.suitFileNo
+                              ? `Suit file ${values.suitFileNo} · Filed ${formatDate(values.sfDate)}`
+                              : 'Pick a branch and suit file to see its position'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rc-side-stats">
+                        <div className="rc-side-stat is-blue">
+                          <span>SF Amount</span>
+                          <strong>₹{money(num(values.sfAmount))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-amber">
+                          <span>Decree Amount</span>
+                          <strong>₹{money(num(values.decreeAmount))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-red">
+                          <span>Total Interest</span>
+                          <strong>₹{money(num(values.totalInterest))}</strong>
+                        </div>
+                        <div className="rc-side-stat is-blue">
+                          <span>Int. on Decree</span>
+                          <strong>₹{money(num(values.intAsOnDecree))}</strong>
+                        </div>
+                      </div>
+                      <div className="rc-side-stat is-green rc-side-stat--wide">
+                        <span>Settlement Amount</span>
+                        <strong>₹{money(num(values.settleAmount))}</strong>
+                      </div>
+
+                      <dl className="rc-side-meta">
+                        <dt>Chit Ref</dt>
+                        <dd>{values.chitReference || '—'}</dd>
+                        <dt>Decree Date</dt>
+                        <dd>{formatDate(values.decreeDate)}</dd>
+                        <dt>Interest on EP</dt>
+                        <dd>₹{money(num(values.interestAsOnEp))}</dd>
+                        <dt>No. of Days</dt>
+                        <dd>{num(values.noOfDays)}</dd>
+                        <dt>Address</dt>
+                        <dd>{values.memberAddress || '—'}</dd>
+                      </dl>
+                    </div>
+                  </aside>
+                </div>
+
+                <MasterFormActions
+                  submitting={isSubmitting}
+                  status={status}
+                  saveLabel={isEdit ? 'Update Settlement' : 'Save Settlement'}
+                  onCancel={() => navigate(LIST_PATH)}
+                />
+              </Form>
+            );
+          }}
+        </Formik>
+      )}
+    </MasterFormShell>
   );
 }

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookOpenCheck, Receipt, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,20 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
+  ReportSegment,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/payments/bid-payment-register-ii';
@@ -45,6 +55,12 @@ export default function BidPaymentRegisterIIPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const chequeCount = useMemo(() => rows.filter((r) => Boolean(r.chequeNo)).length, [rows]);
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -70,27 +86,64 @@ export default function BidPaymentRegisterIIPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Bid Payment Register II',
+    fileName: `bid-payment-register-ii-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+      ['Report Order', reportOrder],
+      ['Report Mode', reportMode],
+    ],
+    columns: [
+      { header: 'Series' },
+      { header: 'Payment No', align: 'right' },
+      { header: 'Chit Reference' },
+      { header: 'Payment Date' },
+      { header: 'Subscriber' },
+      { header: 'Amount', align: 'right' },
+      { header: 'Auction No', align: 'right' },
+      { header: 'Cheque No' },
+      { header: 'Cheque Date' },
+    ],
+    rows: rows.map((row) => [
+      row.series,
+      row.no,
+      row.chitReference,
+      formatDate(row.paymentDate),
+      row.subscriberName,
+      money(row.amount),
+      row.auctionNo || '',
+      row.chequeNo || '',
+      formatDate(row.chequeDate),
+    ]),
+    footer: ['Total', '', '', '', '', money(totals.amount), '', '', ''],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Bid Payment Register II"
-        description="Reports → Payments → Bid Payment Register II"
+        description="Payment vouchers issued to prized subscribers with cheque details."
+        icon={BookOpenCheck}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Bid Payment Register Filters">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, period, order and mode, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -98,13 +151,9 @@ export default function BidPaymentRegisterIIPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? []).map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -112,37 +161,30 @@ export default function BidPaymentRegisterIIPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Report Order</label>
-            <select
-              className="form-select"
+            <ReportSegment
+              options={lookups?.reportOrders ?? []}
               value={reportOrder}
-              onChange={(e) => setReportOrder(e.target.value)}
-            >
-              {(lookups?.reportOrders ?? []).map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+              onChange={setReportOrder}
+              ariaLabel="Report order"
+            />
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Report Mode</label>
-            <select
-              className="form-select"
+            <ReportSegment
+              options={lookups?.reportModes ?? []}
               value={reportMode}
-              onChange={(e) => setReportMode(e.target.value)}
-            >
-              {(lookups?.reportModes ?? []).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              onChange={setReportMode}
+              ariaLabel="Report mode"
+            />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -150,54 +192,65 @@ export default function BidPaymentRegisterIIPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Bid Payment Register II">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Bid Payment Register II"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange} · {reportOrder} · {reportMode}
+            </>
+          }
+          icon={Receipt}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Payments" value={rows.length} />
+              <ReportStat label="By Cheque" value={chequeCount} />
+              <ReportStat label="Total Amount" value={money(totals.amount)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Series</th>
-                  <th>No</th>
+                  <th className="text-end">Payment No</th>
                   <th>Chit Reference</th>
                   <th>Payment Date</th>
-                  <th>Subscriber Name</th>
+                  <th>Subscriber</th>
                   <th className="text-end">Amount</th>
-                  <th>Acn No</th>
+                  <th className="text-end">Auction No</th>
                   <th>Cheque No</th>
                   <th>Cheque Date</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No bid payments found for the selected filters."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.series}-${row.no}-${idx}`}>
-                      <td>{row.series}</td>
-                      <td>{row.no}</td>
-                      <td>{row.chitReference}</td>
+                      <td>
+                        <span className="rpt-pill">{row.series}</span>
+                      </td>
+                      <td className="text-end">{row.no}</td>
+                      <td className="fw-semibold">{row.chitReference}</td>
                       <td>{formatDate(row.paymentDate)}</td>
                       <td>{row.subscriberName}</td>
-                      <td className="text-end">{money(row.amount)}</td>
-                      <td>{row.auctionNo || ''}</td>
-                      <td>{row.chequeNo}</td>
+                      <td className="text-end fw-semibold">{money(row.amount)}</td>
+                      <td className="text-end">{row.auctionNo || '—'}</td>
+                      <td>{row.chequeNo || '—'}</td>
                       <td>{formatDate(row.chequeDate)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totals.amount)}</td>
                     <td colSpan={3} />
@@ -208,7 +261,9 @@ export default function BidPaymentRegisterIIPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and options above, then click Generate to view the bid payment register." />
+      )}
     </div>
   );
 }

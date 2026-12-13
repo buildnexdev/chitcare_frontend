@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileSignature, NotebookPen, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/auctions/minutes-filling-register';
@@ -32,6 +42,8 @@ const MONTHS = [
   'November',
   'December',
 ];
+
+const SIGNATURE_ROLES = ['Regn. Asst', 'Accountant', 'Br. Manager', 'D.M', 'A.G.M'];
 
 export default function MinutesFillingRegisterPage() {
   const navigate = useNavigate();
@@ -76,6 +88,17 @@ export default function MinutesFillingRegisterPage() {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const groupCode = useMemo(
+    () => branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode ?? 'All groups',
+    [branchGroups, groupId]
+  );
+  const yearOptions = lookups?.years?.length
+    ? lookups.years
+    : Array.from({ length: 12 }, (_, i) => String(new Date().getFullYear() - i));
 
   const generate = async () => {
     setError(null);
@@ -102,27 +125,72 @@ export default function MinutesFillingRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `Minutes Filling Register — ${month} ${year}`,
+    fileName: `minutes-filling-register-${branchName || branchId}-${month}-${year}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Group', groupCode],
+      ['Month', `${month} ${year}`],
+    ],
+    columns: [
+      { header: 'Group' },
+      { header: 'ByLaw No' },
+      { header: 'Auction No' },
+      { header: 'Chit No' },
+      { header: 'Subscriber' },
+      { header: 'Auction Date' },
+      { header: 'Chit Amount', align: 'right' },
+      { header: 'Bid Amt', align: 'right' },
+      { header: 'Bid Payable', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.groupName,
+      row.blawNo,
+      row.acnNo || '',
+      row.chitNo,
+      row.subName,
+      formatDate(row.acnDate),
+      money(row.chitAmount),
+      money(row.bidAmt),
+      money(row.bidPayable),
+    ]),
+    footer: [
+      'Total',
+      '',
+      '',
+      '',
+      '',
+      '',
+      money(totals.chitAmount),
+      money(totals.bidAmt),
+      money(totals.bidPayable),
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Minutes Filling Register"
-        description="Reports → Auctions → Minutes Filling Register"
+        description="Registered office minutes of auctions conducted during the month."
+        icon={NotebookPen}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Registered Office Minutes Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, group and month, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -130,14 +198,10 @@ export default function MinutesFillingRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Group</label>
-            <select
-              className="form-select"
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-            >
-              <option value="">All Groups</option>
+            <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">All groups</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -145,7 +209,7 @@ export default function MinutesFillingRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Month</label>
             <select className="form-select" value={month} onChange={(e) => setMonth(e.target.value)}>
               {(lookups?.months?.length ? lookups.months : MONTHS).map((m) => (
@@ -155,13 +219,10 @@ export default function MinutesFillingRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Year</label>
             <select className="form-select" value={year} onChange={(e) => setYear(e.target.value)}>
-              {(lookups?.years?.length
-                ? lookups.years
-                : Array.from({ length: 12 }, (_, i) => String(new Date().getFullYear() - i))
-              ).map((y) => (
+              {yearOptions.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -171,6 +232,9 @@ export default function MinutesFillingRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -178,54 +242,64 @@ export default function MinutesFillingRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Minutes Filling Register">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title={`Minutes Filling Register — ${month} ${year}`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {groupCode}
+            </>
+          }
+          icon={FileSignature}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Auctions" value={rows.length} />
+              <ReportStat label="Chit Value" value={money(totals.chitAmount)} />
+              <ReportStat label="Bid Amount" value={money(totals.bidAmt)} tone="warning" />
+              <ReportStat label="Bid Payable" value={money(totals.bidPayable)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>GroupName</th>
-                  <th>BLawNo</th>
-                  <th>AcnNo</th>
-                  <th>ChitNo</th>
-                  <th>SubName</th>
-                  <th>AcnDate</th>
-                  <th className="text-end">ChitAmount</th>
-                  <th className="text-end">BidAmt</th>
-                  <th className="text-end">BidPayable</th>
+                  <th>Group</th>
+                  <th>ByLaw No</th>
+                  <th>Auction No</th>
+                  <th>Chit No</th>
+                  <th>Subscriber</th>
+                  <th>Auction Date</th>
+                  <th className="text-end">Chit Amount</th>
+                  <th className="text-end">Bid Amt</th>
+                  <th className="text-end">Bid Payable</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No auctions recorded for the selected month."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.groupName}-${row.acnNo}-${idx}`}>
-                      <td>{row.groupName}</td>
+                      <td className="fw-semibold">{row.groupName}</td>
                       <td>{row.blawNo}</td>
-                      <td>{row.acnNo || ''}</td>
+                      <td>{row.acnNo || '—'}</td>
                       <td>{row.chitNo}</td>
                       <td>{row.subName}</td>
                       <td>{formatDate(row.acnDate)}</td>
                       <td className="text-end">{money(row.chitAmount)}</td>
                       <td className="text-end">{money(row.bidAmt)}</td>
-                      <td className="text-end">{money(row.bidPayable)}</td>
+                      <td className="text-end fw-semibold">{money(row.bidPayable)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totals.chitAmount)}</td>
                     <td className="text-end">{money(totals.bidAmt)}</td>
@@ -235,16 +309,11 @@ export default function MinutesFillingRegisterPage() {
               ) : null}
             </table>
           </div>
-          <div className="row text-center mt-4 pt-3 border-top small">
-            {['Regn.Asst', 'Accountant', 'Br.Manager', 'D.M', 'A.G.M.'].map((label) => (
-              <div className="col" key={label}>
-                <div className="pt-4">________________</div>
-                <div>{label}</div>
-              </div>
-            ))}
-          </div>
+          <ReportSignatures roles={SIGNATURE_ROLES} />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and month above, then click Generate to view the minutes filling register." />
+      )}
     </div>
   );
 }

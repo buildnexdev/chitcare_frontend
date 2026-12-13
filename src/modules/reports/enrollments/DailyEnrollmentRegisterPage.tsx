@@ -9,12 +9,16 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { CalendarDays, ClipboardList, SlidersHorizontal } from 'lucide-react';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
   todayIso,
 } from './reportShared';
 
@@ -101,20 +105,68 @@ export default function DailyEnrollmentRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Daily Enrollment Register Report',
+    fileName: `daily-enroll-register-${branchName || branchId}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+      ['Order', reportOrder],
+      ['Choice', reportChoice],
+      ['Group Status', groupStatus],
+    ],
+    columns: [
+      { header: 'Group' },
+      { header: 'Chit Value', align: 'right' },
+      { header: 'Bye-Law Date' },
+      { header: 'Required', align: 'right' },
+      { header: 'Previous Enrol', align: 'right' },
+      { header: 'Current Enrol', align: 'right' },
+      { header: 'Total Enrol', align: 'right' },
+      { header: 'Vacant', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.group,
+      money(row.chitValue),
+      formatDate(row.byeLawDate),
+      row.requiredMembers,
+      row.previousEnrol,
+      row.currentEnrol,
+      row.totalEnrol,
+      row.vacant,
+    ]),
+    footer: [
+      'G. Total',
+      money(totals.chitValue),
+      '',
+      totals.requiredMembers,
+      totals.previousEnrol,
+      totals.currentEnrol,
+      totals.totalEnrol,
+      totals.vacant,
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Daily Enroll Report Register"
-        description="Reports → Enrolments → Daily Enroll Report Register"
+        description="Group-wise enrollment position for a branch on a selected date."
+        icon={CalendarDays}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Daily Enrollment Register Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, date and options, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -131,7 +183,7 @@ export default function DailyEnrollmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Date
             </label>
@@ -142,7 +194,7 @@ export default function DailyEnrollmentRegisterPage() {
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Report Order</label>
             <select
               className="form-select"
@@ -156,7 +208,7 @@ export default function DailyEnrollmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Report Choice</label>
             <select
               className="form-select"
@@ -170,7 +222,7 @@ export default function DailyEnrollmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Group Status</label>
             <select
               className="form-select"
@@ -184,24 +236,27 @@ export default function DailyEnrollmentRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-6 d-flex align-items-end">
-            <div className="form-check">
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">Options</label>
+            <label className="rpt-toggle" htmlFor="otherBranch">
               <input
                 id="otherBranch"
                 type="checkbox"
+                role="switch"
                 className="form-check-input"
                 checked={otherBranch}
                 onChange={(e) => setOtherBranch(e.target.checked)}
               />
-              <label className="form-check-label" htmlFor="otherBranch">
-                Other Branch Enrollments
-              </label>
-            </div>
+              <span>Include other branch enrollments</span>
+            </label>
           </div>
         </div>
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -209,19 +264,35 @@ export default function DailyEnrollmentRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Report Result">
-          <div className="small text-muted mb-2">
-            Branch: <strong>{branchName || '—'}</strong> · Date:{' '}
-            <strong>{formatDate(date)}</strong>
-          </div>
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Daily Enrollment Register Report"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Date{' '}
+              <strong>{formatDate(date)}</strong> · {reportOrder} order · {reportChoice}
+            </>
+          }
+          icon={ClipboardList}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Groups" value={rows.length} />
+              <ReportStat label="Chit Value" value={money(totals.chitValue)} tone="primary" />
+              <ReportStat label="Required Members" value={totals.requiredMembers} />
+              <ReportStat label="Current Enrol" value={totals.currentEnrol} tone="primary" />
+              <ReportStat label="Total Enrol" value={totals.totalEnrol} tone="success" />
+              <ReportStat label="Vacant" value={totals.vacant} tone="warning" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Group</th>
-                  <th className="text-end">ChitValue</th>
-                  <th>ByeLaw Date</th>
-                  <th className="text-end">Required Members</th>
+                  <th className="text-end">Chit Value</th>
+                  <th>Bye-Law Date</th>
+                  <th className="text-end">Required</th>
                   <th className="text-end">Previous Enrol</th>
                   <th className="text-end">Current Enrol</th>
                   <th className="text-end">Total Enrol</th>
@@ -231,34 +302,40 @@ export default function DailyEnrollmentRegisterPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-3">
+                    <td colSpan={8} className="rpt-empty">
                       <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-3 text-muted">
-                      No records found.
+                    <td colSpan={8} className="rpt-empty">
+                      No enrollments found for the selected filters.
                     </td>
                   </tr>
                 ) : (
                   rows.map((row) => (
                     <tr key={row.groupId}>
-                      <td>{row.group}</td>
+                      <td className="fw-semibold">{row.group}</td>
                       <td className="text-end">{money(row.chitValue)}</td>
                       <td>{formatDate(row.byeLawDate)}</td>
                       <td className="text-end">{row.requiredMembers}</td>
                       <td className="text-end">{row.previousEnrol}</td>
                       <td className="text-end">{row.currentEnrol}</td>
                       <td className="text-end">{row.totalEnrol}</td>
-                      <td className="text-end">{row.vacant}</td>
+                      <td className="text-end">
+                        <span
+                          className={`rpt-pill ${row.vacant > 0 ? 'rpt-pill--warning' : 'rpt-pill--success'}`}
+                        >
+                          {row.vacant}
+                        </span>
+                      </td>
                     </tr>
                   ))
                 )}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td>G. Total</td>
                     <td className="text-end">{money(totals.chitValue)}</td>
                     <td />
@@ -274,7 +351,9 @@ export default function DailyEnrollmentRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the daily enrollment register." />
+      )}
     </div>
   );
 }

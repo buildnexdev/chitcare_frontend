@@ -1,0 +1,140 @@
+/* HR employee register */
+.hr-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hr-avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.hr-avatar--lg {
+  width: 46px;
+  height: 46px;
+  font-size: 0.95rem;
+}
+
+.hr-att {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hr-att-chip {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.hr-att-chip--p {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.hr-att-chip--a {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.hr-att-chip--h {
+  background: #fefce8;
+  color: #a16207;
+}
+
+.hr-att-chip--l {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.hr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 12px;
+}
+
+.hr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hr-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 8px 20px -14px rgba(37, 99, 235, 0.6);
+}
+
+.hr-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hr-card-id {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hr-card-id h4 {
+  margin: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hr-card-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.hr-card-facts dt {
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.hr-card-facts dd {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.hr-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.hr-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}

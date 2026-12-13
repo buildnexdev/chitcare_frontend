@@ -1,13 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { HandCoins, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { newReportApi, type NewReportLookups } from '../../../services/newReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/new-reports/collection-agent-summary';
+
+type SummaryRow = { sno: number; agentName: string; daily: number; monthly: number; total: number };
+type SummaryTotals = { daily: number; monthly: number; total: number };
 
 export default function CollectionAgentSummaryPage() {
   const navigate = useNavigate();
@@ -17,15 +36,11 @@ export default function CollectionAgentSummaryPage() {
   const [collectionAgentName, setCollectionAgentName] = useState('');
   const [fromDate, setFromDate] = useState(todayIso());
   const [toDate, setToDate] = useState(todayIso());
-  const [branchName, setBranchName] = useState('');
-  const [cashRows, setCashRows] = useState<
-    Array<{ sno: number; agentName: string; daily: number; monthly: number; total: number }>
-  >([]);
-  const [chequeRows, setChequeRows] = useState<
-    Array<{ sno: number; agentName: string; daily: number; monthly: number; total: number }>
-  >([]);
-  const [cashTotals, setCashTotals] = useState({ daily: 0, monthly: 0, total: 0 });
-  const [chequeTotals, setChequeTotals] = useState({ daily: 0, monthly: 0, total: 0 });
+  const [resultBranch, setResultBranch] = useState('');
+  const [cashRows, setCashRows] = useState<SummaryRow[]>([]);
+  const [chequeRows, setChequeRows] = useState<SummaryRow[]>([]);
+  const [cashTotals, setCashTotals] = useState<SummaryTotals>({ daily: 0, monthly: 0, total: 0 });
+  const [chequeTotals, setChequeTotals] = useState<SummaryTotals>({ daily: 0, monthly: 0, total: 0 });
   const [grandTotal, setGrandTotal] = useState(0);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,6 +49,17 @@ export default function CollectionAgentSummaryPage() {
   useEffect(() => {
     void newReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const selectedBranch = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const branchName = resultBranch || selectedBranch;
+  const hasRows = cashRows.length > 0 || chequeRows.length > 0;
+  const agentCount = useMemo(
+    () => new Set([...cashRows, ...chequeRows].map((row) => row.agentName)).size,
+    [cashRows, chequeRows]
+  );
 
   const generate = async () => {
     setError(null);
@@ -50,7 +76,7 @@ export default function CollectionAgentSummaryPage() {
         fromDate,
         toDate,
       });
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setCashRows(result.cashRows ?? []);
       setChequeRows(result.chequeRows ?? []);
       setCashTotals(result.cashTotals);
@@ -65,18 +91,49 @@ export default function CollectionAgentSummaryPage() {
     }
   };
 
-  const renderTable = (
-    title: string,
-    rows: Array<{ sno: number; agentName: string; daily: number; monthly: number; total: number }>,
-    totals: { daily: number; monthly: number; total: number }
-  ) => (
-    <div className="mb-4">
-      <h4 className="h6 fw-bold text-center mb-2">{title}</h4>
-      <div className="table-responsive">
-        <table className="table table-bordered table-sm mb-0">
+  const sectionRows = (label: string, rows: SummaryRow[], totals: SummaryTotals) =>
+    rows.length > 0
+      ? [
+          ...rows.map((row) => [label, row.sno, row.agentName, money(row.daily), money(row.monthly), money(row.total)]),
+          [`${label} Total`, '', '', money(totals.daily), money(totals.monthly), money(totals.total)],
+        ]
+      : [];
+
+  const exportInput = (): ReportExportInput => ({
+    title: 'Collection Agent Summary',
+    fileName: `collection-agent-summary-${branchName || branchId}-${fromDate}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Agent', collectionAgentName.trim() || 'All agents'],
+      ['Period', `${formatDate(fromDate)} to ${formatDate(toDate)}`],
+    ],
+    columns: [
+      { header: 'Mode' },
+      { header: 'S.No', align: 'right' },
+      { header: 'Collection Agent' },
+      { header: 'Daily', align: 'right' },
+      { header: 'Monthly', align: 'right' },
+      { header: 'Total', align: 'right' },
+    ],
+    rows: [
+      ...sectionRows('Cash', cashRows, cashTotals),
+      ...sectionRows('Cheque', chequeRows, chequeTotals),
+    ],
+    footer: ['Grand Total', '', '', '', '', money(grandTotal)],
+    orientation: 'portrait',
+  });
+
+  const renderSection = (title: string, rows: SummaryRow[], totals: SummaryTotals) => (
+    <div className="rpt-group-block">
+      <h4 className="rpt-section-title">
+        {title}
+        <span className="rpt-pill rpt-pill--success">{rows.length} agents</span>
+      </h4>
+      <div className="rpt-table-wrap">
+        <table className="table rpt-table align-middle">
           <thead>
-            <tr style={{ background: '#c5b3d9' }}>
-              <th>S.No</th>
+            <tr>
+              <th className="text-end">S.No</th>
               <th>Collection Agent</th>
               <th className="text-end">Daily</th>
               <th className="text-end">Monthly</th>
@@ -84,36 +141,30 @@ export default function CollectionAgentSummaryPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.length ? (
-              rows.map((row) => (
-                <tr key={`${title}-${row.sno}`}>
-                  <td>{row.sno}</td>
-                  <td>{row.agentName}</td>
-                  <td className="text-end">{money(row.daily)}</td>
-                  <td className="text-end">{money(row.monthly)}</td>
-                  <td className="text-end">{money(row.total)}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={5} className="text-center text-muted">
-                  No records found.
-                </td>
+            <ReportTableState
+              colSpan={5}
+              loading={false}
+              empty={rows.length === 0}
+              emptyText={`No ${title.toLowerCase()} in this period.`}
+            />
+            {rows.map((row) => (
+              <tr key={`${title}-${row.sno}`}>
+                <td className="text-end">{row.sno}</td>
+                <td className="fw-semibold">{row.agentName}</td>
+                <td className="text-end">{money(row.daily)}</td>
+                <td className="text-end">{money(row.monthly)}</td>
+                <td className="text-end fw-semibold">{money(row.total)}</td>
               </tr>
-            )}
-          </tbody>
-          {rows.length ? (
-            <tfoot>
-              <tr className="fw-semibold">
-                <td colSpan={2} className="text-end">
-                  Total
-                </td>
+            ))}
+            {rows.length > 0 ? (
+              <tr className="rpt-row-total">
+                <td colSpan={2}>{title} Total</td>
                 <td className="text-end">{money(totals.daily)}</td>
                 <td className="text-end">{money(totals.monthly)}</td>
                 <td className="text-end">{money(totals.total)}</td>
               </tr>
-            </tfoot>
-          ) : null}
+            ) : null}
+          </tbody>
         </table>
       </div>
     </div>
@@ -123,19 +174,25 @@ export default function CollectionAgentSummaryPage() {
     <div className="emp-list-page">
       <PageHeader
         title="Collection Agent Summary"
-        description="Reports → New Reports → Collection Agent Summary"
+        description="Daily and monthly cash and cheque collections made by each collection agent."
+        icon={HandCoins}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Collection Agent Summary">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, optional agent and period, then generate the summary."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -143,49 +200,90 @@ export default function CollectionAgentSummaryPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Agent Name</label>
             <input
               className="form-control"
               value={collectionAgentName}
               onChange={(e) => setCollectionAgentName(e.target.value)}
-              placeholder="Optional filter"
+              placeholder="All agents"
             />
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> From
+              <span className="text-danger">*</span> From Date
             </label>
             <input type="date" className="form-control" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">To</label>
+          <div className="col-lg-3 col-md-6">
+            <label className="form-label small mb-1">To Date</label>
             <input type="date" className="form-control" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && hasRows}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Collection Agent Summary">
-          <div className="text-center small mb-3">
-            Branch: {branchName} | {formatDate(fromDate)} to {formatDate(toDate)}
-          </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
+        <ReportCard
+          title="Collection Agent Summary"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {collectionAgentName.trim() || 'All agents'} ·{' '}
+              {formatDate(fromDate)} to {formatDate(toDate)}
+            </>
+          }
+          icon={UsersRound}
+        >
+          {loading || !hasRows ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState
+                    colSpan={1}
+                    loading={loading}
+                    empty={!hasRows}
+                    emptyText="No collections found for the selected branch and period."
+                  />
+                </tbody>
+              </table>
+            </div>
           ) : (
             <>
-              {renderTable('Cash Collections', cashRows, cashTotals)}
-              {renderTable('Cheque Collections', chequeRows, chequeTotals)}
-              <div className="text-end fw-bold">Grand Total: {money(grandTotal)}</div>
+              <div className="rpt-stats">
+                <ReportStat label="Agents" value={agentCount} />
+                <ReportStat label="Cash Collection" value={money(cashTotals.total)} tone="success" />
+                <ReportStat label="Cheque Collection" value={money(chequeTotals.total)} tone="warning" />
+                <ReportStat label="Grand Total" value={money(grandTotal)} tone="primary" />
+              </div>
+
+              {renderSection('Cash Collections', cashRows, cashTotals)}
+              {renderSection('Cheque Collections', chequeRows, chequeTotals)}
+
+              <div className="rpt-table-wrap">
+                <table className="table rpt-table align-middle">
+                  <tfoot>
+                    <tr>
+                      <td>Grand Total</td>
+                      <td className="text-end">{money(grandTotal)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             </>
           )}
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the collection agent summary." />
+      )}
     </div>
   );
 }

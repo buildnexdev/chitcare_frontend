@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { HandCoins, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +11,18 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/agents/agent-commission-payable-register';
@@ -42,6 +51,11 @@ export default function AgentCommissionPayableRegisterPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -65,27 +79,47 @@ export default function AgentCommissionPayableRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Agent Commission Payable Register',
+    fileName: `agent-commission-payable-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Agent' },
+      { header: 'Inst 1', align: 'right' },
+      { header: 'Inst 2', align: 'right' },
+      { header: 'Total', align: 'right' },
+    ],
+    rows: rows.map((row) => [row.agentName, money(row.inst1), money(row.inst2), money(row.total)]),
+    footer: ['Total', money(totals.inst1), money(totals.inst2), money(totals.total)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Agent Commission Payable Register"
-        description="Reports → Agents → Agent Commission Payable Register"
+        description="Commission payable to each agent for the first and second installments."
+        icon={HandCoins}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Commission Payable Filters">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -93,13 +127,9 @@ export default function AgentCommissionPayableRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['All', 'Current Month', 'Current Year']).map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -110,6 +140,9 @@ export default function AgentCommissionPayableRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -117,44 +150,54 @@ export default function AgentCommissionPayableRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Agent Commission Payable Register">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Agent Commission Payable Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Agents" value={rows.length} />
+              <ReportStat label="Inst 1 Commission" value={money(totals.inst1)} />
+              <ReportStat label="Inst 2 Commission" value={money(totals.inst2)} tone="warning" />
+              <ReportStat label="Total Payable" value={money(totals.total)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>Agent Name</th>
+                  <th>Agent</th>
                   <th className="text-end">Inst 1</th>
                   <th className="text-end">Inst 2</th>
                   <th className="text-end">Total</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={4}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No commission payable for the selected branch and period."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.agentName}-${idx}`}>
-                      <td>{row.agentName}</td>
+                      <td className="fw-semibold">{row.agentName}</td>
                       <td className="text-end">{money(row.inst1)}</td>
                       <td className="text-end">{money(row.inst2)}</td>
-                      <td className="text-end">{money(row.total)}</td>
+                      <td className="text-end fw-semibold">{money(row.total)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td>Total</td>
                     <td className="text-end">{money(totals.inst1)}</td>
                     <td className="text-end">{money(totals.inst2)}</td>
@@ -166,7 +209,9 @@ export default function AgentCommissionPayableRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the commission payable register." />
+      )}
     </div>
   );
 }

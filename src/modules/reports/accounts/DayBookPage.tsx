@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CalendarDays, NotebookText, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,9 +10,34 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
+import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/day-book';
+
+type DayBookRow = {
+  date: string | null;
+  voucherNo: string;
+  particulars: string;
+  type: string;
+  debit: number;
+  credit: number;
+};
 
 export default function DayBookPage() {
   const navigate = useNavigate();
@@ -20,17 +46,8 @@ export default function DayBookPage() {
   const [branchId, setBranchId] = useState('');
   const [uptoDate, setUptoDate] = useState(todayIso());
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
-  const [rows, setRows] = useState<
-    Array<{
-      date: string | null;
-      voucherNo: string;
-      particulars: string;
-      type: string;
-      debit: number;
-      credit: number;
-    }>
-  >([]);
+  const [resultBranch, setResultBranch] = useState('');
+  const [rows, setRows] = useState<DayBookRow[]>([]);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +55,12 @@ export default function DayBookPage() {
   useEffect(() => {
     void accountReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const totalDebit = useMemo(() => rows.reduce((n, r) => n + Number(r.debit || 0), 0), [rows]);
+  const totalCredit = useMemo(() => rows.reduce((n, r) => n + Number(r.credit || 0), 0), [rows]);
+  const voucherCount = useMemo(() => new Set(rows.map((r) => r.voucherNo).filter(Boolean)).size, [rows]);
 
   const generate = async () => {
     setError(null);
@@ -49,7 +72,7 @@ export default function DayBookPage() {
         uptoDate,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setRows(result.data ?? []);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate day book.'));
@@ -59,13 +82,52 @@ export default function DayBookPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Day Book',
+    fileName: fileSlug('day-book', displayBranch, uptoDate),
+    meta: [
+      ['Company', company?.companyName ?? '—'],
+      ['Branch', displayBranch],
+      ['Date', formatDate(uptoDate)],
+    ],
+    columns: [
+      { header: 'Date' },
+      { header: 'Voucher No' },
+      { header: 'Particulars' },
+      { header: 'Type' },
+      { header: 'Debit', align: 'right' },
+      { header: 'Credit', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      formatDate(row.date),
+      row.voucherNo,
+      row.particulars,
+      row.type,
+      row.debit ? money(row.debit) : '',
+      row.credit ? money(row.credit) : '',
+    ]),
+    footer: ['Total', '', '', '', money(totalDebit), money(totalCredit)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
-      <PageHeader title="Day Book" description="Reports → Accounts → Day Book" backTo={nav?.backTo} backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'} />
-      <ReportCard title="Day Book">
+      <PageHeader
+        title="Day Book"
+        description="All vouchers posted on a selected day with their debit and credit entries."
+        icon={NotebookText}
+        backTo={nav?.backTo}
+        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      />
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the day book."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? []).map((b) => (
@@ -75,53 +137,88 @@ export default function DayBookPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input type="date" className="form-control" value={uptoDate} onChange={(e) => setUptoDate(e.target.value)} />
           </div>
         </div>
-        <ReportActions generating={loading} onGenerate={() => void generate()} onBack={() => navigate(nav?.backTo || '/')} onMainMenu={() => navigate('/')} />
+        <ReportActions
+          generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
+          onGenerate={() => void generate()}
+          onBack={() => navigate(nav?.backTo || '/')}
+          onMainMenu={() => navigate('/')}
+        />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Day Book">
-          <div className="text-center mb-2">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">{company?.companyAddress}</div>
-            <div className="fw-semibold">Day Book</div>
-            <div className="small">Branch: {branchName} | Date: {formatDate(uptoDate)}</div>
-          </div>
-          {loading ? <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div> : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>Date</th>
-                    <th>Voucher No.</th>
-                    <th>Particulars</th>
-                    <th>Type</th>
-                    <th className="text-end">Debit</th>
-                    <th className="text-end">Credit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? rows.map((row, idx) => (
+        <ReportCard
+          title="Day Book"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · {formatDate(uptoDate)}
+            </>
+          }
+          icon={CalendarDays}
+        >
+          <CompanyReportHeader company={company} title="Day Book" meta={formatDate(uptoDate)} />
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Vouchers" value={voucherCount} />
+              <ReportStat label="Entries" value={rows.length} />
+              <ReportStat label="Total Debit" value={money(totalDebit)} tone="primary" />
+              <ReportStat label="Total Credit" value={money(totalCredit)} tone="warning" />
+            </div>
+          ) : null}
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Voucher No</th>
+                  <th>Particulars</th>
+                  <th>Type</th>
+                  <th className="text-end">Debit</th>
+                  <th className="text-end">Credit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={6}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No vouchers found for the selected date."
+                />
+                {!loading &&
+                  rows.map((row, idx) => (
                     <tr key={`${row.voucherNo}-${idx}`}>
                       <td>{formatDate(row.date)}</td>
-                      <td>{row.voucherNo}</td>
+                      <td className="fw-semibold">{row.voucherNo}</td>
                       <td style={{ whiteSpace: 'pre-wrap' }}>{row.particulars}</td>
-                      <td>{row.type}</td>
+                      <td>{row.type ? <span className="rpt-pill">{row.type}</span> : null}</td>
                       <td className="text-end">{row.debit ? money(row.debit) : ''}</td>
                       <td className="text-end">{row.credit ? money(row.credit) : ''}</td>
                     </tr>
-                  )) : (
-                    <tr><td colSpan={6} className="text-center text-muted">No records found.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={4}>Total</td>
+                    <td className="text-end">{money(totalDebit)}</td>
+                    <td className="text-end">{money(totalCredit)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the day book." />
+      )}
     </div>
   );
 }

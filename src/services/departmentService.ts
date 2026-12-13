@@ -55,6 +55,9 @@ export const departmentApi = {
           }>(response.data)
       ),
 
+  nextCode: () =>
+    api.get('/departments/next-code').then((response) => unwrapApiData<{ code: string }>(response.data)),
+
   get: (departmentId: number) =>
     api
       .get(`/departments/${departmentId}`)

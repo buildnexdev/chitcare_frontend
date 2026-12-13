@@ -1,167 +1,188 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Ban,
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  PanelBottom,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../../components/ui';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { reportFooterApi, type ReportFooterRecord } from '../../../services/reportFooterService';
-import { resolveBackNavigation } from '../../../utils/backNavigation';
-import '../../../styles/employee-list.css';
+import '../../../styles/chit-group-list.css';
+import '../../../styles/enrollment-list.css';
+import '../../../styles/list-views.css';
+import '../../../styles/master-crud.css';
+import './footers.css';
 
-const LIST_PATH = '/utilities/footers/footers-entry-list';
 const ENTRY_PATH = '/utilities/footers/footers-entry';
+const PAGE_SIZES = [10, 25, 50, 100];
+const COLUMNS = ['column1', 'column2', 'column3', 'column4', 'column5', 'column6'] as const;
+
+const footerLabel = (row: ReportFooterRecord) =>
+  COLUMNS.map((key) => row[key])
+    .filter(Boolean)
+    .join(' / ') || `Footer #${row.footerId}`;
 
 export default function FooterEntryListPage() {
   const navigate = useNavigate();
-  const nav = resolveBackNavigation(LIST_PATH);
+  const location = useLocation();
 
+  const [flash, setFlash] = useState<string | null>(
+    (location.state as { flash?: string } | null)?.flash ?? null
+  );
   const [records, setRecords] = useState<ReportFooterRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [pending, setPending] = useState<ReportFooterRecord | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!flash) return;
+    navigate(location.pathname, { replace: true, state: null });
+    const timer = window.setTimeout(() => setFlash(null), 4000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flash]);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const result = await reportFooterApi.list({ page, pageSize });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
-      setSelectedId(null);
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to load footers.'));
       setRecords([]);
       setTotal(0);
+      notifyError('Unable to load', getApiMessage(err, 'Unable to load footers.'));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, refreshKey]);
+  }, [page, pageSize]);
 
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const selected = records.find((row) => row.footerId === selectedId) ?? null;
-
-  const handleDelete = async () => {
-    if (!selected) return;
-    if (!window.confirm('Delete the selected footer?')) return;
+  const runCancel = async () => {
+    if (!pending) return;
+    setBusy(true);
     try {
-      await reportFooterApi.remove(selected.footerId);
-      setRefreshKey((value) => value + 1);
+      await reportFooterApi.remove(pending.footerId);
+      notifySuccess('Footer cancelled.');
+      setPending(null);
+      if (records.length === 1 && page > 1) {
+        setPage(page - 1);
+        return;
+      }
+      await loadRecords();
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to delete footer.'));
+      notifyError('Mark Cancelled failed', getApiMessage(err, 'Unable to cancel footer.'));
+    } finally {
+      setBusy(false);
     }
   };
 
-  const columns = ['column1', 'column2', 'column3', 'column4', 'column5', 'column6'] as const;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const fromRow = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const toRow = Math.min(safePage * pageSize, total);
+  const columnCount = 1 + COLUMNS.length + 1 + 2;
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Footers List"
-        description="Utilities → Footers → Footers Entry List"
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <h3 className="h6 mb-0 text-uppercase fw-bold">Footers List</h3>
-          <div className="text-muted small">
-            Showing Page {page} of {totalPages} Pages · Total Record(s): {total}
+    <div className="cg-list-page">
+      <section className="cg-list-panel">
+        <header className="cg-list-header">
+          <div className="cg-list-header-left">
+            <span className="lv-head-icon" aria-hidden="true">
+              <PanelBottom size={18} />
+            </span>
+            <h2 className="cg-list-title">Footers List</h2>
+            <span className="lv-head-sep" aria-hidden="true">|</span>
+            <span className="cg-list-total">Total: {total}</span>
           </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Page Size</label>
-            <select
-              className="form-select"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 25, 50].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-auto d-flex gap-2">
-            <button
-              type="button"
-              className="btn btn-success"
-              onClick={() => {
-                setPage(1);
-                setRefreshKey((value) => value + 1);
-              }}
-            >
-              View
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              onClick={() => {
-                if (nav?.backTo) navigate(nav.backTo);
-              }}
-            >
-              Back
+          <div className="cg-list-header-right">
+            <button type="button" className="cg-list-add-btn" onClick={() => navigate(ENTRY_PATH)}>
+              <Plus size={16} />
+              New Footer
             </button>
           </div>
-        </div>
+        </header>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        {flash ? (
+          <div className="alert alert-success py-2 px-3 mx-3 mt-2 mb-0 small" role="status">
+            {flash}
+          </div>
+        ) : null}
 
-        <div className="table-responsive">
-          <table className="table table-sm table-hover align-middle mb-0">
-            <thead className="table-light">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table enr-table lv-table ft-list-table">
+            <thead>
               <tr>
-                <th style={{ width: 44 }} />
-                {columns.map((column, index) => (
-                  <th key={column}>Column-{index + 1}</th>
+                <th className="is-center">S.No</th>
+                {COLUMNS.map((key, index) => (
+                  <th key={key}>Column {index + 1}</th>
                 ))}
+                <th>Status</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Cancel</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
-                    <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
+                  <td colSpan={columnCount} className="cg-table-state">
+                    <LoadingSpinner label="Loading footers…" size="sm" />
+                  </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-4">
+                  <td colSpan={columnCount} className="cg-table-state">
                     No footers found.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
-                  <tr
-                    key={row.footerId}
-                    className={selectedId === row.footerId ? 'table-primary' : undefined}
-                    onClick={() => setSelectedId(row.footerId)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="radio"
-                        name="selected-footer"
-                        checked={selectedId === row.footerId}
-                        onChange={() => setSelectedId(row.footerId)}
-                        aria-label="Select footer row"
-                      />
-                    </td>
-                    {columns.map((column) => (
-                      <td key={`${row.footerId}-${column}`}>{row[column] || '—'}</td>
+                records.map((row, index) => (
+                  <tr key={row.footerId}>
+                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {COLUMNS.map((key) => (
+                      <td key={key} className={row[key] ? undefined : 'ft-col-empty'}>
+                        {row[key] || '—'}
+                      </td>
                     ))}
+                    <td>
+                      <span className={`enr-status ${row.status === 'Cancelled' ? 'is-inactive' : 'is-active'}`}>
+                        {row.status || 'Active'}
+                      </span>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-edit"
+                        title="Edit"
+                        disabled={busy}
+                        onClick={() => navigate(`${ENTRY_PATH}/${row.footerId}/edit`)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-close"
+                        title="Cancel"
+                        disabled={busy || row.status === 'Cancelled'}
+                        onClick={() => setPending(row)}
+                      >
+                        <Ban size={14} />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -169,61 +190,61 @@ export default function FooterEntryListPage() {
           </table>
         </div>
 
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={() => navigate(ENTRY_PATH)}
-            >
-              <Plus size={15} />
-              New
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() =>
-                selected && navigate(`${ENTRY_PATH}/${selected.footerId}/edit`)
-              }
-            >
-              <Pencil size={15} />
-              Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-danger d-inline-flex align-items-center gap-2"
-              disabled={!selected}
-              onClick={() => void handleDelete()}
-            >
-              <Trash2 size={15} />
-              Delete
-            </button>
+        <footer className="cg-list-footer">
+          <div className="cg-footer-meta">
+            Showing {fromRow}-{toRow} of {total}
           </div>
+          <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                aria-label="Rows per page"
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cg-pager">
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(1)} title="First page">
+                <ChevronFirst size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage <= 1 || loading} onClick={() => setPage(safePage - 1)} title="Previous page">
+                <ChevronLeft size={15} />
+              </button>
+              <span className="cg-pager-status">
+                Page {safePage} / {totalPages}
+              </span>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(safePage + 1)} title="Next page">
+                <ChevronRight size={15} />
+              </button>
+              <button type="button" className="cg-pager-btn" disabled={safePage >= totalPages || loading} onClick={() => setPage(totalPages)} title="Last page">
+                <ChevronLast size={15} />
+              </button>
+            </div>
+          </div>
+        </footer>
+      </section>
 
-          <div className="d-flex align-items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Prev
-            </button>
-            <span className="small text-muted">
-              {page} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </div>
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title="Cancel Footer"
+        message={pending ? `Cancel footer "${footerLabel(pending)}"? It will be marked as cancelled.` : ''}
+        confirmLabel="Mark Cancelled"
+        danger
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setPending(null);
+        }}
+        onConfirm={() => void runCancel()}
+      />
     </div>
   );
 }

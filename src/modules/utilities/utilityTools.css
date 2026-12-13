@@ -1,0 +1,234 @@
+/* Utilities tool pages (Wrong Postings, Database Backup, Receipt Cancellation, General Settings) */
+
+.ut-spin {
+  animation: ut-spin 0.8s linear infinite;
+}
+
+@keyframes ut-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ut-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ut-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ut-toolbar-field {
+  flex: 1 1 260px;
+  max-width: 420px;
+  min-width: 0;
+}
+
+.ut-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ut-section-head .sc-section-title {
+  margin-bottom: 0;
+}
+
+.ut-btn-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+
+.ut-table-wrap {
+  border: 1px solid #e5e9f0;
+  border-radius: 10px;
+  overflow: auto;
+}
+
+.ut-table-wrap .cg-table {
+  min-width: 640px;
+}
+
+.ut-table-wrap .cg-table th.is-num,
+.ut-table-wrap .cg-table td.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ut-check-col {
+  width: 44px;
+  text-align: center;
+}
+
+.ut-check-col .form-check-input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.ut-row-selected td {
+  background: #eff6ff;
+}
+
+.ut-diff {
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.ut-muted {
+  color: #94a3b8;
+}
+
+.ut-file {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.ut-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fbff;
+  font-size: 0.8rem;
+  color: #334155;
+}
+
+.ut-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #2563eb;
+}
+
+.ut-note.is-warn {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.ut-note.is-warn svg {
+  color: #d97706;
+}
+
+.ut-note.is-danger {
+  border-color: #fecaca;
+  background: #fff5f5;
+}
+
+.ut-note.is-danger svg {
+  color: #dc2626;
+}
+
+.ut-char-count {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  text-align: right;
+  color: #94a3b8;
+}
+
+/* Toggle list (form-switch rows) */
+.ut-toggle-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.ut-toggle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e5e9f0;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ut-toggle:has(input:checked) {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.ut-toggle-text strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #0f172a;
+}
+
+.ut-toggle-text span {
+  display: block;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.ut-toggle .form-switch {
+  flex-shrink: 0;
+  margin: 0;
+  padding-left: 2.5em;
+}
+
+/* Logo picker */
+.ut-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ut-logo-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 56px;
+  flex: 0 0 72px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #94a3b8;
+  overflow: hidden;
+}
+
+.ut-logo-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.ut-logo-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Side preview card logo */
+.ut-side-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #2563eb;
+  overflow: hidden;
+}
+
+.ut-side-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, ListChecks, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,11 +10,15 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from './reportShared';
 
 const PAGE_PATH = '/reports/enrolments/transfer-agent-member-list';
@@ -42,6 +47,18 @@ export default function TransferMemberListPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
+  const agentsInvolved = useMemo(
+    () =>
+      new Set(rows.flatMap((r) => [r.oldAgent, r.newAgent]).filter((a): a is string => Boolean(a)))
+        .size,
+    [rows]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -64,20 +81,52 @@ export default function TransferMemberListPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Transfer Member List',
+    fileName: `transfer-member-list-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Chit Ref' },
+      { header: 'Transferred From' },
+      { header: 'Old Agent' },
+      { header: 'Transferred To' },
+      { header: 'New Agent' },
+      { header: 'Date' },
+    ],
+    rows: rows.map((row) => [
+      row.chitRef,
+      row.transferredFrom,
+      row.oldAgent || '',
+      row.transferredTo,
+      row.newAgent || '',
+      formatDate(row.date),
+    ]),
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Transfer Agent Member List"
-        description="Reports → Enrolments → Transfers Members list"
+        description="Members whose chits were transferred between subscribers or agents."
+        icon={ArrowLeftRight}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Transfer Member's Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date range, then generate the list."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -86,7 +135,7 @@ export default function TransferMemberListPage() {
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -94,7 +143,7 @@ export default function TransferMemberListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select
               className="form-select"
@@ -112,6 +161,9 @@ export default function TransferMemberListPage() {
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -119,10 +171,25 @@ export default function TransferMemberListPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Transfer Member List">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm table-striped align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Transfer Member List"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={ListChecks}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Transfers" value={rows.length} tone="primary" />
+              <ReportStat label="Agents Involved" value={agentsInvolved} />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Chit Ref</th>
                   <th>Transferred From</th>
@@ -133,36 +200,31 @@ export default function TransferMemberListPage() {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center text-muted py-3">
-                      No transfers found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={6}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No transfers found for the selected filters."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitRef}-${idx}`}>
-                      <td>{row.chitRef}</td>
+                      <td className="fw-semibold">{row.chitRef}</td>
                       <td>{row.transferredFrom}</td>
-                      <td>{row.oldAgent || ''}</td>
+                      <td>{row.oldAgent || '—'}</td>
                       <td>{row.transferredTo}</td>
-                      <td>{row.newAgent || ''}</td>
+                      <td>{row.newAgent || '—'}</td>
                       <td>{formatDate(row.date)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date range above, then click Generate to view transferred members." />
+      )}
     </div>
   );
 }

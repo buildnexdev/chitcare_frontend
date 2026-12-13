@@ -52,19 +52,19 @@
 .section-hub {
   background: #f8fafc;
   min-height: calc(100vh - 220px);
-  padding: 10px 12px 20px;
+  padding: 8px 10px 14px;
 }
 
 .section-hub-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 16px 18px;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
   background: #fff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .section-hub-header-main {
@@ -84,6 +84,59 @@
   color: #1e3a8a;
   background: #eff6ff;
   border: 1px solid #dbeafe;
+}
+
+.section-hub-header-text {
+  min-width: 0;
+}
+
+.section-hub-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #94a3b8;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.section-hub-search:focus-within {
+  border-color: #93c5fd;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.section-hub-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.84rem;
+}
+
+.section-hub-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.section-hub-search button {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.section-hub-search button:hover {
+  color: #334155;
+  background: #e2e8f0;
 }
 
 .section-hub-back {
@@ -229,10 +282,16 @@
   transform: translateY(-1px);
 }
 
+.section-hub-card:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
 .section-hub-icon {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 10px;
+  border: 1px solid transparent;
   display: grid;
   place-items: center;
   color: #fff;
@@ -249,9 +308,12 @@
 
 .section-hub-copy strong {
   color: #0f172a;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
   line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-hub-copy span {
@@ -262,12 +324,18 @@
 }
 
 .section-hub-arrow {
-  color: #94a3b8;
+  color: #cbd5e1;
   flex-shrink: 0;
+  transition: color 0.15s ease, transform 0.15s ease;
 }
 
 .section-hub-card:hover .section-hub-arrow {
   color: #2563eb;
+  transform: translateX(2px);
+}
+
+.section-hub-card:hover .section-hub-copy strong {
+  color: #1d4ed8;
 }
 
 .section-hub-badge {
@@ -325,6 +393,153 @@
 .section-hub-card.is-favourite {
   border-color: #fde68a;
   background: linear-gradient(180deg, #fffef8 0%, #fff 70%);
+}
+
+/* Hub tiles */
+.section-hub-tile-top .section-hub-fav-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.section-hub-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.section-hub-tile {
+  --hub-accent: #1d4ed8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 11px 12px 10px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.section-hub-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--hub-accent);
+  opacity: 0.85;
+}
+
+.section-hub-tile:hover {
+  color: inherit;
+  border-color: color-mix(in srgb, var(--hub-accent) 35%, #e2e8f0);
+  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--hub-accent) 45%, transparent);
+  transform: translateY(-2px);
+}
+
+.section-hub-tile:focus-visible {
+  outline: 2px solid var(--hub-accent);
+  outline-offset: 2px;
+}
+
+.section-hub-tile.is-favourite {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff 60%);
+}
+
+.section-hub-tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.section-hub-tile-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--hub-accent) 0%,
+    color-mix(in srgb, var(--hub-accent) 70%, #000) 100%
+  );
+  box-shadow: 0 6px 14px -6px var(--hub-accent);
+}
+
+.section-hub-tile-title {
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.18s ease;
+}
+
+.section-hub-tile:hover .section-hub-tile-title {
+  color: var(--hub-accent);
+}
+
+.section-hub-tile-desc {
+  color: #64748b;
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
+.section-hub-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.section-hub-tile-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hub-accent) 10%, #fff);
+  color: var(--hub-accent);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.section-hub-tile-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: color 0.18s ease, gap 0.18s ease;
+}
+
+.section-hub-tile:hover .section-hub-tile-open {
+  color: var(--hub-accent);
+  gap: 7px;
+}
+
+@media (max-width: 575.98px) {
+  .section-hub-tiles {
+    grid-template-columns: 1fr;
+  }
+
+  .section-hub-tile {
+    min-height: 0;
+  }
 }
 
 .section-hub--dashboard {
@@ -439,7 +654,7 @@
 
 .module-dash-activity span {
   grid-column: 1;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: #64748b;
 }
 
@@ -479,10 +694,15 @@
   }
 
   .section-hub-header-meta {
-    align-items: flex-start;
+    align-items: center;
     width: 100%;
-    flex-direction: row;
+    flex-direction: row-reverse;
     justify-content: space-between;
+  }
+
+  .section-hub-search {
+    flex: 1 1 auto;
+    width: auto;
   }
 
   .section-hub-grid,

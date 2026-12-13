@@ -1,5 +1,12 @@
+/**
+ * @author: [buildnexdev.in]
+ * @description: This page displays the default statement for a collection agent.
+ * @version: 1.0.0
+ * @since: 2026-12-11
+*/
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileWarning, SlidersHorizontal, UserRoundX } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +17,20 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportDetails,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
 
@@ -62,11 +79,16 @@ export default function CollectionAgentDefaultStatementPage() {
   }, [branchId]);
 
   const branchAgents = useMemo(
-    () =>
-      (lookups?.agents ?? []).filter(
-        (a) => !a.branchId || String(a.branchId) === branchId
-      ),
+    () => (lookups?.agents ?? []).filter((a) => !a.branchId || String(a.branchId) === branchId),
     [lookups, branchId]
+  );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const agentName = useMemo(
+    () => branchAgents.find((a) => String(a.agentId) === agentId)?.agentName ?? '',
+    [branchAgents, agentId]
   );
 
   const generate = async () => {
@@ -94,27 +116,62 @@ export default function CollectionAgentDefaultStatementPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Collection Agent Wise Default Statement',
+    fileName: `default-statement-${agentName || agentId}-${uptoDate}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Agent', agentName || '—'],
+      ['Upto', formatDate(uptoDate)],
+      ['Zone', meta.zone || '—'],
+      ['Groups', meta.groups],
+      ['Options', meta.reportOptions],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Chit Ref' },
+      { header: 'Subscriber' },
+      { header: 'Address' },
+      { header: 'Inst' },
+      { header: 'Net Due', align: 'right' },
+      { header: 'Penalty', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      row.chitRef,
+      row.subscriberName,
+      row.address || '',
+      row.inst,
+      money(row.netDue),
+      money(row.penalty),
+    ]),
+    footer: ['Total', '', '', '', '', money(totals.netDue), money(totals.penalty)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Collection Agent Wise Default Statement"
-        description="Reports → Out Standings → Collection Agent Wise Default Statement"
+        description="Defaulting members under a collection agent, with net due and penalty."
+        icon={FileWarning}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Collection Agent Wise Default Statement">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, agent and date, then generate the statement."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -122,16 +179,12 @@ export default function CollectionAgentDefaultStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Agent Name
             </label>
-            <select
-              className="form-select"
-              value={agentId}
-              onChange={(e) => setAgentId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+              <option value="">Select agent</option>
               {branchAgents.map((a) => (
                 <option key={a.agentId} value={a.agentId}>
                   {a.agentName}
@@ -139,7 +192,7 @@ export default function CollectionAgentDefaultStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Upto Date
             </label>
@@ -153,6 +206,9 @@ export default function CollectionAgentDefaultStatementPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -160,69 +216,71 @@ export default function CollectionAgentDefaultStatementPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Default Statement">
-          <div className="d-flex flex-wrap gap-4 small mb-3 border-bottom pb-2">
-            <div>
-              <strong>ZONE:</strong> {meta.zone}
+        <ReportCard
+          title="Default Statement"
+          subtitle={
+            <>
+              Agent <strong>{agentName || '—'}</strong> · {branchName} · Upto {formatDate(uptoDate)}
+            </>
+          }
+          icon={UserRoundX}
+        >
+          {!loading ? (
+            <ReportDetails
+              items={[
+                ['Zone', meta.zone || '—'],
+                ['Groups', meta.groups],
+                ['Order', meta.order],
+                ['Report Options', meta.reportOptions],
+              ]}
+            />
+          ) : null}
+
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Defaulters" value={rows.length} />
+              <ReportStat label="Net Due" value={money(totals.netDue)} tone="primary" />
+              <ReportStat label="Penalty" value={money(totals.penalty)} tone="warning" />
             </div>
-            <div>
-              <strong>GROUPS:</strong> {meta.groups}
-            </div>
-            <div>
-              <strong>ORDER:</strong> {meta.order}
-            </div>
-            <div>
-              <strong>REPORT OPTIONS:</strong> {meta.reportOptions}
-            </div>
-          </div>
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>S.No</th>
+                  <th className="text-end">S.No</th>
                   <th>Chit Ref</th>
-                  <th>Name of Subscriber</th>
+                  <th>Subscriber</th>
                   <th>Inst</th>
-                  <th className="text-end">NetDue</th>
+                  <th className="text-end">Net Due</th>
                   <th className="text-end">Penalty</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={6}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No defaulters for the selected agent."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.chitRef}-${row.sno}`}>
-                      <td>{row.sno}</td>
+                      <td className="text-end">{row.sno}</td>
+                      <td className="fw-semibold">{row.chitRef}</td>
                       <td>
-                        {row.chitRef}
-                        {row.address ? (
-                          <div className="small">
-                            <strong>Address</strong> {row.address}
-                          </div>
-                        ) : null}
+                        {row.subscriberName}
+                        {row.address ? <div className="small text-muted">{row.address}</div> : null}
                       </td>
-                      <td>{row.subscriberName}</td>
                       <td>{row.inst}</td>
-                      <td className="text-end">{money(row.netDue)}</td>
+                      <td className="text-end fw-semibold">{money(row.netDue)}</td>
                       <td className="text-end">{money(row.penalty)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.netDue)}</td>
                     <td className="text-end">{money(totals.penalty)}</td>
@@ -233,7 +291,9 @@ export default function CollectionAgentDefaultStatementPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, agent and date above, then click Generate to view the default statement." />
+      )}
     </div>
   );
 }

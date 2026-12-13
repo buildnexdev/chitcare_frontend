@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ReceiptText, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,9 +10,32 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  todayIso,
+} from '../enrollments/reportShared';
+import {
+  CompanyReportHeader,
+  fileSlug,
+  lookupBranchName,
+  StatementSideTable,
+  type StatementLine,
+} from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/profit-and-loss';
+
+const isResultLine = (line: StatementLine) => /^net (profit|loss)$/i.test(line.particulars.trim());
 
 export default function ProfitAndLossPage() {
   const navigate = useNavigate();
@@ -20,9 +44,9 @@ export default function ProfitAndLossPage() {
   const [branchId, setBranchId] = useState('');
   const [uptoDate, setUptoDate] = useState(todayIso());
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
-  const [left, setLeft] = useState<Array<{ particulars: string; amount: number }>>([]);
-  const [right, setRight] = useState<Array<{ particulars: string; amount: number }>>([]);
+  const [resultBranch, setResultBranch] = useState('');
+  const [left, setLeft] = useState<StatementLine[]>([]);
+  const [right, setRight] = useState<StatementLine[]>([]);
   const [leftTotal, setLeftTotal] = useState(0);
   const [rightTotal, setRightTotal] = useState(0);
   const [generated, setGenerated] = useState(false);
@@ -32,6 +56,19 @@ export default function ProfitAndLossPage() {
   useEffect(() => {
     void accountReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const hasData = left.length > 0 || right.length > 0;
+
+  const { income, expenses } = useMemo(
+    () => ({
+      income: left.filter((l) => !isResultLine(l)).reduce((n, l) => n + Number(l.amount || 0), 0),
+      expenses: right.filter((l) => !isResultLine(l)).reduce((n, l) => n + Number(l.amount || 0), 0),
+    }),
+    [left, right]
+  );
+  const net = income - expenses;
 
   const generate = async () => {
     setError(null);
@@ -43,7 +80,7 @@ export default function ProfitAndLossPage() {
         uptoDate,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setLeft(result.left ?? []);
       setRight(result.right ?? []);
       setLeftTotal(result.leftTotal ?? 0);
@@ -55,20 +92,52 @@ export default function ProfitAndLossPage() {
     }
   };
 
-  const maxRows = Math.max(left.length, right.length);
+  const exportInput = (): ReportExportInput => {
+    const maxRows = Math.max(left.length, right.length);
+    return {
+      title: 'Profit & Loss Account',
+      fileName: fileSlug('profit-and-loss', displayBranch, uptoDate),
+      meta: [
+        ['Company', company?.companyName ?? '—'],
+        ['Branch', displayBranch],
+        ['As on', formatDate(uptoDate)],
+        [net >= 0 ? 'Net Profit' : 'Net Loss', money(Math.abs(net))],
+      ],
+      columns: [
+        { header: 'Income' },
+        { header: 'Amount', align: 'right' },
+        { header: 'Expenses' },
+        { header: 'Amount', align: 'right' },
+      ],
+      rows: Array.from({ length: maxRows }).map((_, idx) => [
+        left[idx]?.particulars ?? '',
+        left[idx] ? money(left[idx].amount) : '',
+        right[idx]?.particulars ?? '',
+        right[idx] ? money(right[idx].amount) : '',
+      ]),
+      footer: ['Total', money(leftTotal), 'Total', money(rightTotal)],
+      orientation: 'portrait',
+    };
+  };
 
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Profit and Loss Account"
-        description="Reports → Accounts → Profit and Loss Account"
+        description="Income and expenses with the resulting net profit or loss up to a selected date."
+        icon={TrendingUp}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Profit & Loss">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the profit and loss account."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? []).map((b) => (
@@ -78,63 +147,75 @@ export default function ProfitAndLossPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input type="date" className="form-control" value={uptoDate} onChange={(e) => setUptoDate(e.target.value)} />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && hasData}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Profit & Loss Account">
-          <div className="text-center mb-2">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">{company?.companyAddress}</div>
-            <div className="fw-semibold">Profit & Loss Account</div>
-            <div className="small d-flex justify-content-between px-2">
-              <span>Branch: {branchName}</span>
-              <span>Date: {formatDate(uptoDate)}</span>
+        <ReportCard
+          title="Profit & Loss Account"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · Up to {formatDate(uptoDate)}
+            </>
+          }
+          icon={ReceiptText}
+        >
+          <CompanyReportHeader
+            company={company}
+            title="Profit & Loss Account"
+            meta={`Up to ${formatDate(uptoDate)}`}
+          />
+          {!loading && hasData ? (
+            <div className="rpt-stats">
+              <ReportStat label="Total Income" value={money(income)} tone="primary" />
+              <ReportStat label="Total Expenses" value={money(expenses)} tone="warning" />
+              <ReportStat
+                label={net >= 0 ? 'Net Profit' : 'Net Loss'}
+                value={money(Math.abs(net))}
+                tone={net >= 0 ? 'success' : 'warning'}
+              />
+            </div>
+          ) : null}
+          <div className="row g-3">
+            <div className="col-lg-6">
+              <StatementSideTable
+                heading="Income"
+                lines={left}
+                total={leftTotal}
+                loading={loading}
+                emptyText="No income recorded up to the selected date."
+                isTotalLine={isResultLine}
+              />
+            </div>
+            <div className="col-lg-6">
+              <StatementSideTable
+                heading="Expenses"
+                lines={right}
+                total={rightTotal}
+                loading={loading}
+                emptyText="No expenses recorded up to the selected date."
+                isTotalLine={isResultLine}
+              />
             </div>
           </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>Particulars</th>
-                    <th className="text-end">Amount</th>
-                    <th>Particulars</th>
-                    <th className="text-end">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: maxRows || 1 }).map((_, idx) => (
-                    <tr key={idx}>
-                      <td>{left[idx]?.particulars ?? ''}</td>
-                      <td className="text-end">{left[idx] ? money(left[idx].amount) : ''}</td>
-                      <td>{right[idx]?.particulars ?? ''}</td>
-                      <td className="text-end">{right[idx] ? money(right[idx].amount) : ''}</td>
-                    </tr>
-                  ))}
-                  <tr className="fw-semibold">
-                    <td>Total</td>
-                    <td className="text-end">{money(leftTotal)}</td>
-                    <td>Total</td>
-                    <td className="text-end">{money(rightTotal)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the profit and loss account." />
+      )}
     </div>
   );
 }

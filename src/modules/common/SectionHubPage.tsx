@@ -1,24 +1,37 @@
-import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from 'react';
+﻿import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
-  ArrowRight,
+  ArrowLeftRight,
   BadgeIndianRupee,
   Banknote,
   BookOpen,
   BriefcaseBusiness,
   Building2,
+  CalendarDays,
+  CalendarRange,
   ClipboardList,
   Database,
   FileSpreadsheet,
+  FileText,
   Gavel,
   Landmark,
+  ListOrdered,
   MapPinned,
+  PiggyBank,
   Scale,
   Shield,
   ShieldCheck,
   Star,
   UserRoundCog,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import {
   findGroupInSection,
@@ -26,6 +39,7 @@ import {
   getSectionById,
   isMenuLeaf,
   menuLeaves,
+  slugify,
   type AppMenuLeaf,
   type AppMenuNode,
 } from '../../constants/appMenu';
@@ -37,8 +51,6 @@ import {
 import DashboardPage, {
   type DashboardVariant,
 } from '../dashboard/DashboardPage';
-import MastersDashboardPage from '../dashboard/MastersDashboardPage';
-
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
 
 const hubIconColors = [
@@ -90,11 +102,54 @@ type HubItem =
   | { kind: 'leaf'; leaf: AppMenuLeaf; description?: string }
   | { kind: 'group'; group: AppMenuNode; href: string; count: number };
 
+const isPendingLeaf = (leaf: AppMenuLeaf) => !leaf.page || leaf.page === 'module';
+
 const leafSubtitle = (leaf: AppMenuLeaf) => {
-  if (!leaf.page || leaf.page === 'module') {
-    return 'Screen registered · workflow under development';
+  if (isPendingLeaf(leaf)) {
+    return 'Workflow under development';
   }
-  return 'Ready to open';
+  const key = leaf.label.toLowerCase();
+  if (key.includes('account copy')) return 'View and print member account copy';
+  if (key.includes('register')) return 'Generate and print register';
+  if (key.includes('report') || key.includes('statement')) return 'Filter, view and export report';
+  if (key.includes('list')) return 'Browse, search and export records';
+  if (key.includes('entry')) return 'Create and update entries';
+  if (key.includes('summary')) return 'Monthly totals and day-wise view';
+  return 'Open page';
+};
+
+/** Type tag + a more specific icon than labelIcon, so report tiles are distinguishable. */
+const leafKind = (label: string): { tag: string; Icon: IconComp } => {
+  const key = label.toLowerCase();
+  const tag = key.includes('account copy')
+    ? 'Account Copy'
+    : key.includes('register')
+      ? 'Register'
+      : key.includes('statement')
+        ? 'Statement'
+        : key.includes('report')
+          ? 'Report'
+          : key.includes('list')
+            ? 'List'
+            : key.includes('entry')
+              ? 'Entry'
+              : 'Page';
+
+  let Icon: IconComp;
+  if (key.includes('investment') || key.includes('vacant')) Icon = PiggyBank;
+  else if (key.includes('daily')) Icon = CalendarDays;
+  else if (key.includes('weekly')) Icon = CalendarRange;
+  else if (key.includes('inst no') || key.includes('instalment') || key.includes('installment')) {
+    Icon = ListOrdered;
+  } else if (key.includes('area')) Icon = MapPinned;
+  else if (key.includes('transfer')) Icon = ArrowLeftRight;
+  else if (key.includes('agent')) Icon = UserRoundCog;
+  else if (key.includes('group wise') || key.includes('group')) Icon = UsersRound;
+  else if (key.includes('account copy')) Icon = FileText;
+  else if (key.includes('register')) Icon = BookOpen;
+  else Icon = labelIcon(label);
+
+  return { tag, Icon };
 };
 
 const pickLeaf = (
@@ -230,6 +285,11 @@ const buildGroupHubItems = (
   );
 };
 
+/** Landing page for leaf-only sections when it shouldn't be the first menu item. */
+const SECTION_LANDING: Record<string, string> = {
+  utilities: '/organization/branch-management',
+};
+
 export default function SectionHubPage() {
   const { sectionId = '', groupSlug } = useParams<{
     sectionId: string;
@@ -300,9 +360,24 @@ export default function SectionHubPage() {
   // Section hub (e.g. Masters): show module dashboard (pages stay in left sidebar).
   const onlyLeaves = section.children.every(isMenuLeaf);
   if (onlyLeaves) {
-    const firstLeaf = flattenMenuLeaves([section])[0];
-    if (firstLeaf) {
-      return <Navigate to={firstLeaf.path} replace />;
+    const landing = SECTION_LANDING[section.id] ?? flattenMenuLeaves([section])[0]?.path;
+    if (landing) {
+      return <Navigate to={landing} replace />;
+    }
+  }
+
+  // Modules have no dashboard: open the first group hub (feature tiles) or first page.
+  {
+    if (findGroupInSection(section, 'members')) {
+      return <Navigate to={`/hub/${section.id}/members`} replace />;
+    }
+    const firstGroup = section.children.find((child) => !isMenuLeaf(child));
+    if (firstGroup) {
+      return <Navigate to={`/hub/${section.id}/${slugify(firstGroup.label)}`} replace />;
+    }
+    const first = flattenMenuLeaves([section])[0]?.path;
+    if (first) {
+      return <Navigate to={first} replace />;
     }
   }
 
@@ -316,7 +391,7 @@ export default function SectionHubPage() {
 
   return (
     <div className="section-hub section-hub--dashboard">
-      {variant === 'masters' ? <MastersDashboardPage /> : <DashboardPage variant={variant} />}
+      <DashboardPage variant={variant} />
     </div>
   );
 }
@@ -335,8 +410,6 @@ function HubLayout({
   parentLabel?: string;
 }) {
   const [favourites, setFavourites] = useState<string[]>(() => readFavouritePaths());
-  const dense = items.length > 8;
-
   useEffect(() => {
     const syncFavourites = (event: Event) => {
       const detail = (event as CustomEvent<string[]>).detail;
@@ -361,51 +434,56 @@ function HubLayout({
           <p>{emptyHint ?? 'No pages in this module yet.'}</p>
         </div>
       ) : (
-        <div className={`section-hub-grid${dense ? ' is-dense' : ''}`}>
+        <div className="section-hub-tiles">
           {items.map((item, index) => {
             const color = hubIconColors[index % hubIconColors.length];
+            const accent = { '--hub-accent': color } as CSSProperties;
             if (item.kind === 'group') {
               const Icon = labelIcon(item.group.label);
               return (
-                <Link key={item.href} to={item.href} className="section-hub-card">
-                  <span className="section-hub-icon" style={{ background: color }}>
-                    <Icon size={18} strokeWidth={1.75} />
-                  </span>
-                  <span className="section-hub-copy">
-                    <strong>{item.group.label}</strong>
-                    <span>
-                      {item.count} {item.count === 1 ? 'page' : 'pages'} available
+                <Link key={item.href} to={item.href} className="section-hub-tile" style={accent}>
+                  <span className="section-hub-tile-top">
+                    <span className="section-hub-tile-icon">
+                      <Icon size={20} strokeWidth={1.9} />
                     </span>
                   </span>
-                  <ArrowRight size={16} className="section-hub-arrow" />
+                  <strong className="section-hub-tile-title">{item.group.label}</strong>
+                  <span className="section-hub-tile-desc">
+                    {item.count} {item.count === 1 ? 'page' : 'pages'} available
+                  </span>
                 </Link>
               );
             }
 
-            const Icon = labelIcon(item.leaf.label);
+            const { Icon } = leafKind(item.leaf.label);
             const isFav = favourites.includes(item.leaf.path);
             return (
               <Link
                 key={`${item.leaf.path}-${item.leaf.label}`}
                 to={item.leaf.path}
-                className={`section-hub-card${isFav ? ' is-favourite' : ''}`}
+                className={`section-hub-tile${isFav ? ' is-favourite' : ''}`}
+                style={accent}
               >
-                <span className="section-hub-icon" style={{ background: color }}>
-                  <Icon size={18} strokeWidth={1.75} />
+                <span className="section-hub-tile-top">
+                  <span className="section-hub-tile-icon">
+                    <Icon size={20} strokeWidth={1.9} />
+                  </span>
+                  <button
+                    type="button"
+                    className={`section-hub-fav-btn${isFav ? ' is-active' : ''}`}
+                    title={isFav ? 'Remove favourite' : 'Save favourite'}
+                    aria-label={isFav ? 'Remove favourite' : 'Save favourite'}
+                    onClick={(event) => onToggleFavourite(event, item.leaf.path)}
+                  >
+                    <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
+                  </button>
                 </span>
-                <span className="section-hub-copy">
-                  <strong>{item.leaf.label}</strong>
-                  <span>{item.description ?? leafSubtitle(item.leaf)}</span>
+                <strong className="section-hub-tile-title" title={item.leaf.label}>
+                  {item.leaf.label}
+                </strong>
+                <span className="section-hub-tile-desc">
+                  {item.description ?? leafSubtitle(item.leaf)}
                 </span>
-                <button
-                  type="button"
-                  className={`section-hub-fav-btn${isFav ? ' is-active' : ''}`}
-                  title={isFav ? 'Remove favourite' : 'Save favourite'}
-                  aria-label={isFav ? 'Remove favourite' : 'Save favourite'}
-                  onClick={(event) => onToggleFavourite(event, item.leaf.path)}
-                >
-                  <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
-                </button>
               </Link>
             );
           })}

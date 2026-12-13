@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MapPinned, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -11,24 +12,31 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
+import {
+  emptyMonthTotals,
+  MemberStatusFilter,
+  monthLabels,
+  monthTotalCells,
+} from './outstandingShared';
 
 const PAGE_PATH = '/reports/outstandings/area-wise-outstanding';
 
-const emptyTotals = (): MonthTotals => ({
-  prevDue: 0,
-  month1: 0,
-  month2: 0,
-  month3: 0,
-  lessAtCr: 0,
-  netDue: 0,
-  penalty: 0,
-});
+type GroupBlock = { groupCode: string; rows: AreaWiseOutstandingRow[]; subtotal: MonthTotals };
 
 export default function AreaWiseOutstandingPage() {
   const navigate = useNavigate();
@@ -40,11 +48,9 @@ export default function AreaWiseOutstandingPage() {
   const [memberStatus, setMemberStatus] = useState('All');
   const [printAddress, setPrintAddress] = useState(false);
   const [allBranches, setAllBranches] = useState(false);
-  const [groups, setGroups] = useState<
-    Array<{ groupCode: string; rows: AreaWiseOutstandingRow[]; subtotal: MonthTotals }>
-  >([]);
+  const [groups, setGroups] = useState<GroupBlock[]>([]);
   const [monthHeaders, setMonthHeaders] = useState(['', '', '']);
-  const [totals, setTotals] = useState(emptyTotals());
+  const [totals, setTotals] = useState(emptyMonthTotals());
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,12 +79,19 @@ export default function AreaWiseOutstandingPage() {
   }, [branchId]);
 
   const branchAreas = useMemo(
-    () =>
-      (lookups?.areas ?? []).filter(
-        (a) => allBranches || String(a.branchId) === branchId
-      ),
+    () => (lookups?.areas ?? []).filter((a) => allBranches || String(a.branchId) === branchId),
     [lookups, branchId, allBranches]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const areaName = useMemo(
+    () => branchAreas.find((a) => String(a.areaId) === areaId)?.areaName ?? '',
+    [branchAreas, areaId]
+  );
+  const memberCount = useMemo(() => groups.reduce((n, g) => n + g.rows.length, 0), [groups]);
+  const months = monthLabels(monthHeaders);
 
   const generate = async () => {
     setError(null);
@@ -98,7 +111,7 @@ export default function AreaWiseOutstandingPage() {
         allBranches: allBranches ? 1 : 0,
       });
       setGroups(result.groups ?? []);
-      setTotals(result.totals ?? emptyTotals());
+      setTotals(result.totals ?? emptyMonthTotals());
       setMonthHeaders(result.monthHeaders ?? ['', '', '']);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate area wise outstanding.'));
@@ -108,27 +121,74 @@ export default function AreaWiseOutstandingPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Area Wise Outstanding',
+    fileName: `area-wise-outstanding-${areaName || areaId}-${date}`,
+    meta: [
+      ['Branch', allBranches ? 'All branches' : branchName || '—'],
+      ['Area', areaName || '—'],
+      ['As on', formatDate(date)],
+      ['Status', memberStatus],
+    ],
+    columns: [
+      { header: 'Chit Ref' },
+      { header: 'Subscriber' },
+      { header: 'Status' },
+      { header: 'Inst' },
+      { header: 'Prev Due', align: 'right' },
+      { header: months[0], align: 'right' },
+      { header: months[1], align: 'right' },
+      { header: months[2], align: 'right' },
+      { header: 'Less At Cr', align: 'right' },
+      { header: 'Net Due', align: 'right' },
+      { header: 'Penalty', align: 'right' },
+      { header: 'City' },
+      { header: 'Notice' },
+    ],
+    rows: groups.flatMap((group) => [
+      ...group.rows.map((row) => [
+        row.chitRef,
+        row.address ? `${row.subscriberName}\n${row.address}` : row.subscriberName,
+        row.status,
+        row.inst,
+        money(row.prevDue),
+        money(row.month1),
+        money(row.month2),
+        money(row.month3),
+        money(row.lessAtCr),
+        money(row.netDue),
+        money(row.penalty),
+        row.cityName || '',
+        row.notice || '',
+      ]),
+      [`Sub Total (${group.groupCode})`, '', '', '', ...monthTotalCells(group.subtotal), money(group.subtotal.penalty), '', ''],
+    ]),
+    footer: ['Grand Total', '', '', '', ...monthTotalCells(totals), money(totals.penalty), '', ''],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Area Wise Outstanding"
-        description="Reports → Out Standings → Area Wise out Standings"
+        description="Group-wise dues of members living in a selected area."
+        icon={MapPinned}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Area Wise Outstanding Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, area and date, then generate the report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -136,16 +196,17 @@ export default function AreaWiseOutstandingPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Area
             </label>
             <select
               className="form-select"
               value={areaId}
+              disabled={branchAreas.length === 0}
               onChange={(e) => setAreaId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">{branchAreas.length === 0 ? 'No areas' : 'Select area'}</option>
               {branchAreas.map((a) => (
                 <option key={a.areaId} value={a.areaId}>
                   {a.areaName}
@@ -153,54 +214,28 @@ export default function AreaWiseOutstandingPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Date
+              <span className="text-danger">*</span> As on Date
             </label>
-            <input
-              type="date"
-              className="form-control"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-            <label className="form-check-label small mt-2">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
-                checked={printAddress}
-                onChange={(e) => setPrintAddress(e.target.checked)}
-              />
-              Print Address
-            </label>
+            <input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Member Status</label>
-            <div className="d-flex flex-wrap gap-3 pt-2">
-              {(lookups?.memberStatuses ?? ['NPS', 'PS', 'All']).map((status) => (
-                <label key={status} className="form-check-label small">
-                  <input
-                    type="radio"
-                    className="form-check-input me-1"
-                    checked={memberStatus === status}
-                    onChange={() => setMemberStatus(status)}
-                  />
-                  {status}
-                </label>
-              ))}
-            </div>
-            <label className="form-check-label small mt-2">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
-                checked={allBranches}
-                onChange={(e) => setAllBranches(e.target.checked)}
-              />
-              All Branches
-            </label>
-          </div>
+          <MemberStatusFilter
+            idPrefix="areaOut"
+            options={lookups?.memberStatuses}
+            memberStatus={memberStatus}
+            onMemberStatus={setMemberStatus}
+            printAddress={printAddress}
+            onPrintAddress={setPrintAddress}
+            allBranches={allBranches}
+            onAllBranches={setAllBranches}
+          />
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && memberCount > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -208,64 +243,77 @@ export default function AreaWiseOutstandingPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Area Wise Outstanding Report">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Area Wise Outstanding"
+          subtitle={
+            <>
+              Area <strong>{areaName || '—'}</strong> · {allBranches ? 'All branches' : branchName} · As on{' '}
+              {formatDate(date)} · {memberStatus}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && memberCount > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Groups" value={groups.length} />
+              <ReportStat label="Members" value={memberCount} />
+              <ReportStat label="Previous Due" value={money(totals.prevDue)} tone="warning" />
+              <ReportStat label="Net Due" value={money(totals.netDue)} tone="primary" />
+              <ReportStat label="Penalty" value={money(totals.penalty)} />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Chit Ref</th>
-                  <th>Subscriber Name</th>
+                  <th>Subscriber</th>
                   <th>Status</th>
                   <th>Inst</th>
-                  <th className="text-end">Prev. Due</th>
-                  <th className="text-end">{monthHeaders[0] || 'M-2'}</th>
-                  <th className="text-end">{monthHeaders[1] || 'M-1'}</th>
-                  <th className="text-end">{monthHeaders[2] || 'M'}</th>
+                  <th className="text-end">Prev Due</th>
+                  <th className="text-end">{months[0]}</th>
+                  <th className="text-end">{months[1]}</th>
+                  <th className="text-end">{months[2]}</th>
                   <th className="text-end">Less At Cr</th>
                   <th className="text-end">Net Due</th>
                   <th className="text-end">Penalty</th>
-                  <th>CityName</th>
+                  <th>City</th>
                   <th>Notice</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={13} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : groups.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={13}
+                  loading={loading}
+                  empty={memberCount === 0}
+                  emptyText="No outstanding members in the selected area."
+                />
+                {!loading &&
                   groups.flatMap((group) => [
                     ...group.rows.map((row) => (
                       <tr key={`${group.groupCode}-${row.sno}`}>
-                        <td>{row.chitRef}</td>
+                        <td className="fw-semibold">{row.chitRef}</td>
                         <td>
                           {row.subscriberName}
-                          {row.address ? (
-                            <div className="small text-muted">{row.address}</div>
-                          ) : null}
+                          {row.address ? <div className="small text-muted">{row.address}</div> : null}
                         </td>
-                        <td>{row.status}</td>
+                        <td>
+                          <span className="rpt-pill">{row.status}</span>
+                        </td>
                         <td>{row.inst}</td>
                         <td className="text-end">{money(row.prevDue)}</td>
                         <td className="text-end">{money(row.month1)}</td>
                         <td className="text-end">{money(row.month2)}</td>
                         <td className="text-end">{money(row.month3)}</td>
                         <td className="text-end">{money(row.lessAtCr)}</td>
-                        <td className="text-end">{money(row.netDue)}</td>
+                        <td className="text-end fw-semibold">{money(row.netDue)}</td>
                         <td className="text-end">{money(row.penalty)}</td>
-                        <td>{row.cityName || ''}</td>
+                        <td>{row.cityName || '—'}</td>
                         <td>{row.notice || ''}</td>
                       </tr>
                     )),
-                    <tr key={`${group.groupCode}-sub`} className="table-secondary fw-semibold">
+                    <tr key={`${group.groupCode}-sub`} className="rpt-row-total">
                       <td colSpan={4}>Sub Total ({group.groupCode})</td>
                       <td className="text-end">{money(group.subtotal.prevDue)}</td>
                       <td className="text-end">{money(group.subtotal.month1)}</td>
@@ -276,12 +324,11 @@ export default function AreaWiseOutstandingPage() {
                       <td className="text-end">{money(group.subtotal.penalty)}</td>
                       <td colSpan={2} />
                     </tr>,
-                  ])
-                )}
+                  ])}
               </tbody>
-              {groups.length > 0 ? (
+              {!loading && memberCount > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Grand Total</td>
                     <td className="text-end">{money(totals.prevDue)}</td>
                     <td className="text-end">{money(totals.month1)}</td>
@@ -298,7 +345,9 @@ export default function AreaWiseOutstandingPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, area and date above, then click Generate to view the outstanding." />
+      )}
     </div>
   );
 }

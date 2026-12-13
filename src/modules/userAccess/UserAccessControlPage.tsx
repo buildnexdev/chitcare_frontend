@@ -5,16 +5,20 @@ import {
   Banknote,
   BriefcaseBusiness,
   Building2,
+  ChevronRight,
   ClipboardList,
   Database,
+  Eye,
   FileSpreadsheet,
   Gavel,
+  KeyRound,
   Landmark,
   MapPinned,
   Save,
   Scale,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   UserRoundCog,
   Users,
   X,
@@ -32,8 +36,9 @@ import {
   type PermissionSubModule,
 } from '../../services/accessControlService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
+import { ReportCard, ReportTableState } from '../reports/enrollments/reportShared';
 import '../../styles/employee-list.css';
-import '../../styles/section-hub.css';
+import '../../styles/security.css';
 
 const LIST_PATH = '/user-access/user-access-control';
 
@@ -390,38 +395,45 @@ export default function UserAccessControlPage() {
   const selectedRoleName =
     roles.find((role) => String(role.roleId) === filterRoleId)?.roleName ?? '';
 
+  const subModuleAllowed = (subModule: PermissionSubModule) => {
+    let allowed = 0;
+    let available = 0;
+    for (const page of subModule.pages) {
+      for (const column of ACTION_COLUMNS) {
+        const action = findActionForColumn(page, column);
+        if (!action) continue;
+        available += 1;
+        if (action.allowed) allowed += 1;
+      }
+    }
+    return { allowed, available };
+  };
+
+  const matrixCounts = selectedSubModule ? subModuleAllowed(selectedSubModule) : { allowed: 0, available: 0 };
+
   return (
     <div className="emp-list-page">
       <PageHeader
-        title="Role Permissions List"
-        description="Security → Roles → Role Permission Entry"
+        title="Role Permission Entry"
+        description="Choose a role and module, then tick what the role can do on each page."
+        icon={KeyRound}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <div className="role-table-wrap p-3 mb-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <h3 className="h6 mb-0 text-uppercase fw-bold">Role Permissions List</h3>
-            {selectedRoleName ? (
-              <span className="badge text-bg-primary-subtle border text-primary-emphasis px-2 py-1">
-                Role: {selectedRoleName}
-              </span>
-            ) : null}
-            {isDirty ? (
-              <span className="badge text-bg-warning-subtle border text-warning-emphasis px-2 py-1">
-                Unsaved changes
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="row g-2 align-items-end mb-3">
-          <div className="col-md-4">
-            <label className="form-label small mb-1">
+      <ReportCard
+        title="Select Role & Module"
+        subtitle="Permissions are saved per role. Users get the permissions of their role."
+        icon={SlidersHorizontal}
+      >
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+        <div className="row g-3 align-items-end">
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label" htmlFor="perm-role">
               <span className="text-danger">*</span> Role
             </label>
             <select
+              id="perm-role"
               className="form-select"
               value={filterRoleId}
               disabled={loadingRoles || saving}
@@ -438,19 +450,21 @@ export default function UserAccessControlPage() {
                 setStep('filters');
               }}
             >
-              <option value="">--Select--</option>
+              <option value="">{loadingRoles ? 'Loading roles…' : 'Select role'}</option>
               {roles.map((role) => (
                 <option key={role.roleId} value={String(role.roleId)}>
                   {role.roleName}
+                  {role.isActive ? '' : ' (inactive)'}
                 </option>
               ))}
             </select>
           </div>
-          <div className="col-md-4">
-            <label className="form-label small mb-1">
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label" htmlFor="perm-module">
               <span className="text-danger">*</span> Module
             </label>
             <select
+              id="perm-module"
               className="form-select"
               value={filterModuleKey}
               onChange={(event) => {
@@ -460,7 +474,7 @@ export default function UserAccessControlPage() {
               }}
               disabled={!filterRoleId || loading || saving}
             >
-              <option value="">--Select--</option>
+              <option value="">{loading ? 'Loading modules…' : 'Select module'}</option>
               {tree.map((module) => (
                 <option key={module.moduleKey} value={module.moduleKey}>
                   {module.moduleName}
@@ -468,240 +482,216 @@ export default function UserAccessControlPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-auto d-flex gap-2">
+          <div className="col-lg-4 col-12 d-flex gap-2">
+            <button type="button" className="btn btn-light rpt-btn flex-fill" onClick={handleBack}>
+              <ArrowLeft size={15} />
+              Back
+            </button>
             <button
               type="button"
-              className="btn btn-success"
+              className="btn btn-primary rpt-btn rpt-btn--primary flex-fill"
               onClick={handleView}
               disabled={!filterRoleId || !filterModuleKey || loading || saving}
             >
-              {loading ? 'Loading…' : 'View'}
-            </button>
-            <button type="button" className="btn btn-outline-secondary" onClick={handleBack}>
-              Back
+              {loading ? (
+                <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+              ) : (
+                <Eye size={15} />
+              )}
+              View
             </button>
           </div>
         </div>
+      </ReportCard>
 
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+      {step === 'filters' ? (
+        <div className="rpt-placeholder">
+          <span className="rpt-placeholder-icon">
+            <KeyRound size={26} strokeWidth={1.6} />
+          </span>
+          <strong>No module opened yet</strong>
+          <p>
+            Select a role and a module (Masters, Transactions, Utilities, Reports, Consolidation,
+            Security, HR Management), then click View.
+          </p>
+        </div>
+      ) : null}
 
-        {loading && filterRoleId ? (
-          <div className="ui-inline-loader mb-3" role="status" aria-label="Loading">
-            <span className="ui-loading-spinner-ring" aria-hidden="true" />
-            <span>Loading permissions…</span>
-          </div>
-        ) : null}
+      {step !== 'filters' && selectedModule ? (
+        <ReportCard
+          title={selectedSubModule ? `${selectedSubModule.subModuleName} Pages` : `${selectedModule.moduleName} Sub Modules`}
+          subtitle={
+            selectedSubModule
+              ? 'Tick Add / Edit / Cancel / Delete / View for each page. Use the first row to tick a whole column.'
+              : 'Choose a sub module to manage its page permissions.'
+          }
+          icon={selectedSubModule ? labelIcon(selectedSubModule.subModuleName) : labelIcon(selectedModule.moduleName)}
+          actions={
+            isDirty ? <span className="sec-pill sec-pill--warning">Unsaved changes</span> : null
+          }
+        >
+          <nav className="sec-steps" aria-label="Permission path">
+            <span className="sec-step">
+              <Shield size={13} />
+              {selectedRoleName}
+            </span>
+            <ChevronRight size={14} className="text-muted" />
+            {selectedSubModule ? (
+              <button type="button" className="sec-step" onClick={handleBack}>
+                {selectedModule.moduleName}
+              </button>
+            ) : (
+              <span className="sec-step is-active">{selectedModule.moduleName}</span>
+            )}
+            {selectedSubModule ? (
+              <>
+                <ChevronRight size={14} className="text-muted" />
+                <span className="sec-step is-active">{selectedSubModule.subModuleName}</span>
+              </>
+            ) : null}
+          </nav>
 
-        {step === 'filters' ? (
-          <div className="text-muted small py-3">
-            Select Role and Module (Masters, Transactions, Utilities, Reports, Consolidation, Security,
-            HR Management), then click View to open sub modules.
-          </div>
-        ) : null}
-
-        {step === 'submodules' && selectedModule ? (
-          <div className="section-hub" style={{ padding: 0 }}>
-            <div className="section-hub-header mb-3">
-              <div className="section-hub-header-main">
-                <div>
-                  <div className="section-hub-kicker">
-                    <button type="button" className="btn btn-link p-0 section-hub-back" onClick={handleBack}>
-                      <ArrowLeft size={14} /> Back
-                    </button>
-                    <span> / {selectedModule.moduleName}</span>
-                  </div>
-                  <h4 className="section-hub-title mb-1">Sub Modules</h4>
-                  <p className="section-hub-desc mb-0">
-                    Choose a sub module to manage page permissions.
-                  </p>
-                </div>
-              </div>
-              <div className="section-hub-header-meta">
-                <span className="section-hub-count">{subModules.length} groups</span>
-              </div>
-            </div>
-
-            <div className={`section-hub-grid${subModules.length > 8 ? ' is-dense' : ''}`}>
+          {step === 'submodules' ? (
+            <div className="sec-submodule-grid">
               {subModules.map((subModule, index) => {
                 const Icon = labelIcon(subModule.subModuleName);
                 const color = HUB_ICON_COLORS[index % HUB_ICON_COLORS.length];
                 const count = subModule.pageCount ?? subModule.pages.length;
+                const { allowed, available } = subModuleAllowed(subModule);
                 return (
                   <button
                     key={subModule.subModuleKey}
                     type="button"
-                    className="section-hub-card text-start"
+                    className="sec-submodule"
                     onClick={() => openSubModule(subModule)}
                   >
-                    <span className="section-hub-icon" style={{ background: color }} aria-hidden="true">
-                      <Icon size={18} color="#fff" />
+                    <span className="sec-submodule-icon" style={{ background: color }} aria-hidden="true">
+                      <Icon size={18} />
                     </span>
-                    <span className="section-hub-copy">
+                    <span className="sec-submodule-copy">
                       <strong>{subModule.subModuleName}</strong>
                       <span>
-                        {count} page{count === 1 ? '' : 's'} available
+                        {count} page{count === 1 ? '' : 's'} · {allowed}/{available} allowed
                       </span>
                     </span>
-                    <ArrowRight size={16} className="section-hub-arrow" aria-hidden="true" />
+                    <ArrowRight size={16} className="sec-submodule-arrow" aria-hidden="true" />
                   </button>
                 );
               })}
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {step === 'pages' && selectedModule && selectedSubModule ? (
-          <>
-            <div className="section-hub-header mb-3">
-              <div className="section-hub-header-main">
-                <div>
-                  <div className="section-hub-kicker">
-                    <button type="button" className="btn btn-link p-0 section-hub-back" onClick={handleBack}>
-                      <ArrowLeft size={14} /> Back to sub modules
-                    </button>
-                    <span>
-                      {' '}
-                      / {selectedModule.moduleName} / {selectedSubModule.subModuleName}
-                    </span>
-                  </div>
-                  <h4 className="section-hub-title mb-1">{selectedSubModule.subModuleName} Pages</h4>
-                  <p className="section-hub-desc mb-0">
-                    Enable Add / Edit / Cancel / Delete / View for each page.
-                  </p>
-                </div>
-              </div>
-              <div className="section-hub-header-meta">
-                <span className="section-hub-count">{matrixPages.length} pages</span>
-              </div>
-            </div>
-
-            <div className="table-responsive">
-              <table className="table table-sm table-bordered table-hover align-middle mb-0 branch-list-table">
-                <thead className="table-light">
-                  <tr>
-                    <th>Module</th>
-                    <th>Sub Module</th>
-                    <th>Page</th>
-                    {ACTION_COLUMNS.map((column) => (
-                      <th key={column} className="text-center" style={{ width: 72 }}>
-                        {COLUMN_LABELS[column]}
-                      </th>
-                    ))}
-                  </tr>
-                  <tr>
-                    <th colSpan={3} className="small text-muted">
-                      Select all
-                    </th>
-                    {ACTION_COLUMNS.map((column) => (
-                      <th key={`all-${column}`} className="text-center">
-                        {columnHasAny(column) ? (
+          {step === 'pages' && selectedSubModule ? (
+            <>
+              <div className="rpt-table-wrap">
+                <table className="table rpt-table sec-matrix align-middle">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 56 }}>S.No</th>
+                      <th>Page</th>
+                      {ACTION_COLUMNS.map((column) => (
+                        <th key={column} className="sec-matrix-action">
+                          {COLUMN_LABELS[column]}
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="sec-matrix-all">
+                      <th />
+                      <th>Select all</th>
+                      {ACTION_COLUMNS.map((column) => (
+                        <th key={`all-${column}`} className="sec-matrix-action">
                           <input
                             type="checkbox"
                             className="form-check-input"
-                            checked={columnAllChecked(column)}
+                            disabled={!columnHasAny(column)}
+                            checked={columnHasAny(column) && columnAllChecked(column)}
                             onChange={(event) => toggleColumnAll(column, event.target.checked)}
                             aria-label={`Select all ${COLUMN_LABELS[column]}`}
                           />
-                        ) : (
-                          <input
-                            type="checkbox"
-                            className="form-check-input"
-                            disabled
-                            checked={false}
-                            aria-hidden
-                            tabIndex={-1}
-                          />
-                        )}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {matrixPages.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="text-center text-muted py-4">
-                        No pages found for this sub module.
-                      </td>
+                        </th>
+                      ))}
                     </tr>
-                  ) : (
-                    matrixPages.map((page) => (
+                  </thead>
+                  <tbody>
+                    <ReportTableState
+                      colSpan={2 + ACTION_COLUMNS.length}
+                      loading={false}
+                      empty={matrixPages.length === 0}
+                      emptyText="No pages found for this sub module."
+                    />
+                    {matrixPages.map((page, index) => (
                       <tr key={page.pageKey}>
-                        <td>{selectedModule.moduleName}</td>
-                        <td>{selectedSubModule.subModuleName}</td>
+                        <td>{index + 1}</td>
                         <td>
-                          <div className="d-flex align-items-center gap-2">
+                          <label className="sec-matrix-page mb-0">
                             <input
                               type="checkbox"
-                              className="form-check-input m-0"
+                              className="form-check-input"
                               checked={rowAllChecked(page)}
                               onChange={(event) => toggleRowAll(page, event.target.checked)}
                               aria-label={`Select all actions for ${page.pageName}`}
                             />
                             <span>{page.pageName}</span>
-                          </div>
+                          </label>
                         </td>
                         {ACTION_COLUMNS.map((column) => {
                           const action = findActionForColumn(page, column);
                           return (
-                            <td key={`${page.pageKey}-${column}`} className="text-center">
-                              {action ? (
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input"
-                                  checked={action.allowed}
-                                  onChange={(event) =>
-                                    setActionAllowed(action.permissionId, event.target.checked)
-                                  }
-                                  aria-label={`${page.pageName} ${COLUMN_LABELS[column]}`}
-                                />
-                              ) : (
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input"
-                                  disabled
-                                  checked={false}
-                                  aria-hidden
-                                  tabIndex={-1}
-                                />
-                              )}
+                            <td key={`${page.pageKey}-${column}`} className="sec-matrix-action">
+                              <input
+                                type="checkbox"
+                                className="form-check-input"
+                                disabled={!action}
+                                checked={Boolean(action?.allowed)}
+                                onChange={(event) =>
+                                  action && setActionAllowed(action.permissionId, event.target.checked)
+                                }
+                                aria-label={`${page.pageName} ${COLUMN_LABELS[column]}`}
+                              />
                             </td>
                           );
                         })}
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
-              <div className="small text-muted fw-semibold">
-                Showing {matrixPages.length} page{matrixPages.length === 1 ? '' : 's'}
+              <div className="sec-savebar">
+                <span className={`sec-savebar-note${isDirty ? ' is-dirty' : ''}`}>
+                  {matrixCounts.allowed} of {matrixCounts.available} permissions allowed
+                  {isDirty ? ' · unsaved changes' : ''}
+                </span>
+                <div className="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-light rpt-btn"
+                    disabled={saving || !isDirty}
+                    onClick={handleCancel}
+                  >
+                    <X size={15} />
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary rpt-btn rpt-btn--primary"
+                    disabled={saving || !filterRoleId || !isDirty}
+                    onClick={() => void handleSave()}
+                  >
+                    {saving ? (
+                      <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                    ) : (
+                      <Save size={15} />
+                    )}
+                    {saving ? 'Saving…' : 'Save Permissions'}
+                  </button>
+                </div>
               </div>
-              <div className="d-flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn-primary d-inline-flex align-items-center gap-2"
-                  disabled={saving || !filterRoleId || !isDirty}
-                  onClick={() => void handleSave()}
-                >
-                  <Save size={15} />
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                  disabled={saving || !isDirty}
-                  onClick={handleCancel}
-                >
-                  <X size={15} />
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </>
-        ) : null}
-      </div>
+            </>
+          ) : null}
+        </ReportCard>
+      ) : null}
     </div>
   );
 }
+

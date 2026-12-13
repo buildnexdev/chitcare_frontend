@@ -1,0 +1,92 @@
+.notice-letters {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.notice-letter {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.notice-letter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #eef2f7;
+  background: #f8fafc;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.notice-letter-index {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #e0e7ff;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.notice-letter-ref {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.notice-letter-ref strong {
+  color: #0f172a;
+}
+
+.notice-letter-name {
+  flex: 1;
+  min-width: 140px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.notice-letter-body {
+  margin: 0;
+  padding: 24px 28px;
+  max-height: 520px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #0f172a;
+  background: #fff;
+}
+
+@media print {
+  .notice-letters {
+    gap: 0;
+  }
+
+  .notice-letter {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .notice-letter:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .notice-letter-body {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+}

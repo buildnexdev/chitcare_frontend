@@ -1,8 +1,79 @@
-import type { CompanyInfo } from '../../../services/accountReportService';
+import type { AccountReportLookups, CompanyInfo } from '../../../services/accountReportService';
+import { money, ReportTableState } from '../enrollments/reportShared';
+
+export type StatementLine = { particulars: string; amount: number };
+
+/** One side of a two-sided statement (Balance Sheet / P&L) rendered as its own rpt-table. */
+export function StatementSideTable({
+  heading,
+  lines,
+  total,
+  loading,
+  emptyText,
+  isTotalLine,
+}: {
+  heading: string;
+  lines: StatementLine[];
+  total: number;
+  loading: boolean;
+  emptyText: string;
+  isTotalLine?: (line: StatementLine) => boolean;
+}) {
+  return (
+    <>
+      <h4 className="rpt-section-title">{heading}</h4>
+      <div className="rpt-table-wrap">
+        <table className="table rpt-table align-middle">
+          <thead>
+            <tr>
+              <th>Particulars</th>
+              <th className="text-end">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ReportTableState colSpan={2} loading={loading} empty={lines.length === 0} emptyText={emptyText} />
+            {!loading &&
+              lines.map((line, idx) => (
+                <tr key={`${line.particulars}-${idx}`} className={isTotalLine?.(line) ? 'rpt-row-total' : undefined}>
+                  <td>{line.particulars}</td>
+                  <td className="text-end">{money(line.amount)}</td>
+                </tr>
+              ))}
+          </tbody>
+          {!loading ? (
+            <tfoot>
+              <tr>
+                <td>Total {heading}</td>
+                <td className="text-end">{money(total)}</td>
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+      </div>
+    </>
+  );
+}
 
 /** Omit branchId when "All Branches" (0 or empty) so the backend treats it as all. */
 export const branchQuery = (branchId: string) =>
   branchId && branchId !== '0' ? { branchId: Number(branchId) } : {};
+
+/** Resolves the selected branch label; '' / '0' map to the "All Branches" lookup entry. */
+export const lookupBranchName = (lookups: AccountReportLookups | null, branchId: string) => {
+  const isAll = !branchId || branchId === '0';
+  const match = (lookups?.branches ?? []).find((b) =>
+    isAll ? b.branchId === 0 : String(b.branchId) === branchId
+  );
+  return match?.branchName ?? (isAll ? 'All branches' : '');
+};
+
+export const fileSlug = (...parts: Array<string | null | undefined>) =>
+  parts
+    .filter(Boolean)
+    .join('-')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 
 export function CompanyReportHeader({
   company,
@@ -15,11 +86,18 @@ export function CompanyReportHeader({
 }) {
   if (!company) return null;
   return (
-    <div className="text-center mb-3">
-      <div className="fw-bold text-uppercase">{company.companyName}</div>
-      <div className="small">{company.companyAddress}</div>
-      {company.phoneNumber ? <div className="small">Ph: {company.phoneNumber}</div> : null}
-      <h4 className="h6 fw-bold text-uppercase mt-2 mb-0">{title}</h4>
+    <div className="text-center pb-3 mb-3 border-bottom">
+      <div className="fw-bold text-uppercase text-dark" style={{ letterSpacing: '0.04em' }}>
+        {company.companyName}
+      </div>
+      {company.companyAddress ? <div className="small text-secondary">{company.companyAddress}</div> : null}
+      {company.phoneNumber ? <div className="small text-secondary">Ph: {company.phoneNumber}</div> : null}
+      <div
+        className="small fw-bold text-uppercase text-primary mt-2"
+        style={{ letterSpacing: '0.06em' }}
+      >
+        {title}
+      </div>
       {meta ? <div className="small text-muted">{meta}</div> : null}
     </div>
   );

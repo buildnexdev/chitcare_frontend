@@ -1,0 +1,148 @@
+/* Transactions dashboard — extends masters-dashboard.css */
+
+.td-hero-compare {
+  color: rgba(248, 250, 252, 0.6);
+}
+
+.td-cards {
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  overflow-x: visible;
+}
+
+.td-card-value {
+  font-size: 1.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.td-card-count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.td-card-bar {
+  background: #e2e8f0;
+}
+
+.td-badge.is-down {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.td-badge.is-flat {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.td-legend-count {
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.td-issued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.td-issued a {
+  color: #0f4c81;
+  text-decoration: none;
+}
+
+.td-issued-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+
+.td-issued-chips span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.66rem;
+}
+
+.td-hbars .md-hbar {
+  grid-template-columns: 110px 1fr 64px;
+}
+
+.td-recent {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.td-recent th {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+  background: #f8fafc;
+  white-space: nowrap;
+}
+
+.td-recent td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.td-recent a {
+  font-weight: 700;
+  color: #0f4c81;
+  text-decoration: none;
+}
+
+.td-recent a:hover {
+  text-decoration: underline;
+}
+
+.td-party {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.td-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.td-type.is-in {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.td-type.is-out {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.td-amount {
+  font-weight: 800;
+}
+
+.td-amount.is-in {
+  color: #15803d;
+}
+
+.td-amount.is-out {
+  color: #be123c;
+}

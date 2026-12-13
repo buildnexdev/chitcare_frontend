@@ -554,7 +554,169 @@ export const buildStaffRegistrationPayload = (
   return formData;
 };
 
+export type HrAttendanceSummary = {
+  present: number;
+  absent: number;
+  halfDay: number;
+  late: number;
+  leave: number;
+  marked: number;
+};
+
+export type HrRegisterEmployee = {
+  userID: number;
+  employeeCode: string | null;
+  fullName: string | null;
+  phoneNumber: string | null;
+  email: string | null;
+  gender: string | null;
+  dateOfBirth: string | null;
+  branchName: string | null;
+  roleName: string | null;
+  department: string | null;
+  designation: string | null;
+  employmentType: string | null;
+  joiningDate: string | null;
+  confirmationDate: string | null;
+  retirementDate: string | null;
+  serviceMonths: number | null;
+  isNewJoiner: boolean;
+  employeeStatus: string;
+  shiftName: string | null;
+  workLocation: string | null;
+  salary: {
+    basic: number;
+    hra: number;
+    allowances: number;
+    gross: number;
+    pf: number;
+    esi: number;
+    otherDeductions: number;
+    deductions: number;
+    net: number;
+    paymentMode: string | null;
+  };
+  pfNumber: string | null;
+  panMasked: string | null;
+  aadhaarMasked: string | null;
+  kycStatus: 'Verified' | 'Pending' | 'Missing';
+  documents: number;
+  attendance: HrAttendanceSummary;
+  leave: { approvedDays: number; pending: number };
+};
+
+export type HrRegisterResult = {
+  month: string;
+  data: HrRegisterEmployee[];
+  summary: {
+    total: number;
+    active: number;
+    inactive: number;
+    newJoiners: number;
+    departments: number;
+    monthlyGross: number;
+    monthlyNet: number;
+    kycPending: number;
+    presentDays: number;
+    leaveDays: number;
+    pendingLeaves: number;
+  };
+  lookups: { departments: string[]; designations: string[] };
+};
+
+export type HrRegisterFilters = {
+  search?: string;
+  branchId?: string;
+  department?: string;
+  designation?: string;
+  status?: string;
+  joiningFrom?: string;
+  joiningTo?: string;
+  month?: string;
+};
+
+export type HrProfileSection = 'experience' | 'kyc' | 'bank' | 'office' | 'payroll' | 'benefits';
+
+export type HrExperienceRow = {
+  isFresher?: number | boolean;
+  previousCompanyName: string | null;
+  previousDesignation: string | null;
+  previousDepartment: string | null;
+  employmentType: string | null;
+  joiningDate: string | null;
+  relievingDate: string | null;
+  previousSalary: number | string | null;
+  lastDrawnSalary: number | string | null;
+  totalExperience: string | null;
+  reasonForLeaving: string | null;
+  previousCompanyHrName: string | null;
+  previousCompanyContact: string | null;
+  experienceLetterFile?: string | null;
+  relievingLetterFile?: string | null;
+};
+
+export type HrDocumentRow = {
+  userDocumentDetailsID: number;
+  documentName: string;
+  documentType: string | null;
+  documentNumber: string | null;
+  filePath: string | null;
+  uploadDate: string | null;
+  expiryDate: string | null;
+  verificationStatus: string;
+  remarks: string | null;
+};
+
+export type HrProfile = {
+  userID: number;
+  personal: EmployeeDetail['personal'] & { employeePhoto: string | null };
+  official: Record<string, string | number | null>;
+  experience: HrExperienceRow[];
+  kyc: Record<string, string | number | null> | null;
+  kycValues: { panNumber: string | null; aadhaarOnFile: boolean };
+  documents: HrDocumentRow[];
+  branchName: string | null;
+  pfNumber: string | null;
+  bank: Record<string, unknown>;
+  payroll: Record<string, unknown>;
+  benefits: Record<string, unknown>;
+  profileUpdatedAt: string | null;
+  managers: Array<{ userID: number; fullName: string | null; employeeCode: string | null }>;
+};
+
 export const employeeApi = {
+  hrProfile: (userID: number) =>
+    api.get(`/employees/${userID}/hr-profile`).then((response) => unwrapApiData<HrProfile>(response.data)),
+
+  saveHrSection: (userID: number, section: HrProfileSection, payload: Record<string, unknown>) =>
+    api
+      .put(`/employees/${userID}/hr-profile/${section}`, payload)
+      .then((response) => unwrapApiData<HrProfile>(response.data)),
+
+  uploadDocument: (userID: number, formData: FormData) =>
+    api
+      .post(`/employees/${userID}/documents`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((response) => unwrapApiData<HrProfile>(response.data)),
+
+  setDocumentStatus: (userID: number, documentId: number, verificationStatus: string) =>
+    api
+      .patch(`/employees/${userID}/documents/${documentId}`, { verificationStatus })
+      .then((response) => unwrapApiData<HrProfile>(response.data)),
+
+  deleteDocument: (userID: number, documentId: number) =>
+    api
+      .delete(`/employees/${userID}/documents/${documentId}`)
+      .then((response) => unwrapApiData<HrProfile>(response.data)),
+
+  hrRegister: (filters: HrRegisterFilters = {}) =>
+    api
+      .get('/employees/hr-register', {
+        params: Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+      })
+      .then((response) => unwrapApiData<HrRegisterResult>(response.data)),
+
   list: (options: EmployeeListFilters = {}) =>
     api
       .get('/employees', { params: options })

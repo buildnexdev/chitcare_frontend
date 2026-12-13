@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileText, SlidersHorizontal, UserX } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,15 +11,44 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportDetails,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  ReportToggle,
   todayIso,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/removal-members/removal-member-account-copy';
+
+const receiptColumns: ReportExportInput['columns'] = [
+  { header: 'Date' },
+  { header: 'Receipt No' },
+  { header: 'Mode' },
+  { header: 'Cheque No' },
+  { header: 'Month & Year' },
+  { header: 'Dividend', align: 'right' },
+  { header: 'Net Payable', align: 'right' },
+  { header: 'Sub Amt', align: 'right' },
+  { header: 'Pen / Inc', align: 'right' },
+  { header: 'Others', align: 'right' },
+  { header: 'Discount', align: 'right' },
+  { header: 'Rect. Total', align: 'right' },
+  { header: 'Credit / Due', align: 'right' },
+  { header: 'Remarks' },
+];
+
+const creditOrDue = (value: number) => `${money(Math.abs(value))}${value < 0 ? ' Dr' : ''}`;
 
 export default function RemovalMemberAccountCopyPage() {
   const navigate = useNavigate();
@@ -66,6 +96,10 @@ export default function RemovalMemberAccountCopyPage() {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const removedForGroup = useMemo(
     () =>
@@ -108,28 +142,83 @@ export default function RemovalMemberAccountCopyPage() {
   };
 
   const header = result?.header;
+  const receipts = result?.receipts ?? [];
+  const totals = result?.receiptTotals;
+  const dueSchedule = result?.dueSchedule ?? [];
+
+  const exportInput = (): ReportExportInput => ({
+    title: 'Removal Member Account Copy',
+    fileName: `removal-member-account-copy-${header?.chitReference || ticketNumber}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Chit Reference', header?.chitReference || '—'],
+      ['Subscriber', header?.subscriberName || '—'],
+      ['Cancel Date', formatDate(header?.cancelDate)],
+      ['As on', formatDate(date)],
+    ],
+    columns: receiptColumns,
+    rows: receipts.map((row) => [
+      formatDate(row.date),
+      row.receiptNo,
+      row.mode,
+      row.chequeNo || '',
+      row.monthYear || '',
+      money(row.dividend),
+      money(row.netPayable),
+      money(row.subAmt),
+      money(row.penInc),
+      money(row.others),
+      money(row.discount),
+      money(row.rectTotal),
+      creditOrDue(row.creditOrDue),
+      row.remarks || '',
+    ]),
+    footer: totals
+      ? [
+          'Total',
+          '',
+          '',
+          '',
+          '',
+          money(totals.dividend),
+          money(totals.netPayable),
+          money(totals.subAmt),
+          money(totals.penInc),
+          money(totals.others),
+          money(totals.discount),
+          money(totals.rectTotal),
+          '',
+          '',
+        ]
+      : undefined,
+    orientation: 'landscape',
+  });
 
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Removal Member Account Copy"
-        description="Reports → Removal Members → Removal Members Account Copy"
+        description="Complete account statement of a removed member ticket with receipts and dues."
+        icon={UserX}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Cancel Member Account Copy">
+
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, group and removed ticket, pick the sections to include, then generate."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -137,9 +226,9 @@ export default function RemovalMemberAccountCopyPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Group
+              <span className="text-danger">*</span> Group &amp; Ticket
             </label>
             <div className="d-flex gap-2">
               <select
@@ -150,7 +239,7 @@ export default function RemovalMemberAccountCopyPage() {
                   setTicketNumber('');
                 }}
               >
-                <option value="">Select</option>
+                <option value="">Select group</option>
                 {branchGroups.map((g) => (
                   <option key={g.groupId} value={g.groupId}>
                     {g.groupCode}
@@ -174,248 +263,209 @@ export default function RemovalMemberAccountCopyPage() {
               </datalist>
             </div>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Subscriber</label>
-            <input className="form-control" value={subscriber} readOnly />
+            <input className="form-control" value={subscriber} placeholder="Auto-filled from ticket" readOnly />
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Date
             </label>
-            <input
-              type="date"
-              className="form-control"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="col-12 d-flex flex-wrap gap-4">
-            <label className="form-check-label small">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
+          <div className="col-12">
+            <label className="form-label small mb-1">Include in report</label>
+            <div className="rpt-toggles">
+              <ReportToggle
+                id="rmacAllReceipts"
+                label="All receipts"
                 checked={allReceipts}
-                onChange={(e) => setAllReceipts(e.target.checked)}
+                onChange={setAllReceipts}
               />
-              All Receipts
-            </label>
-            <label className="form-check-label small">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
+              <ReportToggle
+                id="rmacAuction"
+                label="Auction particulars"
                 checked={auctionParticulars}
-                onChange={(e) => setAuctionParticulars(e.target.checked)}
+                onChange={setAuctionParticulars}
               />
-              Auction Particulars
-            </label>
-            <label className="form-check-label small">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
+              <ReportToggle
+                id="rmacDue"
+                label="Due information"
                 checked={dueInformation}
-                onChange={(e) => setDueInformation(e.target.checked)}
+                onChange={setDueInformation}
               />
-              Due Information
-            </label>
+            </div>
           </div>
         </div>
+
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && Boolean(header)}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
 
-      {generated && header ? (
-        <>
-          <ReportCard title="Member Particulars">
-            <div className="row small g-3">
-              <div className="col-md-4">
-                <div>
-                  <strong>Name & Address</strong>
-                </div>
-                <div>{header.subscriberName}</div>
-                <div>{header.address}</div>
-                <div className="mt-2">
-                  <strong>Agent Name:</strong> {header.agentName}
-                </div>
-                <div>
-                  <strong>Agent Code:</strong> {header.agentCode}
-                </div>
-              </div>
-              <div className="col-md-4">
-                <div>
-                  <strong>Chit Reference:</strong> {header.chitReference}
-                </div>
-                <div>
-                  <strong>Group Value:</strong> {money(header.groupValue)}
-                </div>
-                <div>
-                  <strong>No. Of Installments:</strong> {header.noOfInstallments}
-                </div>
-                <div>
-                  <strong>Bye-Law No.:</strong> {header.byeLawNo}
-                </div>
-                <div>
-                  <strong>Bye-Law Date:</strong> {formatDate(header.byeLawDate)}
-                </div>
-                <div>
-                  <strong>Commencement:</strong> {formatDate(header.commencement)}
-                </div>
-                <div>
-                  <strong>Closing Date:</strong> {formatDate(header.closingDate)}
-                </div>
-              </div>
-              <div className="col-md-4">
-                <div>
-                  <strong>Enrol Date:</strong> {formatDate(header.enrolDate)}
-                </div>
-                <div>
-                  <strong>L.P. Date:</strong> {formatDate(header.lpDate)}
-                </div>
-                <div>
-                  <strong>Paid Up To:</strong> {header.paidUpTo}
-                </div>
-                <div>
-                  <strong>Position:</strong> {header.position}
-                </div>
-                <div>
-                  <strong>Cancel Date:</strong> {formatDate(header.cancelDate)}
-                </div>
-              </div>
+      {generated ? (
+        <ReportCard
+          title="Cancel Member Account Copy"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · As on <strong>{formatDate(date)}</strong>
+            </>
+          }
+          icon={FileText}
+        >
+          {loading ? (
+            <div className="ui-inline-loader" role="status" aria-label="Loading">
+              <span className="ui-loading-spinner-ring" aria-hidden="true" />
+              <span>Loading…</span>
             </div>
-          </ReportCard>
+          ) : !header ? (
+            <div className="rpt-placeholder">
+              <strong>No account found</strong>
+              <p>Check the group and ticket number, then generate again.</p>
+            </div>
+          ) : (
+            <>
+              <div className="rpt-stats">
+                <ReportStat label="Group Value" value={money(header.groupValue)} />
+                <ReportStat label="Paid Up To" value={header.paidUpTo} tone="primary" />
+                <ReportStat label="Receipts" value={receipts.length} />
+                <ReportStat label="Total Received" value={money(totals?.rectTotal)} tone="success" />
+                {dueInformation && dueSchedule.length > 0 ? (
+                  <ReportStat label="Net Due" value={money(result?.dueTotal)} tone="warning" />
+                ) : null}
+              </div>
 
-          <ReportCard title="Receipt Details">
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm align-middle mb-0">
-                <thead className="table-primary">
-                  <tr>
-                    <th colSpan={2} className="text-center">
-                      Receipt Details
-                    </th>
-                    <th rowSpan={2}>Mode</th>
-                    <th rowSpan={2}>Cheque No</th>
-                    <th rowSpan={2}>Month & Year</th>
-                    <th rowSpan={2} className="text-end">
-                      Dividend
-                    </th>
-                    <th rowSpan={2} className="text-end">
-                      Net Payable
-                    </th>
-                    <th colSpan={5} className="text-center">
-                      Receipt Information
-                    </th>
-                    <th rowSpan={2} className="text-end">
-                      Credit or Due
-                    </th>
-                    <th rowSpan={2}>Remarks</th>
-                  </tr>
-                  <tr>
-                    <th>Date</th>
-                    <th>No</th>
-                    <th className="text-end">SubAmt</th>
-                    <th className="text-end">PenInc</th>
-                    <th className="text-end">Others</th>
-                    <th className="text-end">Discount</th>
-                    <th className="text-end">Rect. Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
+              <h4 className="rpt-section-title">Member Particulars</h4>
+              <ReportDetails
+                items={[
+                  ['Subscriber Name', header.subscriberName],
+                  ['Address', header.address || '—'],
+                  ['Agent Name', header.agentName || '—'],
+                  ['Agent Code', header.agentCode || '—'],
+                ]}
+              />
+
+              <h4 className="rpt-section-title">Chit Details</h4>
+              <ReportDetails
+                items={[
+                  ['Chit Reference', header.chitReference],
+                  ['Group Value', money(header.groupValue)],
+                  ['No. of Installments', header.noOfInstallments],
+                  ['Bye-Law No', header.byeLawNo || '—'],
+                  ['Bye-Law Date', formatDate(header.byeLawDate)],
+                  ['Commencement', formatDate(header.commencement)],
+                  ['Closing Date', formatDate(header.closingDate)],
+                  ['Enrol Date', formatDate(header.enrolDate)],
+                  ['L.P. Date', formatDate(header.lpDate)],
+                  ['Paid Up To', header.paidUpTo],
+                  ['Position', header.position || '—'],
+                  ['Cancel Date', formatDate(header.cancelDate)],
+                ]}
+              />
+
+              <h4 className="rpt-section-title">Receipt Details</h4>
+              <div className="rpt-table-wrap">
+                <table className="table rpt-table align-middle">
+                  <thead>
                     <tr>
-                      <td colSpan={14} className="text-center py-3">
-                        <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                      </td>
+                      {receiptColumns.map((col) => (
+                        <th key={col.header} className={col.align === 'right' ? 'text-end' : undefined}>
+                          {col.header}
+                        </th>
+                      ))}
                     </tr>
-                  ) : (result?.receipts ?? []).length === 0 ? (
-                    <tr>
-                      <td colSpan={14} className="text-center text-muted py-3">
-                        No receipts found.
-                      </td>
-                    </tr>
-                  ) : (
-                    result?.receipts.map((row, idx) => (
+                  </thead>
+                  <tbody>
+                    <ReportTableState
+                      colSpan={14}
+                      loading={false}
+                      empty={receipts.length === 0}
+                      emptyText="No receipts found for this ticket."
+                    />
+                    {receipts.map((row, idx) => (
                       <tr key={`${row.receiptNo}-${idx}`}>
                         <td>{formatDate(row.date)}</td>
-                        <td>{row.receiptNo}</td>
-                        <td>{row.mode}</td>
-                        <td>{row.chequeNo}</td>
-                        <td>{row.monthYear}</td>
+                        <td className="fw-semibold">{row.receiptNo}</td>
+                        <td>{row.mode || '—'}</td>
+                        <td>{row.chequeNo || '—'}</td>
+                        <td>{row.monthYear || '—'}</td>
                         <td className="text-end">{money(row.dividend)}</td>
                         <td className="text-end">{money(row.netPayable)}</td>
                         <td className="text-end">{money(row.subAmt)}</td>
                         <td className="text-end">{money(row.penInc)}</td>
                         <td className="text-end">{money(row.others)}</td>
                         <td className="text-end">{money(row.discount)}</td>
-                        <td className="text-end">{money(row.rectTotal)}</td>
-                        <td className="text-end">
-                          {money(Math.abs(row.creditOrDue))}
-                          {row.creditOrDue < 0 ? ' Dr' : ''}
-                        </td>
-                        <td>{row.remarks}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-                {(result?.receipts ?? []).length > 0 ? (
-                  <tfoot>
-                    <tr className="fw-semibold">
-                      <td colSpan={5}>Total</td>
-                      <td className="text-end">{money(result?.receiptTotals.dividend)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.netPayable)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.subAmt)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.penInc)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.others)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.discount)}</td>
-                      <td className="text-end">{money(result?.receiptTotals.rectTotal)}</td>
-                      <td colSpan={2} />
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
-            </div>
-          </ReportCard>
-
-          {dueInformation && (result?.dueSchedule ?? []).length > 0 ? (
-            <ReportCard title="Due Information">
-              <div className="table-responsive" style={{ maxWidth: 520 }}>
-                <table className="table table-bordered table-sm align-middle mb-0">
-                  <thead className="table-primary">
-                    <tr>
-                      <th>Installment No</th>
-                      <th className="text-center">Month</th>
-                      <th className="text-end">Dividend</th>
-                      <th className="text-end">Net Due</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result?.dueSchedule.map((row) => (
-                      <tr key={row.installmentNo}>
-                        <td>{row.installmentNo}</td>
-                        <td className="text-center">{row.month}</td>
-                        <td className="text-end">{money(row.dividend)}</td>
-                        <td className="text-end">{money(row.netDue)}</td>
+                        <td className="text-end fw-semibold">{money(row.rectTotal)}</td>
+                        <td className="text-end">{creditOrDue(row.creditOrDue)}</td>
+                        <td>{row.remarks || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr className="fw-semibold">
-                      <td colSpan={3} className="text-end">
-                        Net Due Amount :
-                      </td>
-                      <td className="text-end">{money(result?.dueTotal)}</td>
-                    </tr>
-                  </tfoot>
+                  {receipts.length > 0 && totals ? (
+                    <tfoot>
+                      <tr>
+                        <td colSpan={5}>Total</td>
+                        <td className="text-end">{money(totals.dividend)}</td>
+                        <td className="text-end">{money(totals.netPayable)}</td>
+                        <td className="text-end">{money(totals.subAmt)}</td>
+                        <td className="text-end">{money(totals.penInc)}</td>
+                        <td className="text-end">{money(totals.others)}</td>
+                        <td className="text-end">{money(totals.discount)}</td>
+                        <td className="text-end">{money(totals.rectTotal)}</td>
+                        <td colSpan={2} />
+                      </tr>
+                    </tfoot>
+                  ) : null}
                 </table>
               </div>
-            </ReportCard>
-          ) : null}
 
-          <ReportSignatures />
-        </>
-      ) : null}
+              {dueInformation && dueSchedule.length > 0 ? (
+                <div className="row g-3">
+                  <div className="col-md-6">
+                    <h4 className="rpt-section-title">Due Information</h4>
+                    <div className="rpt-table-wrap">
+                      <table className="table rpt-table align-middle">
+                        <thead>
+                          <tr>
+                            <th>Installment No</th>
+                            <th>Month</th>
+                            <th className="text-end">Dividend</th>
+                            <th className="text-end">Net Due</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dueSchedule.map((row) => (
+                            <tr key={row.installmentNo}>
+                              <td className="fw-semibold">{row.installmentNo}</td>
+                              <td>{row.month || '—'}</td>
+                              <td className="text-end">{money(row.dividend)}</td>
+                              <td className="text-end">{money(row.netDue)}</td>
+                            </tr>
+                          ))}
+                          <tr className="rpt-row-total">
+                            <td colSpan={3}>Net Due Amount</td>
+                            <td className="text-end">{money(result?.dueTotal)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <ReportSignatures />
+            </>
+          )}
+        </ReportCard>
+      ) : (
+        <ReportPlaceholder message="Select the branch, group and removed ticket above, then click Generate to view the account copy." />
+      )}
     </div>
   );
 }

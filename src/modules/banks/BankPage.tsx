@@ -5,7 +5,6 @@ import {
   BANK_TYPES,
   bankApi,
   type BankRecord,
-  type BankSummary,
 } from '../../services/bankService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { bankMoney } from './bankForm';
@@ -19,8 +18,6 @@ const branchLabel = (row: BankRecord) =>
 
 export default function BankPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
-  const [summary, setSummary] = useState<BankSummary | null>(null);
-
   useEffect(() => {
     void branchApi
       .list({ page: 1, pageSize: 100 })
@@ -72,31 +69,8 @@ export default function BankPage() {
           branchId: filters.branchId ? Number(filters.branchId) : undefined,
           status: filters.status || undefined,
         });
-        setSummary(result.summary ?? null);
         return result;
       }}
-      summary={
-        summary ? (
-          <div className="mc-stats">
-            <div className="mc-stat is-blue">
-              <span>Total Accounts</span>
-              <strong>{summary.totalBankAccounts}</strong>
-            </div>
-            <div className="mc-stat is-green">
-              <span>Active Accounts</span>
-              <strong>{summary.activeBankAccounts}</strong>
-            </div>
-            <div className="mc-stat is-amber">
-              <span>Total Balance</span>
-              <strong>{bankMoney(summary.totalBankBalance)}</strong>
-            </div>
-            <div className="mc-stat is-red">
-              <span>Reconciliation Pending</span>
-              <strong>{summary.reconciliationPending}</strong>
-            </div>
-          </div>
-        ) : null
-      }
       columns={[
         {
           header: 'Bank',

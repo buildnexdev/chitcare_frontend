@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BadgeCheck, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/cheques/honored-cheque-register';
@@ -42,6 +51,13 @@ export default function HonoredChequeRegisterPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const total = useMemo(() => rows.reduce((n, r) => n + Number(r.amount || 0), 0), [rows]);
+  const bankCount = useMemo(() => new Set(rows.map((r) => r.bank).filter(Boolean)).size, [rows]);
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -64,27 +80,61 @@ export default function HonoredChequeRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Honored Cheque Register',
+    fileName: `honored-cheque-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Receipt No' },
+      { header: 'Receipt Date' },
+      { header: 'Chit Ref' },
+      { header: 'Amount', align: 'right' },
+      { header: 'Deposit Date' },
+      { header: 'Honored Date' },
+      { header: 'Cheque No' },
+      { header: 'Bank' },
+      { header: 'Bank Branch' },
+    ],
+    rows: rows.map((row) => [
+      row.receiptNo,
+      formatDate(row.receiptDate),
+      row.chitRef,
+      money(row.amount),
+      formatDate(row.depDate),
+      formatDate(row.hrDate),
+      row.chequeNo,
+      row.bank,
+      row.branch,
+    ]),
+    footer: ['Total', '', '', money(total), '', '', '', '', ''],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Honored Cheque Register"
-        description="Reports → Cheques → Honored Cheque Register"
+        description="Cheques that were deposited and cleared successfully."
+        icon={BadgeCheck}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Cheque Clearance Statement">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -92,13 +142,9 @@ export default function HonoredChequeRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['All', 'Current Month', 'Current Year']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -109,6 +155,9 @@ export default function HonoredChequeRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -116,63 +165,78 @@ export default function HonoredChequeRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Cheque Clearance Statement">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Cheque Clearance Statement"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Cheques" value={rows.length} />
+              <ReportStat label="Banks" value={bankCount} />
+              <ReportStat label="Cleared Amount" value={money(total)} tone="success" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th colSpan={2} className="text-center">
-                    Receipts
-                  </th>
-                  <th rowSpan={2}>Chit Ref</th>
-                  <th rowSpan={2} className="text-end">
-                    Amount
-                  </th>
-                  <th rowSpan={2}>DepDate</th>
-                  <th rowSpan={2}>HR Date</th>
-                  <th rowSpan={2}>ChequeNo</th>
-                  <th rowSpan={2}>Bank</th>
-                  <th rowSpan={2}>Branch</th>
-                </tr>
-                <tr>
-                  <th>ReceiptNo</th>
-                  <th>Date</th>
+                  <th>Receipt No</th>
+                  <th>Receipt Date</th>
+                  <th>Chit Ref</th>
+                  <th className="text-end">Amount</th>
+                  <th>Deposit Date</th>
+                  <th>Honored Date</th>
+                  <th>Cheque No</th>
+                  <th>Bank</th>
+                  <th>Bank Branch</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No honored cheques for the selected period."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${row.chequeNo}-${idx}`}>
-                      <td>{row.receiptNo}</td>
+                      <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td>{row.chitRef}</td>
-                      <td className="text-end">{money(row.amount)}</td>
+                      <td className="text-end fw-semibold">{money(row.amount)}</td>
                       <td>{formatDate(row.depDate)}</td>
-                      <td>{formatDate(row.hrDate)}</td>
+                      <td>
+                        <span className="rpt-pill rpt-pill--success">{formatDate(row.hrDate)}</span>
+                      </td>
                       <td>{row.chequeNo}</td>
-                      <td>{row.bank}</td>
-                      <td>{row.branch}</td>
+                      <td>{row.bank || '—'}</td>
+                      <td>{row.branch || '—'}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={3}>Total</td>
+                    <td className="text-end">{money(total)}</td>
+                    <td colSpan={5} />
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the honored cheque register." />
+      )}
     </div>
   );
 }

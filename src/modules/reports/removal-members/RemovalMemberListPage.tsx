@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SlidersHorizontal, UserMinus, UsersRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/removal-members/removal-member-list';
@@ -44,6 +53,12 @@ export default function RemovalMemberListPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const groupCount = useMemo(() => new Set(rows.map((r) => r.groupName)).size, [rows]);
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -68,27 +83,63 @@ export default function RemovalMemberListPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Removal Member List',
+    fileName: `removal-member-list-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Report Order', reportOrder],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Group' },
+      { header: 'Chit No' },
+      { header: 'Enrol Date' },
+      { header: 'Cancel Date' },
+      { header: 'Subscriber' },
+      { header: 'Agent' },
+      { header: 'Paid', align: 'right' },
+      { header: 'Authorized By' },
+      { header: 'Reason' },
+    ],
+    rows: rows.map((row) => [
+      row.groupName,
+      row.chitNo,
+      formatDate(row.enrolDate),
+      formatDate(row.cancelDate),
+      row.subscriberName,
+      row.agentName,
+      money(row.paid),
+      row.authorize,
+      row.reason,
+    ]),
+    footer: ['Total', '', '', '', '', '', money(paidTotal), '', ''],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Removal Member List"
-        description="Reports → Removal Members → Removal Members List"
+        description="Members removed from chit groups with cancel date, amount paid and reason."
+        icon={UserMinus}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Removal Member List">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, order and period, then generate the removal list."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -96,15 +147,11 @@ export default function RemovalMemberListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Report Order
             </label>
-            <select
-              className="form-select"
-              value={reportOrder}
-              onChange={(e) => setReportOrder(e.target.value)}
-            >
+            <select className="form-select" value={reportOrder} onChange={(e) => setReportOrder(e.target.value)}>
               {(lookups?.reportOrders ?? ['Group']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -112,13 +159,9 @@ export default function RemovalMemberListPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['Current Year']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -129,6 +172,9 @@ export default function RemovalMemberListPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -136,54 +182,63 @@ export default function RemovalMemberListPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Removal Member List">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Removal Member List"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {reportOrder} order · {dateRange}
+            </>
+          }
+          icon={UsersRound}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Removed Members" value={rows.length} />
+              <ReportStat label="Groups" value={groupCount} />
+              <ReportStat label="Total Paid" value={money(paidTotal)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>Group Name</th>
-                  <th>ChitNo</th>
+                  <th>Group</th>
+                  <th>Chit No</th>
                   <th>Enrol Date</th>
                   <th>Cancel Date</th>
-                  <th>Subscriber Name</th>
-                  <th>Agent Name</th>
+                  <th>Subscriber</th>
+                  <th>Agent</th>
                   <th className="text-end">Paid</th>
-                  <th>Authorize</th>
+                  <th>Authorized By</th>
                   <th>Reason</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={9}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No removed members found for the selected filters."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.groupName}-${row.chitNo}-${idx}`}>
                       <td>{row.groupName}</td>
-                      <td>{row.chitNo}</td>
+                      <td className="fw-semibold">{row.chitNo}</td>
                       <td>{formatDate(row.enrolDate)}</td>
                       <td>{formatDate(row.cancelDate)}</td>
                       <td>{row.subscriberName}</td>
-                      <td>{row.agentName}</td>
-                      <td className="text-end">{money(row.paid)}</td>
-                      <td>{row.authorize}</td>
-                      <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{row.reason}</td>
+                      <td>{row.agentName || '—'}</td>
+                      <td className="text-end fw-semibold">{money(row.paid)}</td>
+                      <td>{row.authorize || '—'}</td>
+                      <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{row.reason || '—'}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={6}>Total</td>
                     <td className="text-end">{money(paidTotal)}</td>
                     <td colSpan={2} />
@@ -194,7 +249,9 @@ export default function RemovalMemberListPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and options above, then click Generate to view the removal member list." />
+      )}
     </div>
   );
 }

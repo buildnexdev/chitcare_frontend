@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CalendarDays, CalendarRange, FileText, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,12 +10,17 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportDetails,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from './reportShared';
 
@@ -80,6 +86,10 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
       ),
     [lookups, branchId, period]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -117,24 +127,60 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
 
   const title =
     period === 'Daily' ? 'Daily Member Account Copy' : 'Weekly Member Account Copy';
-  const cardTitle = period === 'Daily' ? 'Account Copy' : 'Weekly Account Copy';
   const resultTitle =
     period === 'Daily' ? 'Daily Members Account Copy' : 'Weekly Members Account Copy';
+  const balance = rows.length ? rows[rows.length - 1].balanceAmount : 0;
+
+  const exportInput = (): ReportExportInput => ({
+    title: resultTitle,
+    fileName: `${period.toLowerCase()}-account-copy-${header?.chitReference || ticketNumber}-${uptoDate}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Chit Reference', header?.chitReference || '—'],
+      ['Subscriber', header?.subscriberName || subscriberName || '—'],
+      ['Upto', formatDate(uptoDate)],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Receipt Date' },
+      { header: 'Receipt No' },
+      { header: 'Amount Collection', align: 'right' },
+      { header: 'Amount Adjustment', align: 'right' },
+      { header: 'Balance Amount', align: 'right' },
+      { header: 'Adjust Details' },
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      formatDate(row.rectDate),
+      row.recNo,
+      money(row.amountCollection),
+      money(row.amountAdjustment),
+      money(row.balanceAmount),
+      row.adjustDetails || '',
+    ]),
+    footer: ['Total', '', '', money(totals.amountCollection), money(totals.amountAdjustment), '', ''],
+  });
 
   return (
     <div className="emp-list-page">
       <PageHeader
         title={title}
-        description={`Reports → Enrolments → ${title}`}
+        description={`${period} chit receipts and adjustments for a single member ticket.`}
+        icon={period === 'Daily' ? CalendarDays : CalendarRange}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title={cardTitle}>
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, group and ticket, then generate the account copy."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -146,7 +192,7 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
                 setGroupId('');
               }}
             >
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -154,42 +200,46 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
               ))}
             </select>
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Group
             </label>
-            <div className="d-flex gap-2">
-              <select
-                className="form-select"
-                value={groupId}
-                onChange={(e) => setGroupId(e.target.value)}
-              >
-                <option value="">Select</option>
-                {branchGroups.map((g) => (
-                  <option key={g.groupId} value={g.groupId}>
-                    {g.groupCode}
-                  </option>
-                ))}
-              </select>
-              <input
-                className="form-control"
-                style={{ maxWidth: 100 }}
-                value={ticketNumber}
-                onChange={(e) => setTicketNumber(e.target.value)}
-                placeholder="Ticket"
-              />
-            </div>
+            <select
+              className="form-select"
+              value={groupId}
+              onChange={(e) => setGroupId(e.target.value)}
+              disabled={Boolean(lookups) && branchGroups.length === 0}
+            >
+              <option value="">
+                {lookups && branchGroups.length === 0
+                  ? `No ${period.toLowerCase()} groups`
+                  : 'Select group'}
+              </option>
+              {branchGroups.map((g) => (
+                <option key={g.groupId} value={g.groupId}>
+                  {g.groupCode}
+                </option>
+              ))}
+            </select>
+            {lookups && branchId && branchGroups.length === 0 ? (
+              <div className="form-text text-warning-emphasis">
+                This branch has no {period} chit groups. Create a group with chit type “{period}”
+                to use this report.
+              </div>
+            ) : null}
           </div>
-          <div className="col-md-6">
-            <label className="form-label small mb-1">Subscriber Name</label>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">
+              <span className="text-danger">*</span> Ticket Number
+            </label>
             <input
               className="form-control"
-              value={subscriberName}
-              onChange={(e) => setSubscriberName(e.target.value)}
-              placeholder="Filled after generate"
+              value={ticketNumber}
+              onChange={(e) => setTicketNumber(e.target.value)}
+              placeholder="e.g. 2"
             />
           </div>
-          <div className="col-md-6">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Upto Date
             </label>
@@ -200,10 +250,22 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
               onChange={(e) => setUptoDate(e.target.value)}
             />
           </div>
+          <div className="col-lg-8 col-md-12">
+            <label className="form-label small mb-1">Subscriber Name</label>
+            <input
+              className="form-control"
+              value={subscriberName}
+              onChange={(e) => setSubscriberName(e.target.value)}
+              placeholder="Filled automatically after generate"
+            />
+          </div>
         </div>
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf({ ...exportInput(), orientation: 'portrait' })}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -211,25 +273,50 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title={resultTitle}>
-          {header ? (
-            <div className="small mb-2">
-              <div>
-                <strong>CHIT REFERENCE:</strong> {header.chitReference}
-              </div>
-              <div>
-                <strong>SUBSCRIBER NAME:</strong> {header.subscriberName}
-              </div>
+        <ReportCard
+          title={resultTitle}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Upto{' '}
+              <strong>{formatDate(uptoDate)}</strong>
+            </>
+          }
+          icon={FileText}
+        >
+          {header && !loading ? (
+            <ReportDetails
+              items={[
+                ['Chit Reference', header.chitReference],
+                ['Subscriber Name', header.subscriberName],
+                ['Chit Type', header.chitType || period],
+              ]}
+            />
+          ) : null}
+
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Receipts" value={rows.length} />
+              <ReportStat
+                label="Amount Collected"
+                value={money(totals.amountCollection)}
+                tone="success"
+              />
+              <ReportStat
+                label="Amount Adjusted"
+                value={money(totals.amountAdjustment)}
+                tone="primary"
+              />
+              <ReportStat label="Balance" value={money(balance)} tone="warning" />
             </div>
           ) : null}
 
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>S.No</th>
-                  <th>Rect_Date</th>
-                  <th>Rec.No</th>
+                  <th className="text-end">S.No</th>
+                  <th>Receipt Date</th>
+                  <th>Receipt No</th>
                   <th className="text-end">Amount Collection</th>
                   <th className="text-end">Amount Adjustment</th>
                   <th className="text-end">Balance Amount</th>
@@ -237,35 +324,28 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={7}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No receipts found for this ticket."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.recNo}-${row.sno}`}>
-                      <td>{row.sno}</td>
+                      <td className="text-end">{row.sno}</td>
                       <td>{formatDate(row.rectDate)}</td>
-                      <td>{row.recNo}</td>
+                      <td className="fw-semibold">{row.recNo}</td>
                       <td className="text-end">{money(row.amountCollection)}</td>
                       <td className="text-end">{money(row.amountAdjustment)}</td>
                       <td className="text-end">{money(row.balanceAmount)}</td>
                       <td>{row.adjustDetails || '—'}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={3}>Total</td>
                     <td className="text-end">{money(totals.amountCollection)}</td>
                     <td className="text-end">{money(totals.amountAdjustment)}</td>
@@ -277,7 +357,11 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder
+          message={`Select the branch, group and ticket number above, then click Generate to view the ${period.toLowerCase()} account copy.`}
+        />
+      )}
     </div>
   );
 }

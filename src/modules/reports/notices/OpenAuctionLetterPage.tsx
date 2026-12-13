@@ -8,8 +8,9 @@ import {
 } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { todayIso } from '../enrollments/reportShared';
-import { NoticeActions, NoticePageFrame } from './noticeShared';
+import { Gavel } from 'lucide-react';
+import { formatDate, todayIso } from '../enrollments/reportShared';
+import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
 const PAGE_PATH = '/reports/notices/open-auction-letter';
 
@@ -85,7 +86,8 @@ export default function OpenAuctionLetterPage() {
   return (
     <NoticePageFrame
       title="Open Auction Letter"
-      description="Reports → Notices → Open Auction Letter"
+      description="Letters inviting subscribers to the open auction on the selected date."
+      icon={Gavel}
       backTo={nav?.backTo}
       backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       formTitle="Open Auction Letter"
@@ -93,14 +95,20 @@ export default function OpenAuctionLetterPage() {
       letters={letters}
       generated={generated}
       loading={loading}
+      subtitle={
+        <>
+          Group <strong>{branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode || '—'}</strong> ·
+          Auction {formatDate(auctionDate)} · {noticeType}
+        </>
+      }
     >
       <div className="row g-3">
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Branch
           </label>
           <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Select</option>
+            <option value="">Select branch</option>
             {(lookups?.branches ?? []).map((b) => (
               <option key={b.branchId} value={b.branchId}>
                 {b.branchName}
@@ -108,7 +116,7 @@ export default function OpenAuctionLetterPage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">
             <span className="text-danger">*</span> Group
           </label>
@@ -121,22 +129,22 @@ export default function OpenAuctionLetterPage() {
             ))}
           </select>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Ticket Nos</label>
           <div className="d-flex gap-1">
             <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
             <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
           </div>
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Notice Date</label>
           <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Auction Date</label>
           <input type="date" className="form-control" value={auctionDate} onChange={(e) => setAuctionDate(e.target.value)} />
         </div>
-        <div className="col-md-2">
+        <div className="col-lg-4 col-md-6">
           <label className="form-label small mb-1">Notice Type</label>
           <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
             {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
@@ -150,6 +158,7 @@ export default function OpenAuctionLetterPage() {
       <NoticeActions
         loading={loading}
         canPrint={letters.length > 0}
+        onExportPdf={() => exportLettersPdf('Open Auction Letter', letters)}
         onView={() => void loadLetters()}
         onBack={() => navigate(nav?.backTo || '/')}
         onMainMenu={() => navigate('/')}

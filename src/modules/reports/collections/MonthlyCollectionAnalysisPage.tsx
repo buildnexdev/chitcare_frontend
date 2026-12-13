@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChartColumn, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,13 +11,23 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/monthly-collection-analysis';
+
+const lineAmount = (line: MonthlyAnalysisLine) =>
+  line.amount == null ? '' : line.isPercent ? `${money(line.amount)} %` : money(line.amount);
 
 export default function MonthlyCollectionAnalysisPage() {
   const navigate = useNavigate();
@@ -42,6 +53,11 @@ export default function MonthlyCollectionAnalysisPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -64,24 +80,52 @@ export default function MonthlyCollectionAnalysisPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Monthly Collection Statement',
+    fileName: `monthly-collection-analysis-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'S.No' },
+      { header: 'Particulars' },
+      { header: 'Amount (Rs.)', align: 'right' },
+      { header: 'Amount (Rs.)', align: 'right' },
+    ],
+    rows: lines.map((line) => [
+      line.sno ?? '',
+      line.particular,
+      line.midAmount == null ? '' : money(line.midAmount),
+      lineAmount(line),
+    ]),
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Monthly Collection Analysis"
-        description="Reports → Collections → Monthly Collection Analysis"
+        description="Demand, collection and collection efficiency of the branch for the period."
+        icon={TrendingUp}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Monthly Collection Statement">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the analysis."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -89,7 +133,7 @@ export default function MonthlyCollectionAnalysisPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['Current Month', 'Current Year', 'All']).map((item) => (
@@ -102,6 +146,9 @@ export default function MonthlyCollectionAnalysisPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && lines.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -109,54 +156,60 @@ export default function MonthlyCollectionAnalysisPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Monthly Collection Statement">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Monthly Collection Statement"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={ChartColumn}
+        >
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th style={{ width: 70 }}>S.NO.</th>
+                  <th style={{ width: 70 }}>S.No</th>
                   <th>Particulars</th>
-                  <th className="text-end">Amount(Rs.)</th>
-                  <th className="text-end">Amount(Rs.)</th>
+                  <th className="text-end">Amount (Rs.)</th>
+                  <th className="text-end">Amount (Rs.)</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : lines.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={4}
+                  loading={loading}
+                  empty={lines.length === 0}
+                  emptyText="No collection data for the selected period."
+                />
+                {!loading &&
                   lines.map((line, idx) => (
-                    <tr key={`${line.particular}-${idx}`} className={line.isTotal ? 'fw-semibold' : undefined}>
+                    <tr
+                      key={`${line.particular}-${idx}`}
+                      className={line.isTotal ? 'rpt-row-total' : undefined}
+                    >
                       <td>{line.sno ?? ''}</td>
                       <td>{line.particular}</td>
                       <td className="text-end">
                         {line.midAmount == null ? '' : money(line.midAmount)}
                       </td>
                       <td className="text-end">
-                        {line.amount == null
-                          ? ''
-                          : line.isPercent
-                            ? `${money(line.amount)} %`
-                            : money(line.amount)}
+                        {line.isPercent && line.amount != null ? (
+                          <span className="rpt-pill rpt-pill--success">{lineAmount(line)}</span>
+                        ) : (
+                          lineAmount(line)
+                        )}
                       </td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the monthly collection analysis." />
+      )}
     </div>
   );
 }

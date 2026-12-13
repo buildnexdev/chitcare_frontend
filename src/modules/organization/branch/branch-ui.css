@@ -1,0 +1,113 @@
+/* Branch entry / list / branch-wise settings */
+
+.br-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin: 0;
+}
+
+.br-switch .form-check-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.br-pin-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.br-pin-status.is-done {
+  color: #15803d;
+}
+
+.br-pin-status.is-error {
+  color: #b91c1c;
+}
+
+.br-side-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.br-side-note .req {
+  color: #dc2626;
+}
+
+.br-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #eef2f7;
+  background: #f8fafc;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.br-list-toolbar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.br-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.br-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #e5e9f0;
+  border-radius: 8px;
+}
+
+.br-branch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.8rem;
+  color: #0f172a;
+  text-align: left;
+}
+
+.br-branch-item:hover {
+  background: #f1f5f9;
+}
+
+.br-branch-item.is-selected {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.br-branch-item small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: #64748b;
+}

@@ -20,6 +20,16 @@ import {
   FolderOpen,
   MapPin,
   Landmark,
+  List,
+  SlidersHorizontal,
+  FileX2,
+  Settings,
+  FileBarChart2,
+  HandCoins,
+  Scale,
+  TrendingUp,
+  Gavel,
+  CalendarDays,
 } from 'lucide-react';
 import BrandLogo from '../../components/brand/BrandLogo';
 import {
@@ -68,6 +78,125 @@ const groupIcons: Record<string, ComponentType<{ size?: number; className?: stri
   places: MapPin,
   banks: Landmark,
 };
+
+type IconType = ComponentType<{ size?: number; className?: string }>;
+
+const leafIcons: Record<string, IconType> = {
+  '/organization/branch-management/add': Building2,
+  '/organization/branch-management': Building2,
+  '/organization/branch-wise-settings': SlidersHorizontal,
+  '/settings/receipt-cancellation/add': FileX2,
+  '/settings/receipt-cancellation': FileX2,
+  '/settings/general-settings': Settings,
+};
+
+/**
+ * A tab shown in the focused sidebar. `also` lists extra routes (e.g. the entry form of a list)
+ * that are folded into this tab: hidden from the sidebar and highlighting this tab instead.
+ */
+type FocusedTab = string | { path: string; label: string; also: string[] };
+
+/** Optional sub-headings for sections whose pages are listed flat in the focused sidebar. */
+const leafGroups: Record<string, { label: string; tabs: FocusedTab[] }[]> = {
+  utilities: [
+    {
+      label: 'Branch',
+      tabs: [
+        {
+          path: '/organization/branch-management',
+          label: 'Branch Entry',
+          also: ['/organization/branch-management/add'],
+        },
+        '/organization/branch-wise-settings',
+      ],
+    },
+    {
+      label: 'Receipt Cancellation',
+      tabs: [
+        {
+          path: '/settings/receipt-cancellation',
+          label: 'Cancel Member Receipts',
+          also: ['/settings/receipt-cancellation/add'],
+        },
+      ],
+    },
+    { label: 'System', tabs: ['/settings/general-settings'] },
+  ],
+  consolidation: [
+    {
+      label: 'Group Wise',
+      tabs: [
+        {
+          path: '/consolidation/group-wise-consolidation-report',
+          label: 'Consolidation Report',
+          also: [],
+        },
+        { path: '/consolidation/group-wise-consolidation-for-sb', label: 'For SB', also: [] },
+        { path: '/consolidation/group-wise-consolidation-for-sf', label: 'For SF', also: [] },
+        { path: '/consolidation/group-wise-consolidation-for-nps', label: 'For NPS', also: [] },
+        { path: '/consolidation/group-wise-consolidation-for-ps', label: 'For PS', also: [] },
+      ],
+    },
+    {
+      label: 'Analysis',
+      tabs: [
+        { path: '/consolidation/groupwise-trailbalance', label: 'Trail Balance', also: [] },
+        { path: '/consolidation/collection-report', label: 'Collection Report', also: [] },
+        { path: '/consolidation/day-to-day-collection', label: 'Day To Day Collection', also: [] },
+        { path: '/consolidation/group-wise-recovery-analysis', label: 'Recovery Analysis', also: [] },
+        {
+          path: '/consolidation/newly-commenced-auction-turnover',
+          label: 'New Auction Turnover',
+          also: [],
+        },
+      ],
+    },
+  ],
+};
+
+const tabPath = (tab: FocusedTab) => (typeof tab === 'string' ? tab : tab.path);
+const tabRoutes = (tab: FocusedTab) => (typeof tab === 'string' ? [tab] : [tab.path, ...tab.also]);
+
+/** Picks the tab owning the longest route that matches the URL. */
+const activeTabPath = (tabs: FocusedTab[], pathname: string) => {
+  let best: { route: string; tab: string } | null = null;
+  for (const tab of tabs) {
+    for (const route of tabRoutes(tab)) {
+      if (pathMatchesLeaf(pathname, route) && (!best || route.length > best.route.length)) {
+        best = { route, tab: tabPath(tab) };
+      }
+    }
+  }
+  return best?.tab ?? null;
+};
+
+const focusedTabCount = (sectionId: string, fallback: number) => {
+  const groups = leafGroups[sectionId];
+  return groups ? groups.reduce((sum, group) => sum + group.tabs.length, 0) : fallback;
+};
+
+const leafIconFor = (leaf: AppMenuLeaf, fallback: IconType): IconType => {
+  const explicit = leafIcons[leaf.path.split('?')[0]];
+  if (explicit) return explicit;
+  const label = leaf.label.toLowerCase();
+  if (label.includes('trail')) return Scale;
+  if (label.includes('day to day')) return CalendarDays;
+  if (label.includes('collection')) return HandCoins;
+  if (label.includes('recovery')) return TrendingUp;
+  if (label.includes('auction')) return Gavel;
+  if (label.includes('report') || label.includes('consolidation')) return FileBarChart2;
+  if (label.endsWith(' list')) return List;
+  return fallback;
+};
+
+/** Longest leaf path matching the URL, so "/x/add" doesn't also light up its "/x" list sibling. */
+const bestLeafPath = (leaves: AppMenuLeaf[], pathname: string) =>
+  leaves
+    .filter((leaf) => pathMatchesLeaf(pathname, leaf.path))
+    .reduce<string | null>(
+      (best, leaf) => (!best || leaf.path.length > best.length ? leaf.path : best),
+      null
+    );
 
 const isLeaf = (node: AppMenuLeaf | AppMenuNode): node is AppMenuLeaf => 'path' in node;
 
@@ -148,6 +277,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   );
 
   const allLeaves = useMemo(() => flattenMenuLeaves(), []);
+  const activeLeafPathAll = useMemo(
+    () => bestLeafPath(allLeaves, location.pathname),
+    [allLeaves, location.pathname]
+  );
 
   const [favourites, setFavourites] = useState<string[]>(() => readFavouritePaths());
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
@@ -236,7 +369,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const renderLeafLink = (child: AppMenuLeaf, className: string) => {
     const isFav = favourites.includes(child.path);
-    const active = pathMatchesLeaf(location.pathname, child.path);
+    const active = child.path === activeLeafPathAll;
     return (
       <div key={child.path} className={`sidebar-leaf-row${active ? ' is-active' : ''}`}>
         <NavLink
@@ -262,35 +395,78 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     );
   };
 
-  const renderFocusedModuleTabs = (section: AppMenuSection) => (
+  const renderFocusedModuleTabs = (section: AppMenuSection) => {
+    const sectionLeaves = section.children.filter(isLeaf);
+    const activeLeafPath = bestLeafPath(sectionLeaves, location.pathname);
+    const fallbackIcon = sectionIcons[section.id] ?? Database;
+
+    const renderTab = (child: AppMenuLeaf, activePath: string | null = activeLeafPath) => {
+      const Icon = leafIconFor(child, fallbackIcon);
+      const active = child.path === activePath;
+      return (
+        <div key={child.path} className={`sidebar-group sidebar-tab${active ? ' is-current' : ''}`}>
+          <NavLink
+            to={child.path}
+            className={() => `sidebar-group-toggle${active ? ' active' : ''}`}
+            end
+            onClick={closeOnMobile}
+            title={child.label}
+            aria-current={active ? 'page' : undefined}
+          >
+            <span className="sidebar-group-toggle-main">
+              <span className="sidebar-group-icon">
+                <Icon size={16} />
+              </span>
+              <span>{child.label}</span>
+            </span>
+          </NavLink>
+        </div>
+      );
+    };
+
+    const groups = leafGroups[section.id];
+    if (groups) {
+      const allTabs = groups.flatMap((group) => group.tabs);
+      const covered = new Set(allTabs.flatMap(tabRoutes));
+      const leftovers = sectionLeaves.filter((leaf) => !covered.has(leaf.path));
+      const activeTab = activeTabPath(
+        [...allTabs, ...leftovers.map((leaf) => leaf.path)],
+        location.pathname
+      );
+      return (
+        <>
+          <div className="sidebar-section-label">{section.label}</div>
+          {groups.map((group) => {
+            const leaves = group.tabs
+              .map((tab) => {
+                const leaf = sectionLeaves.find((item) => item.path === tabPath(tab));
+                if (!leaf) return null;
+                return typeof tab === 'string' ? leaf : { ...leaf, label: tab.label };
+              })
+              .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf));
+            if (!leaves.length) return null;
+            return (
+              <div key={group.label} className="sidebar-tab-group">
+                <div className="sidebar-tab-heading">{group.label}</div>
+                {leaves.map((leaf) => renderTab(leaf, activeTab))}
+              </div>
+            );
+          })}
+          {leftovers.length ? (
+            <div className="sidebar-tab-group">
+              <div className="sidebar-tab-heading">More</div>
+              {leftovers.map((leaf) => renderTab(leaf, activeTab))}
+            </div>
+          ) : null}
+        </>
+      );
+    }
+
+    return (
     <>
       <div className="sidebar-section-label">{section.label}</div>
       {section.children.map((child) => {
-        if (isLeaf(child)) {
-          const Icon = sectionIcons[section.id] ?? Database;
-          const active = pathMatchesLeaf(location.pathname, child.path);
-          return (
-            <div
-              key={child.path}
-              className={`sidebar-group${active ? ' is-current' : ''}`}
-            >
-              <NavLink
-                to={child.path}
-                className={() => `sidebar-group-toggle${active ? ' active' : ''}`}
-                end={child.path.split('/').length <= 3}
-                onClick={closeOnMobile}
-                title={child.label}
-              >
-                <span className="sidebar-group-toggle-main">
-                  <span className="sidebar-group-icon">
-                    <Icon size={16} />
-                  </span>
-                  <span>{child.label}</span>
-                </span>
-              </NavLink>
-            </div>
-          );
-        }
+        if (isLeaf(child)) return renderTab(child);
 
         const slug = slugify(child.label);
         const soleLeaf =
@@ -321,7 +497,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         );
       })}
     </>
-  );
+    );
+  };
 
   const renderAllModules = () => (
     <>
@@ -466,7 +643,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           {favouritesMode
             ? `${favouriteLeaves.length} favourites`
             : focusedSection
-              ? `${focusedSection.children.length} tabs`
+              ? `${focusedTabCount(focusedSection.id, focusedSection.children.length)} tabs`
               : `${moduleSections.length} modules`}
         </span>
         <span>Menu</span>

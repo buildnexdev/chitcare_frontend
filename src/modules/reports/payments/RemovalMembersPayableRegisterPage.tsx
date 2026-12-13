@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClipboardList, SlidersHorizontal, UserMinus } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/payments/removal-members-payable-register';
@@ -50,6 +59,11 @@ export default function RemovalMembersPayableRegisterPage() {
     })();
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -82,27 +96,72 @@ export default function RemovalMembersPayableRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Removal Members Payable Register',
+    fileName: `removal-members-payable-register-${branchName || branchId}`,
+    meta: [['Branch', branchName || '—']],
+    columns: [
+      { header: 'Subscriber' },
+      { header: 'Chit Reference' },
+      { header: 'Removal Date' },
+      { header: 'Subscription', align: 'right' },
+      { header: 'Charges', align: 'right' },
+      { header: 'BOC', align: 'right' },
+      { header: 'Forfeited', align: 'right' },
+      { header: 'Net Payable', align: 'right' },
+      { header: 'Paid', align: 'right' },
+      { header: 'Outstanding', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.subscriberName,
+      row.chitReference,
+      formatDate(row.removalDate),
+      money(row.subscriptionAmount),
+      money(row.charges),
+      money(row.boc),
+      money(row.fortified),
+      money(row.netPayable),
+      money(row.paid),
+      money(row.outstanding),
+    ]),
+    footer: [
+      'Total',
+      '',
+      '',
+      money(totals.subscriptionAmount),
+      money(totals.charges),
+      money(totals.boc),
+      money(totals.fortified),
+      money(totals.netPayable),
+      money(totals.paid),
+      money(totals.outstanding),
+    ],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Removal Members Payable Register"
-        description="Reports → Payments → Removal Members Payable Register"
+        description="Amounts refundable to removed members after charges, with paid and outstanding balances."
+        icon={UserMinus}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Removal Members Payable Filters">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose a branch, then generate the payable register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -113,6 +172,9 @@ export default function RemovalMembersPayableRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -120,56 +182,66 @@ export default function RemovalMembersPayableRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Removal Members Payable Register">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Removal Members Payable Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong>
+            </>
+          }
+          icon={ClipboardList}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Members" value={rows.length} />
+              <ReportStat label="Net Payable" value={money(totals.netPayable)} tone="primary" />
+              <ReportStat label="Paid" value={money(totals.paid)} tone="success" />
+              <ReportStat label="Outstanding" value={money(totals.outstanding)} tone="warning" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>Subscriber Name</th>
+                  <th>Subscriber</th>
                   <th>Chit Reference</th>
                   <th>Removal Date</th>
                   <th className="text-end">Subscription</th>
                   <th className="text-end">Charges</th>
                   <th className="text-end">BOC</th>
-                  <th className="text-end">Fortified</th>
+                  <th className="text-end">Forfeited</th>
                   <th className="text-end">Net Payable</th>
                   <th className="text-end">Paid</th>
                   <th className="text-end">Outstanding</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={10} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No removed members with payables found for this branch."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitReference}-${idx}`}>
                       <td>{row.subscriberName}</td>
-                      <td>{row.chitReference}</td>
+                      <td className="fw-semibold">{row.chitReference}</td>
                       <td>{formatDate(row.removalDate)}</td>
                       <td className="text-end">{money(row.subscriptionAmount)}</td>
                       <td className="text-end">{money(row.charges)}</td>
                       <td className="text-end">{money(row.boc)}</td>
                       <td className="text-end">{money(row.fortified)}</td>
-                      <td className="text-end">{money(row.netPayable)}</td>
+                      <td className="text-end fw-semibold">{money(row.netPayable)}</td>
                       <td className="text-end">{money(row.paid)}</td>
-                      <td className="text-end">{money(row.outstanding)}</td>
+                      <td className="text-end fw-semibold">{money(row.outstanding)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={3}>Total</td>
                     <td className="text-end">{money(totals.subscriptionAmount)}</td>
                     <td className="text-end">{money(totals.charges)}</td>
@@ -185,7 +257,9 @@ export default function RemovalMembersPayableRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch above, then click Generate to view the removal members payable register." />
+      )}
     </div>
   );
 }

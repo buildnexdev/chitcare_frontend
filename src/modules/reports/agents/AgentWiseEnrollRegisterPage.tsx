@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClipboardList, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/agents/agent-wise-enroll-register';
@@ -62,6 +71,15 @@ export default function AgentWiseEnrollRegisterPage() {
       ),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const agentLabel = useMemo(
+    () => branchAgents.find((a) => String(a.agentId) === agentId)?.agentName ?? 'All agents',
+    [branchAgents, agentId]
+  );
+  const agentCount = useMemo(() => new Set(rows.map((r) => r.agentName)).size, [rows]);
 
   const generate = async () => {
     setError(null);
@@ -87,27 +105,55 @@ export default function AgentWiseEnrollRegisterPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Agent Wise Enroll Register',
+    fileName: `agent-wise-enroll-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Agent', agentLabel],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Chit Reference' },
+      { header: 'Subscriber' },
+      { header: 'Enroll Date' },
+      { header: 'Agent' },
+      { header: 'Chit Amount', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.chitReference,
+      row.subscriberName,
+      formatDate(row.enrollDate),
+      row.agentName,
+      money(row.chitAmount),
+    ]),
+    footer: ['Total', '', '', '', money(totals.chitAmount)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Agent Wise Enroll Register"
-        description="Reports → Agents → Agent Wise Enroll Register"
+        description="Chit enrolments brought in by each agent, with chit amount."
+        icon={UserPlus}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Agent Wise Enroll Filters">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, agent and period, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -115,14 +161,10 @@ export default function AgentWiseEnrollRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Agent</label>
-            <select
-              className="form-select"
-              value={agentId}
-              onChange={(e) => setAgentId(e.target.value)}
-            >
-              <option value="">All Agents</option>
+            <select className="form-select" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+              <option value="">All agents</option>
               {branchAgents.map((a) => (
                 <option key={a.agentId} value={a.agentId}>
                   {a.agentName}
@@ -130,13 +172,9 @@ export default function AgentWiseEnrollRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? []).map((r) => (
                 <option key={r} value={r}>
                   {r}
@@ -147,6 +185,9 @@ export default function AgentWiseEnrollRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -154,46 +195,55 @@ export default function AgentWiseEnrollRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Agent Wise Enroll Register">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Agent Wise Enroll Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {agentLabel} · {dateRange}
+            </>
+          }
+          icon={ClipboardList}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Enrolments" value={rows.length} />
+              <ReportStat label="Agents" value={agentCount} />
+              <ReportStat label="Total Chit Amount" value={money(totals.chitAmount)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Chit Reference</th>
-                  <th>Subscriber Name</th>
+                  <th>Subscriber</th>
                   <th>Enroll Date</th>
                   <th>Agent</th>
                   <th className="text-end">Chit Amount</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={5}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No enrolments found for the selected filters."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitReference}-${idx}`}>
-                      <td>{row.chitReference}</td>
+                      <td className="fw-semibold">{row.chitReference}</td>
                       <td>{row.subscriberName}</td>
                       <td>{formatDate(row.enrollDate)}</td>
-                      <td>{row.agentName}</td>
-                      <td className="text-end">{money(row.chitAmount)}</td>
+                      <td>{row.agentName || '—'}</td>
+                      <td className="text-end fw-semibold">{money(row.chitAmount)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.chitAmount)}</td>
                   </tr>
@@ -203,7 +253,9 @@ export default function AgentWiseEnrollRegisterPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and options above, then click Generate to view the enrolment register." />
+      )}
     </div>
   );
 }

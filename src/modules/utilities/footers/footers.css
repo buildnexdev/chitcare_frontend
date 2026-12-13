@@ -1,0 +1,61 @@
+.ft-preview {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  padding: 28px 16px 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.ft-preview-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ft-preview-line {
+  width: 100%;
+  border-top: 1px solid #475569;
+}
+
+.ft-preview-text {
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ft-preview-cell.is-empty .ft-preview-line {
+  border-top-style: dashed;
+  border-top-color: #cbd5e1;
+}
+
+.ft-preview-cell.is-empty .ft-preview-text {
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.ft-col-empty {
+  color: #94a3b8;
+}
+
+.cg-table.ft-list-table {
+  min-width: 720px;
+}
+
+.cg-table.ft-list-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+  .ft-preview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+}

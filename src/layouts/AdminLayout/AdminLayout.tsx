@@ -1,3 +1,8 @@
+/* 
+  AUTHOR : Buildnexdev Team
+  DATE : 13/12/2026
+  DESCRIPTION : This file is used to create the admin layout for the app.
+*/
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -10,7 +15,6 @@ import {
 import { LoadingSpinner } from '../../components/ui';
 import { useAppSelector } from '../../stores/hooks';
 import { resolveBackNavigation } from '../../utils/backNavigation';
-import Footer from './Footer';
 import Header from './Header';
 import ModuleTopNav from './ModuleTopNav';
 import Sidebar from './Sidebar';
@@ -18,7 +22,11 @@ import SubHeader from './SubHeader';
 
 const SIDEBAR_KEY = 'chitsolution-sidebar-open';
 
+/* Pages that open full width without the left sidebar: the dashboard, My Profile and Help & Support. */
 const isOverallDashboard = (pathname: string) =>
+  pathname === '/profile' ||
+  pathname === '/support' ||
+  pathname.startsWith('/support/') ||
   pathname === '/dashboard' ||
   pathname === '/dashboard/overview' ||
   pathname.startsWith('/dashboard/overview/');
@@ -153,7 +161,6 @@ export default function AdminLayout() {
             <Outlet />
           </div>
         </div>
-        <Footer pageLabel={title} />
       </div>
     </div>
   );

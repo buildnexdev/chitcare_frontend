@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Landmark, Rows3, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,7 +10,23 @@ import {
 } from '../../../services/accountReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
+import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsReportShared';
 
 const PAGE_PATH = '/reports/accounts/vertical-balance-sheet';
 
@@ -19,6 +36,8 @@ type Section = {
   total: number;
 };
 
+const STAT_TONES = ['primary', 'success', 'warning', 'default'] as const;
+
 export default function VerticalBalanceSheetPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);
@@ -26,7 +45,7 @@ export default function VerticalBalanceSheetPage() {
   const [branchId, setBranchId] = useState('');
   const [uptoDate, setUptoDate] = useState(todayIso());
   const [company, setCompany] = useState<CompanyInfo | null>(null);
-  const [branchName, setBranchName] = useState('');
+  const [resultBranch, setResultBranch] = useState('');
   const [sections, setSections] = useState<Section[]>([]);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -35,6 +54,10 @@ export default function VerticalBalanceSheetPage() {
   useEffect(() => {
     void accountReportApi.lookups().then(setLookups).catch(() => setLookups(null));
   }, []);
+
+  const branchName = useMemo(() => lookupBranchName(lookups, branchId), [lookups, branchId]);
+  const displayBranch = resultBranch || branchName || 'All branches';
+  const accountCount = useMemo(() => sections.reduce((n, s) => n + s.lines.length, 0), [sections]);
 
   const generate = async () => {
     setError(null);
@@ -46,7 +69,7 @@ export default function VerticalBalanceSheetPage() {
         uptoDate,
       });
       setCompany(result.company);
-      setBranchName(result.branchName);
+      setResultBranch(result.branchName);
       setSections(result.sections ?? []);
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate vertical balance sheet.'));
@@ -56,18 +79,40 @@ export default function VerticalBalanceSheetPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Vertical Balance Sheet',
+    fileName: fileSlug('vertical-balance-sheet', displayBranch, uptoDate),
+    meta: [
+      ['Company', company?.companyName ?? '—'],
+      ['Branch', displayBranch],
+      ['As on', formatDate(uptoDate)],
+    ],
+    columns: [{ header: 'Section' }, { header: 'Particulars' }, { header: 'Amount', align: 'right' }],
+    rows: sections.flatMap((section) => [
+      ...section.lines.map((line) => [section.title, line.name, money(line.amount)]),
+      [section.title, 'Total', money(section.total)],
+    ]),
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Vertical Balance Sheet"
-        description="Reports → Accounts → Vertical Balance Sheet"
+        description="Section-wise account balances in vertical statement form as on a selected date."
+        icon={Rows3}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Vertical Balance Sheet">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and date, then generate the vertical balance sheet."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Branch</label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {(lookups?.branches ?? []).map((b) => (
@@ -77,49 +122,101 @@ export default function VerticalBalanceSheetPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input type="date" className="form-control" value={uptoDate} onChange={(e) => setUptoDate(e.target.value)} />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && sections.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Statement">
-          <div className="text-center mb-3">
-            <div className="fw-bold">{company?.companyName}</div>
-            <div className="small">{company?.companyAddress}</div>
-            <div className="small">Branch: {branchName} | Date: {formatDate(uptoDate)}</div>
-          </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
+        <ReportCard
+          title="Vertical Balance Sheet"
+          subtitle={
+            <>
+              Branch <strong>{displayBranch}</strong> · As on {formatDate(uptoDate)}
+            </>
+          }
+          icon={Landmark}
+        >
+          <CompanyReportHeader
+            company={company}
+            title="Vertical Balance Sheet"
+            meta={`As on ${formatDate(uptoDate)}`}
+          />
+          {loading || sections.length === 0 ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState
+                    colSpan={1}
+                    loading={loading}
+                    empty={sections.length === 0}
+                    emptyText="No balances found as on the selected date."
+                  />
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <div className="mx-auto" style={{ maxWidth: 720 }}>
+            <>
+              <div className="rpt-stats">
+                <ReportStat label="Sections" value={sections.length} />
+                <ReportStat label="Accounts" value={accountCount} />
+                {sections.slice(0, 3).map((section, idx) => (
+                  <ReportStat
+                    key={section.title}
+                    label={section.title}
+                    value={money(section.total)}
+                    tone={STAT_TONES[idx % STAT_TONES.length]}
+                  />
+                ))}
+              </div>
               {sections.map((section) => (
-                <div key={section.title} className="mb-4">
-                  <div className="fw-bold mb-2">{section.title}</div>
-                  {section.lines.map((line) => (
-                    <div key={line.name} className="d-flex justify-content-between border-bottom py-1">
-                      <em>{line.name}</em>
-                      <span>{money(line.amount)}</span>
-                    </div>
-                  ))}
-                  <div className="d-flex justify-content-between fw-semibold border-top border-dark pt-1 mt-1">
-                    <span>Total</span>
-                    <span style={{ borderBottom: '3px double #000' }}>{money(section.total)}</span>
+                <div key={section.title} className="rpt-group-block">
+                  <h4 className="rpt-section-title">
+                    {section.title}
+                    <span className="rpt-pill">{section.lines.length} accounts</span>
+                  </h4>
+                  <div className="rpt-table-wrap">
+                    <table className="table rpt-table align-middle">
+                      <thead>
+                        <tr>
+                          <th>Particulars</th>
+                          <th className="text-end">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {section.lines.map((line, idx) => (
+                          <tr key={`${section.title}-${line.name}-${idx}`}>
+                            <td className="fst-italic">{line.name}</td>
+                            <td className="text-end">{money(line.amount)}</td>
+                          </tr>
+                        ))}
+                        <tr className="rpt-row-total">
+                          <td>Total {section.title}</td>
+                          <td className="text-end">{money(section.total)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               ))}
-              {!sections.length ? <div className="text-center text-muted">No records found.</div> : null}
-            </div>
+            </>
           )}
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and date above, then click Generate to view the vertical balance sheet." />
+      )}
     </div>
   );
 }

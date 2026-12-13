@@ -1,11 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookOpenCheck, FileText, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { noticeReportApi, type NoticeReportLookups } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard } from '../enrollments/reportShared';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+} from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/notices/notices-issued-register';
 
@@ -41,6 +52,13 @@ export default function NoticesIssuedRegisterPage() {
       .catch(() => setLookups(null));
   }, []);
 
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const total = useMemo(() => rows.reduce((n, r) => n + Number(r.chargeValue || 0), 0), [rows]);
+  const subscriberCount = useMemo(() => new Set(rows.map((r) => r.chitReference)).size, [rows]);
+
   const generate = async () => {
     setError(null);
     if (!branchId) {
@@ -65,23 +83,58 @@ export default function NoticesIssuedRegisterPage() {
     }
   };
 
+  const penaltyLabel = penalty === 'All' ? 'All penalties' : penalty;
+
+  const exportInput = (): ReportExportInput => ({
+    title: 'Notices Issued Register',
+    fileName: `notices-issued-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Penalty', penaltyLabel],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'S.No' },
+      { header: 'Charge Name' },
+      { header: 'Notice Date' },
+      { header: 'Chit Reference' },
+      { header: 'Subscriber Name' },
+      { header: 'Charge Value', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      row.chargeName,
+      formatDate(row.noticeDate),
+      row.chitReference,
+      row.subscriberName,
+      money(row.chargeValue),
+    ]),
+    footer: ['Total', '', '', '', '', money(total)],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Notices Issued Register"
-        description="Reports → Notices → Notices Issued Register"
+        description="Subscriber-wise register of every notice issued and the charge levied."
+        icon={BookOpenCheck}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Notice Issued Register">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, penalty type and period, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-3">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -89,17 +142,17 @@ export default function NoticesIssuedRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Penalty</label>
             <select className="form-select" value={penalty} onChange={(e) => setPenalty(e.target.value)}>
               {penalties.map((item) => (
                 <option key={item} value={item}>
-                  {item === 'All' ? '--All--' : item}
+                  {item === 'All' ? 'All penalties' : item}
                 </option>
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {['All', 'Current Month', 'Current Year'].map((item) => (
@@ -112,53 +165,81 @@ export default function NoticesIssuedRegisterPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Register">
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>SNO</th>
-                    <th>Charge Name</th>
-                    <th>NoticeDate</th>
-                    <th>ChitReference</th>
-                    <th>Subscriber Name</th>
-                    <th className="text-end">Charge Valu</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? (
-                    rows.map((row) => (
-                      <tr key={`${row.sno}-${row.chitReference}`}>
-                        <td>{row.sno}</td>
-                        <td>{row.chargeName}</td>
-                        <td>{formatDate(row.noticeDate)}</td>
-                        <td>{row.chitReference}</td>
-                        <td>{row.subscriberName}</td>
-                        <td className="text-end">{money(row.chargeValue)}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={6} className="text-center text-muted">
-                        No records found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+        <ReportCard
+          title="Notice Issued Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {penaltyLabel} · {dateRange}
+            </>
+          }
+          icon={FileText}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Notices" value={rows.length} />
+              <ReportStat label="Subscribers" value={subscriberCount} />
+              <ReportStat label="Total Charges" value={money(total)} tone="success" />
             </div>
-          )}
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th style={{ width: 70 }}>S.No</th>
+                  <th>Charge Name</th>
+                  <th>Notice Date</th>
+                  <th>Chit Reference</th>
+                  <th>Subscriber Name</th>
+                  <th className="text-end">Charge Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={6}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No notices issued for the selected filters."
+                />
+                {!loading &&
+                  rows.map((row) => (
+                    <tr key={`${row.sno}-${row.chitReference}`}>
+                      <td>{row.sno}</td>
+                      <td>
+                        <span className="rpt-pill">{row.chargeName}</span>
+                      </td>
+                      <td>{formatDate(row.noticeDate)}</td>
+                      <td className="fw-semibold">{row.chitReference}</td>
+                      <td>{row.subscriberName}</td>
+                      <td className="text-end fw-semibold">{money(row.chargeValue)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Total</td>
+                    <td className="text-end">{money(total)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, penalty and period above, then click Generate to view the notices issued register." />
+      )}
     </div>
   );
 }

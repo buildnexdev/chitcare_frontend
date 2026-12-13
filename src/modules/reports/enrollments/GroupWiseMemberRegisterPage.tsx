@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookOpen, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,15 +11,23 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportDetails,
+  ReportPlaceholder,
+  ReportSegment,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  ReportToggle,
 } from './reportShared';
 
 const PAGE_PATH = '/reports/enrolments/group-wise-member-register';
+const AGENT_TYPES = ['Business', 'Collection'] as const;
 
 export default function GroupWiseMemberRegisterPage() {
   const navigate = useNavigate();
@@ -27,7 +36,7 @@ export default function GroupWiseMemberRegisterPage() {
   const [lookups, setLookups] = useState<EnrollmentReportLookups | null>(null);
   const [branchId, setBranchId] = useState('');
   const [groupId, setGroupId] = useState('');
-  const [agentType, setAgentType] = useState<'Business' | 'Collection'>('Business');
+  const [agentType, setAgentType] = useState<(typeof AGENT_TYPES)[number]>('Business');
   const [dateRange, setDateRange] = useState('All');
   const [agentId, setAgentId] = useState('');
   const [addressPrint, setAddressPrint] = useState(false);
@@ -65,6 +74,10 @@ export default function GroupWiseMemberRegisterPage() {
     () => (lookups?.agents ?? []).filter((a) => !a.branchId || String(a.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -95,20 +108,63 @@ export default function GroupWiseMemberRegisterPage() {
     }
   };
 
+  const colSpan = addressPrint ? 7 : 6;
+  const groupNameById = useMemo(
+    () => new Map(groups.map((g) => [g.groupId, g.groupName])),
+    [groups]
+  );
+
+  const exportInput = (): ReportExportInput => ({
+    title: 'Group Wise Members Register',
+    fileName: `group-wise-member-register-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Report Date', formatDate(reportDate)],
+      ['Agent Type', agentType],
+      ['Date Range', dateRange],
+    ],
+    columns: [
+      { header: 'Group' },
+      { header: 'S.No', align: 'right' },
+      { header: 'Chit No' },
+      { header: 'Subscriber Name' },
+      { header: 'Enrol Date' },
+      { header: 'Agent' },
+      { header: 'Position' },
+      ...(addressPrint ? [{ header: 'Address' }] : []),
+    ],
+    rows: members.map((row) => [
+      groupNameById.get(row.groupId) ?? '',
+      row.sno,
+      row.chitNo,
+      row.subscriberName,
+      formatDate(row.enrolDate),
+      row.agentName || '',
+      row.position,
+      ...(addressPrint ? [row.address || ''] : []),
+    ]),
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Group Wise Member Register"
-        description="Reports → Enrolments → Group Wise Member Register"
+        description="Members of each chit group with group details, agent and position."
+        icon={UsersRound}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Group Wise Members Register">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, group and agent options, then generate the register."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
@@ -129,7 +185,7 @@ export default function GroupWiseMemberRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Chit Group</label>
             <select
               className="form-select"
@@ -144,7 +200,7 @@ export default function GroupWiseMemberRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select
               className="form-select"
@@ -158,30 +214,23 @@ export default function GroupWiseMemberRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Agent Type</label>
-            <div className="d-flex gap-3 mt-1">
-              {(['Business', 'Collection'] as const).map((type) => (
-                <label key={type} className="form-check">
-                  <input
-                    type="radio"
-                    className="form-check-input"
-                    checked={agentType === type}
-                    onChange={() => setAgentType(type)}
-                  />
-                  <span className="form-check-label ms-1">{type}</span>
-                </label>
-              ))}
-            </div>
+            <ReportSegment
+              ariaLabel="Agent type"
+              options={AGENT_TYPES}
+              value={agentType}
+              onChange={setAgentType}
+            />
           </div>
-          <div className="col-md-4">
-            <label className="form-label small mb-1">Buzz. Agent</label>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">Agent</label>
             <select
               className="form-select"
               value={agentId}
               onChange={(e) => setAgentId(e.target.value)}
             >
-              <option value="">All</option>
+              <option value="">All agents</option>
               {branchAgents.map((a) => (
                 <option key={a.agentId} value={a.agentId}>
                   {a.agentName}
@@ -189,24 +238,22 @@ export default function GroupWiseMemberRegisterPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4 d-flex align-items-end">
-            <div className="form-check">
-              <input
-                id="addressPrint"
-                type="checkbox"
-                className="form-check-input"
-                checked={addressPrint}
-                onChange={(e) => setAddressPrint(e.target.checked)}
-              />
-              <label className="form-check-label" htmlFor="addressPrint">
-                Address Print
-              </label>
-            </div>
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">Options</label>
+            <ReportToggle
+              id="addressPrint"
+              label="Print member address"
+              checked={addressPrint}
+              onChange={setAddressPrint}
+            />
           </div>
         </div>
 
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && members.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -214,99 +261,113 @@ export default function GroupWiseMemberRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Report Result">
-          <div className="small text-muted mb-2">
-            Report Date: <strong>{formatDate(reportDate)}</strong>
-          </div>
-
-          {groups.map((group) => {
-            const groupMembers = members.filter((m) => m.groupId === group.groupId);
-            return (
-              <div key={group.groupId} className="mb-4">
-                <div className="row g-2 small mb-2">
-                  <div className="col-md-3">
-                    <strong>Group:</strong> {group.groupName}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Chit Amt:</strong> {money(group.chitAmt)}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Inst.:</strong> {group.installments}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Comm. Date:</strong> {formatDate(group.commencementDate)}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Auction Day:</strong> {group.auctionDay || '—'}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Term. Date:</strong> {formatDate(group.terminationDate)}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>Auction Time:</strong> {group.auctionTime || '—'}
-                  </div>
-                  <div className="col-md-3">
-                    <strong>ByeLaw:</strong> {group.byeLawNo || '—'} /{' '}
-                    {formatDate(group.byeLawDate)}
-                  </div>
-                </div>
-
-                <div className="table-responsive">
-                  <table className="table table-bordered table-sm align-middle mb-0">
-                    <thead className="table-primary">
-                      <tr>
-                        <th>SNO</th>
-                        <th>ChitNo</th>
-                        <th>Subscriber Name</th>
-                        <th>EnrolDate</th>
-                        <th>AgntName</th>
-                        <th>Position</th>
-                        {addressPrint ? <th>Address</th> : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loading ? (
-                        <tr>
-                          <td colSpan={addressPrint ? 7 : 6} className="text-center py-3">
-                            <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                          </td>
-                        </tr>
-                      ) : groupMembers.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={addressPrint ? 7 : 6}
-                            className="text-center py-3 text-muted"
-                          >
-                            No members in this group.
-                          </td>
-                        </tr>
-                      ) : (
-                        groupMembers.map((row) => (
-                          <tr key={`${row.groupId}-${row.chitNo}-${row.sno}`}>
-                            <td>{row.sno}</td>
-                            <td>{row.chitNo}</td>
-                            <td>{row.subscriberName}</td>
-                            <td>{formatDate(row.enrolDate)}</td>
-                            <td>{row.agentName || '—'}</td>
-                            <td>{row.position}</td>
-                            {addressPrint ? <td>{row.address || '—'}</td> : null}
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+        <ReportCard
+          title="Group Wise Members Register"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Report Date{' '}
+              <strong>{formatDate(reportDate)}</strong> · {agentType} agents · {dateRange}
+            </>
+          }
+          icon={BookOpen}
+        >
+          {loading ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState colSpan={1} loading empty={false} emptyText="" />
+                </tbody>
+              </table>
+            </div>
+          ) : groups.length === 0 ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState
+                    colSpan={1}
+                    loading={false}
+                    empty
+                    emptyText="No groups found for the selected filters."
+                  />
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <>
+              <div className="rpt-stats">
+                <ReportStat label="Groups" value={groups.length} />
+                <ReportStat label="Members" value={members.length} tone="primary" />
               </div>
-            );
-          })}
 
-          {!loading && groups.length === 0 ? (
-            <div className="text-center text-muted py-3">No groups found.</div>
-          ) : null}
+              {groups.map((group) => {
+                const groupMembers = members.filter((m) => m.groupId === group.groupId);
+                return (
+                  <div key={group.groupId} className="rpt-group-block">
+                    <h4 className="rpt-section-title">
+                      {group.groupName}
+                      <span className="rpt-pill rpt-pill--success">
+                        {groupMembers.length} members
+                      </span>
+                    </h4>
+                    <ReportDetails
+                      items={[
+                        ['Chit Amount', money(group.chitAmt)],
+                        ['Installments', group.installments],
+                        ['Commencement', formatDate(group.commencementDate)],
+                        ['Termination', formatDate(group.terminationDate)],
+                        ['Auction Day', group.auctionDay || '—'],
+                        ['Auction Time', group.auctionTime || '—'],
+                        [
+                          'Bye-Law',
+                          `${group.byeLawNo || '—'} / ${formatDate(group.byeLawDate)}`,
+                        ],
+                      ]}
+                    />
+                    <div className="rpt-table-wrap">
+                      <table className="table rpt-table align-middle">
+                        <thead>
+                          <tr>
+                            <th className="text-end">S.No</th>
+                            <th>Chit No</th>
+                            <th>Subscriber Name</th>
+                            <th>Enrol Date</th>
+                            <th>Agent</th>
+                            <th>Position</th>
+                            {addressPrint ? <th>Address</th> : null}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <ReportTableState
+                            colSpan={colSpan}
+                            loading={false}
+                            empty={groupMembers.length === 0}
+                            emptyText="No members in this group."
+                          />
+                          {groupMembers.map((row) => (
+                            <tr key={`${row.groupId}-${row.chitNo}-${row.sno}`}>
+                              <td className="text-end">{row.sno}</td>
+                              <td className="fw-semibold">{row.chitNo}</td>
+                              <td>{row.subscriberName}</td>
+                              <td>{formatDate(row.enrolDate)}</td>
+                              <td>{row.agentName || '—'}</td>
+                              <td>{row.position}</td>
+                              {addressPrint ? <td>{row.address || '—'}</td> : null}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
 
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and options above, then click Generate to view the group wise member register." />
+      )}
     </div>
   );
 }

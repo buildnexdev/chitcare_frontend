@@ -32,7 +32,7 @@ function NotificationCard({ item }: { item: AppNotification }) {
   const Icon = ICONS[item.type] ?? Info;
   return (
     <div
-      className={`ui-notification ui-notification--${item.type}`}
+      className={`ui-notification ui-notification--${item.type}${item.exiting ? ' is-exiting' : ''}`}
       role="alert"
       aria-live="polite"
     >
@@ -53,7 +53,9 @@ function NotificationCard({ item }: { item: AppNotification }) {
       >
         <X size={14} />
       </button>
-      <span className="ui-notification-progress" style={{ animationDuration: `${item.duration}ms` }} />
+      {!item.exiting ? (
+        <span className="ui-notification-progress" style={{ animationDuration: `${item.duration}ms` }} />
+      ) : null}
     </div>
   );
 }

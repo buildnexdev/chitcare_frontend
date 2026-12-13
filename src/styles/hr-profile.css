@@ -1,0 +1,286 @@
+/* HR employee profile editor */
+.hrp-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5ff 100%);
+}
+
+.hrp-photo {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 1.4rem;
+}
+
+.hrp-hero-main {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.hrp-hero-main h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.hrp-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  color: #475569;
+  font-size: 0.84rem;
+}
+
+.hrp-progress {
+  flex: 0 1 240px;
+  min-width: 200px;
+}
+
+.hrp-progress-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.hrp-progress-head strong {
+  color: #1d4ed8;
+}
+
+.hrp-progress-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.hrp-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2563eb, #16a34a);
+  transition: width 0.3s ease;
+}
+
+.hrp-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.hrp-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hrp-tab:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.hrp-tab.is-active {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.hrp-done {
+  color: #16a34a;
+}
+
+.hrp-todo {
+  color: #cbd5e1;
+}
+
+.hrp-tab.is-active .hrp-done,
+.hrp-tab.is-active .hrp-todo {
+  color: #fff;
+}
+
+.hrp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+
+.hrp-inline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.hrp-switch {
+  margin-bottom: 4px;
+}
+
+.hrp-empty {
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #64748b;
+  text-align: center;
+}
+
+.hrp-repeat {
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+
+.hrp-repeat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: #0f172a;
+}
+
+.hrp-pay-stats {
+  margin-bottom: 18px;
+}
+
+.hrp-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.hrp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  color: #334155;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.hrp-check .form-check-input {
+  margin: 0;
+}
+
+.hrp-check.is-on {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+.hrp-date-sm {
+  max-width: 170px;
+}
+
+.hrp-doc-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.hrp-doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.hrp-doc-chip.is-done {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.hrp-upload {
+  padding: 14px;
+  margin-bottom: 16px;
+  border: 1px dashed #93c5fd;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.hrp-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0 4px;
+  margin-top: 18px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 575.98px) {
+  .hrp-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hrp-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hrp-hero {
+    padding: 14px;
+  }
+
+  .hrp-progress {
+    flex-basis: 100%;
+  }
+
+  .hrp-savebar > div {
+    width: 100%;
+  }
+
+  .hrp-savebar .btn {
+    flex: 1 1 auto;
+  }
+}

@@ -9,13 +9,16 @@ export type AppNotification = {
   type: NotificationType;
   createdAt: number;
   duration: number;
+  exiting?: boolean;
 };
 
 type Listener = (items: AppNotification[]) => void;
 
 const DEFAULT_DURATION = 4200;
+const EXIT_MS = 280;
 const listeners = new Set<Listener>();
 let items: AppNotification[] = [];
+const exitTimers = new Map<string, number>();
 
 const emit = () => {
   for (const listener of listeners) {
@@ -34,12 +37,36 @@ export const subscribeNotifications = (listener: Listener) => {
   };
 };
 
-export const dismissNotification = (id: string) => {
+const removeNow = (id: string) => {
+  const timer = exitTimers.get(id);
+  if (timer) {
+    window.clearTimeout(timer);
+    exitTimers.delete(id);
+  }
   items = items.filter((item) => item.id !== id);
   emit();
 };
 
+export const dismissNotification = (id: string) => {
+  const current = items.find((item) => item.id === id);
+  if (!current) return;
+  if (current.exiting) {
+    removeNow(id);
+    return;
+  }
+
+  items = items.map((item) => (item.id === id ? { ...item, exiting: true } : item));
+  emit();
+
+  const timer = window.setTimeout(() => removeNow(id), EXIT_MS);
+  exitTimers.set(id, timer);
+};
+
 export const clearNotifications = () => {
+  for (const timer of exitTimers.values()) {
+    window.clearTimeout(timer);
+  }
+  exitTimers.clear();
   items = [];
   emit();
 };
@@ -69,7 +96,7 @@ export const showNotification = (
     createdAt: Date.now(),
     duration: Math.max(1200, duration),
   };
-  items = [next, ...items].slice(0, 5);
+  items = [next, ...items.filter((item) => !item.exiting)].slice(0, 5);
   emit();
 
   if (next.duration > 0) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader } from '../../../components/ui';
+import { Gavel } from 'lucide-react';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   noticeReportApi,
@@ -9,7 +9,8 @@ import {
 } from '../../../services/noticeReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { ReportCard, todayIso } from '../enrollments/reportShared';
+import { formatDate, todayIso } from '../enrollments/reportShared';
+import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
 const PAGE_PATH = '/reports/notices/first-auction-letter';
 
@@ -83,147 +84,83 @@ export default function FirstAuctionLetterPage() {
     }
   };
 
+  const groupCode = branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode ?? '';
+
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="First Auction Letter"
-        description="Reports → Notices → First Auction Letter"
-        backTo={nav?.backTo}
-        backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
-      />
-      <ReportCard title="First Auction Letter">
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-2">
-            <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Branch
-            </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
-              {(lookups?.branches ?? []).map((b) => (
-                <option key={b.branchId} value={b.branchId}>
-                  {b.branchName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Group
-            </label>
-            <select
-              className="form-select"
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-            >
-              <option value="">Select Group</option>
-              {branchGroups.map((g) => (
-                <option key={g.groupId} value={g.groupId}>
-                  {g.groupCode}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Ticket Nos</label>
-            <div className="d-flex gap-1">
-              <input
-                className="form-control"
-                placeholder="From"
-                value={ticketFrom}
-                onChange={(e) => setTicketFrom(e.target.value)}
-              />
-              <input
-                className="form-control"
-                placeholder="To"
-                value={ticketTo}
-                onChange={(e) => setTicketTo(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Notice Date</label>
-            <input
-              type="date"
-              className="form-control"
-              value={noticeDate}
-              onChange={(e) => setNoticeDate(e.target.value)}
-            />
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">Notice Type</label>
-            <select
-              className="form-select"
-              value={noticeType}
-              onChange={(e) => setNoticeType(e.target.value)}
-            >
-              {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-md-2 d-flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-dark btn-sm"
-              onClick={() => window.print()}
-              disabled={!letters.length}
-            >
-              Print
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => void loadLetters()}
-              disabled={loading}
-            >
-              {loading ? 'Loading…' : 'View'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm"
-              onClick={() => navigate(nav?.backTo || '/')}
-            >
-              Go To Back
-            </button>
-            <button type="button" className="btn btn-success btn-sm" onClick={() => navigate('/')}>
-              Go To Main Menu
-            </button>
+    <NoticePageFrame
+      title="First Auction Letter"
+      description="Intimation letters to subscribers about the first auction of a group."
+      icon={Gavel}
+      backTo={nav?.backTo}
+      backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
+      formTitle="First Auction Letter"
+      error={error}
+      letters={letters}
+      generated={generated}
+      loading={loading}
+      subtitle={
+        <>
+          Group <strong>{groupCode || '—'}</strong> · {formatDate(noticeDate)} · {noticeType}
+        </>
+      }
+    >
+      <div className="row g-3">
+        <div className="col-lg-4 col-md-6">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Branch
+          </label>
+          <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">Select branch</option>
+            {(lookups?.branches ?? []).map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-lg-4 col-md-6">
+          <label className="form-label small mb-1">
+            <span className="text-danger">*</span> Group
+          </label>
+          <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">Select group</option>
+            {branchGroups.map((g) => (
+              <option key={g.groupId} value={g.groupId}>
+                {g.groupCode}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-lg-4 col-md-6">
+          <label className="form-label small mb-1">Ticket Nos</label>
+          <div className="d-flex gap-2">
+            <input className="form-control" placeholder="From" value={ticketFrom} onChange={(e) => setTicketFrom(e.target.value)} />
+            <input className="form-control" placeholder="To" value={ticketTo} onChange={(e) => setTicketTo(e.target.value)} />
           </div>
         </div>
-      </ReportCard>
-
-      {generated ? (
-        <ReportCard title="Letter Preview">
-          {letters.length === 0 ? (
-            <div className="text-center text-muted py-3">No letters found.</div>
-          ) : (
-            <div className="d-flex flex-column gap-4">
-              {letters.map((letter) => (
-                <pre
-                  key={`${letter.chitReference}-${letter.ticketNumber}`}
-                  className="p-3 mb-0 border rounded"
-                  style={{
-                    background: '#0b3d91',
-                    color: '#fff',
-                    whiteSpace: 'pre-wrap',
-                    fontFamily: 'Consolas, monospace',
-                    fontSize: 13,
-                  }}
-                >
-                  {letter.letterText}
-                </pre>
-              ))}
-            </div>
-          )}
-        </ReportCard>
-      ) : null}
-    </div>
+        <div className="col-lg-4 col-md-6">
+          <label className="form-label small mb-1">Notice Date</label>
+          <input type="date" className="form-control" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} />
+        </div>
+        <div className="col-lg-4 col-md-6">
+          <label className="form-label small mb-1">Notice Type</label>
+          <select className="form-select" value={noticeType} onChange={(e) => setNoticeType(e.target.value)}>
+            {(lookups?.noticeTypes ?? ['Certificate Of Posting']).map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <NoticeActions
+        loading={loading}
+        canPrint={letters.length > 0}
+        onExportPdf={() => exportLettersPdf('First Auction Letter', letters)}
+        onView={() => void loadLetters()}
+        onBack={() => navigate(nav?.backTo || '/')}
+        onMainMenu={() => navigate('/')}
+      />
+    </NoticePageFrame>
   );
 }

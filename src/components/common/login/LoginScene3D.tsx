@@ -280,13 +280,18 @@ function SceneContent() {
   );
 }
 
-export default function LoginScene3D() {
+type LoginScene3DProps = {
+  onReady?: () => void;
+};
+
+export default function LoginScene3D({ onReady }: LoginScene3DProps) {
   return (
     <div className="login-3d-canvas" aria-hidden="true">
       <Canvas
-        dpr={[1, 1.75]}
-        camera={{ position: [0, 1.4, 6.4], fov: 40 }}
-        gl={{ antialias: true, alpha: false }}
+        dpr={[1, 1.5]}
+        camera={{ position: [0, 1.55, 7.1], fov: 38 }}
+        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        onCreated={() => onReady?.()}
       >
         <Suspense fallback={null}>
           <SceneContent />

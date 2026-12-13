@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BookUser, Scale, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,9 +10,39 @@ import {
 } from '../../../services/agentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+} from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/agents/agent-ledger-summary';
+
+type AmountKey = Exclude<keyof AgentLedgerSummaryRow, 'sno' | 'agentName'>;
+
+const AMOUNT_KEYS: AmountKey[] = [
+  'openingBalanceProvision',
+  'openingBilling',
+  'currentProvision',
+  'tds',
+  'billing',
+  'payments',
+  'closingProvision',
+  'closingBilling',
+];
+
+const sum = (rows: AgentLedgerSummaryRow[], key: AmountKey) =>
+  rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
 export default function AgentLedgerSummaryPage() {
   const navigate = useNavigate();
@@ -40,6 +71,11 @@ export default function AgentLedgerSummaryPage() {
     () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
     [lookups, branchId]
   );
+  const totals = useMemo(
+    () =>
+      Object.fromEntries(AMOUNT_KEYS.map((key) => [key, sum(rows, key)])) as Record<AmountKey, number>,
+    [rows]
+  );
 
   const generate = async () => {
     setError(null);
@@ -65,23 +101,54 @@ export default function AgentLedgerSummaryPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Agent Ledger Summary',
+    fileName: `agent-ledger-summary-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+      ['Period', `${formatDate(fromDate)} to ${formatDate(toDate)}`],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Agent' },
+      { header: 'Opening Provision', align: 'right' },
+      { header: 'Opening Billing', align: 'right' },
+      { header: 'Current Provision', align: 'right' },
+      { header: 'TDS', align: 'right' },
+      { header: 'Billing', align: 'right' },
+      { header: 'Payments', align: 'right' },
+      { header: 'Closing Provision', align: 'right' },
+      { header: 'Closing Billing', align: 'right' },
+    ],
+    rows: rows.map((row) => [row.sno, row.agentName, ...AMOUNT_KEYS.map((key) => money(row[key]))]),
+    footer: ['Total', '', ...AMOUNT_KEYS.map((key) => money(totals[key]))],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Agent Ledger Summary"
-        description="Reports → Agents → Agent Ledger Summary"
+        description="Opening, current and closing commission provision and billing for every agent."
+        icon={BookUser}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Agent Ledger Summary">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the ledger summary."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4">
+        <div className="row g-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -89,7 +156,7 @@ export default function AgentLedgerSummaryPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['All', 'Current Month', 'Current Year']).map((item) => (
@@ -102,64 +169,93 @@ export default function AgentLedgerSummaryPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title={`${branchName} — Agent Ledger Summary`}>
-          <div className="small mb-2">
-            Date: {formatDate(fromDate)} To {formatDate(toDate)}
-          </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>S.No</th>
-                    <th>AGENT NAME</th>
-                    <th className="text-end">OPENING BALANCE PROVISION</th>
-                    <th className="text-end">OPENING BILLING</th>
-                    <th className="text-end">CURRENT PROVISION</th>
-                    <th className="text-end">T.D.S.</th>
-                    <th className="text-end">BILLING</th>
-                    <th className="text-end">PAYMENTS</th>
-                    <th className="text-end">CLOSING PROVISION</th>
-                    <th className="text-end">CLOSING BILLING</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? (
-                    rows.map((row) => (
-                      <tr key={row.sno}>
-                        <td>{row.sno}</td>
-                        <td>{row.agentName}</td>
-                        <td className="text-end">{money(row.openingBalanceProvision)}</td>
-                        <td className="text-end">{money(row.openingBilling)}</td>
-                        <td className="text-end">{money(row.currentProvision)}</td>
-                        <td className="text-end">{money(row.tds)}</td>
-                        <td className="text-end">{money(row.billing)}</td>
-                        <td className="text-end">{money(row.payments)}</td>
-                        <td className="text-end">{money(row.closingProvision)}</td>
-                        <td className="text-end">{money(row.closingBilling)}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={10} className="text-center text-muted">
-                        No records found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+        <ReportCard
+          title="Agent Ledger Summary"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {formatDate(fromDate)} to {formatDate(toDate)}
+            </>
+          }
+          icon={Scale}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Agents" value={rows.length} />
+              <ReportStat label="Current Provision" value={money(totals.currentProvision)} />
+              <ReportStat label="Payments" value={money(totals.payments)} tone="success" />
+              <ReportStat label="Closing Provision" value={money(totals.closingProvision)} tone="warning" />
+              <ReportStat label="Closing Billing" value={money(totals.closingBilling)} tone="primary" />
             </div>
-          )}
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th className="text-end">S.No</th>
+                  <th>Agent</th>
+                  <th className="text-end">Opening Provision</th>
+                  <th className="text-end">Opening Billing</th>
+                  <th className="text-end">Current Provision</th>
+                  <th className="text-end">TDS</th>
+                  <th className="text-end">Billing</th>
+                  <th className="text-end">Payments</th>
+                  <th className="text-end">Closing Provision</th>
+                  <th className="text-end">Closing Billing</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No agent ledger entries for the selected period."
+                />
+                {!loading &&
+                  rows.map((row) => (
+                    <tr key={row.sno}>
+                      <td className="text-end">{row.sno}</td>
+                      <td className="fw-semibold">{row.agentName}</td>
+                      <td className="text-end">{money(row.openingBalanceProvision)}</td>
+                      <td className="text-end">{money(row.openingBilling)}</td>
+                      <td className="text-end">{money(row.currentProvision)}</td>
+                      <td className="text-end">{money(row.tds)}</td>
+                      <td className="text-end">{money(row.billing)}</td>
+                      <td className="text-end">{money(row.payments)}</td>
+                      <td className="text-end fw-semibold">{money(row.closingProvision)}</td>
+                      <td className="text-end fw-semibold">{money(row.closingBilling)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={2}>Total</td>
+                    {AMOUNT_KEYS.map((key) => (
+                      <td key={key} className="text-end">
+                        {money(totals[key])}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the agent ledger summary." />
+      )}
     </div>
   );
 }

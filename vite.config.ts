@@ -15,7 +15,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+    include: ['react', 'react-dom', 'react-router', 'react-router-dom', 'jspdf', 'jspdf-autotable'],
   },
   server: {
     port: 5173,

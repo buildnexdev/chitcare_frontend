@@ -197,12 +197,25 @@ export const resolveBackNavigation = (pathname: string): BackNavigation | null =
     };
   }
 
+  if (pathname.startsWith('/support/tickets')) {
+    const isList = pathname === '/support/tickets';
+    return {
+      backTo: isList ? '/dashboard/overview' : '/support/tickets',
+      backLabel: isList ? 'Dashboard' : 'Help & Support',
+      crumbs: [
+        { label: 'Dashboard', to: '/dashboard/overview' },
+        { label: 'Help & Support', ...(isList ? {} : { to: '/support/tickets' }) },
+        ...(isList ? [] : [{ label: pathname.endsWith('/new') ? 'Raise Ticket' : 'Ticket' }]),
+      ],
+    };
+  }
+
   return {
     backTo: '/dashboard/overview',
     backLabel: 'Dashboard',
     crumbs: [
       { label: 'Dashboard', to: '/dashboard/overview' },
-      { label: findMenuLeaf(pathname)?.label ?? 'Page' },
+      { label: findMenuLeaf(pathname)?.label ?? (pathname === '/profile' ? 'My Profile' : 'Page') },
     ],
   };
 };

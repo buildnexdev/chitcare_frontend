@@ -1,3 +1,8 @@
+/* 
+  AUTHOR : Buildnexdev Team
+  DATE : 13/12/2026
+  DESCRIPTION : This file is used to create the header for the admin layout.
+*/
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -21,12 +26,14 @@ import {
 import { generalSettingsApi } from '../../services/generalSettingsService';
 import { resolveUploadUrl } from '../../services/groupSubscriberService';
 
+/* Create the header props */
 type HeaderProps = {
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
   hideSidebarToggle?: boolean;
 };
 
+/* Create the year option */
 type YearOption = {
   financialYearId: number;
   yearCode: string;
@@ -34,6 +41,7 @@ type YearOption = {
   label: string;
 };
 
+/* Create the branch option */
 type BranchOption = {
   branchId: number;
   branchCode: string;
@@ -41,6 +49,7 @@ type BranchOption = {
   label: string;
 };
 
+/* Create the financial year key */
 const FY_KEY = 'chitsolution-active-fy-id';
 const BRANCH_KEY = 'chitsolution-active-branch-id';
 let financialYearCache: FinancialYearLookup | null | undefined;
@@ -48,6 +57,7 @@ let yearOptionsCache: YearOption[] | undefined;
 let branchOptionsCache: BranchOption[] | undefined;
 let companyNameCache: string | undefined;
 
+/* Create the format financial year label */
 const formatFyLabel = (yearCode: string, yearName: string, start?: string | null, end?: string | null) => {
   if (start && end) {
     const fromYear = start.slice(0, 4);
@@ -63,6 +73,7 @@ const formatFyLabel = (yearCode: string, yearName: string, start?: string | null
   return code || 'Financial Year';
 };
 
+/* Create the header */
 export default function Header({
   isSidebarOpen,
   onToggleSidebar,
@@ -71,7 +82,11 @@ export default function Header({
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
+
+  /* Create the date string */
   const [dateStr, setDateStr] = useState('');
+
+  /* Create the time string */
   const [timeStr, setTimeStr] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -93,6 +108,7 @@ export default function Header({
   const initial = displayName.charAt(0).toUpperCase();
   const photoUrl = resolveUploadUrl(user?.employeePhoto) || '';
 
+  /* Create the use effect */
   useEffect(() => {
     const tick = () => {
       const now = new Date();
@@ -117,6 +133,7 @@ export default function Header({
     return () => window.clearInterval(timer);
   }, []);
 
+  /* Create the use effect */
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -229,6 +246,7 @@ export default function Header({
     };
   }, []);
 
+  /* Create the use effect */
   useEffect(() => {
     const onDocClick = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -239,6 +257,7 @@ export default function Header({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  /* Create the on fy change */
   const onFyChange = (value: string) => {
     setSelectedFyId(value);
     localStorage.setItem(FY_KEY, value);
@@ -255,11 +274,13 @@ export default function Header({
     }
   };
 
+  /* Create the on branch change */
   const onBranchChange = (value: string) => {
     setSelectedBranchId(value);
     localStorage.setItem(BRANCH_KEY, value);
   };
 
+  /* Create the selected fy label */
   const selectedFyLabel =
     yearOptions.find((item) => String(item.financialYearId) === selectedFyId)?.label ||
     (financialYear
@@ -373,17 +394,21 @@ export default function Header({
               <div className="header-help-menu" role="menu">
                 <div className="header-help-title">Help &amp; Support</div>
                 <p className="header-help-text">
-                  Need assistance with Chit Solution? Reach your branch admin or support desk.
+                  Need assistance with Chit Solution? Raise a ticket and track the reply.
                 </p>
-                <a className="header-help-link" href="mailto:support@chitsolution.local">
-                  Email support
-                </a>
                 <Link
-                  to="/settings/general-settings"
+                  to="/support/tickets/new"
                   className="header-help-link"
                   onClick={() => setHelpOpen(false)}
                 >
-                  Open settings
+                  Raise a ticket
+                </Link>
+                <Link
+                  to="/support/tickets"
+                  className="header-help-link"
+                  onClick={() => setHelpOpen(false)}
+                >
+                  View tickets
                 </Link>
               </div>
             ) : null}
@@ -425,7 +450,7 @@ export default function Header({
                   className="profile-menu-item"
                   onClick={() => {
                     setProfileOpen(false);
-                    navigate('/settings/general-settings');
+                    navigate('/profile');
                   }}
                 >
                   <UserRound size={16} />

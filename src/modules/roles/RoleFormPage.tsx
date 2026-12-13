@@ -1,13 +1,14 @@
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Save, X } from 'lucide-react';
+import { ListChecks, Save, Shield, ShieldPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { emptyRoleForm, roleApi, type RoleFormValues } from '../../services/roleService';
-import '../../styles/employee-form.css';
-import '../../styles/member-receipt.css';
+import { ReportCard } from '../reports/enrollments/reportShared';
+import '../../styles/employee-list.css';
+import '../../styles/security.css';
 
 const LIST_PATH = '/user-access/role-management';
 
@@ -72,33 +73,46 @@ export default function RoleFormPage() {
     };
   }, [isEdit, roleId]);
 
-  if (loading) {
-    return (
-      <div className="emp-page">
-        <PageHeader title="New Role Entry" description="Loading…" />
-        <div className="text-muted p-3"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
-      </div>
-    );
-  }
+  const title = isEdit ? 'Edit Role' : 'New Role';
+  const description = isEdit
+    ? 'Update the role name and description. The role code stays the same.'
+    : 'Create a role, then assign its page permissions from Role Permission Entry.';
 
-  if (loadError) {
-    return (
-      <div className="emp-page">
-        <PageHeader title="New Role Entry" description="Unable to load" />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-primary">
-          Back to list
+  const header = (
+    <PageHeader
+      title={title}
+      description={description}
+      icon={isEdit ? Shield : ShieldPlus}
+      actions={
+        <Link to={LIST_PATH} className="btn btn-light rpt-btn">
+          <ListChecks size={15} />
+          Roles List
         </Link>
+      }
+    />
+  );
+
+  if (loading || loadError) {
+    return (
+      <div className="emp-list-page">
+        {header}
+        <ReportCard title="Role Details" icon={Shield}>
+          {loadError ? (
+            <div className="alert alert-danger py-2 mb-0">{loadError}</div>
+          ) : (
+            <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading">
+              <span className="ui-loading-spinner-ring" aria-hidden="true" />
+              <span>Loading…</span>
+            </div>
+          )}
+        </ReportCard>
       </div>
     );
   }
 
   return (
-    <div className="emp-page member-receipt-page">
-      <PageHeader
-        title={isEdit ? 'Edit Role Entry' : 'New Role Entry'}
-        description="Security → Roles → Roles Entry"
-      />
+    <div className="emp-list-page">
+      {header}
 
       <Formik
         initialValues={initialValues}
@@ -110,7 +124,7 @@ export default function RoleFormPage() {
             roleCode,
             roleName: values.roleName.trim(),
             description: values.description.trim(),
-            isActive: true,
+            isActive: isEdit ? values.isActive : true,
           };
           try {
             if (isEdit && roleId) {
@@ -137,73 +151,97 @@ export default function RoleFormPage() {
           }
         }}
       >
-        {({ isSubmitting, status, resetForm, submitForm, setStatus }) => (
-          <Form className="member-receipt-form">
-            {typeof status === 'string' && status && status !== 'add-new' ? (
-              <div className="alert alert-danger py-2 mb-0">{status}</div>
-            ) : null}
+        {({ isSubmitting, status, values, submitForm, setStatus }) => (
+          <Form className="sec-form">
+            <ReportCard
+              title="Role Details"
+              subtitle="Fields marked * are required."
+              icon={Shield}
+            >
+              {typeof status === 'string' && status ? (
+                <div className="alert alert-danger py-2">{status}</div>
+              ) : null}
 
-            <div className="member-receipt-panel mb-3" style={{ maxWidth: 720, margin: '0 auto' }}>
-              <h6 className="member-receipt-panel-title text-danger text-uppercase">Role Details</h6>
               <div className="row g-3">
-                <div className="col-12">
-                  <label className="form-label small mb-1">
-                    <span className="text-danger">*</span> Role
+                <div className="col-md-7">
+                  <label className="form-label" htmlFor="roleName">
+                    <span className="text-danger">*</span> Role Name
                   </label>
-                  <Field name="roleName" className="form-control" />
-                  <ErrorMessage name="roleName" component="div" className="text-danger small" />
+                  <Field id="roleName" name="roleName" className="form-control" placeholder="e.g. Branch Manager" />
+                  <ErrorMessage name="roleName" component="div" className="text-danger small mt-1" />
+                </div>
+                <div className="col-md-5">
+                  <label className="form-label" htmlFor="roleCode">
+                    Role Code
+                  </label>
+                  <input
+                    id="roleCode"
+                    className="form-control sec-code"
+                    value={isEdit ? existingCode : values.roleName.trim() ? slugCode(values.roleName) : ''}
+                    placeholder="Generated from the name"
+                    readOnly
+                    disabled
+                  />
                 </div>
                 <div className="col-12">
-                  <label className="form-label small mb-1">
+                  <label className="form-label" htmlFor="description">
                     <span className="text-danger">*</span> Description
                   </label>
-                  <Field as="textarea" name="description" className="form-control" rows={5} />
-                  <ErrorMessage name="description" component="div" className="text-danger small" />
+                  <Field
+                    id="description"
+                    as="textarea"
+                    name="description"
+                    className="form-control"
+                    rows={5}
+                    placeholder="What this role is responsible for…"
+                  />
+                  <ErrorMessage name="description" component="div" className="text-danger small mt-1" />
                 </div>
               </div>
-            </div>
 
-            <div className="d-flex flex-wrap gap-2 justify-content-center">
-              <button
-                type="button"
-                className="btn btn-primary d-inline-flex align-items-center gap-2"
-                disabled={isSubmitting}
-                onClick={() => {
-                  submitModeRef.current = 'save';
-                  setStatus(undefined);
-                  void submitForm();
-                }}
-              >
-                <Save size={15} />
-                Save
-              </button>
-              {!isEdit ? (
+              <div className="sec-form-actions">
                 <button
                   type="button"
-                  className="btn btn-success d-inline-flex align-items-center gap-2"
+                  className="btn btn-light rpt-btn"
+                  onClick={() => navigate(LIST_PATH)}
+                >
+                  <X size={15} />
+                  Cancel
+                </button>
+                {!isEdit ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary rpt-btn"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      submitModeRef.current = 'add-new';
+                      setStatus(undefined);
+                      void submitForm();
+                    }}
+                  >
+                    <Save size={15} />
+                    Save &amp; Add New
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-primary rpt-btn rpt-btn--primary"
                   disabled={isSubmitting}
                   onClick={() => {
-                    submitModeRef.current = 'add-new';
+                    submitModeRef.current = 'save';
                     setStatus(undefined);
                     void submitForm();
                   }}
                 >
-                  <Save size={15} />
-                  Save &amp; Add New
+                  {isSubmitting ? (
+                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                  ) : (
+                    <Save size={15} />
+                  )}
+                  {isEdit ? 'Update' : 'Save'}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                onClick={() => {
-                  resetForm({ values: emptyRoleForm() });
-                  navigate(LIST_PATH);
-                }}
-              >
-                <X size={15} />
-                Cancel
-              </button>
-            </div>
+              </div>
+            </ReportCard>
           </Form>
         )}
       </Formik>

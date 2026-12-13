@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
+/**
+ * @author: [buildnexdev.in]
+ * @description: This page displays the transfer adjustments.
+ * @version: 1.0.0
+ * @since: 2026-12-11
+*/
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,32 +17,43 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/adjustments/transfer-adjustments';
 
+const SIGNATURE_ROLES = ['Accountant', 'A.B.M', 'Br. Manager', 'A.O', 'A.G.M'];
+
 export default function TransferAdjustmentsPage() {
+
+  // Handle with Use Navigate Hook
   const navigate = useNavigate();
+
+  /******************* Handle with Use State Hooks *******************/
   const nav = resolveBackNavigation(PAGE_PATH);
   const [lookups, setLookups] = useState<AdjustmentReportLookups | null>(null);
   const [branchId, setBranchId] = useState('');
   const [dateRange, setDateRange] = useState('Current Year');
   const [rows, setRows] = useState<TransferAdjustmentRow[]>([]);
   const [count, setCount] = useState(0);
-  const [totals, setTotals] = useState({
-    rectAmt: 0,
-    subAmt: 0,
-    penalty: 0,
-    incCharges: 0,
-  });
+  const [totals, setTotals] = useState({ rectAmt: 0, subAmt: 0, penalty: 0, incCharges: 0 });
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /******************* Handle with Use Effect Hook *******************/
   useEffect(() => {
     void (async () => {
       try {
@@ -47,6 +65,11 @@ export default function TransferAdjustmentsPage() {
       }
     })();
   }, []);
+
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -73,27 +96,75 @@ export default function TransferAdjustmentsPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Transfer Adjustments',
+    fileName: `transfer-adjustments-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+      ['Count', String(count)],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Receipt Date' },
+      { header: 'Receipt No' },
+      { header: 'Chit Reference' },
+      { header: 'Subscriber' },
+      { header: 'Rect Amt', align: 'right' },
+      { header: 'Transfer From' },
+      { header: 'Sub Amt', align: 'right' },
+      { header: 'Penalty', align: 'right' },
+      { header: 'Inc. Charges', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.sno,
+      formatDate(row.receiptDate),
+      row.receiptNo,
+      row.chitReference,
+      row.subName,
+      money(row.rectAmt),
+      row.transferFrom,
+      money(row.subAmt),
+      money(row.penalty),
+      money(row.incCharges),
+    ]),
+    footer: [
+      `Total (${count})`,
+      '',
+      '',
+      '',
+      '',
+      money(totals.rectAmt),
+      '',
+      money(totals.subAmt),
+      money(totals.penalty),
+      money(totals.incCharges),
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Transfer Adjustments"
-        description="Reports → Adjustments → Transfer Adjustments"
+        description="Receipts adjusted by transferring amounts from one chit to another."
+        icon={ArrowLeftRight}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Transfer Adjustment Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and period, then generate the report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -101,13 +172,9 @@ export default function TransferAdjustmentsPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
-            <select
-              className="form-select"
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-            >
+            <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['Current Year']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -118,6 +185,9 @@ export default function TransferAdjustmentsPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -125,71 +195,69 @@ export default function TransferAdjustmentsPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Transfer Adjustment Report">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Transfer Adjustment Report"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Transfers" value={count} />
+              <ReportStat label="Subscription" value={money(totals.subAmt)} tone="primary" />
+              <ReportStat label="Penalty" value={money(totals.penalty)} tone="warning" />
+              <ReportStat label="Receipt Total" value={money(totals.rectAmt)} tone="success" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th rowSpan={2}>SNo.</th>
-                  <th colSpan={2} className="text-center">
-                    Receipts
-                  </th>
-                  <th rowSpan={2}>Chit Reference</th>
-                  <th rowSpan={2}>SubName</th>
-                  <th rowSpan={2} className="text-end">
-                    Rect.Amt.
-                  </th>
-                  <th rowSpan={2}>Transfer From</th>
-                  <th rowSpan={2} className="text-end">
-                    Sub.Amt.
-                  </th>
-                  <th rowSpan={2} className="text-end">
-                    Penalty
-                  </th>
-                  <th rowSpan={2} className="text-end">
-                    Inc Charges
-                  </th>
-                </tr>
-                <tr>
-                  <th>Date</th>
-                  <th>No</th>
+                  <th className="text-end">S.No</th>
+                  <th>Receipt Date</th>
+                  <th>Receipt No</th>
+                  <th>Chit Reference</th>
+                  <th>Subscriber</th>
+                  <th className="text-end">Rect Amt</th>
+                  <th>Transfer From</th>
+                  <th className="text-end">Sub Amt</th>
+                  <th className="text-end">Penalty</th>
+                  <th className="text-end">Inc. Charges</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={10} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No transfer adjustments for the selected period."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.receiptNo}-${row.sno}`}>
-                      <td>{row.sno}</td>
+                      <td className="text-end">{row.sno}</td>
                       <td>{formatDate(row.receiptDate)}</td>
-                      <td>{row.receiptNo}</td>
+                      <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{row.chitReference}</td>
                       <td>{row.subName}</td>
-                      <td className="text-end">{money(row.rectAmt)}</td>
-                      <td>{row.transferFrom}</td>
+                      <td className="text-end fw-semibold">{money(row.rectAmt)}</td>
+                      <td>
+                        <span className="rpt-pill">{row.transferFrom || '—'}</span>
+                      </td>
                       <td className="text-end">{money(row.subAmt)}</td>
                       <td className="text-end">{money(row.penalty)}</td>
                       <td className="text-end">{money(row.incCharges)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
-                    <td colSpan={2}>Count: {count}</td>
-                    <td colSpan={3}>Total</td>
+                  <tr>
+                    <td colSpan={5}>Total ({count})</td>
                     <td className="text-end">{money(totals.rectAmt)}</td>
                     <td />
                     <td className="text-end">{money(totals.subAmt)}</td>
@@ -200,16 +268,11 @@ export default function TransferAdjustmentsPage() {
               ) : null}
             </table>
           </div>
-          <div className="row text-center mt-4 pt-3 border-top small">
-            {['Accountant', 'A.B.M.', 'Br. Manager', 'A.O.', 'A.G.M.'].map((label) => (
-              <div className="col" key={label}>
-                <div className="pt-4">________________</div>
-                <div>{label}</div>
-              </div>
-            ))}
-          </div>
+          <ReportSignatures roles={SIGNATURE_ROLES} />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and period above, then click Generate to view the transfer adjustments." />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Landmark, ReceiptText, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,11 +11,19 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/auctions/fdr-release-statement';
@@ -58,6 +67,15 @@ export default function FdrReleaseStatementPage() {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const groupCode = useMemo(
+    () => branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode ?? '',
+    [branchGroups, groupId]
+  );
+  const released = useMemo(() => rows.filter((r) => Boolean(r.chequeNumber)).length, [rows]);
 
   const generate = async () => {
     setError(null);
@@ -82,27 +100,63 @@ export default function FdrReleaseStatementPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'F.D.R Release Statement',
+    fileName: `fdr-release-statement-${groupCode || groupId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Group', groupCode || '—'],
+    ],
+    columns: [
+      { header: 'Auction Date' },
+      { header: 'Auction No' },
+      { header: 'Subscriber' },
+      { header: 'Chit No' },
+      { header: 'Bid Amount', align: 'right' },
+      { header: 'Bid Payable', align: 'right' },
+      { header: 'Cheque No' },
+      { header: 'Cheque Date' },
+      { header: 'Bank' },
+      { header: 'MF Date' },
+    ],
+    rows: rows.map((row) => [
+      formatDate(row.auctionDate),
+      row.auctionNo || '',
+      row.subscriberName,
+      row.chitNo,
+      money(row.bidAmount),
+      money(row.bidPayable),
+      row.chequeNumber || '',
+      formatDate(row.chequeDate),
+      row.bank || '',
+      formatDate(row.mfDate),
+    ]),
+    footer: ['Total', '', '', '', money(totals.bidAmount), money(totals.bidPayable), '', '', '', ''],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="F.D.R Release Statement"
-        description="Reports → Auctions → F.D.R Release Statement"
+        description="Prize money released against fixed deposit receipts, with cheque details."
+        icon={Landmark}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="F.D.R Release Statement">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and group, then generate the statement."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -110,16 +164,12 @@ export default function FdrReleaseStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Group
             </label>
-            <select
-              className="form-select"
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">Select group</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -130,6 +180,9 @@ export default function FdrReleaseStatementPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -137,67 +190,68 @@ export default function FdrReleaseStatementPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="F.D.R Release Statement">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="F.D.R Release Statement"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Group <strong>{groupCode || '—'}</strong>
+            </>
+          }
+          icon={ReceiptText}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Auctions" value={rows.length} />
+              <ReportStat label="Cheques Issued" value={released} tone="success" />
+              <ReportStat label="Bid Amount" value={money(totals.bidAmount)} tone="warning" />
+              <ReportStat label="Bid Payable" value={money(totals.bidPayable)} tone="primary" />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th colSpan={2} className="text-center">
-                    Auction
-                  </th>
-                  <th rowSpan={2}>Subscriber Name</th>
-                  <th rowSpan={2}>Chit No</th>
-                  <th colSpan={2} className="text-center">
-                    Bid
-                  </th>
-                  <th colSpan={3} className="text-center">
-                    Cheque
-                  </th>
-                  <th rowSpan={2}>MF Date</th>
-                </tr>
-                <tr>
-                  <th>Date</th>
-                  <th>No</th>
-                  <th className="text-end">Amount</th>
-                  <th className="text-end">Payable</th>
-                  <th>Number</th>
-                  <th>Date</th>
+                  <th>Auction Date</th>
+                  <th>Auction No</th>
+                  <th>Subscriber</th>
+                  <th>Chit No</th>
+                  <th className="text-end">Bid Amount</th>
+                  <th className="text-end">Bid Payable</th>
+                  <th>Cheque No</th>
+                  <th>Cheque Date</th>
                   <th>Bank</th>
+                  <th>MF Date</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={10} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No auctions found for the selected group."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.auctionNo}-${row.chitNo}-${idx}`}>
                       <td>{formatDate(row.auctionDate)}</td>
-                      <td>{row.auctionNo || ''}</td>
+                      <td>{row.auctionNo || '—'}</td>
                       <td>{row.subscriberName}</td>
-                      <td>{row.chitNo}</td>
+                      <td className="fw-semibold">{row.chitNo}</td>
                       <td className="text-end">{money(row.bidAmount)}</td>
-                      <td className="text-end">{money(row.bidPayable)}</td>
-                      <td>{row.chequeNumber || ''}</td>
+                      <td className="text-end fw-semibold">{money(row.bidPayable)}</td>
+                      <td>
+                        {row.chequeNumber || <span className="rpt-pill rpt-pill--warning">Pending</span>}
+                      </td>
                       <td>{formatDate(row.chequeDate)}</td>
-                      <td>{row.bank || ''}</td>
+                      <td>{row.bank || '—'}</td>
                       <td>{formatDate(row.mfDate)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.bidAmount)}</td>
                     <td className="text-end">{money(totals.bidPayable)}</td>
@@ -209,7 +263,9 @@ export default function FdrReleaseStatementPage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and group above, then click Generate to view the F.D.R release statement." />
+      )}
     </div>
   );
 }

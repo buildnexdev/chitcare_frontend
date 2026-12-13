@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BriefcaseBusiness, Receipt, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -9,7 +10,22 @@ import {
 } from '../../../services/agentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { formatDate, money, ReportActions, ReportCard, todayIso } from '../enrollments/reportShared';
+import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
+  money,
+  ReportActions,
+  ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
+  todayIso,
+} from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/agents/business-agent-report';
 
@@ -92,23 +108,78 @@ export default function BusinessAgentReportPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Business Agent Commission',
+    fileName: `business-agent-report-${agentName || agentId}-${reportDate}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Agent', agentName || '—'],
+      ['Report Date', formatDate(reportDate)],
+      ['Business Period', `${formatDate(businessFrom)} to ${formatDate(businessTo)}`],
+      ['TDS %', tdsPercent],
+    ],
+    columns: [
+      { header: 'Chit Ref' },
+      { header: 'Member' },
+      { header: 'Rect Date' },
+      { header: 'Rect Ref' },
+      { header: 'Mode' },
+      { header: 'Chit Amt', align: 'right' },
+      { header: 'Part' },
+      { header: 'Amount', align: 'right' },
+      { header: 'TDS', align: 'right' },
+      { header: 'Net Amt', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.chitRef,
+      row.memberName,
+      formatDate(row.rectDate),
+      row.rectRef,
+      row.mode,
+      money(row.chitAmt),
+      row.part,
+      money(row.amount),
+      money(row.tds),
+      money(row.netAmt),
+    ]),
+    footer: [
+      'Total',
+      '',
+      '',
+      '',
+      '',
+      money(totals.chitAmt),
+      '',
+      money(totals.amount),
+      money(totals.tds),
+      money(totals.netAmt),
+    ],
+    orientation: 'landscape',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Business Agent Report"
-        description="Reports → Agents → Business Agent Report"
+        description="Commission bill for a business agent, with TDS deducted and net amount payable."
+        icon={BriefcaseBusiness}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Agent Commission Bill List">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, agent, TDS rate and business period, then generate the commission bill."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -116,12 +187,12 @@ export default function BusinessAgentReportPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Agent
             </label>
             <select className="form-select" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-              <option value="">Select Agent</option>
+              <option value="">Select agent</option>
               {branchAgents.map((a) => (
                 <option key={a.agentId} value={a.agentId}>
                   {a.agentName}
@@ -129,97 +200,132 @@ export default function BusinessAgentReportPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Report Date</label>
-            <input type="date" className="form-control" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
+            <input
+              type="date"
+              className="form-control"
+              value={reportDate}
+              onChange={(e) => setReportDate(e.target.value)}
+            />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">T.D.S. (%)</label>
-            <input className="form-control" value={tdsPercent} onChange={(e) => setTdsPercent(e.target.value)} />
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">TDS (%)</label>
+            <input
+              className="form-control"
+              inputMode="decimal"
+              value={tdsPercent}
+              onChange={(e) => setTdsPercent(e.target.value)}
+            />
           </div>
-          <div className="col-md-2">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">Business From</label>
-            <input type="date" className="form-control" value={businessFrom} onChange={(e) => setBusinessFrom(e.target.value)} />
+            <input
+              type="date"
+              className="form-control"
+              value={businessFrom}
+              onChange={(e) => setBusinessFrom(e.target.value)}
+            />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small mb-1">To</label>
-            <input type="date" className="form-control" value={businessTo} onChange={(e) => setBusinessTo(e.target.value)} />
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">Business To</label>
+            <input
+              type="date"
+              className="form-control"
+              value={businessTo}
+              onChange={(e) => setBusinessTo(e.target.value)}
+            />
           </div>
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
         />
       </ReportCard>
+
       {generated ? (
-        <ReportCard title="Business Agent Commission">
-          <div className="small mb-2">
-            Branch: {branchName} | Report Date: {formatDate(reportDate)} | Agent: {agentName}
-            <br />
-            Business: {formatDate(businessFrom)} To {formatDate(businessTo)}
-          </div>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-bordered table-sm mb-0">
-                <thead>
-                  <tr style={{ background: '#c5b3d9' }}>
-                    <th>ChitRef</th>
-                    <th>Member Name</th>
-                    <th>Rect Date</th>
-                    <th>Rect Ref</th>
-                    <th>Mode</th>
-                    <th className="text-end">Chit_amt</th>
-                    <th>Part</th>
-                    <th className="text-end">Amount</th>
-                    <th className="text-end">tds</th>
-                    <th className="text-end">NetAmt</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? (
-                    rows.map((row, idx) => (
-                      <tr key={`${row.chitRef}-${idx}`}>
-                        <td>{row.chitRef}</td>
-                        <td>{row.memberName}</td>
-                        <td>{formatDate(row.rectDate)}</td>
-                        <td>{row.rectRef}</td>
-                        <td>{row.mode}</td>
-                        <td className="text-end">{money(row.chitAmt)}</td>
-                        <td>{row.part}</td>
-                        <td className="text-end">{money(row.amount)}</td>
-                        <td className="text-end">{money(row.tds)}</td>
-                        <td className="text-end">{money(row.netAmt)}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={10} className="text-center text-muted">
-                        No records found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                {rows.length ? (
-                  <tfoot>
-                    <tr className="fw-semibold">
-                      <td colSpan={5}>Total</td>
-                      <td className="text-end">{money(totals.chitAmt)}</td>
-                      <td />
-                      <td className="text-end">{money(totals.amount)}</td>
-                      <td className="text-end">{money(totals.tds)}</td>
-                      <td className="text-end">{money(totals.netAmt)}</td>
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
+        <ReportCard
+          title="Business Agent Commission"
+          subtitle={
+            <>
+              Agent <strong>{agentName || '—'}</strong> · Branch {branchName || '—'} · Report date{' '}
+              {formatDate(reportDate)} · Business {formatDate(businessFrom)} to {formatDate(businessTo)}
+            </>
+          }
+          icon={Receipt}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Receipts" value={rows.length} />
+              <ReportStat label="Commission Amount" value={money(totals.amount)} />
+              <ReportStat label={`TDS (${tdsPercent || 0}%)`} value={money(totals.tds)} tone="warning" />
+              <ReportStat label="Net Payable" value={money(totals.netAmt)} tone="primary" />
             </div>
-          )}
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
+                <tr>
+                  <th>Chit Ref</th>
+                  <th>Member</th>
+                  <th>Rect Date</th>
+                  <th>Rect Ref</th>
+                  <th>Mode</th>
+                  <th className="text-end">Chit Amt</th>
+                  <th>Part</th>
+                  <th className="text-end">Amount</th>
+                  <th className="text-end">TDS</th>
+                  <th className="text-end">Net Amt</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ReportTableState
+                  colSpan={10}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No commissionable receipts for this agent in the business period."
+                />
+                {!loading &&
+                  rows.map((row, idx) => (
+                    <tr key={`${row.chitRef}-${idx}`}>
+                      <td className="fw-semibold">{row.chitRef}</td>
+                      <td>{row.memberName}</td>
+                      <td>{formatDate(row.rectDate)}</td>
+                      <td>{row.rectRef}</td>
+                      <td>{row.mode ? <span className="rpt-pill">{row.mode}</span> : '—'}</td>
+                      <td className="text-end">{money(row.chitAmt)}</td>
+                      <td>{row.part}</td>
+                      <td className="text-end">{money(row.amount)}</td>
+                      <td className="text-end">{money(row.tds)}</td>
+                      <td className="text-end fw-semibold">{money(row.netAmt)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+              {!loading && rows.length > 0 ? (
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Total</td>
+                    <td className="text-end">{money(totals.chitAmt)}</td>
+                    <td />
+                    <td className="text-end">{money(totals.amount)}</td>
+                    <td className="text-end">{money(totals.tds)}</td>
+                    <td className="text-end">{money(totals.netAmt)}</td>
+                  </tr>
+                </tfoot>
+              ) : null}
+            </table>
+          </div>
+          <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, agent and business period above, then click Generate to view the commission bill." />
+      )}
     </div>
   );
 }

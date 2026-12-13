@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ClipboardList, SlidersHorizontal, UsersRound } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,14 +11,25 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/group-wise-collection-statement';
+
+const sum = (rows: GroupWiseCollectionRow[], key: 'subAmt' | 'others' | 'rectAmt') =>
+  rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
 export default function GroupWiseCollectionStatementPage() {
   const navigate = useNavigate();
@@ -66,6 +78,10 @@ export default function GroupWiseCollectionStatementPage() {
       }),
     [lookups, branchId, groupType]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
 
   const generate = async () => {
     setError(null);
@@ -83,7 +99,7 @@ export default function GroupWiseCollectionStatementPage() {
         dateRange,
       });
       setRows(result.data ?? []);
-      setTotals(result.totals);
+      setTotals(result.totals ?? { subAmt: 0, others: 0, rectAmt: 0 });
     } catch (err: unknown) {
       setError(getApiMessage(err, 'Unable to generate group wise collection statement.'));
       setRows([]);
@@ -103,24 +119,61 @@ export default function GroupWiseCollectionStatementPage() {
     return Array.from(map.entries());
   }, [rows]);
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Group Wise Collection Statement',
+    fileName: `group-wise-collection-${branchName || branchId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date Range', dateRange],
+      ['Group Type', groupType],
+    ],
+    columns: [
+      { header: 'Group' },
+      { header: 'Rect Date' },
+      { header: 'Rect No' },
+      { header: 'Mode' },
+      { header: 'Subscriber' },
+      { header: 'Sub Amt', align: 'right' },
+      { header: 'Others', align: 'right' },
+      { header: 'Rect Amt', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.groupCode,
+      formatDate(row.rectDate),
+      row.rectNo,
+      row.mode,
+      row.subscriberName,
+      money(row.subAmt),
+      money(row.others),
+      money(row.rectAmt),
+    ]),
+    footer: ['Total', '', '', '', '', money(totals.subAmt), money(totals.others), money(totals.rectAmt)],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Group Wise Collection Statement"
-        description="Reports → Collections → Group Wise Collection Statement"
+        description="Receipt-level collection details grouped by chit group."
+        icon={UsersRound}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Groupwise Collection Statement Detailed">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, period and group, then generate the statement."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -128,7 +181,7 @@ export default function GroupWiseCollectionStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Date Range</label>
             <select className="form-select" value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
               {(lookups?.dateRanges ?? ['Current Year']).map((item) => (
@@ -138,9 +191,16 @@ export default function GroupWiseCollectionStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Group Type</label>
-            <select className="form-select" value={groupType} onChange={(e) => setGroupType(e.target.value)}>
+            <select
+              className="form-select"
+              value={groupType}
+              onChange={(e) => {
+                setGroupType(e.target.value);
+                setGroupId('');
+              }}
+            >
               {(lookups?.groupTypes ?? ['All']).map((item) => (
                 <option key={item} value={item}>
                   {item}
@@ -148,10 +208,10 @@ export default function GroupWiseCollectionStatementPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Group</label>
             <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">All Groups</option>
+              <option value="">All groups</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -162,6 +222,9 @@ export default function GroupWiseCollectionStatementPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -169,55 +232,100 @@ export default function GroupWiseCollectionStatementPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Groupwise Collection Statement Detailed">
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : grouped.length === 0 ? (
-            <div className="text-center text-muted py-3">No records found.</div>
-          ) : (
-            grouped.map(([groupCode, groupRows]) => (
-              <div key={groupCode} className="mb-4">
-                <div className="fw-semibold mb-2">{groupCode}</div>
-                <div className="table-responsive">
-                  <table className="table table-bordered table-sm align-middle mb-0">
-                    <thead className="table-primary">
-                      <tr>
-                        <th>Rect.Date</th>
-                        <th>Rect. No.</th>
-                        <th>Mode</th>
-                        <th>Subscriber Name</th>
-                        <th className="text-end">Sub.Amt.</th>
-                        <th className="text-end">Others</th>
-                        <th className="text-end">Rect.Amt.</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {groupRows.map((row, idx) => (
-                        <tr key={`${row.rectNo}-${idx}`}>
-                          <td>{formatDate(row.rectDate)}</td>
-                          <td>{row.rectNo}</td>
-                          <td>{row.mode}</td>
-                          <td>{row.subscriberName}</td>
-                          <td className="text-end">{money(row.subAmt)}</td>
-                          <td className="text-end">{money(row.others)}</td>
-                          <td className="text-end">{money(row.rectAmt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))
-          )}
-          {rows.length > 0 ? (
-            <div className="small fw-semibold text-end">
-              Total Sub.Amt: {money(totals.subAmt)} · Others: {money(totals.others)} · Rect.Amt:{' '}
-              {money(totals.rectAmt)}
+        <ReportCard
+          title="Group Wise Collection Statement"
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · {dateRange} · {groupType} groups
+            </>
+          }
+          icon={ClipboardList}
+        >
+          {loading || grouped.length === 0 ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState
+                    colSpan={1}
+                    loading={loading}
+                    empty
+                    emptyText="No collections found for the selected filters."
+                  />
+                </tbody>
+              </table>
             </div>
-          ) : null}
+          ) : (
+            <>
+              <div className="rpt-stats">
+                <ReportStat label="Groups" value={grouped.length} />
+                <ReportStat label="Receipts" value={rows.length} />
+                <ReportStat label="Subscription" value={money(totals.subAmt)} tone="primary" />
+                <ReportStat label="Others" value={money(totals.others)} />
+                <ReportStat label="Receipt Total" value={money(totals.rectAmt)} tone="success" />
+              </div>
+
+              {grouped.map(([groupCode, groupRows]) => (
+                <div key={groupCode} className="rpt-group-block">
+                  <h4 className="rpt-section-title">
+                    {groupCode}
+                    <span className="rpt-pill rpt-pill--success">{groupRows.length} receipts</span>
+                  </h4>
+                  <div className="rpt-table-wrap">
+                    <table className="table rpt-table align-middle">
+                      <thead>
+                        <tr>
+                          <th>Rect Date</th>
+                          <th>Rect No</th>
+                          <th>Mode</th>
+                          <th>Subscriber</th>
+                          <th className="text-end">Sub Amt</th>
+                          <th className="text-end">Others</th>
+                          <th className="text-end">Rect Amt</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {groupRows.map((row, idx) => (
+                          <tr key={`${row.rectNo}-${idx}`}>
+                            <td>{formatDate(row.rectDate)}</td>
+                            <td className="fw-semibold">{row.rectNo}</td>
+                            <td>{row.mode}</td>
+                            <td>{row.subscriberName}</td>
+                            <td className="text-end">{money(row.subAmt)}</td>
+                            <td className="text-end">{money(row.others)}</td>
+                            <td className="text-end fw-semibold">{money(row.rectAmt)}</td>
+                          </tr>
+                        ))}
+                        <tr className="rpt-row-total">
+                          <td colSpan={4}>Group Total</td>
+                          <td className="text-end">{money(sum(groupRows, 'subAmt'))}</td>
+                          <td className="text-end">{money(sum(groupRows, 'others'))}</td>
+                          <td className="text-end">{money(sum(groupRows, 'rectAmt'))}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+
+              <div className="rpt-table-wrap mt-3">
+                <table className="table rpt-table">
+                  <tbody>
+                    <tr className="rpt-row-total">
+                      <td>Grand Total</td>
+                      <td className="text-end">Sub Amt {money(totals.subAmt)}</td>
+                      <td className="text-end">Others {money(totals.others)}</td>
+                      <td className="text-end">Rect Amt {money(totals.rectAmt)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and options above, then click Generate to view the group wise collection statement." />
+      )}
     </div>
   );
 }

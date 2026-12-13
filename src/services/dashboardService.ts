@@ -194,6 +194,183 @@ export const fetchMastersDashboard = async (params: {
   };
 };
 
+export type TransactionCardKey =
+  | 'memberCollection'
+  | 'advanceReceipts'
+  | 'auctions'
+  | 'bidPayments'
+  | 'refunds'
+  | 'agentPayouts'
+  | 'accountReceipts'
+  | 'accountPayments'
+  | 'chequesReceived'
+  | 'penalties';
+
+export type TransactionCard = {
+  available: boolean;
+  amount: number;
+  count: number;
+  prevAmount: number;
+  prevCount: number;
+  split: Array<{ label: string; amount: number; count: number }>;
+};
+
+export type TransactionAmountCount = {
+  status: string;
+  count: number;
+  amount: number;
+};
+
+export type TransactionTrendPoint = {
+  key: string;
+  label: string;
+  collection: number;
+  payments: number;
+};
+
+export type TransactionGroupRow = {
+  groupId: number;
+  groupCode: string | null;
+  groupName: string;
+  collection: number;
+  receipts: number;
+};
+
+export type TransactionBranchRow = {
+  branchId: number;
+  branchName: string;
+  collection: number;
+  payments: number;
+  receipts: number;
+};
+
+export type TransactionRecentRow = {
+  type: string;
+  flow: 'in' | 'out' | 'none';
+  refNo: string;
+  date: string | null;
+  party: string | null;
+  amount: number;
+  path: string;
+};
+
+export type TransactionsDashboard = {
+  from: string;
+  to: string;
+  prevFrom: string;
+  prevTo: string;
+  bucket: 'day' | 'week' | 'month';
+  cards: Record<TransactionCardKey, TransactionCard>;
+  trend: TransactionTrendPoint[];
+  receiptsByMode: TransactionAmountCount[];
+  paymentMix: TransactionAmountCount[];
+  vouchersByType: TransactionAmountCount[];
+  receivedChequesByStatus: TransactionAmountCount[];
+  issuedChequesByStatus: TransactionAmountCount[];
+  topGroups: TransactionGroupRow[];
+  branchSummary: TransactionBranchRow[];
+  recent: TransactionRecentRow[];
+};
+
+const TRANSACTION_CARD_KEYS: TransactionCardKey[] = [
+  'memberCollection',
+  'advanceReceipts',
+  'auctions',
+  'bidPayments',
+  'refunds',
+  'agentPayouts',
+  'accountReceipts',
+  'accountPayments',
+  'chequesReceived',
+  'penalties',
+];
+
+const toAmountCounts = (value: unknown): TransactionAmountCount[] =>
+  Array.isArray(value)
+    ? value.map((row: Partial<TransactionAmountCount>) => ({
+        status: String(row.status ?? 'Unknown'),
+        count: Number(row.count ?? 0),
+        amount: Number(row.amount ?? 0),
+      }))
+    : [];
+
+export const fetchTransactionsDashboard = async (params: {
+  from: string;
+  to: string;
+  branchId?: number;
+}): Promise<TransactionsDashboard> => {
+  const response = await api.get('/dashboard/transactions', { params });
+  const data = unwrapApiData<Partial<TransactionsDashboard>>(response.data);
+  const cards = {} as TransactionsDashboard['cards'];
+  for (const key of TRANSACTION_CARD_KEYS) {
+    const card = data.cards?.[key];
+    cards[key] = {
+      available: Boolean(card?.available),
+      amount: Number(card?.amount ?? 0),
+      count: Number(card?.count ?? 0),
+      prevAmount: Number(card?.prevAmount ?? 0),
+      prevCount: Number(card?.prevCount ?? 0),
+      split: Array.isArray(card?.split)
+        ? card.split.map((item) => ({
+            label: String(item.label ?? ''),
+            amount: Number(item.amount ?? 0),
+            count: Number(item.count ?? 0),
+          }))
+        : [],
+    };
+  }
+  return {
+    from: String(data.from ?? params.from),
+    to: String(data.to ?? params.to),
+    prevFrom: String(data.prevFrom ?? ''),
+    prevTo: String(data.prevTo ?? ''),
+    bucket: data.bucket ?? 'day',
+    cards,
+    trend: Array.isArray(data.trend)
+      ? data.trend.map((point) => ({
+          key: String(point.key ?? ''),
+          label: String(point.label ?? ''),
+          collection: Number(point.collection ?? 0),
+          payments: Number(point.payments ?? 0),
+        }))
+      : [],
+    receiptsByMode: toAmountCounts(data.receiptsByMode),
+    paymentMix: toAmountCounts(data.paymentMix),
+    vouchersByType: toAmountCounts(data.vouchersByType),
+    receivedChequesByStatus: toAmountCounts(data.receivedChequesByStatus),
+    issuedChequesByStatus: toAmountCounts(data.issuedChequesByStatus),
+    topGroups: Array.isArray(data.topGroups)
+      ? data.topGroups.map((row) => ({
+          groupId: Number(row.groupId),
+          groupCode: row.groupCode ?? null,
+          groupName: String(row.groupName ?? ''),
+          collection: Number(row.collection ?? 0),
+          receipts: Number(row.receipts ?? 0),
+        }))
+      : [],
+    branchSummary: Array.isArray(data.branchSummary)
+      ? data.branchSummary.map((row) => ({
+          branchId: Number(row.branchId),
+          branchName: String(row.branchName ?? ''),
+          collection: Number(row.collection ?? 0),
+          payments: Number(row.payments ?? 0),
+          receipts: Number(row.receipts ?? 0),
+        }))
+      : [],
+    recent: Array.isArray(data.recent)
+      ? data.recent.map((row) => ({
+          type: String(row.type ?? ''),
+          flow: row.flow === 'in' || row.flow === 'out' ? row.flow : 'none',
+          refNo: String(row.refNo ?? ''),
+          date: row.date ?? null,
+          party: row.party ?? null,
+          amount: Number(row.amount ?? 0),
+          path: String(row.path ?? ''),
+        }))
+      : [],
+  };
+};
+
 export const fetchActiveFinancialYear = async (): Promise<FinancialYearLookup | null> => {
   const response = await api.get('/dashboard/lookups/financial-year');
   return unwrapApiData<FinancialYearLookup | null>(response.data);

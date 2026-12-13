@@ -6,7 +6,6 @@ import {
   findMenuSection,
 } from '../../config/appMenu';
 import { useAppSelector } from '../../store/hooks';
-import Footer from './Footer';
 import Header from './Header';
 import Sidebar from './Sidebar';
 
@@ -65,7 +64,6 @@ export default function AppLayout() {
             <Outlet />
           </div>
         </div>
-        <Footer pageLabel={title} />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileSpreadsheet, ReceiptIndianRupee, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,15 +11,25 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/dcr-new';
+
+type DcrGroup = { group: string; rows: DcrNewRow[]; total: number };
 
 export default function DcrNewPage() {
   const navigate = useNavigate();
@@ -27,9 +38,7 @@ export default function DcrNewPage() {
   const [lookups, setLookups] = useState<CollectionReportLookups | null>(null);
   const [branchId, setBranchId] = useState('');
   const [date, setDate] = useState(todayIso());
-  const [groups, setGroups] = useState<Array<{ group: string; rows: DcrNewRow[]; total: number }>>(
-    []
-  );
+  const [groups, setGroups] = useState<DcrGroup[]>([]);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +54,13 @@ export default function DcrNewPage() {
       }
     })();
   }, []);
+
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const receiptCount = useMemo(() => groups.reduce((n, g) => n + g.rows.length, 0), [groups]);
+  const grandTotal = useMemo(() => groups.reduce((n, g) => n + Number(g.total || 0), 0), [groups]);
 
   const generate = async () => {
     setError(null);
@@ -68,24 +84,62 @@ export default function DcrNewPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `Daily Collection Report [${formatDate(date)}]`,
+    fileName: `dcr-new-${branchName || branchId}-${date}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Date', formatDate(date)],
+    ],
+    columns: [
+      { header: 'Ref No' },
+      { header: 'GSL No' },
+      { header: 'Type' },
+      { header: 'Sn' },
+      { header: 'Group' },
+      { header: 'Subscriber' },
+      { header: 'Amount', align: 'right' },
+    ],
+    rows: groups.flatMap((group) => [
+      ...group.rows.map((row) => [
+        row.refNo,
+        row.gslNo,
+        row.type,
+        row.sn,
+        row.group,
+        row.subscriberName,
+        money(row.amount),
+      ]),
+      ['', '', '', '', group.group, 'Group Total', money(group.total)],
+    ]),
+    footer: ['Grand Total', '', '', '', '', '', money(grandTotal)],
+    orientation: 'portrait',
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="D.C.R (New)"
-        description="Reports → Collections → DCR Summary New"
+        description="Group-wise daily collection report with group totals."
+        icon={FileSpreadsheet}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Daily Collection Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and report date, then generate the report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -93,7 +147,7 @@ export default function DcrNewPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Report Date
             </label>
@@ -102,6 +156,9 @@ export default function DcrNewPage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && groups.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -109,52 +166,94 @@ export default function DcrNewPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title={`Daily Collection Report [${formatDate(date)}]`}>
-          {loading ? (
-            <div className="ui-inline-loader" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-          ) : groups.length === 0 ? (
-            <div className="text-center text-muted py-3">No records found.</div>
+        <ReportCard
+          title={`Daily Collection Report [${formatDate(date)}]`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Date <strong>{formatDate(date)}</strong>
+            </>
+          }
+          icon={ReceiptIndianRupee}
+        >
+          {loading || groups.length === 0 ? (
+            <div className="rpt-table-wrap">
+              <table className="table rpt-table">
+                <tbody>
+                  <ReportTableState
+                    colSpan={1}
+                    loading={loading}
+                    empty
+                    emptyText="No collections found for the selected date."
+                  />
+                </tbody>
+              </table>
+            </div>
           ) : (
-            groups.map((group) => (
-              <div key={group.group} className="mb-4">
-                <div className="table-responsive">
-                  <table className="table table-bordered table-sm align-middle mb-0">
-                    <thead className="table-primary">
-                      <tr>
-                        <th>Ref. No.</th>
-                        <th>GSLNO</th>
-                        <th>Type</th>
-                        <th>Sn</th>
-                        <th>Group</th>
-                        <th>Subscriber Name</th>
-                        <th className="text-end">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {group.rows.map((row, idx) => (
-                        <tr key={`${row.refNo}-${idx}`}>
-                          <td>{row.refNo}</td>
-                          <td>{row.gslNo}</td>
-                          <td>{row.type}</td>
-                          <td>{row.sn}</td>
-                          <td>{row.group}</td>
-                          <td>{row.subscriberName}</td>
-                          <td className="text-end">{money(row.amount)}</td>
-                        </tr>
-                      ))}
-                      <tr className="fw-semibold">
-                        <td colSpan={6}>GROUP TOTALS</td>
-                        <td className="text-end">{money(group.total)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+            <>
+              <div className="rpt-stats">
+                <ReportStat label="Groups" value={groups.length} />
+                <ReportStat label="Receipts" value={receiptCount} tone="primary" />
+                <ReportStat label="Grand Total" value={money(grandTotal)} tone="success" />
               </div>
-            ))
+
+              {groups.map((group) => (
+                <div key={group.group} className="rpt-group-block">
+                  <h4 className="rpt-section-title">
+                    {group.group}
+                    <span className="rpt-pill rpt-pill--success">{group.rows.length} receipts</span>
+                  </h4>
+                  <div className="rpt-table-wrap">
+                    <table className="table rpt-table align-middle">
+                      <thead>
+                        <tr>
+                          <th>Ref No</th>
+                          <th>GSL No</th>
+                          <th>Type</th>
+                          <th>Sn</th>
+                          <th>Group</th>
+                          <th>Subscriber</th>
+                          <th className="text-end">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.rows.map((row, idx) => (
+                          <tr key={`${row.refNo}-${idx}`}>
+                            <td className="fw-semibold">{row.refNo}</td>
+                            <td>{row.gslNo}</td>
+                            <td>{row.type}</td>
+                            <td>{row.sn}</td>
+                            <td>{row.group}</td>
+                            <td>{row.subscriberName}</td>
+                            <td className="text-end">{money(row.amount)}</td>
+                          </tr>
+                        ))}
+                        <tr className="rpt-row-total">
+                          <td colSpan={6}>Group Total</td>
+                          <td className="text-end">{money(group.total)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+
+              <div className="rpt-table-wrap mt-3">
+                <table className="table rpt-table">
+                  <tbody>
+                    <tr className="rpt-row-total">
+                      <td>Grand Total</td>
+                      <td className="text-end">{money(grandTotal)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and report date above, then click Generate to view the daily collection report." />
+      )}
     </div>
   );
 }

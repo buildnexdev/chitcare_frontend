@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CalendarRange, SlidersHorizontal, TableProperties } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,10 +11,18 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
   ReportSignatures,
+  ReportStat,
+  ReportTableState,
 } from '../enrollments/reportShared';
 
 const PAGE_PATH = '/reports/collections/collection-month-wise';
@@ -74,6 +83,20 @@ export default function CollectionMonthWisePage() {
     () => (lookups?.groups ?? []).filter((g) => String(g.branchId) === branchId),
     [lookups, branchId]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const groupCode = useMemo(
+    () => branchGroups.find((g) => String(g.groupId) === groupId)?.groupCode ?? '',
+    [branchGroups, groupId]
+  );
+  const bestMonth = useMemo(() => {
+    const ranked = MONTHS.map(([key, label]) => ({ label, value: totals[key] ?? 0 })).sort(
+      (a, b) => b.value - a.value
+    );
+    return ranked[0]?.value ? ranked[0] : null;
+  }, [totals]);
 
   const generate = async () => {
     setError(null);
@@ -99,24 +122,58 @@ export default function CollectionMonthWisePage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: `Collection Month Wise Statement${financialYear ? ` (FY ${financialYear})` : ''}`,
+    fileName: `collection-month-wise-${groupCode || groupId}`,
+    meta: [
+      ['Branch', branchName || '—'],
+      ['Group', groupCode || '—'],
+      ['Financial Year', financialYear || '—'],
+    ],
+    columns: [
+      { header: 'Ticket' },
+      { header: 'Subscriber' },
+      ...MONTHS.map(([, label]) => ({ header: label, align: 'right' as const })),
+      { header: 'TOTAL', align: 'right' },
+    ],
+    rows: rows.map((row) => [
+      row.ticketNumber,
+      row.subscriberName,
+      ...MONTHS.map(([key]) => money(row[key])),
+      money(row.total),
+    ]),
+    footer: [
+      'Total',
+      '',
+      ...MONTHS.map(([key]) => money(totals[key] ?? 0)),
+      money(totals.total ?? 0),
+    ],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Collection Month Wise"
-        description="Reports → Collections → Collection Month Wise"
+        description="Ticket-wise collections for a group, month by month across the financial year."
+        icon={CalendarRange}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard title="Collection Month Wise Statement">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch and group, then generate the statement."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
             <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -124,12 +181,12 @@ export default function CollectionMonthWisePage() {
               ))}
             </select>
           </div>
-          <div className="col-md-4">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Group Name
             </label>
             <select className="form-select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Select</option>
+              <option value="">Select group</option>
               {branchGroups.map((g) => (
                 <option key={g.groupId} value={g.groupId}>
                   {g.groupCode}
@@ -140,6 +197,9 @@ export default function CollectionMonthWisePage() {
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -149,52 +209,65 @@ export default function CollectionMonthWisePage() {
       {generated ? (
         <ReportCard
           title={`Collection Month Wise Statement${financialYear ? ` (FY ${financialYear})` : ''}`}
+          subtitle={
+            <>
+              Branch <strong>{branchName || '—'}</strong> · Group <strong>{groupCode || '—'}</strong>
+            </>
+          }
+          icon={TableProperties}
         >
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Tickets" value={rows.length} />
+              <ReportStat label="Total Collection" value={money(totals.total ?? 0)} tone="success" />
+              {bestMonth ? (
+                <ReportStat
+                  label={`Best Month (${bestMonth.label})`}
+                  value={money(bestMonth.value)}
+                  tone="primary"
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
                   <th>Ticket</th>
-                  <th>Subscriber Name</th>
-                  {MONTHS.map(([_, label]) => (
-                    <th key={label} className="text-end">
+                  <th>Subscriber</th>
+                  {MONTHS.map(([key, label]) => (
+                    <th key={key} className="text-end">
                       {label}
                     </th>
                   ))}
-                  <th className="text-end">TOTAL</th>
+                  <th className="text-end">Total</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={15} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={15} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={15}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No collections found for this group."
+                />
+                {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.ticketNumber}-${idx}`}>
-                      <td>{row.ticketNumber}</td>
+                      <td className="fw-semibold">{row.ticketNumber}</td>
                       <td>{row.subscriberName}</td>
                       {MONTHS.map(([key]) => (
-                        <td key={key} className="text-end">
+                        <td key={key} className={`text-end${row[key] ? '' : ' text-muted'}`}>
                           {money(row[key])}
                         </td>
                       ))}
-                      <td className="text-end">{money(row.total)}</td>
+                      <td className="text-end fw-semibold">{money(row.total)}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={2}>Total</td>
                     {MONTHS.map(([key]) => (
                       <td key={key} className="text-end">
@@ -209,7 +282,9 @@ export default function CollectionMonthWisePage() {
           </div>
           <ReportSignatures />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch and group above, then click Generate to view month wise collections." />
+      )}
     </div>
   );
 }

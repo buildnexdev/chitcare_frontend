@@ -10,6 +10,10 @@ import { menuLeaves } from '../constants/appMenu';
 import AdminLayout from '../layouts/AdminLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import LoginPage from '../modules/auth/LoginPage';
+import ProfilePage from '../modules/auth/ProfilePage';
+import SupportTicketsPage from '../modules/support/SupportTicketsPage';
+import NewTicketPage from '../modules/support/NewTicketPage';
+import TicketDetailPage from '../modules/support/TicketDetailPage';
 import ModulePage from '../modules/common/ModulePage';
 import DashboardPage from '../modules/dashboard/DashboardPage';
 import MemberPage from '../modules/members/MemberPage';
@@ -25,6 +29,28 @@ import EditSelfChitPage from '../modules/self-chit/editSelfChit/EditSelfChitPage
 import ViewSelfChitPage from '../modules/self-chit/viewSelfChit/ViewSelfChitPage';
 import SelfChitListPage from '../modules/self-chit/SelfChitListPage';
 import StaffPage from '../modules/masters/StaffPage';
+import EmployeeRegisterPage from '../modules/hr/employee/EmployeeRegisterPage';
+import EmployeeHrProfilePage from '../modules/hr/employee/EmployeeHrProfilePage';
+import AttendanceEntryPage from '../modules/hr/attendance/AttendanceEntryPage';
+import AttendanceListPage from '../modules/hr/attendance/AttendanceListPage';
+import AttendanceSummaryPage from '../modules/hr/attendance/AttendanceSummaryPage';
+import LeaveTypeEntryPage from '../modules/hr/leave/LeaveTypeEntryPage';
+import LeaveTypeListPage from '../modules/hr/leave/LeaveTypeListPage';
+import LeaveApplicationPage from '../modules/hr/leave/LeaveApplicationPage';
+import LeaveApplicationListPage from '../modules/hr/leave/LeaveApplicationListPage';
+import LeaveApprovalPage from '../modules/hr/leave/LeaveApprovalPage';
+import LeaveRegisterPage from '../modules/hr/leave/LeaveRegisterPage';
+import SalaryStructurePage from '../modules/hr/payroll/SalaryStructurePage';
+import SalaryStructureListPage from '../modules/hr/payroll/SalaryStructureListPage';
+import SalaryProcessingPage from '../modules/hr/payroll/SalaryProcessingPage';
+import SalaryProcessingListPage from '../modules/hr/payroll/SalaryProcessingListPage';
+import SalaryPaymentPage from '../modules/hr/payroll/SalaryPaymentPage';
+import SalaryPaymentListPage from '../modules/hr/payroll/SalaryPaymentListPage';
+import PayslipPage from '../modules/hr/payroll/PayslipPage';
+import EmployeeReportPage from '../modules/hr/reports/EmployeeReportPage';
+import AttendanceReportPage from '../modules/hr/reports/AttendanceReportPage';
+import LeaveReportPage from '../modules/hr/reports/LeaveReportPage';
+import SalaryReportPage from '../modules/hr/reports/SalaryReportPage';
 import AddStaffPage from '../modules/staff/addStaff/AddStaffPage';
 import EditStaffPage from '../modules/staff/editStaff/EditStaffPage';
 import ViewStaffPage from '../modules/staff/viewStaff/ViewStaffPage';
@@ -160,17 +186,11 @@ import EditPlaceBankPage from '../modules/places/banks/editBank/EditBankPage';
 import RolePage from '../modules/roles/RolePage';
 import AddRolePage from '../modules/roles/addRole/AddRolePage';
 import EditRolePage from '../modules/roles/editRole/EditRolePage';
-import FooterEntryFormPage from '../modules/utilities/footers/FooterEntryFormPage';
-import FooterEntryListPage from '../modules/utilities/footers/FooterEntryListPage';
 import AddUserPage from '../modules/users/addUser/AddUserPage';
 import EditUserPage from '../modules/users/editUser/EditUserPage';
 import GeneralSettingsPage from '../modules/settings/generalSettings/GeneralSettingsPage';
-import AccountsPostingPage from '../modules/settings/accountsPosting/AccountsPostingPage';
-import FooterConfigurationPage from '../modules/settings/footerConfiguration/FooterConfigurationPage';
 import ReceiptCancellationPage from '../modules/settings/receiptCancellation/ReceiptCancellationPage';
 import CancelMemberReceiptFormPage from '../modules/settings/receiptCancellation/CancelMemberReceiptFormPage';
-import WrongPostingPage from '../modules/utilities/WrongPostingPage';
-import DatabaseBackupPage from '../modules/utilities/DatabaseBackupPage';
 import DailyEnrollmentRegisterPage from '../modules/reports/enrollments/DailyEnrollmentRegisterPage';
 import GroupWiseMemberRegisterPage from '../modules/reports/enrollments/GroupWiseMemberRegisterPage';
 import MemberAccountCopyPage, {
@@ -262,6 +282,18 @@ import PersonsReportPage from '../modules/reports/new-reports/PersonsReportPage'
 import SubscriberWiseDailyAccountCopyPage from '../modules/reports/new-reports/SubscriberWiseDailyAccountCopyPage';
 import AdvanceReceiptCollectionRegisterPage from '../modules/reports/new-reports/AdvanceReceiptCollectionRegisterPage';
 import AdvanceReceiptCollectionAdjustmentsPage from '../modules/reports/new-reports/AdvanceReceiptCollectionAdjustmentsPage';
+import GroupWiseConsolidationReportPage from '../modules/consolidation/GroupWiseConsolidationReportPage';
+import {
+  GroupWiseConsolidationNpsPage,
+  GroupWiseConsolidationPsPage,
+  GroupWiseConsolidationSbPage,
+  GroupWiseConsolidationSfPage,
+} from '../modules/consolidation/GroupWiseConsolidationPositionPage';
+import GroupWiseTrialBalancePage from '../modules/consolidation/GroupWiseTrialBalancePage';
+import ConsolidationCollectionReportPage from '../modules/consolidation/ConsolidationCollectionReportPage';
+import DayToDayCollectionPage from '../modules/consolidation/DayToDayCollectionPage';
+import GroupWiseRecoveryAnalysisPage from '../modules/consolidation/GroupWiseRecoveryAnalysisPage';
+import NewlyCommencedAuctionTurnoverPage from '../modules/consolidation/NewlyCommencedAuctionTurnoverPage';
 import MemberReceiptListPage from '../modules/member-receipts/MemberReceiptListPage';
 import MemberReceiptFormPage from '../modules/member-receipts/MemberReceiptFormPage';
 import DailyReceiptListPage from '../modules/member-receipts/DailyReceiptListPage';
@@ -360,6 +392,16 @@ import SectionHubPage from '../modules/common/SectionHubPage';
 /** Paths that already have dedicated <Route> elements above the menuLeaves mapper. */
 const EXPLICIT_MENU_PATHS = new Set([
   '/dashboard/overview',
+  '/consolidation/group-wise-consolidation-report',
+  '/consolidation/group-wise-consolidation-for-sb',
+  '/consolidation/group-wise-consolidation-for-sf',
+  '/consolidation/group-wise-consolidation-for-nps',
+  '/consolidation/group-wise-consolidation-for-ps',
+  '/consolidation/groupwise-trailbalance',
+  '/consolidation/collection-report',
+  '/consolidation/day-to-day-collection',
+  '/consolidation/group-wise-recovery-analysis',
+  '/consolidation/newly-commenced-auction-turnover',
   '/organization/branch-management',
   '/organization/branch-management/add',
   '/organization/department-management',
@@ -449,12 +491,8 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/guarantor/surety-approval',
   '/guarantor/chit-pledge-information',
   '/settings/general-settings',
-  '/settings/accounts-posting',
-  '/settings/footer-configuration',
   '/settings/receipt-cancellation',
   '/settings/receipt-cancellation/add',
-  '/utilities/wrong-postings',
-  '/utilities/database-backup',
   '/transactions/members/member-receipt-entry',
   '/transactions/members/member-receipt-entry-list',
   '/transactions/members/daily-receipt-entry',
@@ -546,12 +584,30 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/transactions/pos/upload-file',
   '/user-access/role-management',
   '/user-access/role-management/add',
-  '/utilities/footers/footers-entry',
-  '/utilities/footers/footers-entry-list',
   '/user-access/user-access-control',
   '/user-access/login-history',
   '/user-access/audit-logs',
   '/hr/employee-information',
+  '/hr/attendance/attendance-entry',
+  '/hr/attendance/attendance-list',
+  '/hr/attendance/attendance-summary',
+  '/hr/leave-management/leave-type-entry',
+  '/hr/leave-management/leave-type-list',
+  '/hr/leave-management/leave-application',
+  '/hr/leave-management/leave-application-list',
+  '/hr/leave-management/leave-approval',
+  '/hr/leave-management/leave-register',
+  '/hr/payroll/salary-structure',
+  '/hr/payroll/salary-structure-list',
+  '/hr/payroll/salary-processing',
+  '/hr/payroll/salary-processing-list',
+  '/hr/payroll/salary-payment',
+  '/hr/payroll/salary-payment-list',
+  '/hr/payroll/payslip',
+  '/hr/hr-reports/employee-report',
+  '/hr/hr-reports/attendance-report',
+  '/hr/hr-reports/leave-report',
+  '/hr/hr-reports/salary-report',
 ]);
 
 const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
@@ -676,20 +732,8 @@ const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
       return <PlaceBankPage />;
     case 'generalSettings':
       return <GeneralSettingsPage />;
-    case 'accountsPosting':
-      return <AccountsPostingPage />;
-    case 'footerConfiguration':
-      return <FooterConfigurationPage />;
-    case 'footerEntry':
-      return <FooterEntryFormPage />;
-    case 'footerEntryList':
-      return <FooterEntryListPage />;
     case 'receiptCancellation':
       return <ReceiptCancellationPage />;
-    case 'wrongPosting':
-      return <WrongPostingPage />;
-    case 'databaseBackup':
-      return <DatabaseBackupPage />;
     case 'dailyEnrollRegister':
       return <DailyEnrollmentRegisterPage />;
     case 'groupWiseMemberRegister':
@@ -1307,15 +1351,15 @@ export default function AppRoutes() {
         <Route path="/guarantor/chit-pledge-information" element={<ChitPledgeInformationPage />} />
 
         <Route path="/settings/general-settings" element={<GeneralSettingsPage />} />
-        <Route path="/settings/accounts-posting" element={<AccountsPostingPage />} />
-        <Route path="/settings/footer-configuration" element={<FooterConfigurationPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/support/tickets" element={<SupportTicketsPage />} />
+        <Route path="/support/tickets/new" element={<NewTicketPage />} />
+        <Route path="/support/tickets/:id" element={<TicketDetailPage />} />
         <Route path="/settings/receipt-cancellation" element={<ReceiptCancellationPage />} />
         <Route
           path="/settings/receipt-cancellation/add"
           element={<CancelMemberReceiptFormPage />}
         />
-        <Route path="/utilities/wrong-postings" element={<WrongPostingPage />} />
-        <Route path="/utilities/database-backup" element={<DatabaseBackupPage />} />
 
         <Route
           path="/reports/enrolments/daily-enroll-report-register"
@@ -1580,6 +1624,26 @@ export default function AppRoutes() {
         <Route
           path="/reports/new-reports/advance-receipt-collection-and-adjustment"
           element={<AdvanceReceiptCollectionAdjustmentsPage />}
+        />
+
+        <Route
+          path="/consolidation/group-wise-consolidation-report"
+          element={<GroupWiseConsolidationReportPage />}
+        />
+        <Route path="/consolidation/group-wise-consolidation-for-sb" element={<GroupWiseConsolidationSbPage />} />
+        <Route path="/consolidation/group-wise-consolidation-for-sf" element={<GroupWiseConsolidationSfPage />} />
+        <Route path="/consolidation/group-wise-consolidation-for-nps" element={<GroupWiseConsolidationNpsPage />} />
+        <Route path="/consolidation/group-wise-consolidation-for-ps" element={<GroupWiseConsolidationPsPage />} />
+        <Route path="/consolidation/groupwise-trailbalance" element={<GroupWiseTrialBalancePage />} />
+        <Route path="/consolidation/collection-report" element={<ConsolidationCollectionReportPage />} />
+        <Route path="/consolidation/day-to-day-collection" element={<DayToDayCollectionPage />} />
+        <Route
+          path="/consolidation/group-wise-recovery-analysis"
+          element={<GroupWiseRecoveryAnalysisPage />}
+        />
+        <Route
+          path="/consolidation/newly-commenced-auction-turnover"
+          element={<NewlyCommencedAuctionTurnoverPage />}
         />
 
         <Route
@@ -2087,9 +2151,6 @@ export default function AppRoutes() {
         <Route path="/user-access/role-management/add" element={<AddRolePage />} />
         <Route path="/user-access/role-management/:id/edit" element={<EditRolePage />} />
         <Route path="/user-access/user-access-control" element={<UserAccessControlPage />} />
-        <Route path="/utilities/footers/footers-entry" element={<FooterEntryFormPage />} />
-        <Route path="/utilities/footers/footers-entry/:id/edit" element={<FooterEntryFormPage />} />
-        <Route path="/utilities/footers/footers-entry-list" element={<FooterEntryListPage />} />
         <Route path="/user-access/assign-user-rights" element={<AssignUserRightsPage />} />
         <Route path="/user-access/login-history" element={<LoginHistoryPage />} />
         <Route path="/user-access/audit-logs" element={<AuditLogsPage />} />
@@ -2108,7 +2169,28 @@ export default function AppRoutes() {
         <Route path="/masters/staffpage/new" element={<AddStaffPage />} />
         <Route path="/masters/staffpage/:id/edit" element={<EditStaffPage />} />
         <Route path="/masters/staffpage/:id/view" element={<ViewStaffPage />} />
-        <Route path="/hr/employee-information" element={<StaffPage />} />
+        <Route path="/hr/employee-information" element={<EmployeeRegisterPage />} />
+        <Route path="/hr/employee-information/:id/edit" element={<EmployeeHrProfilePage />} />
+        <Route path="/hr/attendance/attendance-entry" element={<AttendanceEntryPage />} />
+        <Route path="/hr/attendance/attendance-list" element={<AttendanceListPage />} />
+        <Route path="/hr/attendance/attendance-summary" element={<AttendanceSummaryPage />} />
+        <Route path="/hr/leave-management/leave-type-entry" element={<LeaveTypeEntryPage />} />
+        <Route path="/hr/leave-management/leave-type-list" element={<LeaveTypeListPage />} />
+        <Route path="/hr/leave-management/leave-application" element={<LeaveApplicationPage />} />
+        <Route path="/hr/leave-management/leave-application-list" element={<LeaveApplicationListPage />} />
+        <Route path="/hr/leave-management/leave-approval" element={<LeaveApprovalPage />} />
+        <Route path="/hr/leave-management/leave-register" element={<LeaveRegisterPage />} />
+        <Route path="/hr/payroll/salary-structure" element={<SalaryStructurePage />} />
+        <Route path="/hr/payroll/salary-structure-list" element={<SalaryStructureListPage />} />
+        <Route path="/hr/payroll/salary-processing" element={<SalaryProcessingPage />} />
+        <Route path="/hr/payroll/salary-processing-list" element={<SalaryProcessingListPage />} />
+        <Route path="/hr/payroll/salary-payment" element={<SalaryPaymentPage />} />
+        <Route path="/hr/payroll/salary-payment-list" element={<SalaryPaymentListPage />} />
+        <Route path="/hr/payroll/payslip" element={<PayslipPage />} />
+        <Route path="/hr/hr-reports/employee-report" element={<EmployeeReportPage />} />
+        <Route path="/hr/hr-reports/attendance-report" element={<AttendanceReportPage />} />
+        <Route path="/hr/hr-reports/leave-report" element={<LeaveReportPage />} />
+        <Route path="/hr/hr-reports/salary-report" element={<SalaryReportPage />} />
         <Route path="/hr/employees/new" element={<AddStaffPage />} />
         <Route path="/hr/employee-information/new" element={<AddStaffPage />} />
 

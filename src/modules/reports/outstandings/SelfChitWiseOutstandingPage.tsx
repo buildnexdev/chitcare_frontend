@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Database, SlidersHorizontal, Wallet } from 'lucide-react';
 import { PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -10,13 +11,33 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
+  exportReportExcel,
+  exportReportPdf,
+  type ReportExportInput,
+} from '../enrollments/reportExport';
+import {
+  formatDate,
   money,
   ReportActions,
   ReportCard,
+  ReportPlaceholder,
+  ReportSignatures,
+  ReportStat,
+  ReportTableState,
   todayIso,
 } from '../enrollments/reportShared';
+import {
+  emptyMonthTotals,
+  MemberStatusFilter,
+  monthLabels,
+  monthTotalCells,
+  PositionBreakupTable,
+  type PositionBreakup,
+} from './outstandingShared';
 
 const PAGE_PATH = '/reports/outstandings/self-chit-wise-outstanding';
+
+const SIGNATURE_ROLES = ['Accountant', 'A.B.M', 'Br. Manager', 'A.O', 'A.G.M'];
 
 export default function SelfChitWiseOutstandingPage() {
   const navigate = useNavigate();
@@ -30,22 +51,8 @@ export default function SelfChitWiseOutstandingPage() {
   const [allBranches, setAllBranches] = useState(false);
   const [rows, setRows] = useState<AgentWiseOutstandingRow[]>([]);
   const [monthHeaders, setMonthHeaders] = useState(['', '', '']);
-  const [totals, setTotals] = useState({
-    prevDue: 0,
-    month1: 0,
-    month2: 0,
-    month3: 0,
-    lessAtCr: 0,
-    netDue: 0,
-    penalty: 0,
-  });
-  const [breakup, setBreakup] = useState({
-    nps: 0,
-    sb: 0,
-    ps: 0,
-    sf: 0,
-    total: 0,
-  });
+  const [totals, setTotals] = useState(emptyMonthTotals());
+  const [breakup, setBreakup] = useState<PositionBreakup>({ nps: 0, sb: 0, ps: 0, sf: 0, total: 0 });
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +87,15 @@ export default function SelfChitWiseOutstandingPage() {
       ),
     [lookups, branchId, allBranches]
   );
+  const branchName = useMemo(
+    () => lookups?.branches.find((b) => String(b.branchId) === branchId)?.branchName ?? '',
+    [lookups, branchId]
+  );
+  const personName = useMemo(
+    () => persons.find((p) => String(p.selfChitId) === selfChitId)?.memberName ?? '',
+    [persons, selfChitId]
+  );
+  const months = monthLabels(monthHeaders);
 
   const generate = async () => {
     setError(null);
@@ -110,27 +126,81 @@ export default function SelfChitWiseOutstandingPage() {
     }
   };
 
+  const exportInput = (): ReportExportInput => ({
+    title: 'Self Chit Wise Outstanding',
+    fileName: `self-chit-outstanding-${personName || selfChitId}-${date}`,
+    meta: [
+      ['Branch', allBranches ? 'All branches' : branchName || '—'],
+      ['Person', personName || '—'],
+      ['As on', formatDate(date)],
+      ['Status', memberStatus],
+    ],
+    columns: [
+      { header: 'S.No', align: 'right' },
+      { header: 'Chit Ref' },
+      { header: 'Subscriber' },
+      { header: 'Status' },
+      { header: 'Inst' },
+      { header: 'Prev Due', align: 'right' },
+      { header: months[0], align: 'right' },
+      { header: months[1], align: 'right' },
+      { header: months[2], align: 'right' },
+      { header: 'Less At Cr', align: 'right' },
+      { header: 'Net Due', align: 'right' },
+      { header: 'Phone' },
+      { header: 'Penalty', align: 'right' },
+      { header: 'R.Inst' },
+    ],
+    rows: [
+      ...rows.map((row) => [
+        row.sno,
+        row.chitRef,
+        row.address ? `${row.subscriberName}\n${row.address}` : row.subscriberName,
+        row.status,
+        row.inst,
+        money(row.prevDue),
+        money(row.month1),
+        money(row.month2),
+        money(row.month3),
+        money(row.lessAtCr),
+        money(row.netDue),
+        row.phone,
+        money(row.penalty),
+        row.rinst,
+      ]),
+      ['Total', '', '', '', '', ...monthTotalCells(totals), '', money(totals.penalty), ''],
+      ['', '', 'Position Breakup', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '', 'N.P.S.', '', '', '', '', '', '', '', money(breakup.nps), '', '', ''],
+      ['', '', 'S.B.', '', '', '', '', '', '', '', money(breakup.sb), '', '', ''],
+      ['', '', 'P.S.', '', '', '', '', '', '', '', money(breakup.ps), '', '', ''],
+      ['', '', 'S.F.', '', '', '', '', '', '', '', money(breakup.sf), '', '', ''],
+    ],
+    footer: ['', '', 'Breakup Total', '', '', '', '', '', '', '', money(breakup.total), '', '', ''],
+  });
+
   return (
     <div className="emp-list-page">
       <PageHeader
         title="Self Chit Wise Outstanding"
-        description="Reports → Out Standings → Self chit Wise out Standings"
+        description="Three-month dues of chits held under a self-chit person."
+        icon={Database}
         backTo={nav?.backTo}
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
-      <ReportCard title="Self Chit Wise Outstanding Report">
+      <ReportCard
+        title="Report Filters"
+        subtitle="Choose branch, person and date, then generate the report."
+        icon={SlidersHorizontal}
+        className="d-print-none"
+      >
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         <div className="row g-3">
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
             </label>
-            <select
-              className="form-select"
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-            >
-              <option value="">Select</option>
+            <select className="form-select" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Select branch</option>
               {(lookups?.branches ?? []).map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchName}
@@ -138,36 +208,17 @@ export default function SelfChitWiseOutstandingPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">
-              <span className="text-danger">*</span> Date
-            </label>
-            <input
-              type="date"
-              className="form-control"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-            <label className="form-check-label small mt-2">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
-                checked={printAddress}
-                onChange={(e) => setPrintAddress(e.target.checked)}
-              />
-              Print Address
-            </label>
-          </div>
-          <div className="col-md-3">
+          <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Person Name
             </label>
             <select
               className="form-select"
               value={selfChitId}
+              disabled={persons.length === 0}
               onChange={(e) => setSelfChitId(e.target.value)}
             >
-              <option value="">Select</option>
+              <option value="">{persons.length === 0 ? 'No self-chit persons' : 'Select person'}</option>
               {persons.map((p) => (
                 <option key={p.selfChitId} value={p.selfChitId}>
                   {p.memberName}
@@ -175,34 +226,28 @@ export default function SelfChitWiseOutstandingPage() {
               ))}
             </select>
           </div>
-          <div className="col-md-3">
-            <label className="form-label small mb-1">Member Status</label>
-            <div className="d-flex flex-wrap gap-3 pt-2">
-              {(lookups?.memberStatuses ?? ['NPS', 'PS', 'All']).map((status) => (
-                <label key={status} className="form-check-label small">
-                  <input
-                    type="radio"
-                    className="form-check-input me-1"
-                    checked={memberStatus === status}
-                    onChange={() => setMemberStatus(status)}
-                  />
-                  {status}
-                </label>
-              ))}
-            </div>
-            <label className="form-check-label small mt-2">
-              <input
-                type="checkbox"
-                className="form-check-input me-1"
-                checked={allBranches}
-                onChange={(e) => setAllBranches(e.target.checked)}
-              />
-              All Branches
+          <div className="col-lg-4 col-md-6">
+            <label className="form-label small mb-1">
+              <span className="text-danger">*</span> As on Date
             </label>
+            <input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
+          <MemberStatusFilter
+            idPrefix="scOut"
+            options={lookups?.memberStatuses}
+            memberStatus={memberStatus}
+            onMemberStatus={setMemberStatus}
+            printAddress={printAddress}
+            onPrintAddress={setPrintAddress}
+            allBranches={allBranches}
+            onAllBranches={setAllBranches}
+          />
         </div>
         <ReportActions
           generating={loading}
+          canPrint={generated && !loading && rows.length > 0}
+          onExportPdf={() => exportReportPdf(exportInput())}
+          onExportExcel={() => exportReportExcel(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -210,69 +255,81 @@ export default function SelfChitWiseOutstandingPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard title="Collection Agent Wise Outstanding Report">
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle mb-0">
-              <thead className="table-primary">
+        <ReportCard
+          title="Self Chit Wise Outstanding"
+          subtitle={
+            <>
+              Person <strong>{personName || '—'}</strong> · {allBranches ? 'All branches' : branchName} · As on{' '}
+              {formatDate(date)} · {memberStatus}
+            </>
+          }
+          icon={Wallet}
+        >
+          {!loading && rows.length > 0 ? (
+            <div className="rpt-stats">
+              <ReportStat label="Chits" value={rows.length} />
+              <ReportStat label="Previous Due" value={money(totals.prevDue)} tone="warning" />
+              <ReportStat label="Less At Credit" value={money(totals.lessAtCr)} tone="success" />
+              <ReportStat label="Net Due" value={money(totals.netDue)} tone="primary" />
+              <ReportStat label="Penalty" value={money(totals.penalty)} />
+            </div>
+          ) : null}
+
+          <div className="rpt-table-wrap">
+            <table className="table rpt-table align-middle">
+              <thead>
                 <tr>
-                  <th>S.No.</th>
-                  <th>Chit Ref.</th>
-                  <th>Subscriber Name</th>
+                  <th className="text-end">S.No</th>
+                  <th>Chit Ref</th>
+                  <th>Subscriber</th>
                   <th>Status</th>
                   <th>Inst</th>
-                  <th className="text-end">Prev. Due</th>
-                  <th className="text-end">{monthHeaders[0] || 'M-2'}</th>
-                  <th className="text-end">{monthHeaders[1] || 'M-1'}</th>
-                  <th className="text-end">{monthHeaders[2] || 'M'}</th>
-                  <th className="text-end">Less At Cr.</th>
+                  <th className="text-end">Prev Due</th>
+                  <th className="text-end">{months[0]}</th>
+                  <th className="text-end">{months[1]}</th>
+                  <th className="text-end">{months[2]}</th>
+                  <th className="text-end">Less At Cr</th>
                   <th className="text-end">Net Due</th>
                   <th>Phone</th>
-                  <th className="text-end">Pen</th>
-                  <th>Rinst</th>
+                  <th className="text-end">Penalty</th>
+                  <th>R.Inst</th>
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={14} className="text-center py-3">
-                      <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
-                    </td>
-                  </tr>
-                ) : rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={14} className="text-center text-muted py-3">
-                      No records found.
-                    </td>
-                  </tr>
-                ) : (
+                <ReportTableState
+                  colSpan={14}
+                  loading={loading}
+                  empty={rows.length === 0}
+                  emptyText="No outstanding chits for the selected person."
+                />
+                {!loading &&
                   rows.map((row) => (
                     <tr key={`${row.chitRef}-${row.sno}`}>
-                      <td>{row.sno}</td>
-                      <td>{row.chitRef}</td>
+                      <td className="text-end">{row.sno}</td>
+                      <td className="fw-semibold">{row.chitRef}</td>
                       <td>
                         {row.subscriberName}
-                        {row.address ? (
-                          <div className="small text-muted">{row.address}</div>
-                        ) : null}
+                        {row.address ? <div className="small text-muted">{row.address}</div> : null}
                       </td>
-                      <td>{row.status}</td>
+                      <td>
+                        <span className="rpt-pill">{row.status}</span>
+                      </td>
                       <td>{row.inst}</td>
                       <td className="text-end">{money(row.prevDue)}</td>
                       <td className="text-end">{money(row.month1)}</td>
                       <td className="text-end">{money(row.month2)}</td>
                       <td className="text-end">{money(row.month3)}</td>
                       <td className="text-end">{money(row.lessAtCr)}</td>
-                      <td className="text-end">{money(row.netDue)}</td>
-                      <td>{row.phone}</td>
+                      <td className="text-end fw-semibold">{money(row.netDue)}</td>
+                      <td>{row.phone || '—'}</td>
                       <td className="text-end">{money(row.penalty)}</td>
                       <td>{row.rinst}</td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
-              {rows.length > 0 ? (
+              {!loading && rows.length > 0 ? (
                 <tfoot>
-                  <tr className="fw-semibold">
+                  <tr>
                     <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totals.prevDue)}</td>
                     <td className="text-end">{money(totals.month1)}</td>
@@ -289,44 +346,12 @@ export default function SelfChitWiseOutstandingPage() {
             </table>
           </div>
 
-          <div className="mt-4" style={{ maxWidth: 360 }}>
-            <h4 className="h6 fw-bold">Enrolment Position Wise Breakup</h4>
-            <table className="table table-bordered table-sm mb-0">
-              <tbody>
-                <tr>
-                  <td>N.P.S.</td>
-                  <td className="text-end">{money(breakup.nps)}</td>
-                </tr>
-                <tr>
-                  <td>S.B.</td>
-                  <td className="text-end">{money(breakup.sb)}</td>
-                </tr>
-                <tr>
-                  <td>P.S.</td>
-                  <td className="text-end">{money(breakup.ps)}</td>
-                </tr>
-                <tr>
-                  <td>S.F.</td>
-                  <td className="text-end">{money(breakup.sf)}</td>
-                </tr>
-                <tr className="fw-semibold">
-                  <td>TOTAL</td>
-                  <td className="text-end">{money(breakup.total)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="row text-center mt-4 pt-3 border-top small">
-            {['Accountant', 'A.B.M.', 'Br.Manager', 'A.O.', 'A.G.M.'].map((label) => (
-              <div className="col" key={label}>
-                <div className="pt-4">________________</div>
-                <div>{label}</div>
-              </div>
-            ))}
-          </div>
+          {!loading && rows.length > 0 ? <PositionBreakupTable breakup={breakup} /> : null}
+          <ReportSignatures roles={SIGNATURE_ROLES} />
         </ReportCard>
-      ) : null}
+      ) : (
+        <ReportPlaceholder message="Select the branch, person and date above, then click Generate to view the outstanding." />
+      )}
     </div>
   );
 }
