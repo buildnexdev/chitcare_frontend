@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member wise outstanding page for the reports new reports.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SlidersHorizontal, UserRoundSearch, Wallet } from 'lucide-react';
@@ -29,6 +35,9 @@ import { CompanyReportHeader } from '../accounts/accountsReportShared';
 
 const PAGE_PATH = '/reports/new-reports/member-wise-outstanding';
 
+/*
+ * This function is used to define the MemberWiseOutstandingPage type.
+*/
 export default function MemberWiseOutstandingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

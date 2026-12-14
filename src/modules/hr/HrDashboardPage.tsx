@@ -1,7 +1,16 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr dashboard page.
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hrApi } from '../../services/hrService';
 
+/*
+ * This function is used to define the DashboardData type.
+*/
 type DashboardData = {
   counts: Record<string, Record<string, number>>;
   metrics: Record<string, number>;
@@ -16,6 +25,9 @@ const cards = [
   { key: 'payroll', label: 'Payroll', to: '/hr/payroll' },
 ];
 
+/*
+ * This function is used to define the HrDashboardPage type.
+*/
 export default function HrDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);

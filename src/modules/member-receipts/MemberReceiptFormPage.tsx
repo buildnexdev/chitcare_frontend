@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member receipt form page for the member receipts.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -65,10 +71,16 @@ import {
   todayIso,
 } from './receiptFormUtils';
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props = {
   receiptType?: ReceiptType;
 };
 
+/*
+ * This function is used to define the MoneyKey type.
+*/
 type MoneyKey =
   | 'receiptAmount'
   | 'incentive'
@@ -95,8 +107,14 @@ const CHARGE_FIELDS = [
 const ADV_RCT_ADJ = 'Adv. Rct. Adj';
 const ADV_DEBIT_LABEL = 'ADVANCED SUBSCRIPTION COLLECTION';
 
+/*
+ * This function is used to define the isAdvRctAdjMode type.
+*/
 const isAdvRctAdjMode = (mode: string) => mode === ADV_RCT_ADJ || mode === 'Adv.Rct.Adj';
 
+/*
+ * This function is used to define the sumCharges type.
+*/
 const sumCharges = (values: MemberReceiptFormValues) =>
   CHARGE_FIELDS.reduce((sum, [key]) => sum + num(values[key]), 0);
 
@@ -126,6 +144,9 @@ const CONFIG: Record<
   },
 };
 
+/*
+ * This function is used to define the MemberReceiptFormPage type.
+*/
 export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props) {
   const configKey =
     receiptType === 'Daily' || receiptType === 'Weekly' || receiptType === 'DailyAdj'

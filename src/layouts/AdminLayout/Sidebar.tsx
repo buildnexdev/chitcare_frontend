@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sidebar for the layouts admin layout.
+ */
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -49,6 +55,9 @@ import {
   toggleFavouritePath,
 } from '../../utils/menuFavourites';
 
+/*
+ * This function is used to define the SidebarProps type.
+*/
 type SidebarProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -79,6 +88,9 @@ const groupIcons: Record<string, ComponentType<{ size?: number; className?: stri
   banks: Landmark,
 };
 
+/*
+ * This function is used to define the IconType type.
+*/
 type IconType = ComponentType<{ size?: number; className?: string }>;
 
 const leafIcons: Record<string, IconType> = {
@@ -154,7 +166,14 @@ const leafGroups: Record<string, { label: string; tabs: FocusedTab[] }[]> = {
   ],
 };
 
+/*
+ * This function is used to define the tabPath type.
+*/
 const tabPath = (tab: FocusedTab) => (typeof tab === 'string' ? tab : tab.path);
+
+/*
+ * This function is used to define the tabRoutes type.
+*/
 const tabRoutes = (tab: FocusedTab) => (typeof tab === 'string' ? [tab] : [tab.path, ...tab.also]);
 
 /** Picks the tab owning the longest route that matches the URL. */
@@ -170,11 +189,17 @@ const activeTabPath = (tabs: FocusedTab[], pathname: string) => {
   return best?.tab ?? null;
 };
 
+/*
+ * This function is used to define the focusedTabCount type.
+*/
 const focusedTabCount = (sectionId: string, fallback: number) => {
   const groups = leafGroups[sectionId];
   return groups ? groups.reduce((sum, group) => sum + group.tabs.length, 0) : fallback;
 };
 
+/*
+ * This function is used to define the leafIconFor type.
+*/
 const leafIconFor = (leaf: AppMenuLeaf, fallback: IconType): IconType => {
   const explicit = leafIcons[leaf.path.split('?')[0]];
   if (explicit) return explicit;
@@ -198,8 +223,14 @@ const bestLeafPath = (leaves: AppMenuLeaf[], pathname: string) =>
       null
     );
 
+/*
+ * This function is used to define the isLeaf type.
+*/
 const isLeaf = (node: AppMenuLeaf | AppMenuNode): node is AppMenuLeaf => 'path' in node;
 
+/*
+ * This function is used to define the sectionHasPath type.
+*/
 const sectionHasPath = (section: AppMenuSection, pathname: string) => {
   const walk = (nodes: Array<AppMenuLeaf | AppMenuNode>): boolean =>
     nodes.some((node) =>
@@ -208,9 +239,15 @@ const sectionHasPath = (section: AppMenuSection, pathname: string) => {
   return walk(section.children);
 };
 
+/*
+ * This function is used to define the groupHasPath type.
+*/
 const groupHasPath = (group: AppMenuNode, pathname: string) =>
   group.children.some((nested) => isLeaf(nested) && pathMatchesLeaf(pathname, nested.path));
 
+/*
+ * This function is used to define the isMobileViewport type.
+*/
 const isMobileViewport = () =>
   typeof window !== 'undefined' && window.matchMedia('(max-width: 991.98px)').matches;
 
@@ -224,9 +261,15 @@ const readJson = <T,>(key: string, fallback: T): T => {
   }
 };
 
+/*
+ * This function is used to define the isFavouritesRoute type.
+*/
 const isFavouritesRoute = (pathname: string) =>
   pathname === '/hub/favourites' || pathname.startsWith('/hub/favourites/');
 
+/*
+ * This function is used to define the resolveFocusedSectionId type.
+*/
 const resolveFocusedSectionId = (pathname: string): string | undefined => {
   if (isFavouritesRoute(pathname)) return undefined;
   const hubMatch = pathname.match(/^\/hub\/([^/]+)/);
@@ -236,6 +279,9 @@ const resolveFocusedSectionId = (pathname: string): string | undefined => {
   return findMenuSection(pathname)?.id;
 };
 
+/*
+ * This function is used to define the Sidebar type.
+*/
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();

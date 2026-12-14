@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch settings service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BranchSettingsStatus type.
+*/
 export type BranchSettingsStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the BranchSettingsRecord type.
+*/
 export type BranchSettingsRecord = {
   settingId: number | null;
   branchId: number;
@@ -35,6 +47,9 @@ export type BranchSettingsRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the FinancialYearOption type.
+*/
 export type FinancialYearOption = {
   financialYearId: number;
   yearCode: string;
@@ -42,6 +57,9 @@ export type FinancialYearOption = {
   status: string;
 };
 
+/*
+ * This function is used to define the AccountOption type.
+*/
 export type AccountOption = {
   accountId: number;
   accountCode: string;
@@ -51,6 +69,9 @@ export type AccountOption = {
   status: string;
 };
 
+/*
+ * This function is used to define the BranchSettingsFormValues type.
+*/
 export type BranchSettingsFormValues = {
   financialYearId: string;
   dateFormat: string;
@@ -70,6 +91,9 @@ export type BranchSettingsFormValues = {
   status: BranchSettingsStatus;
 };
 
+/*
+ * This function is used to define the emptyBranchSettingsForm type.
+*/
 export const emptyBranchSettingsForm = (): BranchSettingsFormValues => ({
   financialYearId: '',
   dateFormat: 'DD/MM/YYYY',

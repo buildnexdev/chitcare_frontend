@@ -36,6 +36,9 @@ const PAGE_PATH = '/reports/adjustments/transfer-adjustments';
 
 const SIGNATURE_ROLES = ['Accountant', 'A.B.M', 'Br. Manager', 'A.O', 'A.G.M'];
 
+/*
+ * This function is used to define the TransferAdjustmentsPage type.
+*/
 export default function TransferAdjustmentsPage() {
 
   // Handle with Use Navigate Hook

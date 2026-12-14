@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid payment register iipage for the reports payments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpenCheck, Receipt, SlidersHorizontal } from 'lucide-react';
@@ -29,6 +35,9 @@ import {
 
 const PAGE_PATH = '/reports/payments/bid-payment-register-ii';
 
+/*
+ * This function is used to define the BidPaymentRegisterIIPage type.
+*/
 export default function BidPaymentRegisterIIPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account budget entry page for the account budgets.
+ */
 import { Formik, Form, Field } from 'formik';
 import { CalendarRange, IndianRupee, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -42,6 +48,9 @@ const schema = Yup.object({
   ),
 });
 
+/*
+ * This function is used to define the fyStartYear type.
+*/
 const fyStartYear = (year?: FinancialYearOption | null) => {
   if (!year) return new Date().getFullYear();
   const fromCode = year.yearCode?.match(/(\d{4})/);
@@ -51,9 +60,15 @@ const fyStartYear = (year?: FinancialYearOption | null) => {
   return new Date().getFullYear();
 };
 
+/*
+ * This function is used to define the formatMoney type.
+*/
 const formatMoney = (value: number) =>
   value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/*
+ * This function is used to define the AccountBudgetEntryPage type.
+*/
 export default function AccountBudgetEntryPage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchRecord[]>([]);

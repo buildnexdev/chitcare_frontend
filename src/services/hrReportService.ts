@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the hr report service for the HR modules.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the hr report service for the HR modules.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 

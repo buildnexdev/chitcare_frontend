@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the self chit list page.
+ */
 import {
   ChevronFirst,
   ChevronLast,
@@ -32,11 +38,20 @@ import '../../styles/list-views.css';
 const ENTRY_PATH = '/masters/members/self-chit-entry';
 const VIEW_MODE_KEY = 'self-chit-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string | null | undefined) =>
   (name ?? '')
     .trim()
@@ -47,16 +62,25 @@ const initials = (name: string | null | undefined) =>
     .join('')
     .toUpperCase() || '—';
 
+/*
+ * This function is used to define the personNames type.
+*/
 const personNames = (record: SelfChitRecord) =>
   (record.persons ?? []).length
     ? (record.persons ?? []).map((person) => person.memberName ?? '—').join(', ')
     : '—';
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the SelfChitListPage type.
+*/
 export default function SelfChitListPage() {
   const navigate = useNavigate();
 

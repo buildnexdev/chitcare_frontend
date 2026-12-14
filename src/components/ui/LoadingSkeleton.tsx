@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the loading skeleton for the components ui.
+ */
 import LoadingSpinner from './LoadingSpinner';
 
+/*
+ * This function is used to define the LoadingSkeletonProps type.
+*/
 type LoadingSkeletonProps = {
   rows?: number;
   variant?: 'lines' | 'cards' | 'spinner';
@@ -8,6 +17,9 @@ type LoadingSkeletonProps = {
   label?: string;
 };
 
+/*
+ * This function is used to define the LoadingSkeleton type.
+*/
 export default function LoadingSkeleton({
   rows = 4,
   variant = 'spinner',

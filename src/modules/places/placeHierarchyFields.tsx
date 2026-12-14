@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place hierarchy fields for the places.
+ */
 import { Field } from 'formik';
 import { useState, type ChangeEvent } from 'react';
 import { MasterFieldError, ReqLabel } from '../../components/masters/MasterForm';
 import { usePlaceHierarchyLookups } from './usePlaceHierarchyLookups';
 
+/*
+ * This function is used to define the PlaceHierarchySelection type.
+*/
 export type PlaceHierarchySelection = {
   countryId: string;
   stateId: string;
@@ -10,10 +19,16 @@ export type PlaceHierarchySelection = {
   cityId: string;
 };
 
+/*
+ * This function is used to define the Level type.
+*/
 type Level = 'state' | 'district' | 'city' | 'route' | 'area';
 
 export const PLACE_COL = 'col-12 col-md-6 col-lg-4';
 
+/*
+ * This function is used to define the PlaceHierarchyFields type.
+*/
 export function PlaceHierarchyFields({
   level,
   initial,

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file expense form page for the suit file expenses.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarDays, FileText, IndianRupee, Receipt, ReceiptText, UserRound } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ChangeEvent, type FocusEvent } from 'react';
@@ -35,6 +41,9 @@ import {
 
 const LIST_PATH = '/transactions/suite-file/suite-file-expenses-entry-list';
 
+/*
+ * This function is used to define the FeeKey type.
+*/
 type FeeKey = (typeof FEE_FIELD_KEYS)[number];
 
 const FEE_LABELS: Record<FeeKey, string> = {
@@ -49,6 +58,9 @@ const FEE_LABELS: Record<FeeKey, string> = {
   beta: 'Beta',
 };
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -98,6 +110,9 @@ const clearedSuitFile = {
   sfAmount: '',
 };
 
+/*
+ * This function is used to define the SuitFileExpenseFormPage type.
+*/
 export default function SuitFileExpenseFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

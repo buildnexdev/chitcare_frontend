@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import {
@@ -7,6 +13,9 @@ import {
   stripRelationPrefix,
 } from './registrationHelpers';
 
+/*
+ * This function is used to define the AgentListRecord type.
+*/
 export type AgentListRecord = {
   agentId: number;
   agentCode: string;
@@ -32,6 +41,9 @@ export type AgentListRecord = {
   remarks?: string | null;
 };
 
+/*
+ * This function is used to define the AgentDetail type.
+*/
 export type AgentDetail = AgentListRecord & {
   fatherHusbandName: string | null;
   gender: string | null;
@@ -159,6 +171,9 @@ export type AgentDetail = AgentListRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the AgentFormValues type.
+*/
 export type AgentFormValues = {
   agentCode: string;
   agentType: string;
@@ -216,6 +231,9 @@ export type AgentFormValues = {
   maximumCommission: string;
 };
 
+/*
+ * This function is used to define the emptyAgentForm type.
+*/
 export const emptyAgentForm = (): AgentFormValues => ({
   agentCode: '',
   agentType: 'Individual',
@@ -273,6 +291,9 @@ export const emptyAgentForm = (): AgentFormValues => ({
   maximumCommission: '',
 });
 
+/*
+ * This function is used to define the AgentListFilters type.
+*/
 export type AgentListFilters = {
   page?: number;
   pageSize?: number;
@@ -290,6 +311,9 @@ export type AgentListFilters = {
 const META_START = '---AGENT_META---';
 const META_END = '---END_AGENT_META---';
 
+/*
+ * This function is used to define the AgentRegistrationMeta type.
+*/
 export type AgentRegistrationMeta = {
   namePrefix?: string;
   relationType?: string;
@@ -317,6 +341,9 @@ export type AgentRegistrationMeta = {
   business?: Record<string, string>;
 };
 
+/*
+ * This function is used to define the AgentRegistrationFormValues type.
+*/
 export type AgentRegistrationFormValues = {
   agentCode: string;
   agentName: string;
@@ -399,6 +426,9 @@ export type AgentRegistrationFormValues = {
   businessItPan: string;
 };
 
+/*
+ * This function is used to define the emptyAgentRegistrationForm type.
+*/
 export const emptyAgentRegistrationForm = (): AgentRegistrationFormValues => ({
   agentCode: '',
   agentName: '',
@@ -481,8 +511,14 @@ export const emptyAgentRegistrationForm = (): AgentRegistrationFormValues => ({
   businessItPan: '',
 });
 
+/*
+ * This function is used to define the generateAgentCode type.
+*/
 export const generateAgentCode = () => `AG-${Date.now().toString().slice(-8)}`;
 
+/*
+ * This function is used to define the parseAgentRemarksMeta type.
+*/
 export const parseAgentRemarksMeta = (remarks?: string | null): AgentRegistrationMeta => {
   if (!remarks) return {};
   const start = remarks.indexOf(META_START);
@@ -495,9 +531,15 @@ export const parseAgentRemarksMeta = (remarks?: string | null): AgentRegistratio
   }
 };
 
+/*
+ * This function is used to define the encodeAgentRemarksMeta type.
+*/
 export const encodeAgentRemarksMeta = (meta: AgentRegistrationMeta) =>
   `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
 
+/*
+ * This function is used to define the detailToAgentRegistrationForm type.
+*/
 export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistrationFormValues => {
   const meta = parseAgentRemarksMeta(detail.remarks);
   const form = emptyAgentRegistrationForm();
@@ -591,6 +633,9 @@ export const detailToAgentRegistrationForm = (detail: AgentDetail): AgentRegistr
   return form;
 };
 
+/*
+ * This function is used to define the buildAgentRegistrationPayload type.
+*/
 export const buildAgentRegistrationPayload = (values: AgentRegistrationFormValues) => {
   const addressLine1 =
     joinAddressLine(values.resDoorNo, values.resStreetName, values.currentAddressLine1) ||

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file receipt form page for the suit file receipts.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -58,13 +64,31 @@ const LIST_PATH = '/transactions/suite-file/suite-filed-receipt-entry-list';
 
 const CHARGE_TYPES = ['OTHERS', 'LEGAL', 'PENALTY', 'COURT FEE', 'ADVOCATE'];
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = SuitFileReceiptFormValues;
+
+/*
+ * This function is used to define the MoneyKey type.
+*/
 type MoneyKey = 'receiptAmount' | 'charge1Amount' | 'charge2Amount';
+
+/*
+ * This function is used to define the SaveMode type.
+*/
 type SaveMode = 'list' | 'new' | 'print';
+
+/*
+ * This function is used to define the SuitInfo type.
+*/
 type SuitInfo = { suitFileId: number | null; settlementAmount: number | null };
 
 const EMPTY_SUIT: SuitInfo = { suitFileId: null, settlementAmount: null };
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -78,20 +102,32 @@ const withTotals = (values: Values): Values => {
   };
 };
 
+/*
+ * This function is used to define the shiftIso type.
+*/
 const shiftIso = (iso: string, months: number) => {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1 + months, d);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
+/*
+ * This function is used to define the chargeAmount type.
+*/
 const chargeAmount = (typeKey: 'charge1Type' | 'charge2Type', label: string) =>
   moneyField(label).test('type', `Select the ${label.toLowerCase()} type`, function (value) {
     return num(value) <= 0 || Boolean((this.parent[typeKey] as string | undefined)?.trim());
   });
 
+/*
+ * This function is used to define the escapeHtml type.
+*/
 const escapeHtml = (value: unknown) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
+/*
+ * This function is used to define the printStub type.
+*/
 const printStub = (values: Values) => {
   const rows: Array<[string, string]> = [
     ['Receipt No', [values.receiptSeries, values.receiptNo].filter(Boolean).join(' / ') || '—'],
@@ -114,6 +150,9 @@ const printStub = (values: Values) => {
   win.document.close();
 };
 
+/*
+ * This function is used to define the SuitFileReceiptFormPage type.
+*/
 export default function SuitFileReceiptFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the login scene3 d for the components login.
+ */
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Float, Grid, Sparkles } from '@react-three/drei';
 import { Suspense, useMemo, useRef } from 'react';
 import type { Group, Mesh } from 'three';
 import * as THREE from 'three';
 
+/*
+ * This function is used to define the CameraRig type.
+*/
 function CameraRig() {
   const { camera, pointer } = useThree();
 
@@ -16,6 +25,9 @@ function CameraRig() {
   return null;
 }
 
+/*
+ * This function is used to define the VaultPortal type.
+*/
 function VaultPortal() {
   const ringA = useRef<Mesh>(null);
   const ringB = useRef<Mesh>(null);
@@ -90,6 +102,9 @@ function VaultPortal() {
   );
 }
 
+/*
+ * This function is used to define the CoinStack type.
+*/
 function CoinStack({
   position,
   count,
@@ -119,6 +134,9 @@ function CoinStack({
   );
 }
 
+/*
+ * This function is used to define the RisingPillars type.
+*/
 function RisingPillars() {
   const group = useRef<Group>(null);
   const pillars = useMemo(
@@ -164,6 +182,9 @@ function RisingPillars() {
   );
 }
 
+/*
+ * This function is used to define the DataStreams type.
+*/
 function DataStreams() {
   const refs = useRef<Mesh[]>([]);
   const streams = useMemo(
@@ -210,6 +231,9 @@ function DataStreams() {
   );
 }
 
+/*
+ * This function is used to define the SceneContent type.
+*/
 function SceneContent() {
   return (
     <>
@@ -280,6 +304,9 @@ function SceneContent() {
   );
 }
 
+/*
+ * This function is used to define the LoginScene3D type.
+*/
 export default function LoginScene3D() {
   return (
     <div className="login-3d-canvas" aria-hidden="true">

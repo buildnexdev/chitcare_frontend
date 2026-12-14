@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auth slice for the stores slices.
+ */
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../services/apiClient';
 import { getApiMessage, unwrapApiData } from '../../services/apiEnvelope';
@@ -6,6 +12,9 @@ const TOKEN_KEY = 'chit-token';
 const REFRESH_KEY = 'chit-refresh-token';
 const USER_KEY = 'chit-user';
 
+/*
+ * This function is used to define the AuthUser type.
+*/
 export type AuthUser = {
   userId: number;
   userName: string;
@@ -14,10 +23,16 @@ export type AuthUser = {
   phoneNumber?: string | null;
   role: string;
   branchId?: number | null;
+  /** true = company admin (every branch of companyId); false = branch user (branchId only) */
+  isAdmin?: boolean;
+  companyId?: number | null;
   employeeCode?: string | null;
   employeePhoto?: string | null;
 };
 
+/*
+ * This function is used to define the AuthState type.
+*/
 type AuthState = {
   user: AuthUser | null;
   token: string | null;
@@ -26,6 +41,9 @@ type AuthState = {
   error: string | null;
 };
 
+/*
+ * This function is used to define the LoginPayload type.
+*/
 type LoginPayload = {
   token: string;
   refreshToken?: string;
@@ -34,6 +52,9 @@ type LoginPayload = {
   message?: string;
 };
 
+/*
+ * This function is used to define the readStoredUser type.
+*/
 const readStoredUser = (): AuthUser | null => {
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
@@ -80,6 +101,9 @@ export const logout = createAsyncThunk('auth/logout', async (_, { getState }) =>
   }
 });
 
+/*
+ * This function is used to define the clearAuthStorage type.
+*/
 const clearAuthStorage = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);

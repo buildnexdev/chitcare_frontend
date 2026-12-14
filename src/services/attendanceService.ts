@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the attendance service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -12,15 +18,28 @@ export const ATTENDANCE_STATUSES = [
   'Holiday',
 ] as const;
 
+/*
+ * This function is used to define the AttendanceStatus type.
+*/
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+
+/*
+ * This function is used to define the StatusCounts type.
+*/
 export type StatusCounts = Record<AttendanceStatus, number>;
 
+/*
+ * This function is used to define the AttendanceFilters type.
+*/
 export type AttendanceFilters = {
   branchId?: string;
   department?: string;
   search?: string;
 };
 
+/*
+ * This function is used to define the DailyRow type.
+*/
 export type DailyRow = {
   userID: number;
   employeeCode: string | null;
@@ -42,6 +61,9 @@ export type DailyRow = {
   } | null;
 };
 
+/*
+ * This function is used to define the DailySheet type.
+*/
 export type DailySheet = {
   date: string;
   isFuture: boolean;
@@ -49,6 +71,9 @@ export type DailySheet = {
   summary: { employees: number; marked: number; counts: StatusCounts };
 };
 
+/*
+ * This function is used to define the DailyEntry type.
+*/
 export type DailyEntry = {
   userID: number;
   status: AttendanceStatus | '';
@@ -57,6 +82,9 @@ export type DailyEntry = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the AttendanceRecord type.
+*/
 export type AttendanceRecord = {
   attendanceID: number;
   userID: number;
@@ -75,6 +103,9 @@ export type AttendanceRecord = {
   designation: string | null;
 };
 
+/*
+ * This function is used to define the RecordsResult type.
+*/
 export type RecordsResult = {
   from: string;
   to: string;
@@ -86,6 +117,9 @@ export type RecordsResult = {
   data: AttendanceRecord[];
 };
 
+/*
+ * This function is used to define the SummaryRow type.
+*/
 export type SummaryRow = {
   userID: number;
   employeeCode: string | null;
@@ -103,6 +137,9 @@ export type SummaryRow = {
   attendancePercent: number | null;
 };
 
+/*
+ * This function is used to define the SummaryResult type.
+*/
 export type SummaryResult = {
   month: string;
   daysInMonth: number;
@@ -117,6 +154,9 @@ export type SummaryResult = {
   };
 };
 
+/*
+ * This function is used to define the clean type.
+*/
 const clean = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 

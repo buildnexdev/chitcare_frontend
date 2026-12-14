@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the self chit wise outstanding page for the reports outstandings.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Database, SlidersHorizontal, Wallet } from 'lucide-react';
@@ -39,6 +45,9 @@ const PAGE_PATH = '/reports/outstandings/self-chit-wise-outstanding';
 
 const SIGNATURE_ROLES = ['Accountant', 'A.B.M', 'Br. Manager', 'A.O', 'A.G.M'];
 
+/*
+ * This function is used to define the SelfChitWiseOutstandingPage type.
+*/
 export default function SelfChitWiseOutstandingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

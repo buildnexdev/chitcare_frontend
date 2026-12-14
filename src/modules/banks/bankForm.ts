@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bank form for the banks.
+ */
 import * as Yup from 'yup';
 import {
   emptyBankForm,
@@ -5,6 +11,9 @@ import {
   type BankFormValues,
 } from '../../services/bankService';
 
+/*
+ * This function is used to define the bankMoney type.
+*/
 export const bankMoney = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -14,6 +23,9 @@ export const bankMoney = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the bankSchema type.
+*/
 export const bankSchema = (isEdit: boolean) =>
   Yup.object({
     bankName: Yup.string().trim().required('Bank name is required'),
@@ -52,11 +64,25 @@ export const bankSchema = (isEdit: boolean) =>
     }),
   });
 
+/*
+ * This function is used to define the str type.
+*/
 const str = (value: string | null | undefined) => value ?? '';
+
+/*
+ * This function is used to define the idStr type.
+*/
 const idStr = (value: number | null | undefined) => (value ? String(value) : '');
+
+/*
+ * This function is used to define the numStr type.
+*/
 const numStr = (value: number | null | undefined) =>
   value === null || value === undefined ? '' : String(value);
 
+/*
+ * This function is used to define the bankToForm type.
+*/
 export const bankToForm = (detail: BankDetail): BankFormValues => ({
   ...emptyBankForm(),
   bankCode: detail.bankCode,
@@ -113,9 +139,19 @@ export const bankToForm = (detail: BankDetail): BankFormValues => ({
   remarks: str(detail.remarks),
 });
 
+/*
+ * This function is used to define the text type.
+*/
 const text = (value: string) => value.trim() || null;
+
+/*
+ * This function is used to define the optionalNumber type.
+*/
 const optionalNumber = (value: string) => (value ? Number(value) : null);
 
+/*
+ * This function is used to define the buildBankPayload type.
+*/
 export const buildBankPayload = (values: BankFormValues) => ({
   bankCode: text(values.bankCode),
   bankName: values.bankName.trim(),

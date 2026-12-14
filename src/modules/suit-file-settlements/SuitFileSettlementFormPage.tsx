@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file settlement form page for the suit file settlements.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Building2, CalendarCheck, Handshake, NotebookPen, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -28,6 +34,9 @@ import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-recei
 const LIST_PATH = '/transactions/suite-file/suite-file-settlement-entry-list';
 const REMARKS_MAX = 500;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -46,12 +55,18 @@ const clearedSuitFile: Partial<SuitFileSettlementFormValues> = {
   noOfDays: '0',
 };
 
+/*
+ * This function is used to define the newForm type.
+*/
 const newForm = (): SuitFileSettlementFormValues => ({
   ...emptySuitFileSettlementForm(),
   settleDate: todayIso(),
   settleAmount: '',
 });
 
+/*
+ * This function is used to define the SuitFileSettlementFormPage type.
+*/
 export default function SuitFileSettlementFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

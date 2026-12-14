@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the role service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the RoleRecord type.
+*/
 export type RoleRecord = {
   roleID: number;
   roleCode: string;
@@ -13,6 +22,9 @@ export type RoleRecord = {
   updatedByName?: string | null;
 };
 
+/*
+ * This function is used to define the RoleFormValues type.
+*/
 export type RoleFormValues = {
   roleCode: string;
   roleName: string;
@@ -20,6 +32,9 @@ export type RoleFormValues = {
   isActive: boolean;
 };
 
+/*
+ * This function is used to define the emptyRoleForm type.
+*/
 export const emptyRoleForm = (): RoleFormValues => ({
   roleCode: '',
   roleName: '',

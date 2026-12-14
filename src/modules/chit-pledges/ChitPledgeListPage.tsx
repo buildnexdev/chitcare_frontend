@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit pledge list page for the chit pledges.
+ */
 import { Ban, HandCoins } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -8,9 +14,15 @@ import { chitPledgeApi, type ChitPledgeRecord } from '../../services/chitPledgeS
 
 const ENTRY_PATH = '/transactions/guarantors/chit-pledge-information-entry';
 
+/*
+ * This function is used to define the pledgeTotal type.
+*/
 const pledgeTotal = (row: ChitPledgeRecord) =>
   (row.lines ?? []).reduce((sum, line) => sum + Number(line.pledgeValue || 0), 0);
 
+/*
+ * This function is used to define the ChitPledgeListPage type.
+*/
 export default function ChitPledgeListPage() {
   return (
     <TxnListPage<ChitPledgeRecord>

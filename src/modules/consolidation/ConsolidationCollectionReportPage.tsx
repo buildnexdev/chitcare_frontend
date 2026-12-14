@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the consolidation collection report page.
+ */
 import { useState } from 'react';
 import { HandCoins, Wallet } from 'lucide-react';
 import { consolidationReportApi, type CollectionResult } from '../../services/consolidationReportService';
@@ -15,6 +21,9 @@ import {
 
 const PAGE_PATH = '/consolidation/collection-report';
 
+/*
+ * This function is used to define the ConsolidationCollectionReportPage type.
+*/
 export default function ConsolidationCollectionReportPage() {
   const scope = useBranchScope();
   const [fromDate, setFromDate] = useState(firstOfMonthIso());

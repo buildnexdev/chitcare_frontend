@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court form page for the suite file masters courts.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Gavel } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -23,6 +29,9 @@ import {
 
 const LIST_PATH = '/suite-file-masters/courts';
 
+/*
+ * This function is used to define the PlaceCityOption type.
+*/
 type PlaceCityOption = { cityId: number; cityName: string };
 
 const schema = Yup.object({
@@ -32,6 +41,9 @@ const schema = Yup.object({
   cityName: Yup.string().trim().required('City is required').max(100),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: CourtRecord): CourtFormValues => ({
   courtCode: record.courtCode ?? '',
   courtName: record.courtName ?? '',
@@ -42,6 +54,9 @@ const recordToForm = (record: CourtRecord): CourtFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the CourtFormPage type.
+*/
 export default function CourtFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

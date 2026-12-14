@@ -1,4 +1,10 @@
-﻿import {
+﻿/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent list page for the agents.
+ */
+import {
   BadgeCheck,
   Building2,
   ChevronFirst,
@@ -38,22 +44,37 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/masters/agent-management';
 const VIEW_MODE_KEY = 'agent-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the dateParams type.
+*/
 const dateParams = (range: string) => {
   if (range === 'current-year') return yearRange(0);
   if (range === 'last-year') return yearRange(-1);
   return { from: undefined as string | undefined, to: undefined as string | undefined };
 };
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -63,6 +84,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string | null | undefined) => {
   const key = String(status ?? '').trim().toLowerCase();
   if (key === 'active' || key === 'verified' || key === 'approved') return 'is-active';
@@ -71,9 +95,15 @@ const statusClass = (status: string | null | undefined) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the isActive type.
+*/
 const isActive = (record: AgentListRecord) =>
   String(record.agentStatus).toLowerCase() === 'active';
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -82,6 +112,9 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('') || '?';
 
+/*
+ * This function is used to define the AgentListPage type.
+*/
 export default function AgentListPage() {
   const navigate = useNavigate();
   const location = useLocation();

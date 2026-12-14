@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the no auction letter page for the reports notices.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CircleSlash } from 'lucide-react';
@@ -14,6 +20,9 @@ import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared
 
 const PAGE_PATH = '/reports/notices/no-auction-letter';
 
+/*
+ * This function is used to define the NoAuctionLetterPage type.
+*/
 export default function NoAuctionLetterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

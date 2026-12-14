@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the CourtRecord type.
+*/
 export type CourtRecord = {
   courtId: number;
   courtCode: string;
@@ -16,6 +25,9 @@ export type CourtRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the CourtFormValues type.
+*/
 export type CourtFormValues = {
   courtCode: string;
   courtName: string;
@@ -26,6 +38,9 @@ export type CourtFormValues = {
   status: string;
 };
 
+/*
+ * This function is used to define the emptyCourtForm type.
+*/
 export const emptyCourtForm = (): CourtFormValues => ({
   courtCode: '',
   courtName: '',
@@ -36,6 +51,9 @@ export const emptyCourtForm = (): CourtFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the CourtListParams type.
+*/
 export type CourtListParams = {
   page?: number;
   pageSize?: number;

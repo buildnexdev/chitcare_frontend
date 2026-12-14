@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the period member account copy page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, CalendarRange, FileText, SlidersHorizontal } from 'lucide-react';
@@ -24,8 +30,14 @@ import {
   todayIso,
 } from './reportShared';
 
+/*
+ * This function is used to define the Period type.
+*/
 type Period = 'Daily' | 'Weekly';
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props = {
   period: Period;
 };
@@ -35,6 +47,9 @@ const paths: Record<Period, string> = {
   Weekly: '/reports/enrolments/weekly-member-account-copy',
 };
 
+/*
+ * This function is used to define the PeriodMemberAccountCopyPage type.
+*/
 export default function PeriodMemberAccountCopyPage({ period }: Props) {
   const pagePath = paths[period];
   const navigate = useNavigate();
@@ -366,10 +381,16 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
   );
 }
 
+/*
+ * This function is used to define the DailyMemberAccountCopyPage type.
+*/
 export function DailyMemberAccountCopyPage() {
   return <PeriodMemberAccountCopyPage period="Daily" />;
 }
 
+/*
+ * This function is used to define the WeeklyMemberAccountCopyPage type.
+*/
 export function WeeklyMemberAccountCopyPage() {
   return <PeriodMemberAccountCopyPage period="Weekly" />;
 }

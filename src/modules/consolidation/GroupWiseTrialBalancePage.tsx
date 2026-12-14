@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise trial balance page for the consolidation.
+ */
 import { useState } from 'react';
 import { Scale, TableProperties } from 'lucide-react';
 import {
@@ -19,8 +25,14 @@ import {
 
 const PAGE_PATH = '/consolidation/groupwise-trailbalance';
 
+/*
+ * This function is used to define the balanceText type.
+*/
 const balanceText = (value: number) => `${money(Math.abs(value))} ${value < 0 ? 'Dr' : 'Cr'}`;
 
+/*
+ * This function is used to define the GroupWiseTrialBalancePage type.
+*/
 export default function GroupWiseTrialBalancePage() {
   const scope = useBranchScope();
   const [asOnDate, setAsOnDate] = useState(todayIso());

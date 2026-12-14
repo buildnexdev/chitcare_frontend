@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the petty cash ledger page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotebookTabs, SlidersHorizontal, Wallet } from 'lucide-react';
@@ -31,6 +37,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/petty-cash-ledger';
 
+/*
+ * This function is used to define the LedgerLine type.
+*/
 type LedgerLine = {
   date: string | null;
   particulars: string;
@@ -40,11 +49,20 @@ type LedgerLine = {
   closingBalance: string;
 };
 
+/*
+ * This function is used to define the LedgerGroup type.
+*/
 type LedgerGroup = { accountName: string; lines: LedgerLine[] };
 
+/*
+ * This function is used to define the sumBy type.
+*/
 const sumBy = (lines: LedgerLine[], key: 'debit' | 'credit') =>
   lines.reduce((n, l) => n + Number(l[key] || 0), 0);
 
+/*
+ * This function is used to define the PettyCashLedgerPage type.
+*/
 export default function PettyCashLedgerPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

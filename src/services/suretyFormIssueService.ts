@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form issue service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuretyGuarantorLine type.
+*/
 export type SuretyGuarantorLine = {
   id?: number;
   guarantorId: number | null;
@@ -9,6 +18,9 @@ export type SuretyGuarantorLine = {
   sortOrder?: number;
 };
 
+/*
+ * This function is used to define the SuretyFormIssueRecord type.
+*/
 export type SuretyFormIssueRecord = {
   issueId: number;
   branchId: number;
@@ -24,6 +36,9 @@ export type SuretyFormIssueRecord = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the SuretyFormIssueFormValues type.
+*/
 export type SuretyFormIssueFormValues = {
   branchId: string;
   groupId: string;
@@ -36,6 +51,9 @@ export type SuretyFormIssueFormValues = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the emptySuretyFormIssueForm type.
+*/
 export const emptySuretyFormIssueForm = (): SuretyFormIssueFormValues => ({
   branchId: '',
   groupId: '',
@@ -48,6 +66,9 @@ export const emptySuretyFormIssueForm = (): SuretyFormIssueFormValues => ({
   guarantors: [],
 });
 
+/*
+ * This function is used to define the recordToSuretyFormIssueForm type.
+*/
 export const recordToSuretyFormIssueForm = (
   record: SuretyFormIssueRecord
 ): SuretyFormIssueFormValues => ({
@@ -68,6 +89,9 @@ export const recordToSuretyFormIssueForm = (
   })),
 });
 
+/*
+ * This function is used to define the buildSuretyFormIssuePayload type.
+*/
 export const buildSuretyFormIssuePayload = (values: SuretyFormIssueFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

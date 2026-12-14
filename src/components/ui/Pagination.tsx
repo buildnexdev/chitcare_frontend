@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pagination for the components ui.
+ */
+/*
+ * This function is used to define the PaginationProps type.
+*/
 type PaginationProps = {
   page: number;
   pageSize: number;
@@ -7,6 +16,9 @@ type PaginationProps = {
   pageSizeOptions?: number[];
 };
 
+/*
+ * This function is used to define the Pagination type.
+*/
 export default function Pagination({
   page,
   pageSize,

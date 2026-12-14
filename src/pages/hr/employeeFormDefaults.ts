@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee form defaults for the pages hr.
+ */
+/*
+ * This function is used to define the EducationItem type.
+*/
 export type EducationItem = {
   highestQualification: string;
   degreeCourseName: string;
@@ -10,6 +19,9 @@ export type EducationItem = {
   certificateFile: File | null;
 };
 
+/*
+ * This function is used to define the ExperienceItem type.
+*/
 export type ExperienceItem = {
   isFresher: boolean;
   previousCompanyName: string;
@@ -28,6 +40,9 @@ export type ExperienceItem = {
   relievingLetterFile: File | null;
 };
 
+/*
+ * This function is used to define the DocumentItem type.
+*/
 export type DocumentItem = {
   documentName: string;
   documentType: string;
@@ -39,6 +54,9 @@ export type DocumentItem = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the EmployeeFormValues type.
+*/
 export type EmployeeFormValues = {
   personal: {
     employeePhoto: File | null;
@@ -110,6 +128,9 @@ export type EmployeeFormValues = {
   documents: DocumentItem[];
 };
 
+/*
+ * This function is used to define the emptyEducation type.
+*/
 export const emptyEducation = (): EducationItem => ({
   highestQualification: '',
   degreeCourseName: '',
@@ -122,6 +143,9 @@ export const emptyEducation = (): EducationItem => ({
   certificateFile: null,
 });
 
+/*
+ * This function is used to define the emptyExperience type.
+*/
 export const emptyExperience = (): ExperienceItem => ({
   isFresher: false,
   previousCompanyName: '',
@@ -140,6 +164,9 @@ export const emptyExperience = (): ExperienceItem => ({
   relievingLetterFile: null,
 });
 
+/*
+ * This function is used to define the emptyDocument type.
+*/
 export const emptyDocument = (documentType = ''): DocumentItem => ({
   documentName: documentType,
   documentType,
@@ -151,6 +178,9 @@ export const emptyDocument = (documentType = ''): DocumentItem => ({
   remarks: '',
 });
 
+/*
+ * This function is used to define the defaultEmployeeFormValues type.
+*/
 export const defaultEmployeeFormValues = (): EmployeeFormValues => ({
   personal: {
     employeePhoto: null,

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the jv register page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, NotebookPen, SlidersHorizontal } from 'lucide-react';
@@ -30,6 +36,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/jv-register';
 
+/*
+ * This function is used to define the JvRow type.
+*/
 type JvRow = {
   date: string | null;
   voucherNo: string;
@@ -38,6 +47,9 @@ type JvRow = {
   credit: number;
 };
 
+/*
+ * This function is used to define the JvRegisterPage type.
+*/
 export default function JvRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

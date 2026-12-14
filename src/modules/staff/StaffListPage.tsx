@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the staff list page.
+ */
 import { UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -7,17 +13,26 @@ import MasterCrudList, {
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { employeeApi, type EmployeeListItem } from '../../services/employeeService';
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset: number) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the joiningRange type.
+*/
 const joiningRange = (range: string) => {
   if (range === 'current-year') return yearRange(0);
   if (range === 'last-year') return yearRange(-1);
   return { from: undefined, to: undefined };
 };
 
+/*
+ * This function is used to define the StaffListPage type.
+*/
 export default function StaffListPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
 

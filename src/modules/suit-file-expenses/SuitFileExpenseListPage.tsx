@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file expense list page for the suit file expenses.
+ */
 import { Ban, Receipt } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,6 +17,9 @@ import {
 
 const ENTRY_PATH = '/transactions/suite-file/suite-file-expenses-entry';
 
+/*
+ * This function is used to define the SuitFileExpenseListPage type.
+*/
 export default function SuitFileExpenseListPage() {
   return (
     <TxnListPage<SuitFileExpenseRecord>

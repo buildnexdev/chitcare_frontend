@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the subscriber wise daily account copy page for the reports new reports.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, FileText, SlidersHorizontal } from 'lucide-react';
@@ -28,6 +34,9 @@ import { CompanyReportHeader } from '../accounts/accountsReportShared';
 
 const PAGE_PATH = '/reports/new-reports/subscriber-wise-daily-account-copy';
 
+/*
+ * This function is used to define the SubscriberWiseDailyAccountCopyPage type.
+*/
 export default function SubscriberWiseDailyAccountCopyPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

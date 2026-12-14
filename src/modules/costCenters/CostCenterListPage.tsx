@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost center list page for the cost centers.
+ */
 import { Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -7,6 +13,9 @@ import MasterCrudList, {
 import { costCategoryApi, type CostCategoryRecord } from '../../services/costCategoryService';
 import { costCenterApi, type CostCenterRecord } from '../../services/costCenterService';
 
+/*
+ * This function is used to define the CostCenterListPage type.
+*/
 export default function CostCenterListPage() {
   const [categories, setCategories] = useState<CostCategoryRecord[]>([]);
 

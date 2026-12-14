@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the fdr page.
+ */
 import {
   Calendar,
   CalendarCheck,
@@ -45,14 +51,26 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/chit-group/fdr-information';
 const VIEW_MODE_KEY = 'fdr-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -62,6 +80,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string) => {
   const key = status.trim().toLowerCase();
   if (key === 'active') return 'is-active';
@@ -71,10 +92,24 @@ const statusClass = (status: string) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the canRenewOrClose type.
+*/
 const canRenewOrClose = (status: string) => status === 'Active' || status === 'Matured';
+
+/*
+ * This function is used to define the canMarkMatured type.
+*/
 const canMarkMatured = (status: string) => status === 'Active';
+
+/*
+ * This function is used to define the canEdit type.
+*/
 const canEdit = (status: string) => status !== 'Closed' && status !== 'Renewed';
 
+/*
+ * This function is used to define the RenewModalState type.
+*/
 type RenewModalState = {
   record: FdrRecord;
   fdrNumber: string;
@@ -83,10 +118,16 @@ type RenewModalState = {
   error: string | null;
 };
 
+/*
+ * This function is used to define the PendingAction type.
+*/
 type PendingAction =
   | { type: 'mature'; record: FdrRecord }
   | { type: 'close'; record: FdrRecord };
 
+/*
+ * This function is used to define the FdrPage type.
+*/
 export default function FdrPage() {
   const navigate = useNavigate();
 

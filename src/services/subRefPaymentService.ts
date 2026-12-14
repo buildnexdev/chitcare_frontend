@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sub ref payment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SubRefPaymentRecord type.
+*/
 export type SubRefPaymentRecord = {
   paymentId: number;
   branchId: number;
@@ -30,6 +39,9 @@ export type SubRefPaymentRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the SubRefPaymentPreview type.
+*/
 export type SubRefPaymentPreview = {
   refundId: number;
   branchId: number;
@@ -45,6 +57,9 @@ export type SubRefPaymentPreview = {
   netPayable: number;
 };
 
+/*
+ * This function is used to define the SubRefPaymentFormValues type.
+*/
 export type SubRefPaymentFormValues = {
   branchId: string;
   groupId: string;
@@ -65,6 +80,9 @@ export type SubRefPaymentFormValues = {
   netPayable: string;
 };
 
+/*
+ * This function is used to define the emptySubRefPaymentForm type.
+*/
 export const emptySubRefPaymentForm = (): SubRefPaymentFormValues => ({
   branchId: '',
   groupId: '',
@@ -85,6 +103,9 @@ export const emptySubRefPaymentForm = (): SubRefPaymentFormValues => ({
   netPayable: '0',
 });
 
+/*
+ * This function is used to define the recordToSubRefPaymentForm type.
+*/
 export const recordToSubRefPaymentForm = (
   record: SubRefPaymentRecord
 ): SubRefPaymentFormValues => ({
@@ -107,6 +128,9 @@ export const recordToSubRefPaymentForm = (
   netPayable: String(record.netPayable ?? 0),
 });
 
+/*
+ * This function is used to define the buildSubRefPaymentPayload type.
+*/
 export const buildSubRefPaymentPayload = (values: SubRefPaymentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

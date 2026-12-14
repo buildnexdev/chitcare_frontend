@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook register page for the tr books.
+ */
 import {
   ArrowLeft,
   Download,
@@ -15,6 +21,9 @@ import {
 } from '../../services/trBookService';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -24,6 +33,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 2,
       });
 
+/*
+ * This function is used to define the TRBookRegisterPage type.
+*/
 export default function TRBookRegisterPage() {
   const { id } = useParams<{ id: string }>();
   const trBookId = Number(id);

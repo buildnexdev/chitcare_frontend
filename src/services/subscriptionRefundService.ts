@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SubscriptionRefundRecord type.
+*/
 export type SubscriptionRefundRecord = {
   refundId: number;
   branchId: number;
@@ -26,6 +29,9 @@ export type SubscriptionRefundRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the SubscriptionRefundPreview type.
+*/
 export type SubscriptionRefundPreview = {
   groupMemberId: number;
   groupId: number;
@@ -42,6 +48,9 @@ export type SubscriptionRefundPreview = {
   groupName: string | null;
 };
 
+/*
+ * This function is used to define the SubscriptionRefundFormValues type.
+*/
 export type SubscriptionRefundFormValues = {
   branchId: string;
   groupId: string;
@@ -60,6 +69,9 @@ export type SubscriptionRefundFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptySubscriptionRefundForm type.
+*/
 export const emptySubscriptionRefundForm = (): SubscriptionRefundFormValues => ({
   branchId: '',
   groupId: '',
@@ -78,6 +90,9 @@ export const emptySubscriptionRefundForm = (): SubscriptionRefundFormValues => (
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToRefundForm type.
+*/
 export const recordToRefundForm = (
   record: SubscriptionRefundRecord
 ): SubscriptionRefundFormValues => ({
@@ -98,6 +113,9 @@ export const recordToRefundForm = (
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildRefundPayload type.
+*/
 export const buildRefundPayload = (values: SubscriptionRefundFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

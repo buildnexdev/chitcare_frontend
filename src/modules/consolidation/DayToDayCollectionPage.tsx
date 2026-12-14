@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the day to day collection page for the consolidation.
+ */
 import { useEffect, useState } from 'react';
 import { CalendarDays, CalendarRange } from 'lucide-react';
 import { consolidationReportApi, type DayToDayResult } from '../../services/consolidationReportService';
@@ -15,9 +21,15 @@ import {
 
 const PAGE_PATH = '/consolidation/day-to-day-collection';
 
+/*
+ * This function is used to define the weekday type.
+*/
 const weekday = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
 
+/*
+ * This function is used to define the DayToDayCollectionPage type.
+*/
 export default function DayToDayCollectionPage() {
   const scope = useBranchScope();
   const [groupId, setGroupId] = useState('');

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the assign user rights page for the user access.
+ */
 import {
   Copy,
   RotateCcw,
@@ -18,6 +24,9 @@ import {
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the UserLookup type.
+*/
 type UserLookup = {
   userId: number;
   employeeName: string;
@@ -26,8 +35,19 @@ type UserLookup = {
   branchId: number | null;
 };
 
+/*
+ * This function is used to define the RoleLookup type.
+*/
 type RoleLookup = { roleId: number; roleCode: string; roleName: string };
+
+/*
+ * This function is used to define the BranchLookup type.
+*/
 type BranchLookup = { branchId: number; branchCode: string; branchName: string };
+
+/*
+ * This function is used to define the PermissionCatalogItem type.
+*/
 type PermissionCatalogItem = {
   permissionId: number;
   moduleName: string;
@@ -35,6 +55,9 @@ type PermissionCatalogItem = {
   actionName: string;
 };
 
+/*
+ * This function is used to define the HistoryItem type.
+*/
 type HistoryItem = {
   assignmentId: number;
   roleName: string;
@@ -45,6 +68,9 @@ type HistoryItem = {
   updatedAt: string;
 };
 
+/*
+ * This function is used to define the AssignmentFormValues type.
+*/
 type AssignmentFormValues = {
   userId: string;
   employeeName: string;
@@ -58,6 +84,9 @@ type AssignmentFormValues = {
   restrictedPermissionIds: number[];
 };
 
+/*
+ * This function is used to define the emptyForm type.
+*/
 const emptyForm = (): AssignmentFormValues => ({
   userId: '',
   employeeName: '',
@@ -77,6 +106,9 @@ const assignmentSchema = Yup.object({
   status: Yup.mixed<'Active' | 'Inactive'>().oneOf(['Active', 'Inactive']).required(),
 });
 
+/*
+ * This function is used to define the flattenCatalog type.
+*/
 const flattenCatalog = (tree: PermissionModule[]): PermissionCatalogItem[] => {
   const items: PermissionCatalogItem[] = [];
   for (const module of tree) {
@@ -96,9 +128,15 @@ const flattenCatalog = (tree: PermissionModule[]): PermissionCatalogItem[] => {
   return items;
 };
 
+/*
+ * This function is used to define the permissionLabel type.
+*/
 const permissionLabel = (item: PermissionCatalogItem) =>
   `${item.moduleName} / ${item.pageName} / ${item.actionName}`;
 
+/*
+ * This function is used to define the AssignUserRightsPage type.
+*/
 export default function AssignUserRightsPage() {
   const [assignments, setAssignments] = useState<AccessAssignmentRecord[]>([]);
   const [total, setTotal] = useState(0);

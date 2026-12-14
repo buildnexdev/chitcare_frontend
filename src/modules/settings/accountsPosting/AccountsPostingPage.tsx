@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the accounts posting page for the settings accounts posting.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarCheck, CheckCircle2, Gavel, Info, Send, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -34,8 +40,14 @@ const MONTHS = [
   'December',
 ];
 
+/*
+ * This function is used to define the PostingType type.
+*/
 type PostingType = 'Auction' | 'PettyCash';
 
+/*
+ * This function is used to define the PanelValues type.
+*/
 type PanelValues = {
   branchId: string;
   month: string;
@@ -46,6 +58,9 @@ const currentYear = new Date().getFullYear();
 const currentMonth = new Date().getMonth() + 1;
 const years = Array.from({ length: 6 }, (_, index) => String(currentYear - 5 + index));
 
+/*
+ * This function is used to define the emptyPanel type.
+*/
 const emptyPanel = (): PanelValues => ({
   branchId: '',
   month: String(currentMonth),
@@ -88,8 +103,14 @@ const PANEL_META: Record<
   },
 };
 
+/*
+ * This function is used to define the LastPosting type.
+*/
 type LastPosting = { branch: string; period: string; at: string };
 
+/*
+ * This function is used to define the PostingPanel type.
+*/
 function PostingPanel({
   postingType,
   branches,
@@ -265,6 +286,9 @@ function PostingPanel({
   );
 }
 
+/*
+ * This function is used to define the AccountsPostingPage type.
+*/
 export default function AccountsPostingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

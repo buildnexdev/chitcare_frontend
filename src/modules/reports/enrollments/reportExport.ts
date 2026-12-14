@@ -1,13 +1,28 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the report export for the reports enrollments.
+ */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+/*
+ * This function is used to define the Cell type.
+*/
 type Cell = string | number | null | undefined;
 
+/*
+ * This function is used to define the ReportColumn type.
+*/
 export type ReportColumn = {
   header: string;
   align?: 'left' | 'right' | 'center';
 };
 
+/*
+ * This function is used to define the ReportExportInput type.
+*/
 export type ReportExportInput = {
   title: string;
   fileName: string;
@@ -18,12 +33,18 @@ export type ReportExportInput = {
   orientation?: 'portrait' | 'landscape';
 };
 
+/*
+ * This function is used to define the escapeHtml type.
+*/
 const escapeHtml = (value: Cell) =>
   String(value ?? '').replace(
     /[&<>"]/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c
   );
 
+/*
+ * This function is used to define the saveBlob type.
+*/
 const saveBlob = (content: BlobPart, type: string, fileName: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');
@@ -35,6 +56,9 @@ const saveBlob = (content: BlobPart, type: string, fileName: string) => {
   URL.revokeObjectURL(url);
 };
 
+/*
+ * This function is used to define the exportReportExcel type.
+*/
 export const exportReportExcel = ({ title, fileName, meta, columns, rows, footer }: ReportExportInput) => {
   const cell = (value: Cell, col: ReportColumn | undefined, tag: 'td' | 'th' = 'td') =>
     `<${tag} align="${col?.align ?? 'left'}">${escapeHtml(value)}</${tag}>`;
@@ -58,6 +82,9 @@ export const exportReportExcel = ({ title, fileName, meta, columns, rows, footer
   saveBlob(`\uFEFF${html}`, 'application/vnd.ms-excel;charset=utf-8', `${fileName}.xls`);
 };
 
+/*
+ * This function is used to define the exportReportPdf type.
+*/
 export const exportReportPdf = ({
   title,
   fileName,

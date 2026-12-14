@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the newly commenced auction turnover page for the consolidation.
+ */
 import { useState } from 'react';
 import { Gavel, Rocket } from 'lucide-react';
 import { consolidationReportApi, type AuctionTurnoverResult } from '../../services/consolidationReportService';
@@ -14,8 +20,14 @@ import {
 
 const PAGE_PATH = '/consolidation/newly-commenced-auction-turnover';
 
+/*
+ * This function is used to define the startOfYearIso type.
+*/
 const startOfYearIso = () => `${new Date().getFullYear()}-01-01`;
 
+/*
+ * This function is used to define the NewlyCommencedAuctionTurnoverPage type.
+*/
 export default function NewlyCommencedAuctionTurnoverPage() {
   const scope = useBranchScope();
   const [fromDate, setFromDate] = useState(startOfYearIso());

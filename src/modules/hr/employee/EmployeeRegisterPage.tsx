@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee register page for the hr employee.
+ */
 import {
   BadgeIndianRupee,
   Briefcase,
@@ -34,12 +40,22 @@ import '../../../styles/employee-list.css';
 import '../../../styles/hr-register.css';
 
 const ADD_PATH = '/masters/staffpage/new';
+
+/*
+ * This function is used to define the editPath type.
+*/
 const editPath = (userID: number) => `/hr/employee-information/${userID}/edit`;
 const STATUS_OPTIONS = ['All', 'Active', 'Inactive'] as const;
 const VIEW_KEY = 'chitsolution-hr-register-view';
 
+/*
+ * This function is used to define the StatusOption type.
+*/
 type StatusOption = (typeof STATUS_OPTIONS)[number];
 
+/*
+ * This function is used to define the FilterState type.
+*/
 type FilterState = {
   branchId: string;
   department: string;
@@ -51,8 +67,14 @@ type FilterState = {
   search: string;
 };
 
+/*
+ * This function is used to define the currentMonth type.
+*/
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
+/*
+ * This function is used to define the emptyFilters type.
+*/
 const emptyFilters = (): FilterState => ({
   branchId: '',
   department: '',
@@ -64,6 +86,9 @@ const emptyFilters = (): FilterState => ({
   search: '',
 });
 
+/*
+ * This function is used to define the toRequest type.
+*/
 const toRequest = (filters: FilterState): HrRegisterFilters => ({
   branchId: filters.branchId,
   department: filters.department,
@@ -75,6 +100,9 @@ const toRequest = (filters: FilterState): HrRegisterFilters => ({
   search: filters.search.trim(),
 });
 
+/*
+ * This function is used to define the tenure type.
+*/
 const tenure = (months: number | null) => {
   if (months === null) return '—';
   const years = Math.floor(months / 12);
@@ -83,20 +111,32 @@ const tenure = (months: number | null) => {
   return rest ? `${years} yr ${rest} mo` : `${years} yr`;
 };
 
+/*
+ * This function is used to define the monthLabel type.
+*/
 const monthLabel = (month: string) => {
   const [year, index] = month.split('-').map(Number);
   return new Date(year, index - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 };
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string | null) => {
   const parts = (name ?? '').replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.)\s+/i, '').split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? 'E') + (parts[1]?.[0] ?? '')).toUpperCase();
 };
 
+/*
+ * This function is used to define the statusPill type.
+*/
 const statusPill = (status: string) => (
   <span className={`sec-pill ${status === 'Active' ? 'sec-pill--success' : 'sec-pill--muted'}`}>{status}</span>
 );
 
+/*
+ * This function is used to define the kycPill type.
+*/
 const kycPill = (status: HrRegisterEmployee['kycStatus']) => (
   <span
     className={`sec-pill ${
@@ -107,6 +147,9 @@ const kycPill = (status: HrRegisterEmployee['kycStatus']) => (
   </span>
 );
 
+/*
+ * This function is used to define the attendanceChips type.
+*/
 const attendanceChips = (row: HrRegisterEmployee) =>
   row.attendance.marked === 0 ? (
     <span className="text-muted small">Not marked</span>
@@ -129,6 +172,9 @@ const attendanceChips = (row: HrRegisterEmployee) =>
     </span>
   );
 
+/*
+ * This function is used to define the EmployeeRegisterPage type.
+*/
 export default function EmployeeRegisterPage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchRecord[]>([]);

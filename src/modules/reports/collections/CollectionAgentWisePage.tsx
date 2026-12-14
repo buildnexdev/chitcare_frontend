@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the collection agent wise page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReceiptIndianRupee, SlidersHorizontal, UserRoundCog } from 'lucide-react';
@@ -30,6 +36,9 @@ const PAGE_PATH = '/reports/collections/collection-agent-wise';
 
 const emptyTotals = { receiptAmt: 0, subAmt: 0, penalty: 0, stampMisc: 0, others: 0 };
 
+/*
+ * This function is used to define the CollectionAgentWisePage type.
+*/
 export default function CollectionAgentWisePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

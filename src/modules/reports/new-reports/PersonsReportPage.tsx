@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the persons report page for the reports new reports.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Contact, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -25,6 +31,9 @@ const PAGE_PATH = '/reports/new-reports/persons-report';
 
 const DEFAULT_TYPES = ['Member', 'Agent', 'Guarantor', 'Staff'];
 
+/*
+ * This function is used to define the PersonsReportPage type.
+*/
 export default function PersonsReportPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

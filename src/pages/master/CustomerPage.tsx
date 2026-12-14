@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the customer page for the pages master.
+ */
+/*
+ * This function is used to define the CustomerPage type.
+*/
 export default function CustomerPage() {
   return (
     <div>

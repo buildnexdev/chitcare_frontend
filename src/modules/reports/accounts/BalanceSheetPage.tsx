@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the balance sheet page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, Scale, SlidersHorizontal } from 'lucide-react';
@@ -35,8 +41,14 @@ import {
 
 const PAGE_PATH = '/reports/accounts/balance-sheet';
 
+/*
+ * This function is used to define the Line type.
+*/
 type Line = StatementLine;
 
+/*
+ * This function is used to define the BalanceSheetPage type.
+*/
 export default function BalanceSheetPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

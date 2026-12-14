@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account form page for the accounts.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Building2, FileText, MapPin, WalletCards } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,13 +36,22 @@ import { branchApi, type BranchRecord } from '../../services/branchService';
 
 const LIST_PATH = '/masters/accounts';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the AccountFormPageProps type.
+*/
 type AccountFormPageProps = {
   mode: FormMode;
   accountId?: number;
 };
 
+/*
+ * This function is used to define the optionalPattern type.
+*/
 const optionalPattern = (re: RegExp, message: string) =>
   Yup.string()
     .trim()
@@ -68,6 +83,9 @@ const schema = Yup.object({
   }),
 });
 
+/*
+ * This function is used to define the toBranchRows type.
+*/
 const toBranchRows = (branches: BranchRecord[]): AccountEntryBranchRow[] =>
   branches.map((branch) => ({
     branchId: branch.branchID,
@@ -80,6 +98,9 @@ const toBranchRows = (branches: BranchRecord[]): AccountEntryBranchRow[] =>
 
 const YES_NO = ['Yes', 'No'] as const;
 
+/*
+ * This function is used to define the AccountFormPage type.
+*/
 export default function AccountFormPage({ mode, accountId }: AccountFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

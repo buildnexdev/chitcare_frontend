@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form approval list page for the surety form approvals.
+ */
 import { Ban, ShieldCheck } from 'lucide-react';
 import TxnListPage, { txnDate, txnStatus } from '../../components/transactions/TxnListPage';
 import {
@@ -7,6 +13,9 @@ import {
 
 const ENTRY_PATH = '/transactions/guarantors/surety-forms-approval-entry';
 
+/*
+ * This function is used to define the SuretyFormApprovalListPage type.
+*/
 export default function SuretyFormApprovalListPage() {
   return (
     <TxnListPage<SuretyFormApprovalRecord>

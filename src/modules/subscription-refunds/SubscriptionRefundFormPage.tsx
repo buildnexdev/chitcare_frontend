@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the subscription refund form page for the subscription refunds.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Building2, CalendarCheck, NotebookPen, Undo2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -27,6 +33,9 @@ import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/subscription-refund-entry-list';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -77,6 +86,9 @@ const clearedPosition = {
   memberAddress: '',
 };
 
+/*
+ * This function is used to define the SubscriptionRefundFormPage type.
+*/
 export default function SubscriptionRefundFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

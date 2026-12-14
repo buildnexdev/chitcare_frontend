@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the MemberRemovalRecord type.
+*/
 export type MemberRemovalRecord = {
   removalId: number;
   branchId: number;
@@ -28,6 +31,9 @@ export type MemberRemovalRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the MemberRemovalFormValues type.
+*/
 export type MemberRemovalFormValues = {
   branchId: string;
   groupId: string;
@@ -50,6 +56,9 @@ export type MemberRemovalFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptyMemberRemovalForm type.
+*/
 export const emptyMemberRemovalForm = (): MemberRemovalFormValues => ({
   branchId: '',
   groupId: '',
@@ -72,6 +81,9 @@ export const emptyMemberRemovalForm = (): MemberRemovalFormValues => ({
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToMemberRemovalForm type.
+*/
 export const recordToMemberRemovalForm = (
   record: MemberRemovalRecord
 ): MemberRemovalFormValues => ({
@@ -96,6 +108,9 @@ export const recordToMemberRemovalForm = (
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildMemberRemovalPayload type.
+*/
 export const buildMemberRemovalPayload = (values: MemberRemovalFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

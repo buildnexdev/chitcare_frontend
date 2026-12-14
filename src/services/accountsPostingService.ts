@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the accounts posting service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccountsPostingRecord type.
+*/
 export type AccountsPostingRecord = {
   postingId: number;
   postingName: string;
@@ -21,6 +30,9 @@ export type AccountsPostingRecord = {
   remarks: string | null;
 };
 
+/*
+ * This function is used to define the AccountsPostingFormValues type.
+*/
 export type AccountsPostingFormValues = {
   postingName: string;
   transactionType: string;
@@ -33,6 +45,9 @@ export type AccountsPostingFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the AccountsPostingLookups type.
+*/
 export type AccountsPostingLookups = {
   transactionTypes: string[];
   accounts: Array<{ accountId: number; accountCode: string; accountName: string }>;
@@ -45,6 +60,9 @@ export type AccountsPostingLookups = {
   }>;
 };
 
+/*
+ * This function is used to define the emptyAccountsPostingForm type.
+*/
 export const emptyAccountsPostingForm = (): AccountsPostingFormValues => ({
   postingName: '',
   transactionType: 'Subscriber Collection',

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit group service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ChitGroupStatus type.
+*/
 export type ChitGroupStatus =
   | 'running'
   | 'Draft'
@@ -9,6 +18,9 @@ export type ChitGroupStatus =
   | 'Completed'
   | 'Closed';
 
+/*
+ * This function is used to define the ChitGroupListRecord type.
+*/
 export type ChitGroupListRecord = {
   groupId: number;
   groupCode: string;
@@ -34,6 +46,9 @@ export type ChitGroupListRecord = {
   remarks?: string | null;
 };
 
+/*
+ * This function is used to define the ChitGroupDetail type.
+*/
 export type ChitGroupDetail = ChitGroupListRecord & {
   description: string | null;
   remarks: string | null;
@@ -90,6 +105,9 @@ export type ChitGroupDetail = ChitGroupListRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the ChitGroupFormValues type.
+*/
 export type ChitGroupFormValues = {
   groupCode: string;
   groupName: string;
@@ -171,6 +189,9 @@ export type ChitGroupFormValues = {
 const META_START = '---CHIT_GROUP_META---';
 const META_END = '---END_CHIT_GROUP_META---';
 
+/*
+ * This function is used to define the ChitGroupMeta type.
+*/
 type ChitGroupMeta = {
   regNumber?: string;
   regDate?: string;
@@ -202,6 +223,9 @@ type ChitGroupMeta = {
   sendSms?: boolean;
 };
 
+/*
+ * This function is used to define the emptyMeta type.
+*/
 const emptyMeta = (): Required<ChitGroupMeta> => ({
   regNumber: '',
   regDate: '',
@@ -233,6 +257,9 @@ const emptyMeta = (): Required<ChitGroupMeta> => ({
   sendSms: false,
 });
 
+/*
+ * This function is used to define the parseRemarksMeta type.
+*/
 export const parseRemarksMeta = (
   remarks: string | null | undefined
 ): { notes: string; meta: Required<ChitGroupMeta> } => {
@@ -252,12 +279,18 @@ export const parseRemarksMeta = (
   }
 };
 
+/*
+ * This function is used to define the encodeRemarksMeta type.
+*/
 export const encodeRemarksMeta = (notes: string, meta: ChitGroupMeta) => {
   const payload = `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
   const trimmed = notes.trim();
   return trimmed ? `${trimmed}\n${payload}` : payload;
 };
 
+/*
+ * This function is used to define the emptyChitGroupForm type.
+*/
 export const emptyChitGroupForm = (): ChitGroupFormValues => ({
   groupCode: '',
   groupName: '',
@@ -308,6 +341,9 @@ export const emptyChitGroupForm = (): ChitGroupFormValues => ({
   ...emptyMeta(),
 });
 
+/*
+ * This function is used to define the detailToChitGroupForm type.
+*/
 export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormValues => {
   const { notes, meta } = parseRemarksMeta(detail.remarks);
   return {
@@ -386,6 +422,9 @@ export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormVal
   };
 };
 
+/*
+ * This function is used to define the optionalNumber type.
+*/
 const optionalNumber = (value: string | null | undefined) => {
   const trimmed = String(value ?? '').trim();
   if (!trimmed) return null;
@@ -393,6 +432,9 @@ const optionalNumber = (value: string | null | undefined) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/*
+ * This function is used to define the toSqlTime type.
+*/
 const toSqlTime = (value: string | null | undefined) => {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
@@ -419,6 +461,9 @@ const toSqlTime = (value: string | null | undefined) => {
   return null;
 };
 
+/*
+ * This function is used to define the buildChitGroupPayload type.
+*/
 export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
   groupCode: String(values.groupCode ?? '').trim() || null,
   groupName: String(values.groupName ?? '').trim(),
@@ -516,6 +561,9 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
   },
 });
 
+/*
+ * This function is used to define the ChitGroupListFilters type.
+*/
 export type ChitGroupListFilters = {
   page?: number;
   pageSize?: number;

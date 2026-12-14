@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent advance payment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AgentAdvanceAgentLookup type.
+*/
 export type AgentAdvanceAgentLookup = {
   agentId: number;
   agentCode: string;
@@ -9,6 +18,9 @@ export type AgentAdvanceAgentLookup = {
   isStaff: boolean;
 };
 
+/*
+ * This function is used to define the AgentAdvancePaymentRecord type.
+*/
 export type AgentAdvancePaymentRecord = {
   paymentId: number;
   branchId: number;
@@ -29,6 +41,9 @@ export type AgentAdvancePaymentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the AgentAdvancePaymentFormValues type.
+*/
 export type AgentAdvancePaymentFormValues = {
   branchId: string;
   paymentSeries: string;
@@ -46,6 +61,9 @@ export type AgentAdvancePaymentFormValues = {
   chequeDate: string;
 };
 
+/*
+ * This function is used to define the emptyAgentAdvancePaymentForm type.
+*/
 export const emptyAgentAdvancePaymentForm = (): AgentAdvancePaymentFormValues => ({
   branchId: '',
   paymentSeries: 'ACA',
@@ -63,6 +81,9 @@ export const emptyAgentAdvancePaymentForm = (): AgentAdvancePaymentFormValues =>
   chequeDate: '',
 });
 
+/*
+ * This function is used to define the recordToAgentAdvancePaymentForm type.
+*/
 export const recordToAgentAdvancePaymentForm = (
   record: AgentAdvancePaymentRecord
 ): AgentAdvancePaymentFormValues => ({
@@ -82,6 +103,9 @@ export const recordToAgentAdvancePaymentForm = (
   chequeDate: record.chequeDate ? String(record.chequeDate).slice(0, 10) : '',
 });
 
+/*
+ * This function is used to define the buildAgentAdvancePaymentPayload type.
+*/
 export const buildAgentAdvancePaymentPayload = (values: AgentAdvancePaymentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   paymentSeries: values.paymentSeries.trim() || 'ACA',

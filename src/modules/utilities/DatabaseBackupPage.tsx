@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the database backup page for the utilities.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Archive,
@@ -33,6 +39,9 @@ const PAGE_PATH = '/utilities/database-backup';
 const NAME_MAX = 150;
 const NOTE_MAX = 500;
 
+/*
+ * This function is used to define the formatBytes type.
+*/
 const formatBytes = (value: number) => {
   if (!value) return '0 B';
   if (value < 1024) return `${value} B`;
@@ -40,9 +49,15 @@ const formatBytes = (value: number) => {
   return `${(value / (1024 * 1024)).toFixed(2)} MB`;
 };
 
+/*
+ * This function is used to define the formatStamp type.
+*/
 const formatStamp = (value: string | null) =>
   value ? String(value).slice(0, 19).replace('T', ' ') : '—';
 
+/*
+ * This function is used to define the statusTone type.
+*/
 const statusTone = (status: string) => {
   const key = status.toLowerCase();
   if (key === 'completed') return 'is-active';
@@ -50,6 +65,9 @@ const statusTone = (status: string) => {
   return 'is-pending';
 };
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = { backupName: string; note: string };
 
 const schema = Yup.object({
@@ -60,6 +78,9 @@ const schema = Yup.object({
   note: Yup.string().trim().max(NOTE_MAX, `Max ${NOTE_MAX} characters`),
 });
 
+/*
+ * This function is used to define the DatabaseBackupPage type.
+*/
 export default function DatabaseBackupPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

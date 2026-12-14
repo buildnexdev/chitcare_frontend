@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the leave type list page for the HR modules.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the leave type list page for the HR modules.
+ */
 import { CalendarCog, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

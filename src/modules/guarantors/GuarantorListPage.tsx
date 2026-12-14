@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the guarantor list page for the guarantors.
+ */
 import {
   BadgeCheck,
   Building2,
@@ -38,22 +44,37 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/masters/guarantor-management';
 const VIEW_MODE_KEY = 'guarantor-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the dateParams type.
+*/
 const dateParams = (range: string) => {
   if (range === 'current-year') return yearRange(0);
   if (range === 'last-year') return yearRange(-1);
   return { from: undefined as string | undefined, to: undefined as string | undefined };
 };
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -63,6 +84,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string | null | undefined) => {
   const key = String(status ?? '').trim().toLowerCase();
   if (key === 'active' || key === 'verified' || key === 'approved') return 'is-active';
@@ -71,9 +95,15 @@ const statusClass = (status: string | null | undefined) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the isActive type.
+*/
 const isActive = (record: GuarantorListRecord) =>
   String(record.guarantorStatus).toLowerCase() === 'active';
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -82,6 +112,9 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('') || '?';
 
+/*
+ * This function is used to define the GuarantorListPage type.
+*/
 export default function GuarantorListPage() {
   const navigate = useNavigate();
   const location = useLocation();

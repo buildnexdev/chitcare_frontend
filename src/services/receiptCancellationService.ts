@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the receipt cancellation service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ReceiptLookupRecord type.
+*/
 export type ReceiptLookupRecord = {
   receiptId: number;
   receiptNumber: string;
@@ -15,6 +24,9 @@ export type ReceiptLookupRecord = {
   status: 'Active' | 'Cancelled';
 };
 
+/*
+ * This function is used to define the ReceiptCancellationRecord type.
+*/
 export type ReceiptCancellationRecord = {
   cancellationId: number;
   receiptId: number | null;
@@ -39,6 +51,9 @@ export type ReceiptCancellationRecord = {
   cancellationStatus: 'Pending' | 'Cancelled';
 };
 
+/*
+ * This function is used to define the ReceiptCancellationLookups type.
+*/
 export type ReceiptCancellationLookups = {
   cancellationReasons: string[];
   approvalStatuses: string[];
@@ -46,6 +61,9 @@ export type ReceiptCancellationLookups = {
   employees: Array<{ userId: number; fullName: string; employeeCode: string | null }>;
 };
 
+/*
+ * This function is used to define the ReceiptCancellationFormValues type.
+*/
 export type ReceiptCancellationFormValues = {
   receiptId: string;
   receiptNumber: string;
@@ -66,6 +84,9 @@ export type ReceiptCancellationFormValues = {
   cancellationStatus: 'Pending' | 'Cancelled';
 };
 
+/*
+ * This function is used to define the emptyReceiptCancellationForm type.
+*/
 export const emptyReceiptCancellationForm = (): ReceiptCancellationFormValues => ({
   receiptId: '',
   receiptNumber: '',

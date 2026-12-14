@@ -1,13 +1,31 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group subscriber service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const MEMBER_STATUSES = ['Pending', 'Active', 'Withdrawn'] as const;
+
+/*
+ * This function is used to define the MemberStatus type.
+*/
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 export const KYC_STATUSES = ['Pending', 'Verified'] as const;
+
+/*
+ * This function is used to define the KycStatus type.
+*/
 export type KycStatus = (typeof KYC_STATUSES)[number];
 
 export const APPROVAL_STATUSES = ['Pending', 'Approved', 'Rejected'] as const;
+
+/*
+ * This function is used to define the ApprovalStatus type.
+*/
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
 export const GUARANTOR_VERIFICATION_STATUSES = [
@@ -15,9 +33,16 @@ export const GUARANTOR_VERIFICATION_STATUSES = [
   'Verified',
   'Rejected',
 ] as const;
+
+/*
+ * This function is used to define the GuarantorVerificationStatus type.
+*/
 export type GuarantorVerificationStatus =
   (typeof GUARANTOR_VERIFICATION_STATUSES)[number];
 
+/*
+ * This function is used to define the GroupSubscriberHistoryItem type.
+*/
 export type GroupSubscriberHistoryItem = {
   historyId: number;
   changeType: string;
@@ -29,6 +54,9 @@ export type GroupSubscriberHistoryItem = {
   changedAt: string;
 };
 
+/*
+ * This function is used to define the GroupSummary type.
+*/
 export type GroupSummary = {
   groupId: number;
   groupCode: string;
@@ -46,6 +74,9 @@ export type GroupSummary = {
   agents?: Array<{ agentId: number; agentCode: string; agentName: string }>;
 };
 
+/*
+ * This function is used to define the GroupSubscriberRecord type.
+*/
 export type GroupSubscriberRecord = {
   groupMemberId: number;
   groupId: number;
@@ -95,6 +126,9 @@ export type GroupSubscriberRecord = {
   groupSummary?: GroupSummary;
 };
 
+/*
+ * This function is used to define the GroupSubscriberFormValues type.
+*/
 export type GroupSubscriberFormValues = {
   groupId: string;
   groupCode: string;
@@ -134,9 +168,15 @@ export type GroupSubscriberFormValues = {
   enrollmentDocument: File | null;
 };
 
+/*
+ * This function is used to define the sliceDate type.
+*/
 const sliceDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '';
 
+/*
+ * This function is used to define the emptyGroupSubscriberForm type.
+*/
 export const emptyGroupSubscriberForm = (): GroupSubscriberFormValues => ({
   groupId: '',
   groupCode: '',
@@ -176,6 +216,9 @@ export const emptyGroupSubscriberForm = (): GroupSubscriberFormValues => ({
   enrollmentDocument: null,
 });
 
+/*
+ * This function is used to define the applyGroupSummaryToForm type.
+*/
 export const applyGroupSummaryToForm = async (
   summary: GroupSummary,
   setFieldValue: (field: string, value: unknown) => unknown,
@@ -209,6 +252,9 @@ export const applyGroupSummaryToForm = async (
   }
 };
 
+/*
+ * This function is used to define the recordToGroupSubscriberForm type.
+*/
 export const recordToGroupSubscriberForm = (
   record: GroupSubscriberRecord
 ): GroupSubscriberFormValues => ({
@@ -254,10 +300,24 @@ export const recordToGroupSubscriberForm = (
 const ENROLL_META_START = '---ENROLL_META---';
 const ENROLL_META_END = '---END_ENROLL_META---';
 
+/*
+ * This function is used to define the PaymentMode type.
+*/
 export type PaymentMode = 'Monthly' | 'Weekly' | 'Daily';
+
+/*
+ * This function is used to define the AddressCorr type.
+*/
 export type AddressCorr = 'Home' | 'Office';
+
+/*
+ * This function is used to define the IntimationCardMode type.
+*/
 export type IntimationCardMode = 'Post' | 'Hand' | 'Courier';
 
+/*
+ * This function is used to define the EnrollMeta type.
+*/
 export type EnrollMeta = {
   enrollBranchId?: number | null;
   paymentMode?: PaymentMode;
@@ -287,6 +347,9 @@ export type EnrollMeta = {
   nomineePhone?: string;
 };
 
+/*
+ * This function is used to define the EnrollmentFormValues type.
+*/
 export type EnrollmentFormValues = GroupSubscriberFormValues & {
   enrollBranchId: string;
   paymentMode: PaymentMode;
@@ -316,6 +379,9 @@ export type EnrollmentFormValues = GroupSubscriberFormValues & {
   nomineePhone: string;
 };
 
+/*
+ * This function is used to define the stripEnrollMetaBlock type.
+*/
 const stripEnrollMetaBlock = (remarks: string) => {
   const start = remarks.indexOf(ENROLL_META_START);
   if (start === -1) return remarks.trim();
@@ -324,6 +390,9 @@ const stripEnrollMetaBlock = (remarks: string) => {
   return `${remarks.slice(0, start)}${remarks.slice(end + ENROLL_META_END.length)}`.trim();
 };
 
+/*
+ * This function is used to define the parseEnrollMeta type.
+*/
 export const parseEnrollMeta = (remarks: string | null | undefined): EnrollMeta => {
   const text = remarks ?? '';
   const start = text.indexOf(ENROLL_META_START);
@@ -337,12 +406,18 @@ export const parseEnrollMeta = (remarks: string | null | undefined): EnrollMeta 
   }
 };
 
+/*
+ * This function is used to define the encodeEnrollMeta type.
+*/
 export const encodeEnrollMeta = (meta: EnrollMeta, baseRemarks = ''): string => {
   const visible = stripEnrollMetaBlock(baseRemarks);
   const block = `${ENROLL_META_START}\n${JSON.stringify(meta)}\n${ENROLL_META_END}`;
   return visible ? `${visible}\n\n${block}` : block;
 };
 
+/*
+ * This function is used to define the emptyEnrollmentForm type.
+*/
 export const emptyEnrollmentForm = (): EnrollmentFormValues => ({
   ...emptyGroupSubscriberForm(),
   enrollBranchId: '',
@@ -373,6 +448,9 @@ export const emptyEnrollmentForm = (): EnrollmentFormValues => ({
   nomineePhone: '',
 });
 
+/*
+ * This function is used to define the recordToEnrollmentForm type.
+*/
 export const recordToEnrollmentForm = (
   record: GroupSubscriberRecord
 ): EnrollmentFormValues => {
@@ -425,6 +503,9 @@ export const recordToEnrollmentForm = (
   };
 };
 
+/*
+ * This function is used to define the enrollmentValuesToMeta type.
+*/
 const enrollmentValuesToMeta = (values: EnrollmentFormValues): EnrollMeta => ({
   enrollBranchId: values.enrollBranchId ? Number(values.enrollBranchId) : null,
   paymentMode: values.paymentMode,
@@ -454,6 +535,9 @@ const enrollmentValuesToMeta = (values: EnrollmentFormValues): EnrollMeta => ({
   nomineePhone: values.nomineePhone.trim() || undefined,
 });
 
+/*
+ * This function is used to define the buildEnrollmentFormData type.
+*/
 export const buildEnrollmentFormData = (values: EnrollmentFormValues) => {
   const agentId =
     values.collectionAgentId.trim() || values.businessAgentId.trim() || values.agentId;
@@ -465,9 +549,15 @@ export const buildEnrollmentFormData = (values: EnrollmentFormValues) => {
   return buildGroupSubscriberFormData(payload);
 };
 
+/*
+ * This function is used to define the paymentModeFromRecord type.
+*/
 export const paymentModeFromRecord = (record: GroupSubscriberRecord): PaymentMode =>
   parseEnrollMeta(record.remarks).paymentMode ?? 'Monthly';
 
+/*
+ * This function is used to define the buildGroupSubscriberFormData type.
+*/
 export const buildGroupSubscriberFormData = (values: GroupSubscriberFormValues) => {
   const formData = new FormData();
   formData.append('groupId', values.groupId);
@@ -506,6 +596,9 @@ export const resolveUploadUrl = (filePath: string | null | undefined) => {
   return `${origin}${path}`;
 };
 
+/*
+ * This function is used to define the GroupSubscriberListParams type.
+*/
 export type GroupSubscriberListParams = {
   page?: number;
   pageSize?: number;
@@ -520,6 +613,9 @@ export type GroupSubscriberListParams = {
   enrollmentDateTo?: string;
 };
 
+/*
+ * This function is used to define the StatementInstallment type.
+*/
 export type StatementInstallment = {
   installmentNo: number;
   dueDate: string | null;
@@ -538,6 +634,9 @@ export type StatementInstallment = {
   status: 'Auctioned' | 'Due' | 'Upcoming';
 };
 
+/*
+ * This function is used to define the StatementSubscriber type.
+*/
 export type StatementSubscriber = {
   groupMemberId: number;
   ticketNumber: string | null;
@@ -557,6 +656,9 @@ export type StatementSubscriber = {
   prizeAmount: number | null;
 };
 
+/*
+ * This function is used to define the StatementReceipt type.
+*/
 export type StatementReceipt = {
   receiptId: number;
   receiptNumber: string;
@@ -572,6 +674,9 @@ export type StatementReceipt = {
   installmentTo: number | null;
 };
 
+/*
+ * This function is used to define the GroupAccountStatement type.
+*/
 export type GroupAccountStatement = {
   group: {
     groupId: number;

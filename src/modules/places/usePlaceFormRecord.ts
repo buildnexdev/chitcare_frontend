@@ -1,7 +1,16 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the use place form record for the places.
+ */
 import { useEffect, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { getApiMessage } from '../../services/apiEnvelope';
 
+/*
+ * This function is used to define the usePlaceFormRecord type.
+*/
 export function usePlaceFormRecord<T>(get: (id: number) => Promise<T>, entityLabel: string) {
   const { id } = useParams();
   const location = useLocation();

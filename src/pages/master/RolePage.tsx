@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the role page for the pages master.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Hash,
@@ -27,9 +33,15 @@ const roleSchema = Yup.object({
   roleName: Yup.string().trim().required('Role name is required'),
 });
 
+/*
+ * This function is used to define the RoleViewMode type.
+*/
 type RoleViewMode = 'table' | 'grid';
 const ROLE_VIEW_KEY = 'chitcare-role-view';
 
+/*
+ * This function is used to define the RolePage type.
+*/
 export default function RolePage() {
   const [records, setRecords] = useState<RoleRecord[]>([]);
   const [total, setTotal] = useState(0);

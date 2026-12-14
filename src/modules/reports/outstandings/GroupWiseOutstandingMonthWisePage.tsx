@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise outstanding month wise page for the reports outstandings.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarRange, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -37,6 +43,9 @@ import {
 
 const PAGE_PATH = '/reports/outstandings/group-wise-outstanding-month-wise';
 
+/*
+ * This function is used to define the MonthWiseHeader type.
+*/
 type MonthWiseHeader = {
   groupName: string;
   auctionDay: string | null;
@@ -51,6 +60,9 @@ type MonthWiseHeader = {
   reportDate: string;
 };
 
+/*
+ * This function is used to define the GroupWiseOutstandingMonthWisePage type.
+*/
 export default function GroupWiseOutstandingMonthWisePage() {
 
   // Handle with Use Navigate Hook

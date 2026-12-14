@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the MemberListRecord type.
+*/
 export type MemberListRecord = {
   memberId: number;
   memberCode: string;
@@ -21,6 +30,9 @@ export type MemberListRecord = {
   place?: string | null;
 };
 
+/*
+ * This function is used to define the MemberDetail type.
+*/
 export type MemberDetail = MemberListRecord & {
   memberType: string | null;
   fatherHusbandName: string | null;
@@ -86,7 +98,14 @@ export type MemberDetail = MemberListRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the NamePrefix type.
+*/
 export type NamePrefix = 'Mr.' | 'Mrs.' | 'Ms.' | 'Dr.' | '';
+
+/*
+ * This function is used to define the RelationType type.
+*/
 export type RelationType = 'S/o' | 'D/o' | 'W/o' | '';
 
 export const MEMBER_OCCUPATION_OPTIONS = [
@@ -104,6 +123,9 @@ const META_START = '---MEMBER_META---';
 const META_END = '---END_MEMBER_META---';
 const MAX_MEDIA_META_CHARS = 100 * 1024;
 
+/*
+ * This function is used to define the EmergencyContact type.
+*/
 export type EmergencyContact = {
   id: string;
   personName: string;
@@ -111,6 +133,9 @@ export type EmergencyContact = {
   relationship: string;
 };
 
+/*
+ * This function is used to define the EmployeeDocument type.
+*/
 export type EmployeeDocument = {
   id: string;
   documentLabel: string;
@@ -118,6 +143,9 @@ export type EmployeeDocument = {
   dataUrl: string;
 };
 
+/*
+ * This function is used to define the MemberRemarksMeta type.
+*/
 export type MemberRemarksMeta = {
   namePrefix?: NamePrefix;
   relationType?: RelationType;
@@ -192,6 +220,9 @@ export type MemberRemarksMeta = {
   businessItPan?: string;
 };
 
+/*
+ * This function is used to define the MemberFormValues type.
+*/
 export type MemberFormValues = {
   memberCode: string;
   memberType: string;
@@ -307,6 +338,9 @@ export type MemberFormValues = {
   nomineeMobile: string;
 };
 
+/*
+ * This function is used to define the emptyMemberMeta type.
+*/
 const emptyMemberMeta = (): Required<MemberRemarksMeta> => ({
   namePrefix: '',
   relationType: '',
@@ -381,6 +415,9 @@ const emptyMemberMeta = (): Required<MemberRemarksMeta> => ({
   businessItPan: '',
 });
 
+/*
+ * This function is used to define the parseMemberRemarksMeta type.
+*/
 export const parseMemberRemarksMeta = (
   remarks: string | null | undefined
 ): { notes: string; meta: Required<MemberRemarksMeta> } => {
@@ -400,12 +437,18 @@ export const parseMemberRemarksMeta = (
   }
 };
 
+/*
+ * This function is used to define the encodeMemberRemarksMeta type.
+*/
 export const encodeMemberRemarksMeta = (notes: string, meta: MemberRemarksMeta) => {
   const payload = `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
   const trimmed = notes.trim();
   return trimmed ? `${trimmed}\n${payload}` : payload;
 };
 
+/*
+ * This function is used to define the computeAgeFromDob type.
+*/
 export const computeAgeFromDob = (dateOfBirth: string): string => {
   if (!dateOfBirth) return '';
   const dob = new Date(`${dateOfBirth}T00:00:00`);
@@ -419,11 +462,17 @@ export const computeAgeFromDob = (dateOfBirth: string): string => {
   return years >= 0 ? String(years) : '';
 };
 
+/*
+ * This function is used to define the parseNum type.
+*/
 const parseNum = (value: string): number => {
   const n = Number.parseFloat(value);
   return Number.isFinite(n) ? n : 0;
 };
 
+/*
+ * This function is used to define the computeNetSalary type.
+*/
 export const computeNetSalary = (values: Pick<
   MemberFormValues,
   'basicSalary' | 'hra' | 'da' | 'othersAllowance' | 'deductions'
@@ -437,6 +486,9 @@ export const computeNetSalary = (values: Pick<
   return total ? String(total) : '';
 };
 
+/*
+ * This function is used to define the generateMemberCode type.
+*/
 export const generateMemberCode = (memberId?: number) => {
   if (memberId && Number.isInteger(memberId) && memberId > 0) {
     return `MEM-${String(memberId).padStart(6, '0')}`;
@@ -444,6 +496,9 @@ export const generateMemberCode = (memberId?: number) => {
   return '';
 };
 
+/*
+ * This function is used to define the createEmergencyContact type.
+*/
 export const createEmergencyContact = (): EmergencyContact => ({
   id: `ec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   personName: '',
@@ -451,6 +506,9 @@ export const createEmergencyContact = (): EmergencyContact => ({
   relationship: '',
 });
 
+/*
+ * This function is used to define the createEmployeeDocument type.
+*/
 export const createEmployeeDocument = (
   documentLabel = ''
 ): EmployeeDocument => ({
@@ -460,6 +518,9 @@ export const createEmployeeDocument = (
   dataUrl: '',
 });
 
+/*
+ * This function is used to define the mediaForMeta type.
+*/
 const mediaForMeta = (dataUrl: string, fileName: string) => {
   if (!dataUrl.trim()) {
     return { dataUrl: '', fileName: '' };
@@ -470,6 +531,9 @@ const mediaForMeta = (dataUrl: string, fileName: string) => {
   return { dataUrl, fileName: fileName.trim() };
 };
 
+/*
+ * This function is used to define the splitOccupation type.
+*/
 const splitOccupation = (occupation: string | null | undefined) => {
   const raw = (occupation ?? '').trim();
   if (!raw) return { occupation: '', occupationOther: '' };
@@ -480,6 +544,9 @@ const splitOccupation = (occupation: string | null | undefined) => {
   return { occupation: 'Other', occupationOther: raw };
 };
 
+/*
+ * This function is used to define the emptyMemberForm type.
+*/
 export const emptyMemberForm = (): MemberFormValues => ({
   memberCode: '',
   memberType: 'Individual',
@@ -595,6 +662,9 @@ export const emptyMemberForm = (): MemberFormValues => ({
   nomineeMobile: '',
 });
 
+/*
+ * This function is used to define the metaFromValues type.
+*/
 const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
   const photo = mediaForMeta(values.photoDataUrl, values.photoFileName);
   const signature = mediaForMeta(values.signatureDataUrl, values.signatureFileName);
@@ -680,6 +750,9 @@ const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
   };
 };
 
+/*
+ * This function is used to define the detailToMemberForm type.
+*/
 export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
   const { notes, meta } = parseMemberRemarksMeta(detail.remarks);
   const current =
@@ -822,6 +895,9 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
   };
 };
 
+/*
+ * This function is used to define the buildMemberPayload type.
+*/
 export const buildMemberPayload = (values: MemberFormValues): Record<string, unknown> => {
   const occupationValue =
     values.occupation === 'Other'
@@ -897,6 +973,9 @@ export const buildMemberPayload = (values: MemberFormValues): Record<string, unk
   };
 };
 
+/*
+ * This function is used to define the MemberListFilters type.
+*/
 export type MemberListFilters = {
   page?: number;
   pageSize?: number;

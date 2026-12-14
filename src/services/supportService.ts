@@ -1,9 +1,22 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the support service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const TICKET_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'] as const;
+
+/*
+ * This function is used to define the TicketStatus type.
+*/
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
+/*
+ * This function is used to define the Ticket type.
+*/
 export type Ticket = {
   ticketID: number;
   ticketNo: string;
@@ -23,6 +36,9 @@ export type Ticket = {
   replyCount: number;
 };
 
+/*
+ * This function is used to define the TicketAttachment type.
+*/
 export type TicketAttachment = {
   attachmentID: number;
   fileName: string;
@@ -30,6 +46,9 @@ export type TicketAttachment = {
   fileSize: number;
 };
 
+/*
+ * This function is used to define the TicketReply type.
+*/
 export type TicketReply = {
   replyID: number;
   userID: number;
@@ -42,8 +61,14 @@ export type TicketReply = {
   attachments: TicketAttachment[];
 };
 
+/*
+ * This function is used to define the TicketDetail type.
+*/
 export type TicketDetail = Ticket & { attachments: TicketAttachment[]; replies: TicketReply[] };
 
+/*
+ * This function is used to define the TicketList type.
+*/
 export type TicketList = {
   page: number;
   pageSize: number;
@@ -53,6 +78,9 @@ export type TicketList = {
   data: Ticket[];
 };
 
+/*
+ * This function is used to define the SupportLookups type.
+*/
 export type SupportLookups = {
   categories: string[];
   priorities: string[];
@@ -61,13 +89,22 @@ export type SupportLookups = {
   staff: Array<{ userID: number; fullName: string }>;
 };
 
+/*
+ * This function is used to define the NewTicketPayload type.
+*/
 export type NewTicketPayload = { subject: string; category: string; priority: string; description: string };
 
+/*
+ * This function is used to define the clean type.
+*/
 const clean = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 
 const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
 
+/*
+ * This function is used to define the toFormData type.
+*/
 const toFormData = (fields: Record<string, string>, images: File[]) => {
   const body = new FormData();
   for (const [key, value] of Object.entries(fields)) body.append(key, value);

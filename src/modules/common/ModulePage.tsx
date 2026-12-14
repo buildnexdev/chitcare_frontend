@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the module page for the common.
+ */
 import { Construction } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { EmptyState, PageHeader, StatusBadge } from '../../components/ui';
 import { findMenuLeaf, findMenuParentLabel, findMenuSection } from '../../constants/appMenu';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 
+/*
+ * This function is used to define the ModulePage type.
+*/
 export default function ModulePage() {
   const location = useLocation();
   const leaf = findMenuLeaf(location.pathname);

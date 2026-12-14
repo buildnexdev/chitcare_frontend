@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the txn list page for the components transactions.
+ */
 import {
   ChevronFirst,
   ChevronLast,
@@ -18,8 +24,14 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 
+/*
+ * This function is used to define the TxnOption type.
+*/
 export type TxnOption = { value: string; label: string };
 
+/*
+ * This function is used to define the TxnFilter type.
+*/
 export type TxnFilter =
   | {
       key: string;
@@ -37,14 +49,23 @@ export type TxnFilter =
       numeric?: boolean;
     };
 
+/*
+ * This function is used to define the TxnColumn type.
+*/
 export type TxnColumn<T> = {
   header: string;
   className?: string;
   render: (row: T) => ReactNode;
 };
 
+/*
+ * This function is used to define the TxnStatus type.
+*/
 export type TxnStatus = { label: string; tone: 'active' | 'inactive' | 'pending' | 'default' };
 
+/*
+ * This function is used to define the TxnRowAction type.
+*/
 export type TxnRowAction<T> = {
   key: string;
   header: string;
@@ -64,6 +85,9 @@ export type TxnRowAction<T> = {
   };
 };
 
+/*
+ * This function is used to define the TxnLoadArgs type.
+*/
 export type TxnLoadArgs = {
   page: number;
   pageSize: number;
@@ -74,6 +98,9 @@ export type TxnLoadArgs = {
   filters: Record<string, string>;
 };
 
+/*
+ * This function is used to define the DateRangeKey type.
+*/
 type DateRangeKey = 'today' | 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
 
 const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
@@ -87,9 +114,15 @@ const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
+/*
+ * This function is used to define the iso type.
+*/
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+/*
+ * This function is used to define the resolveDates type.
+*/
 const resolveDates = (range: DateRangeKey, from: string, to: string) => {
   const today = new Date();
   const year = today.getFullYear();
@@ -109,11 +142,17 @@ const resolveDates = (range: DateRangeKey, from: string, to: string) => {
   }
 };
 
+/*
+ * This function is used to define the txnMoney type.
+*/
 export const txnMoney = (value: number | string | null | undefined) =>
   value === null || value === undefined || value === ''
     ? '—'
     : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/*
+ * This function is used to define the txnDate type.
+*/
 export const txnDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -133,6 +172,9 @@ export const txnStatus = (status: string | null | undefined): TxnStatus => {
   return { label, tone: 'default' };
 };
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props<T> = {
   icon: ReactNode;
   title: string;
@@ -155,6 +197,9 @@ type Props<T> = {
   footerSummary?: (rows: T[]) => ReactNode;
 };
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = {
   branchId: string;
   groupId: string;
@@ -164,6 +209,9 @@ type Filters = {
   extra: Record<string, string>;
 };
 
+/*
+ * This function is used to define the TxnListPage type.
+*/
 export default function TxnListPage<T>({
   icon,
   title,

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the advocate page for the suite file masters advocates.
+ */
 import { Scale } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -7,9 +13,15 @@ import MasterCrudList, {
 import { advocateApi, type AdvocateRecord } from '../../../services/advocateService';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the AdvocatePage type.
+*/
 export default function AdvocatePage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
 

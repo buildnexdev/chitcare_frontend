@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the legal handover form page for the suite file masters legal handovers.
+ */
 import { Formik, Form, Field } from 'formik';
 import { ClipboardCheck, FileText, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -34,6 +40,9 @@ const schema = Yup.object({
   rateOfInterest: Yup.string().required('Rate of interest is required'),
 });
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -41,11 +50,17 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 2,
       });
 
+/*
+ * This function is used to define the num type.
+*/
 const num = (value: string) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 };
 
+/*
+ * This function is used to define the recalcClaim type.
+*/
 const recalcClaim = (values: LegalHandoverFormValues) =>
   (
     num(values.principalOutstanding) +
@@ -54,6 +69,9 @@ const recalcClaim = (values: LegalHandoverFormValues) =>
     num(values.otherCharges)
   ).toFixed(2);
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: LegalHandoverRecord): LegalHandoverFormValues => ({
   handoverReference: record.handoverReference ?? '',
   branchId: String(record.branchId),
@@ -81,6 +99,9 @@ const recordToForm = (record: LegalHandoverRecord): LegalHandoverFormValues => (
   handoverStatus: record.handoverStatus ?? 'Draft',
 });
 
+/*
+ * This function is used to define the buildPayload type.
+*/
 const buildPayload = (values: LegalHandoverFormValues, installmentHistory: InstallmentRow[]) => ({
   handoverReference: values.handoverReference.trim() || null,
   branchId: Number(values.branchId),
@@ -107,6 +128,9 @@ const buildPayload = (values: LegalHandoverFormValues, installmentHistory: Insta
   installmentHistory,
 });
 
+/*
+ * This function is used to define the DuePanel type.
+*/
 type DuePanel = {
   memberName: string;
   memberAddress: string;
@@ -121,6 +145,9 @@ type DuePanel = {
   dueDays: string;
 };
 
+/*
+ * This function is used to define the emptyDuePanel type.
+*/
 const emptyDuePanel = (): DuePanel => ({
   memberName: '',
   memberAddress: '',
@@ -135,6 +162,9 @@ const emptyDuePanel = (): DuePanel => ({
   dueDays: '',
 });
 
+/*
+ * This function is used to define the panelFromPreview type.
+*/
 const panelFromPreview = (preview: FinancePreview): DuePanel => ({
   memberName: preview.subscriberName || '',
   memberAddress: preview.memberAddress || '',
@@ -152,6 +182,9 @@ const panelFromPreview = (preview: FinancePreview): DuePanel => ({
     preview.dueDays === null || preview.dueDays === undefined ? '' : String(preview.dueDays),
 });
 
+/*
+ * This function is used to define the DueRow type.
+*/
 function DueRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="sf-due-row">
@@ -161,6 +194,9 @@ function DueRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+/*
+ * This function is used to define the LegalHandoverFormPage type.
+*/
 export default function LegalHandoverFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

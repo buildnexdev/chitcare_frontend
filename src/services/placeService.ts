@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the PlaceStatus type.
+*/
 export type PlaceStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the PlaceListResult type.
+*/
 export type PlaceListResult<T> = {
   data: T[];
   page: number;
@@ -10,6 +22,9 @@ export type PlaceListResult<T> = {
   total: number;
 };
 
+/*
+ * This function is used to define the BaseListParams type.
+*/
 type BaseListParams = {
   page?: number;
   pageSize?: number;
@@ -17,6 +32,9 @@ type BaseListParams = {
   status?: string;
 };
 
+/*
+ * This function is used to define the PlaceCountryRecord type.
+*/
 export type PlaceCountryRecord = {
   countryId: number;
   countryCode: string;
@@ -30,6 +48,9 @@ export type PlaceCountryRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceStateRecord type.
+*/
 export type PlaceStateRecord = {
   stateId: number;
   stateCode: string;
@@ -45,6 +66,9 @@ export type PlaceStateRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceDistrictRecord type.
+*/
 export type PlaceDistrictRecord = {
   districtId: number;
   districtCode: string;
@@ -62,6 +86,9 @@ export type PlaceDistrictRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceCityRecord type.
+*/
 export type PlaceCityRecord = {
   cityId: number;
   cityCode: string;
@@ -82,6 +109,9 @@ export type PlaceCityRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceRouteRecord type.
+*/
 export type PlaceRouteRecord = {
   routeId: number;
   routeCode: string;
@@ -104,6 +134,9 @@ export type PlaceRouteRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceAreaRecord type.
+*/
 export type PlaceAreaRecord = {
   areaId: number;
   areaCode: string;
@@ -129,6 +162,9 @@ export type PlaceAreaRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the PlaceBankRecord type.
+*/
 export type PlaceBankRecord = {
   bankId: number;
   bankName: string;
@@ -179,18 +215,27 @@ export const placeAreaApi = crudApi<PlaceAreaRecord>('/places/areas');
 
 export const placeBankApi = crudApi<PlaceBankRecord>('/places/banks');
 
+/*
+ * This function is used to define the PlaceCountryFormValues type.
+*/
 export type PlaceCountryFormValues = {
   countryCode: string;
   countryName: string;
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceCountryForm type.
+*/
 export const emptyPlaceCountryForm = (): PlaceCountryFormValues => ({
   countryCode: '',
   countryName: '',
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceStateFormValues type.
+*/
 export type PlaceStateFormValues = {
   stateCode: string;
   stateName: string;
@@ -198,6 +243,9 @@ export type PlaceStateFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceStateForm type.
+*/
 export const emptyPlaceStateForm = (): PlaceStateFormValues => ({
   stateCode: '',
   stateName: '',
@@ -205,6 +253,9 @@ export const emptyPlaceStateForm = (): PlaceStateFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceDistrictFormValues type.
+*/
 export type PlaceDistrictFormValues = {
   districtCode: string;
   districtName: string;
@@ -213,6 +264,9 @@ export type PlaceDistrictFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceDistrictForm type.
+*/
 export const emptyPlaceDistrictForm = (): PlaceDistrictFormValues => ({
   districtCode: '',
   districtName: '',
@@ -221,6 +275,9 @@ export const emptyPlaceDistrictForm = (): PlaceDistrictFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceCityFormValues type.
+*/
 export type PlaceCityFormValues = {
   cityCode: string;
   cityName: string;
@@ -232,6 +289,9 @@ export type PlaceCityFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceCityForm type.
+*/
 export const emptyPlaceCityForm = (): PlaceCityFormValues => ({
   cityCode: '',
   cityName: '',
@@ -243,6 +303,9 @@ export const emptyPlaceCityForm = (): PlaceCityFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceRouteFormValues type.
+*/
 export type PlaceRouteFormValues = {
   routeCode: string;
   routeName: string;
@@ -255,6 +318,9 @@ export type PlaceRouteFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceRouteForm type.
+*/
 export const emptyPlaceRouteForm = (): PlaceRouteFormValues => ({
   routeCode: '',
   routeName: '',
@@ -267,6 +333,9 @@ export const emptyPlaceRouteForm = (): PlaceRouteFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceAreaFormValues type.
+*/
 export type PlaceAreaFormValues = {
   areaCode: string;
   areaName: string;
@@ -281,6 +350,9 @@ export type PlaceAreaFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceAreaForm type.
+*/
 export const emptyPlaceAreaForm = (): PlaceAreaFormValues => ({
   areaCode: '',
   areaName: '',
@@ -295,6 +367,9 @@ export const emptyPlaceAreaForm = (): PlaceAreaFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the PlaceBankFormValues type.
+*/
 export type PlaceBankFormValues = {
   bankName: string;
   bankCode: string;
@@ -303,6 +378,9 @@ export type PlaceBankFormValues = {
   status: PlaceStatus;
 };
 
+/*
+ * This function is used to define the emptyPlaceBankForm type.
+*/
 export const emptyPlaceBankForm = (): PlaceBankFormValues => ({
   bankName: '',
   bankCode: '',

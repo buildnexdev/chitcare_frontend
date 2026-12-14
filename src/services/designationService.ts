@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the designation service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the DesignationStatus type.
+*/
 export type DesignationStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the DesignationRecord type.
+*/
 export type DesignationRecord = {
   designationId: number;
   designationCode: string;
@@ -23,6 +35,9 @@ export type DesignationRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the DesignationFormValues type.
+*/
 export type DesignationFormValues = {
   designationCode: string;
   designationName: string;
@@ -34,6 +49,9 @@ export type DesignationFormValues = {
   status: DesignationStatus;
 };
 
+/*
+ * This function is used to define the emptyDesignationForm type.
+*/
 export const emptyDesignationForm = (): DesignationFormValues => ({
   designationCode: '',
   designationName: '',

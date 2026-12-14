@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the attendance list page for the hr attendance.
+ */
 import {
   CalendarPlus,
   ClipboardList,
@@ -39,8 +45,14 @@ import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = { from: string; to: string; branchId: string; department: string; search: string };
 
+/*
+ * This function is used to define the defaultFilters type.
+*/
 const defaultFilters = (): Filters => ({
   from: `${localToday().slice(0, 7)}-01`,
   to: localToday(),
@@ -49,8 +61,14 @@ const defaultFilters = (): Filters => ({
   search: '',
 });
 
+/*
+ * This function is used to define the EditState type.
+*/
 type EditState = { record: AttendanceRecord; status: AttendanceStatus; inTime: string; outTime: string; remarks: string };
 
+/*
+ * This function is used to define the AttendanceListPage type.
+*/
 export default function AttendanceListPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

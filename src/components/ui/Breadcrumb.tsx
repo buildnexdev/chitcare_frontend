@@ -1,15 +1,30 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the breadcrumb for the components ui.
+ */
 import { Link } from 'react-router-dom';
 
+/*
+ * This function is used to define the BreadcrumbItem type.
+*/
 export type BreadcrumbItem = {
   label: string;
   to?: string;
 };
 
+/*
+ * This function is used to define the BreadcrumbProps type.
+*/
 type BreadcrumbProps = {
   items: BreadcrumbItem[];
   className?: string;
 };
 
+/*
+ * This function is used to define the Breadcrumb type.
+*/
 export default function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
   if (!items.length) return null;
 

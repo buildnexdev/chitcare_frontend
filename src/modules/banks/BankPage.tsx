@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bank page for the banks.
+ */
 import { Landmark } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
@@ -9,13 +15,22 @@ import {
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { bankMoney } from './bankForm';
 
+/*
+ * This function is used to define the toOptions type.
+*/
 const toOptions = (items: readonly string[]) => items.map((item) => ({ value: item, label: item }));
 
+/*
+ * This function is used to define the branchLabel type.
+*/
 const branchLabel = (row: BankRecord) =>
   row.branchScope === 'All Branches'
     ? 'All branches'
     : row.branchNames || row.defaultBranchName || `Selected (${row.branchCount})`;
 
+/*
+ * This function is used to define the BankPage type.
+*/
 export default function BankPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   useEffect(() => {

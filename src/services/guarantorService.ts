@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the guarantor service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import {
@@ -7,6 +13,9 @@ import {
   stripRelationPrefix,
 } from './registrationHelpers';
 
+/*
+ * This function is used to define the GuarantorListRecord type.
+*/
 export type GuarantorListRecord = {
   guarantorId: number;
   guarantorCode: string;
@@ -30,6 +39,9 @@ export type GuarantorListRecord = {
   remarks?: string | null;
 };
 
+/*
+ * This function is used to define the GuarantorMapping type.
+*/
 export type GuarantorMapping = {
   mappingId: number;
   guarantorId: number;
@@ -50,6 +62,9 @@ export type GuarantorMapping = {
   remarks: string | null;
 };
 
+/*
+ * This function is used to define the GuarantorDetail type.
+*/
 export type GuarantorDetail = GuarantorListRecord & {
   fatherHusbandName: string | null;
   gender: string | null;
@@ -104,6 +119,9 @@ export type GuarantorDetail = GuarantorListRecord & {
   mappings: GuarantorMapping[];
 };
 
+/*
+ * This function is used to define the GuarantorFormValues type.
+*/
 export type GuarantorFormValues = {
   guarantorCode: string;
   guarantorType: string;
@@ -150,6 +168,9 @@ export type GuarantorFormValues = {
   guarantorStatus: string;
 };
 
+/*
+ * This function is used to define the emptyGuarantorForm type.
+*/
 export const emptyGuarantorForm = (): GuarantorFormValues => ({
   guarantorCode: '',
   guarantorType: 'Individual',
@@ -196,6 +217,9 @@ export const emptyGuarantorForm = (): GuarantorFormValues => ({
   guarantorStatus: 'Active',
 });
 
+/*
+ * This function is used to define the GuarantorMappingForm type.
+*/
 export type GuarantorMappingForm = {
   memberId: string;
   chitGroupId: string;
@@ -208,6 +232,9 @@ export type GuarantorMappingForm = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyMappingForm type.
+*/
 export const emptyMappingForm = (): GuarantorMappingForm => ({
   memberId: '',
   chitGroupId: '',
@@ -231,6 +258,9 @@ export const GUARANTOR_RELATIONSHIPS = [
   'Other',
 ] as const;
 
+/*
+ * This function is used to define the GuarantorListFilters type.
+*/
 export type GuarantorListFilters = {
   page?: number;
   pageSize?: number;
@@ -248,6 +278,9 @@ export type GuarantorListFilters = {
 const META_START = '---GUARANTOR_META---';
 const META_END = '---END_GUARANTOR_META---';
 
+/*
+ * This function is used to define the GuarantorRegistrationMeta type.
+*/
 export type GuarantorRegistrationMeta = {
   namePrefix?: string;
   relationType?: string;
@@ -274,6 +307,9 @@ export type GuarantorRegistrationMeta = {
   business?: Record<string, string>;
 };
 
+/*
+ * This function is used to define the GuarantorRegistrationFormValues type.
+*/
 export type GuarantorRegistrationFormValues = {
   guarantorCode: string;
   guarantorName: string;
@@ -356,6 +392,9 @@ export type GuarantorRegistrationFormValues = {
   businessItPan: string;
 };
 
+/*
+ * This function is used to define the emptyGuarantorRegistrationForm type.
+*/
 export const emptyGuarantorRegistrationForm = (): GuarantorRegistrationFormValues => ({
   guarantorCode: '',
   guarantorName: '',
@@ -438,8 +477,14 @@ export const emptyGuarantorRegistrationForm = (): GuarantorRegistrationFormValue
   businessItPan: '',
 });
 
+/*
+ * This function is used to define the generateGuarantorCode type.
+*/
 export const generateGuarantorCode = () => `GR-${Date.now().toString().slice(-8)}`;
 
+/*
+ * This function is used to define the parseGuarantorRemarksMeta type.
+*/
 export const parseGuarantorRemarksMeta = (remarks?: string | null): GuarantorRegistrationMeta => {
   if (!remarks) return {};
   const start = remarks.indexOf(META_START);
@@ -452,9 +497,15 @@ export const parseGuarantorRemarksMeta = (remarks?: string | null): GuarantorReg
   }
 };
 
+/*
+ * This function is used to define the encodeGuarantorRemarksMeta type.
+*/
 export const encodeGuarantorRemarksMeta = (meta: GuarantorRegistrationMeta) =>
   `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
 
+/*
+ * This function is used to define the detailToRegistrationForm type.
+*/
 export const detailToRegistrationForm = (
   detail: GuarantorDetail
 ): GuarantorRegistrationFormValues => {
@@ -548,6 +599,9 @@ export const detailToRegistrationForm = (
   return form;
 };
 
+/*
+ * This function is used to define the buildGuarantorRegistrationPayload type.
+*/
 export const buildGuarantorRegistrationPayload = (values: GuarantorRegistrationFormValues) => {
   const addressLine1 =
     joinAddressLine(values.resDoorNo, values.resStreetName, values.currentAddressLine1) ||

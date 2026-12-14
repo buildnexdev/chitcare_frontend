@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost center form page for the cost centers.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Target } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,8 +30,14 @@ import {
 
 const LIST_PATH = '/masters/cost-centers';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the CostCenterFormPageProps type.
+*/
 type CostCenterFormPageProps = {
   mode: FormMode;
   costCenterId?: number;
@@ -41,6 +53,9 @@ const schema = Yup.object({
   defaultAccountId: Yup.string().nullable(),
 });
 
+/*
+ * This function is used to define the CostCenterFormPage type.
+*/
 export default function CostCenterFormPage({ mode, costCenterId }: CostCenterFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

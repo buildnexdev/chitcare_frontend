@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the empty state for the components ui.
+ */
 import type { ReactNode } from 'react';
 import { Inbox } from 'lucide-react';
 
+/*
+ * This function is used to define the EmptyStateProps type.
+*/
 type EmptyStateProps = {
   title?: string;
   description?: string;
@@ -9,6 +18,9 @@ type EmptyStateProps = {
   className?: string;
 };
 
+/*
+ * This function is used to define the EmptyState type.
+*/
 export default function EmptyState({
   title = 'Nothing here yet',
   description = 'Data will appear once records are available.',

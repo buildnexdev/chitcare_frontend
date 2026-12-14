@@ -34,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/cheques/bank-wise-dcr-register';
 
+/*
+ * This function is used to define the DateBlock type.
+*/
 type DateBlock = { date: string; rows: BankWiseDcrRow[]; subtotal: number };
 
 /******************* Handle with Export Input Function *******************/

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the ui for the components.
+ */
 export { default as PageHeader } from './PageHeader';
 export { default as SummaryCard } from './SummaryCard';
 export { default as EmptyState } from './EmptyState';

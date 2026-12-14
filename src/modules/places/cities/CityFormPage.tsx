@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the city form page for the places cities.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Building2 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -34,6 +40,9 @@ const schema = Yup.object({
     .matches(/^\d{6}$/, { message: 'Pincode must be 6 digits', excludeEmptyString: true }),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceCityRecord): PlaceCityFormValues => ({
   cityCode: record.cityCode ?? '',
   cityName: record.cityName ?? '',
@@ -45,6 +54,9 @@ const recordToForm = (record: PlaceCityRecord): PlaceCityFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the CityFormPage type.
+*/
 export default function CityFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

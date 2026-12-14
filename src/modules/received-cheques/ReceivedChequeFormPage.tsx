@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the received cheque form page for the received cheques.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Landmark, ReceiptText, RotateCcw, Search, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -25,9 +31,15 @@ import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/received-cheques-list';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the statusTone type.
+*/
 const statusTone = (status: string | null | undefined) => {
   const key = String(status ?? '').trim() || 'Pending';
   if (key === 'Honored') return 'is-active';
@@ -36,6 +48,9 @@ const statusTone = (status: string | null | undefined) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the StatusFormValues type.
+*/
 type StatusFormValues = {
   status: string;
   statusDate: string;
@@ -57,12 +72,18 @@ const statusSchema = Yup.object({
     .test('max', 'Bank charges look too high', (value) => num(value) <= 99999),
 });
 
+/*
+ * This function is used to define the toStatusForm type.
+*/
 const toStatusForm = (data: ReceivedChequeLookup | null): StatusFormValues => ({
   status: data?.status || 'Deposited',
   statusDate: data?.statusDate || data?.depositedDate || todayIso(),
   bankCharges: String(data?.bankCharges ?? 0),
 });
 
+/*
+ * This function is used to define the ReceivedChequeFormPage type.
+*/
 export default function ReceivedChequeFormPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

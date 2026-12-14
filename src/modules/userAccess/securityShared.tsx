@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the security shared for the user access.
+ */
 import { useEffect, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import '../../styles/report-shared.css';
@@ -5,6 +11,9 @@ import '../../styles/security.css';
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
+/*
+ * This function is used to define the rangeLabel type.
+*/
 export const rangeLabel = (page: number, pageSize: number, total: number) => {
   if (total === 0) return 'No records';
   const from = (page - 1) * pageSize + 1;
@@ -12,6 +21,9 @@ export const rangeLabel = (page: number, pageSize: number, total: number) => {
   return `Showing ${from}–${to} of ${total}`;
 };
 
+/*
+ * This function is used to define the formatDateTime type.
+*/
 export const formatDateTime = (value: string | null | undefined) => {
   if (!value) return '—';
   const text = String(value).replace('T', ' ').slice(0, 19);
@@ -45,6 +57,9 @@ export const browserLabel = (userAgent: string | null | undefined) => {
   return os ? `${name} · ${os[0]}` : name;
 };
 
+/*
+ * This function is used to define the SecuritySearch type.
+*/
 export function SecuritySearch({
   value,
   placeholder,
@@ -73,6 +88,9 @@ export function SecuritySearch({
   );
 }
 
+/*
+ * This function is used to define the SecurityPager type.
+*/
 export function SecurityPager({
   page,
   pageSize,
@@ -135,6 +153,9 @@ export function SecurityPager({
   );
 }
 
+/*
+ * This function is used to define the SecurityModal type.
+*/
 export function SecurityModal({
   title,
   size,

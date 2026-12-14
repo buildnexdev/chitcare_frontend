@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member receipt service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ReceiptType type.
+*/
 export type ReceiptType = 'Member' | 'Daily' | 'DailyAdj' | 'SelfChit' | 'Weekly' | 'Advance';
 
 export const DAILY_ADJ_MODES = ['Daily Adjustment', 'Cash', 'DD/Cheque'] as const;
@@ -8,6 +17,9 @@ export const SELF_CHIT_MODES = ['Cash', 'DD/Cheque', 'RTGS/NEFT'] as const;
 export const WEEKLY_MODES = ['Cash', 'DD/Cheque'] as const;
 export const ADVANCE_MODES = ['Cash', 'DD/Cheque', 'RTGS/NEFT'] as const;
 
+/*
+ * This function is used to define the InstallmentPreviewRow type.
+*/
 export type InstallmentPreviewRow = {
   instNo: number;
   auctionDate: string | null;
@@ -18,6 +30,9 @@ export type InstallmentPreviewRow = {
   due: number;
 };
 
+/*
+ * This function is used to define the GroupMemberOption type.
+*/
 export type GroupMemberOption = {
   groupMemberId: number;
   memberId: number;
@@ -30,6 +45,9 @@ export type GroupMemberOption = {
   memberStatus: string;
 };
 
+/*
+ * This function is used to define the SelfChitTicketLine type.
+*/
 export type SelfChitTicketLine = {
   lineId?: number;
   receiptId?: number;
@@ -46,6 +64,9 @@ export type SelfChitTicketLine = {
   subscriptionAmount?: number;
 };
 
+/*
+ * This function is used to define the ReceiptPreview type.
+*/
 export type ReceiptPreview = {
   groupMemberId: number;
   groupId: number;
@@ -70,6 +91,9 @@ export type ReceiptPreview = {
   installmentHistory: InstallmentPreviewRow[];
 };
 
+/*
+ * This function is used to define the MemberReceiptRecord type.
+*/
 export type MemberReceiptRecord = {
   receiptId: number;
   receiptNumber: string;
@@ -130,6 +154,9 @@ export type MemberReceiptRecord = {
   selfChitLines?: SelfChitTicketLine[];
 };
 
+/*
+ * This function is used to define the MemberReceiptFormValues type.
+*/
 export type MemberReceiptFormValues = {
   receiptType: ReceiptType;
   branchId: string;
@@ -209,12 +236,18 @@ export const ADJUSTED_TO_MODES = new Set(['Daily Adjustment', 'Weekly Receipt'])
 
 export const CHEQUE_MODES = new Set(['DD/Cheque', 'RTGS/NEFT']);
 
+/*
+ * This function is used to define the normalizeAdvRctAdjMode type.
+*/
 export const normalizeAdvRctAdjMode = (value: string | null | undefined) => {
   const raw = String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
   if (raw === 'adv.rct.adj' || raw === 'advrctadj') return 'Adv. Rct. Adj';
   return value ?? '';
 };
 
+/*
+ * This function is used to define the normalizeType type.
+*/
 const normalizeType = (value: string | undefined | null): ReceiptType => {
   const raw = String(value ?? 'Member').trim().toLowerCase();
   if (raw === 'dailyadj' || raw === 'daily_adj' || raw === 'daily-adj' || raw === 'daily adj') {
@@ -229,6 +262,9 @@ const normalizeType = (value: string | undefined | null): ReceiptType => {
   return 'Member';
 };
 
+/*
+ * This function is used to define the emptyMemberReceiptForm type.
+*/
 export const emptyMemberReceiptForm = (
   receiptType: ReceiptType = 'Member'
 ): MemberReceiptFormValues => ({
@@ -278,6 +314,9 @@ export const emptyMemberReceiptForm = (
   netDue: '0',
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 export const recordToForm = (record: MemberReceiptRecord): MemberReceiptFormValues => ({
   receiptType: normalizeType(record.receiptType),
   branchId: record.branchId ? String(record.branchId) : '',
@@ -338,6 +377,9 @@ export const recordToForm = (record: MemberReceiptRecord): MemberReceiptFormValu
   netDue: String(record.netDue ?? 0),
 });
 
+/*
+ * This function is used to define the buildReceiptPayload type.
+*/
 export const buildReceiptPayload = (
   values: MemberReceiptFormValues,
   extras: { selfChitLines?: SelfChitTicketLine[] } = {}

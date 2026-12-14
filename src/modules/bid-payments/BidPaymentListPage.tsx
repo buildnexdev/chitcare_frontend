@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid payment list page for the bid payments.
+ */
 import { HandCoins, Trash2 } from 'lucide-react';
 import TxnListPage, { txnDate, txnMoney } from '../../components/transactions/TxnListPage';
 import { bidPaymentApi, type BidPaymentRecord } from '../../services/bidPaymentService';
 
 const ENTRY_PATH = '/transactions/members/bid-payment-entry';
 
+/*
+ * This function is used to define the BidPaymentListPage type.
+*/
 export default function BidPaymentListPage() {
   return (
     <TxnListPage<BidPaymentRecord>

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the module top nav for the layouts admin layout.
+ */
 import { type ComponentType } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
@@ -12,6 +18,9 @@ import {
 } from 'lucide-react';
 import { appMenu, findMenuSection } from '../../constants/appMenu';
 
+/*
+ * This function is used to define the NavItem type.
+*/
 type NavItem = {
   id: string;
   label: string;
@@ -61,10 +70,16 @@ const topItems: NavItem[] = [
   }),
 ];
 
+/*
+ * This function is used to define the ModuleTopNavProps type.
+*/
 type ModuleTopNavProps = {
   onNavigate?: () => void;
 };
 
+/*
+ * This function is used to define the ModuleTopNav type.
+*/
 export default function ModuleTopNav({ onNavigate }: ModuleTopNavProps) {
   const location = useLocation();
   const activeSection = findMenuSection(location.pathname);

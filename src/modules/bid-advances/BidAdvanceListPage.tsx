@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid advance list page for the bid advances.
+ */
 import { HandCoins, Printer, Ban } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -8,12 +14,21 @@ import { bidAdvanceApi, type BidAdvanceRecord } from '../../services/bidAdvanceS
 
 const ENTRY_PATH = '/transactions/members/bid-advance-entry';
 
+/*
+ * This function is used to define the chitRef type.
+*/
 const chitRef = (row: BidAdvanceRecord) =>
   [row.groupCode || row.groupName, row.ticketNumber].filter(Boolean).join(' / ') || '—';
 
+/*
+ * This function is used to define the voucherNo type.
+*/
 const voucherNo = (row: BidAdvanceRecord) =>
   [row.paymentSeries, row.paymentNo].filter(Boolean).join(' ') || '—';
 
+/*
+ * This function is used to define the BidAdvanceListPage type.
+*/
 export default function BidAdvanceListPage() {
   return (
     <TxnListPage<BidAdvanceRecord>

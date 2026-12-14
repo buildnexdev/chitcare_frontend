@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file receipt service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -11,6 +17,9 @@ export const SUIT_FILE_RECEIPT_MODES = [
 
 export const CHEQUE_MODES = new Set<string>(['DD/Cheque', 'RTGS/NEFT']);
 
+/*
+ * This function is used to define the SuitFileReceiptPreview type.
+*/
 export type SuitFileReceiptPreview = {
   groupMemberId: number;
   groupId: number;
@@ -31,6 +40,9 @@ export type SuitFileReceiptPreview = {
   penalty: number;
 };
 
+/*
+ * This function is used to define the SuitFileReceiptRecord type.
+*/
 export type SuitFileReceiptRecord = {
   receiptId: number;
   branchId: number;
@@ -76,6 +88,9 @@ export type SuitFileReceiptRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileReceiptFormValues type.
+*/
 export type SuitFileReceiptFormValues = {
   branchId: string;
   collectionBranchId: string;
@@ -117,6 +132,9 @@ export type SuitFileReceiptFormValues = {
   chitGroupCode: string;
 };
 
+/*
+ * This function is used to define the emptySuitFileReceiptForm type.
+*/
 export const emptySuitFileReceiptForm = (): SuitFileReceiptFormValues => ({
   branchId: '',
   collectionBranchId: '',
@@ -158,6 +176,9 @@ export const emptySuitFileReceiptForm = (): SuitFileReceiptFormValues => ({
   chitGroupCode: '',
 });
 
+/*
+ * This function is used to define the recordToSuitFileReceiptForm type.
+*/
 export const recordToSuitFileReceiptForm = (
   record: SuitFileReceiptRecord
 ): SuitFileReceiptFormValues => ({
@@ -202,6 +223,9 @@ export const recordToSuitFileReceiptForm = (
   chitGroupCode: record.groupCode ?? '',
 });
 
+/*
+ * This function is used to define the buildSuitFileReceiptPayload type.
+*/
 export const buildSuitFileReceiptPayload = (values: SuitFileReceiptFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   collectionBranchId: values.collectionBranchId

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent profile page for the agents.
+ */
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -5,6 +11,9 @@ import { agentApi, type AgentDetail } from '../../services/agentService';
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the TabKey type.
+*/
 type TabKey =
   | 'overview'
   | 'personal'
@@ -30,6 +39,9 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'audit', label: 'Activity & Audit History' },
 ];
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -39,6 +51,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the Info type.
+*/
 const Info = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="col-md-4 mb-3">
     <div className="text-muted small">{label}</div>
@@ -46,6 +61,9 @@ const Info = ({ label, value }: { label: string; value: ReactNode }) => (
   </div>
 );
 
+/*
+ * This function is used to define the AgentProfilePage type.
+*/
 export default function AgentProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();

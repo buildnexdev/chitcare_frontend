@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the leave applications view for the hr leave.
+ */
 import { Check, ClipboardCheck, Eye, FilePlus2, Pencil, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,11 +26,20 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the Mode type.
+*/
 type Mode = 'list' | 'approval';
 
+/*
+ * This function is used to define the dateRange type.
+*/
 const dateRange = (app: LeaveApplication) =>
   app.fromDate === app.toDate ? formatDate(app.fromDate) : `${formatDate(app.fromDate)} → ${formatDate(app.toDate)}`;
 
+/*
+ * This function is used to define the LeaveApplicationsView type.
+*/
 export default function LeaveApplicationsView({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

@@ -34,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/adjustments/agent-commission-adjustment-register';
 
+/*
+ * This function is used to define the AgentCommissionAdjustmentRegisterPage type.
+*/
 export default function AgentCommissionAdjustmentRegisterPage() {
 
   // Handle with Use Navigate Hook

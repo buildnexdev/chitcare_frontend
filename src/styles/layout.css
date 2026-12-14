@@ -1617,3 +1617,18 @@ html {
   /* Overall UI scale (like browser zoom ~85%): every page gets a smaller, denser view */
   zoom: 0.85;
 }
+
+/*
+ * The page is zoomed to 85%, so 100vw / 100vh (Bootstrap's backdrop size) only cover 85% of the screen.
+ * Pin every backdrop to the viewport edges instead.
+ */
+.modal-backdrop,
+.offcanvas-backdrop,
+.hr-modal-backdrop {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+}

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the enrollment report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the EnrollmentReportLookups type.
+*/
 export type EnrollmentReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -32,6 +41,9 @@ export type EnrollmentReportLookups = {
   dateRanges: string[];
 };
 
+/*
+ * This function is used to define the DailyRegisterRow type.
+*/
 export type DailyRegisterRow = {
   groupId: number;
   group: string;
@@ -46,6 +58,9 @@ export type DailyRegisterRow = {
   groupStatus: string;
 };
 
+/*
+ * This function is used to define the GroupWiseMemberRow type.
+*/
 export type GroupWiseMemberRow = {
   sno: number;
   groupId: number;
@@ -59,6 +74,9 @@ export type GroupWiseMemberRow = {
   city: string | null;
 };
 
+/*
+ * This function is used to define the GroupWiseHeader type.
+*/
 export type GroupWiseHeader = {
   groupId: number;
   groupName: string;
@@ -73,6 +91,9 @@ export type GroupWiseHeader = {
   groupStatus: string;
 };
 
+/*
+ * This function is used to define the MemberAccountCopyResult type.
+*/
 export type MemberAccountCopyResult = {
   header: {
     subscriberName: string;
@@ -149,6 +170,9 @@ export type MemberAccountCopyResult = {
   }>;
 };
 
+/*
+ * This function is used to define the PeriodAccountCopyRow type.
+*/
 export type PeriodAccountCopyRow = {
   sno: number;
   rectDate: string | null;
@@ -160,6 +184,9 @@ export type PeriodAccountCopyRow = {
   adjustDetails: string;
 };
 
+/*
+ * This function is used to define the CollectionAgentMemberRow type.
+*/
 export type CollectionAgentMemberRow = {
   sno: number;
   group: string;
@@ -172,6 +199,9 @@ export type CollectionAgentMemberRow = {
   address?: string;
 };
 
+/*
+ * This function is used to define the TransferMemberRow type.
+*/
 export type TransferMemberRow = {
   chitRef: string;
   transferredFrom: string;
@@ -181,6 +211,9 @@ export type TransferMemberRow = {
   date: string | null;
 };
 
+/*
+ * This function is used to define the AreaWiseMemberRow type.
+*/
 export type AreaWiseMemberRow = {
   sno: number;
   groupName: string;
@@ -191,6 +224,9 @@ export type AreaWiseMemberRow = {
   address?: string;
 };
 
+/*
+ * This function is used to define the VacantChitInvestmentRow type.
+*/
 export type VacantChitInvestmentRow = {
   chitGroup: string;
   currentInstallment: number;

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sub header for the layouts admin layout.
+ */
 import { Link } from 'react-router-dom';
 import type { BreadcrumbItem } from '../../components/ui';
 
+/*
+ * This function is used to define the SubHeaderProps type.
+*/
 type SubHeaderProps = {
   sectionLabel: string;
   pageLabel?: string;
@@ -9,6 +18,9 @@ type SubHeaderProps = {
   crumbs?: BreadcrumbItem[];
 };
 
+/*
+ * This function is used to define the SubHeader type.
+*/
 export default function SubHeader({
   sectionLabel,
   pageLabel,

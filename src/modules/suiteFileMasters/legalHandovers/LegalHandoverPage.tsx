@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the legal handover page for the suite file masters legal handovers.
+ */
 import { FileText } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -12,12 +18,21 @@ import {
   type LegalHandoverRecord,
 } from '../../../services/legalHandoverService';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   `₹ ${Number(value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+/*
+ * This function is used to define the chitRef type.
+*/
 const chitRef = (row: LegalHandoverRecord) => {
   const group = row.chitGroupCode || row.chitGroupName || '';
   const chit = row.chitNumber || '';
@@ -25,6 +40,9 @@ const chitRef = (row: LegalHandoverRecord) => {
   return group || chit || '—';
 };
 
+/*
+ * This function is used to define the LegalHandoverPage type.
+*/
 export default function LegalHandoverPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);

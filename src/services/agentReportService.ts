@@ -1,12 +1,24 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AgentReportLookups type.
+*/
 export type AgentReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   agents: Array<{ agentId: number; agentName: string; branchId: number | null }>;
   dateRanges: string[];
 };
 
+/*
+ * This function is used to define the AgentCommissionPayableRow type.
+*/
 export type AgentCommissionPayableRow = {
   agentName: string;
   inst1: number;
@@ -14,6 +26,9 @@ export type AgentCommissionPayableRow = {
   total: number;
 };
 
+/*
+ * This function is used to define the AgentWiseEnrollRow type.
+*/
 export type AgentWiseEnrollRow = {
   chitReference: string;
   subscriberName: string;
@@ -63,6 +78,9 @@ export const agentReportApi = {
     }>('/agent-reports/business-agent', params),
 };
 
+/*
+ * This function is used to define the AgentLedgerSummaryRow type.
+*/
 export type AgentLedgerSummaryRow = {
   sno: number;
   agentName: string;
@@ -76,6 +94,9 @@ export type AgentLedgerSummaryRow = {
   closingBilling: number;
 };
 
+/*
+ * This function is used to define the BusinessAgentRow type.
+*/
 export type BusinessAgentRow = {
   chitRef: string;
   memberName: string;

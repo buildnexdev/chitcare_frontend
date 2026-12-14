@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the district form page for the places districts.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Building } from 'lucide-react';
 import { useMemo } from 'react';
@@ -29,6 +35,9 @@ const schema = Yup.object({
   districtName: Yup.string().trim().required('District name is required').max(150),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceDistrictRecord): PlaceDistrictFormValues => ({
   districtCode: record.districtCode ?? '',
   districtName: record.districtName ?? '',
@@ -37,6 +46,9 @@ const recordToForm = (record: PlaceDistrictRecord): PlaceDistrictFormValues => (
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the DistrictFormPage type.
+*/
 export default function DistrictFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

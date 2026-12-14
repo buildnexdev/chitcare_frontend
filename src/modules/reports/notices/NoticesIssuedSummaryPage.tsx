@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the notices issued summary page for the reports notices.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, PieChart, SlidersHorizontal } from 'lucide-react';
@@ -20,6 +26,9 @@ import {
 
 const PAGE_PATH = '/reports/notices/notices-issued-summary';
 
+/*
+ * This function is used to define the Row type.
+*/
 type Row = {
   sno: number;
   chargeName: string;
@@ -28,6 +37,9 @@ type Row = {
   amount: number;
 };
 
+/*
+ * This function is used to define the NoticesIssuedSummaryPage type.
+*/
 export default function NoticesIssuedSummaryPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

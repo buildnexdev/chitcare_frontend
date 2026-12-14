@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file settlement service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitFileSettlementPreview type.
+*/
 export type SuitFileSettlementPreview = {
   suitFileId: number;
   suitFileNo: string;
@@ -17,6 +26,9 @@ export type SuitFileSettlementPreview = {
   noOfDays: number;
 };
 
+/*
+ * This function is used to define the SuitFileSettlementRecord type.
+*/
 export type SuitFileSettlementRecord = {
   settlementId: number;
   branchId: number;
@@ -42,6 +54,9 @@ export type SuitFileSettlementRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileSettlementFormValues type.
+*/
 export type SuitFileSettlementFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -66,6 +81,9 @@ export type SuitFileSettlementFormValues = {
 
 export const SETTLE_TYPE_OPTIONS = ['Normal', 'Forced'] as const;
 
+/*
+ * This function is used to define the emptySuitFileSettlementForm type.
+*/
 export const emptySuitFileSettlementForm = (): SuitFileSettlementFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -88,6 +106,9 @@ export const emptySuitFileSettlementForm = (): SuitFileSettlementFormValues => (
   noOfDays: '0',
 });
 
+/*
+ * This function is used to define the recordToSuitFileSettlementForm type.
+*/
 export const recordToSuitFileSettlementForm = (
   record: SuitFileSettlementRecord
 ): SuitFileSettlementFormValues => ({
@@ -112,6 +133,9 @@ export const recordToSuitFileSettlementForm = (
   noOfDays: String(record.noOfDays ?? 0),
 });
 
+/*
+ * This function is used to define the buildSuitFileSettlementPayload type.
+*/
 export const buildSuitFileSettlementPayload = (values: SuitFileSettlementFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   suitFileId: values.suitFileId ? Number(values.suitFileId) : null,

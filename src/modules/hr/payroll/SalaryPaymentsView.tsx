@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the salary payments view for the hr payroll.
+ */
 import { Banknote, Receipt, RotateCcw, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,9 +30,19 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the Mode type.
+*/
 type Mode = 'pay' | 'list';
+
+/*
+ * This function is used to define the StatusFilter type.
+*/
 type StatusFilter = '' | 'Paid' | 'Unpaid';
 
+/*
+ * This function is used to define the SalaryPaymentsView type.
+*/
 export default function SalaryPaymentsView({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

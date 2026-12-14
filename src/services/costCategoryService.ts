@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost category service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the CostCategoryRecord type.
+*/
 export type CostCategoryRecord = {
   categoryId: number;
   categoryCode: string;
@@ -42,12 +51,18 @@ export type CostCategoryRecord = {
   branchNames: string | null;
 };
 
+/*
+ * This function is used to define the CostCategoryDetail type.
+*/
 export type CostCategoryDetail = CostCategoryRecord & {
   branchIds: number[];
   departmentIds: number[];
   costCenterIds: number[];
 };
 
+/*
+ * This function is used to define the CostCenterOption type.
+*/
 export type CostCenterOption = {
   costCenterId: number;
   costCenterCode: string;
@@ -55,6 +70,9 @@ export type CostCenterOption = {
   status: string;
 };
 
+/*
+ * This function is used to define the CostCategoryFormValues type.
+*/
 export type CostCategoryFormValues = {
   categoryCode: string;
   categoryName: string;
@@ -88,6 +106,9 @@ export type CostCategoryFormValues = {
   allowCentralOfficeUsage: boolean;
 };
 
+/*
+ * This function is used to define the emptyCostCategoryForm type.
+*/
 export const emptyCostCategoryForm = (): CostCategoryFormValues => ({
   categoryCode: '',
   categoryName: '',
@@ -125,6 +146,9 @@ export const CATEGORY_TYPES = ['Direct Cost', 'Indirect Cost'] as const;
 export const COST_NATURES = ['Fixed', 'Variable', 'Semi-Variable'] as const;
 export const BUDGET_PERIODS = ['Monthly', 'Quarterly', 'Yearly'] as const;
 
+/*
+ * This function is used to define the CostCategoryListFilters type.
+*/
 export type CostCategoryListFilters = {
   page?: number;
   pageSize?: number;
@@ -139,16 +163,25 @@ export type CostCategoryListFilters = {
   status?: string;
 };
 
+/*
+ * This function is used to define the CostCategoryEntryValues type.
+*/
 export type CostCategoryEntryValues = {
   categoryName: string;
   expenseLedgerAccountId: string;
 };
 
+/*
+ * This function is used to define the emptyCostCategoryEntry type.
+*/
 export const emptyCostCategoryEntry = (): CostCategoryEntryValues => ({
   categoryName: '',
   expenseLedgerAccountId: '',
 });
 
+/*
+ * This function is used to define the buildCostCategoryEntryPayload type.
+*/
 export const buildCostCategoryEntryPayload = (values: CostCategoryEntryValues) => ({
   categoryName: values.categoryName.trim(),
   expenseLedgerAccountId: Number(values.expenseLedgerAccountId),

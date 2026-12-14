@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place route form page for the places routes.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Route } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -30,6 +36,9 @@ const schema = Yup.object({
   description: Yup.string().trim().max(500),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceRouteRecord): PlaceRouteFormValues => ({
   routeCode: record.routeCode ?? '',
   routeName: record.routeName ?? '',
@@ -42,6 +51,9 @@ const recordToForm = (record: PlaceRouteRecord): PlaceRouteFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the PlaceRouteFormPage type.
+*/
 export default function PlaceRouteFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the confirm dialog for the components ui.
+ */
+/*
+ * This function is used to define the ConfirmDialogProps type.
+*/
 type ConfirmDialogProps = {
   open: boolean;
   title: string;
@@ -10,6 +19,9 @@ type ConfirmDialogProps = {
   onCancel: () => void;
 };
 
+/*
+ * This function is used to define the ConfirmDialog type.
+*/
 export default function ConfirmDialog({
   open,
   title,

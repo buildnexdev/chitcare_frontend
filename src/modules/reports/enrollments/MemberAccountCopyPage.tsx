@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member account copy page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileText, ListOrdered, SlidersHorizontal } from 'lucide-react';
@@ -25,6 +31,9 @@ import {
   todayIso,
 } from './reportShared';
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props = {
   mode?: 'receipt' | 'installment';
 };
@@ -67,6 +76,9 @@ const installmentColumns: ReportExportInput['columns'] = [
   { header: 'D.S. Date' },
 ];
 
+/*
+ * This function is used to define the MemberAccountCopyPage type.
+*/
 export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   const pagePath = paths[mode];
   const navigate = useNavigate();
@@ -594,6 +606,9 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   );
 }
 
+/*
+ * This function is used to define the MemberAccountCopyInstWisePage type.
+*/
 export function MemberAccountCopyInstWisePage() {
   return <MemberAccountCopyPage mode="installment" />;
 }

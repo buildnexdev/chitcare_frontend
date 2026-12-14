@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the collection agent wise outstanding page for the reports outstandings.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SlidersHorizontal, UserRoundCog, Wallet } from 'lucide-react';
@@ -35,6 +41,9 @@ import {
 
 const PAGE_PATH = '/reports/outstandings/collection-agent-wise-outstanding';
 
+/*
+ * This function is used to define the CollectionAgentWiseOutstandingPage type.
+*/
 export default function CollectionAgentWiseOutstandingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

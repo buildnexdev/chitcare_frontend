@@ -15,7 +15,7 @@ import SupportTicketsPage from '../modules/support/SupportTicketsPage';
 import NewTicketPage from '../modules/support/NewTicketPage';
 import TicketDetailPage from '../modules/support/TicketDetailPage';
 import ModulePage from '../modules/common/ModulePage';
-import DashboardPage from '../modules/dashboard/DashboardPage';
+import OverviewDashboardPage from '../modules/dashboard/overview/OverviewDashboardPage';
 import MemberPage from '../modules/members/MemberPage';
 import AddMemberPage from '../modules/members/addMember/AddMemberPage';
 import EditMemberPage from '../modules/members/editMember/EditMemberPage';
@@ -610,10 +610,13 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/hr/hr-reports/salary-report',
 ]);
 
+/*
+ * This function is used to define the pageElement type.
+*/
 const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
   switch (page) {
     case 'dashboard':
-      return <DashboardPage variant="overall" />;
+      return <OverviewDashboardPage />;
     case 'branch':
       return <BranchPage />;
     case 'department':
@@ -1095,6 +1098,9 @@ const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
   }
 };
 
+/*
+ * This function is used to define the AppRoutes type.
+*/
 export default function AppRoutes() {
   return (
     <Routes>
@@ -1109,7 +1115,7 @@ export default function AppRoutes() {
 
       <Route element={<AdminLayout />}>
         <Route path="/dashboard" element={<Navigate to="/dashboard/overview" replace />} />
-        <Route path="/dashboard/overview" element={<DashboardPage variant="overall" />} />
+        <Route path="/dashboard/overview" element={<OverviewDashboardPage />} />
 
         <Route path="/hub/:sectionId" element={<SectionHubPage />} />
         <Route path="/hub/:sectionId/:groupSlug" element={<SectionHubPage />} />

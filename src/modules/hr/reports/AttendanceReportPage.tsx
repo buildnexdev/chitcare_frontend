@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the attendance report page for the hr reports.
+ */
 import { CalendarCheck, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -7,8 +13,14 @@ import { SecuritySearch } from '../../userAccess/securityShared';
 import { BranchDepartmentFilters, dayCount, formatDate, localToday, useAttendanceLookups } from '../hrShared';
 import HrReportShell from './HrReportShell';
 
+/*
+ * This function is used to define the monthStart type.
+*/
 const monthStart = () => `${localToday().slice(0, 7)}-01`;
 
+/*
+ * This function is used to define the AttendanceReportPage type.
+*/
 export default function AttendanceReportPage() {
   const { branches, departments } = useAttendanceLookups();
   const [from, setFrom] = useState(monthStart());

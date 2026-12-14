@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep attachment list page for the suit file ep attachments.
+ */
 import { Ban, Paperclip } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -12,12 +18,18 @@ import {
 
 const ENTRY_PATH = '/transactions/suite-file/ep-attachments-entry';
 
+/*
+ * This function is used to define the jdrSummary type.
+*/
 const jdrSummary = (row: SuitFileEpAttachmentRecord) => {
   const jdrs = row.jdrs ?? [];
   if (!jdrs.length) return '—';
   return `${jdrs.filter((jdr) => jdr.selected).length} / ${jdrs.length}`;
 };
 
+/*
+ * This function is used to define the SuitFileEpAttachmentListPage type.
+*/
 export default function SuitFileEpAttachmentListPage() {
   return (
     <TxnListPage<SuitFileEpAttachmentRecord>

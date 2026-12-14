@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the specimen letter page for the reports notices.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -12,6 +18,9 @@ import { FileCheck2, FileSignature } from 'lucide-react';
 import { formatDate, todayIso } from '../enrollments/reportShared';
 import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
+/*
+ * This function is used to define the Kind type.
+*/
 type Kind = 'a' | 'b';
 
 const meta: Record<
@@ -34,6 +43,9 @@ const meta: Record<
   },
 };
 
+/*
+ * This function is used to define the SpecimenLetterPage type.
+*/
 export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
   const cfg = meta[kind];
   const navigate = useNavigate();
@@ -203,10 +215,16 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
   );
 }
 
+/*
+ * This function is used to define the SpecimenAPage type.
+*/
 export function SpecimenAPage() {
   return <SpecimenLetterPage kind="a" />;
 }
 
+/*
+ * This function is used to define the SpecimenBPage type.
+*/
 export function SpecimenBPage() {
   return <SpecimenLetterPage kind="b" />;
 }

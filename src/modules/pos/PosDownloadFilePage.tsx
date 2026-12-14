@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pos download file page.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   CheckCircle2,
@@ -39,6 +45,9 @@ const FORMAT_ICONS: Record<PosFileFormat, ReactNode> = {
   txt: <NotebookText size={18} />,
 };
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = { branchId: string; agentId: string; format: PosFileFormat };
 
 const schema = Yup.object({
@@ -49,6 +58,9 @@ const schema = Yup.object({
     .required('Select a file format'),
 });
 
+/*
+ * This function is used to define the PosDownloadFilePage type.
+*/
 export default function PosDownloadFilePage() {
   const navigate = useNavigate();
   const agentSeq = useRef(0);

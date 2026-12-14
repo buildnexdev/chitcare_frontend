@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place route page for the places routes.
+ */
 import { Route } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
 import { placeRouteApi, type PlaceRouteRecord } from '../../../services/placeService';
 import { idFilter, placeStatusActions, STATUS_FILTER, useBranchFilter } from '../placeListOptions';
 
+/*
+ * This function is used to define the PlaceRoutePage type.
+*/
 export default function PlaceRoutePage() {
   const branchFilter = useBranchFilter();
   return (

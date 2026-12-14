@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the company investment vacant chits page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PiggyBank, SlidersHorizontal, TableProperties } from 'lucide-react';
@@ -34,6 +40,9 @@ const emptyTotals = {
   bidAmt: 0,
 };
 
+/*
+ * This function is used to define the CompanyInvestmentVacantChitsPage type.
+*/
 export default function CompanyInvestmentVacantChitsPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook entry form page for the staff tr books.
+ */
 import { Formik, Form, Field, type FieldProps } from 'formik';
 import { BookMarked, Hash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,13 +30,22 @@ import {
 const LIST_PATH = '/masters/tr-book-entries';
 const MAX_RECEIPT_NO = 99999999;
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit';
 
+/*
+ * This function is used to define the TRBookEntryFormPageProps type.
+*/
 type TRBookEntryFormPageProps = {
   mode: FormMode;
   entryId?: number;
 };
 
+/*
+ * This function is used to define the wholeNumber type.
+*/
 const wholeNumber = (label: string) =>
   Yup.number()
     .transform((value, original) => (original === '' ? undefined : value))
@@ -57,6 +72,9 @@ const schema = Yup.object({
   ),
 });
 
+/*
+ * This function is used to define the DigitsField type.
+*/
 function DigitsField({
   name,
   placeholder,
@@ -86,6 +104,9 @@ function DigitsField({
   );
 }
 
+/*
+ * This function is used to define the TRBookEntryFormPage type.
+*/
 export default function TRBookEntryFormPage({ mode, entryId }: TRBookEntryFormPageProps) {
   const navigate = useNavigate();
   const isEdit = mode === 'edit';

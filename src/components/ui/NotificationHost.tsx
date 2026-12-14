@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the notification host for the components ui.
+ */
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { isValidElement, useEffect, useState, type ReactNode } from 'react';
 import {
@@ -15,6 +21,9 @@ const ICONS: Record<NotificationType, typeof Info> = {
   danger: XCircle,
 };
 
+/*
+ * This function is used to define the renderContent type.
+*/
 const renderContent = (value: ReactNode) => {
   if (value == null || value === '') return null;
   if (typeof value === 'string') {
@@ -28,6 +37,9 @@ const renderContent = (value: ReactNode) => {
   return String(value);
 };
 
+/*
+ * This function is used to define the NotificationCard type.
+*/
 function NotificationCard({ item }: { item: AppNotification }) {
   const Icon = ICONS[item.type] ?? Info;
   return (
@@ -60,6 +72,9 @@ function NotificationCard({ item }: { item: AppNotification }) {
   );
 }
 
+/*
+ * This function is used to define the NotificationHost type.
+*/
 export default function NotificationHost() {
   const [items, setItems] = useState<AppNotification[]>([]);
 

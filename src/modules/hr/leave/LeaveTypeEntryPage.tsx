@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the leave type entry page for the hr leave.
+ */
 import { CalendarCog, List, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -20,6 +26,9 @@ const blank: LeaveTypePayload = {
   description: '',
 };
 
+/*
+ * This function is used to define the LeaveTypeEntryPage type.
+*/
 export default function LeaveTypeEntryPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();

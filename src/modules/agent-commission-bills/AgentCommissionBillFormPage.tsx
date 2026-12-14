@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission bill form page for the agent commission bills.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarRange, Layers, ReceiptText, Search, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -30,9 +36,15 @@ import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-recei
 const LIST_PATH = '/transactions/agents/agent-commission-bill-entry-list';
 const PERCENT_RE = /^\d{1,3}(\.\d{1,2})?$/;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the notFuture type.
+*/
 const notFuture = (label: string) =>
   Yup.string()
     .required(`${label} is required`)
@@ -84,9 +96,15 @@ const schema = Yup.object({
   ),
 });
 
+/*
+ * This function is used to define the lineRef type.
+*/
 const lineRef = (line: AgentCommissionBillLine) =>
   line.chitRef || [line.groupCode, line.ticketNumber].filter(Boolean).join(' ') || '—';
 
+/*
+ * This function is used to define the AgentCommissionBillFormPage type.
+*/
 export default function AgentCommissionBillFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid offer letter service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BidOfferLetterRecord type.
+*/
 export type BidOfferLetterRecord = {
   bidOfferId: number;
   branchId: number;
@@ -23,6 +32,9 @@ export type BidOfferLetterRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the BidOfferLetterPreview type.
+*/
 export type BidOfferLetterPreview = {
   groupMemberId: number;
   groupId: number;
@@ -33,6 +45,9 @@ export type BidOfferLetterPreview = {
   groupName: string | null;
 };
 
+/*
+ * This function is used to define the BidOfferLetterFormValues type.
+*/
 export type BidOfferLetterFormValues = {
   branchId: string;
   groupId: string;
@@ -48,6 +63,9 @@ export type BidOfferLetterFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyBidOfferLetterForm type.
+*/
 export const emptyBidOfferLetterForm = (): BidOfferLetterFormValues => ({
   branchId: '',
   groupId: '',
@@ -63,6 +81,9 @@ export const emptyBidOfferLetterForm = (): BidOfferLetterFormValues => ({
   remarks: '',
 });
 
+/*
+ * This function is used to define the recordToBidOfferForm type.
+*/
 export const recordToBidOfferForm = (record: BidOfferLetterRecord): BidOfferLetterFormValues => ({
   branchId: record.branchId ? String(record.branchId) : '',
   groupId: record.groupId ? String(record.groupId) : '',
@@ -78,6 +99,9 @@ export const recordToBidOfferForm = (record: BidOfferLetterRecord): BidOfferLett
   remarks: record.remarks ?? '',
 });
 
+/*
+ * This function is used to define the buildBidOfferPayload type.
+*/
 export const buildBidOfferPayload = (values: BidOfferLetterFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

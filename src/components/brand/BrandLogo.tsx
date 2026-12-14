@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the brand logo for the components brand.
+ */
+/*
+ * This function is used to define the BrandLogoProps type.
+*/
 type BrandLogoProps = {
   variant?: 'full' | 'mark' | 'wide' | 'lockup';
   className?: string;
@@ -6,6 +15,9 @@ type BrandLogoProps = {
 
 const SRC = '/brand/chit-solution-logo.png';
 
+/*
+ * This function is used to define the BrandLogo type.
+*/
 export default function BrandLogo({
   variant = 'full',
   className = '',

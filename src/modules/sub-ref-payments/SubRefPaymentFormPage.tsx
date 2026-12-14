@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sub ref payment form page for the sub ref payments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, HandCoins, Ticket, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -36,6 +42,9 @@ const clearedPosition = {
   netPayable: '0',
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean, originalAmount: number) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -73,6 +82,9 @@ const buildSchema = (isEdit: boolean, originalAmount: number) =>
     ),
   });
 
+/*
+ * This function is used to define the SubRefPaymentFormPage type.
+*/
 export default function SubRefPaymentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

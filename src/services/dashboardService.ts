@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the dashboard service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the DashboardActivity type.
+*/
 export type DashboardActivity = {
   id: string;
   type: string;
@@ -9,6 +18,9 @@ export type DashboardActivity = {
   occurredAt: string | null;
 };
 
+/*
+ * This function is used to define the DashboardBranchSummary type.
+*/
 export type DashboardBranchSummary = {
   branchId: number;
   branchCode: string | null;
@@ -17,17 +29,26 @@ export type DashboardBranchSummary = {
   groupCount: number;
 };
 
+/*
+ * This function is used to define the DashboardStatusCount type.
+*/
 export type DashboardStatusCount = {
   status: string;
   count: number;
 };
 
+/*
+ * This function is used to define the DashboardMonthTrend type.
+*/
 export type DashboardMonthTrend = {
   month: string;
   label: string;
   amount: number;
 };
 
+/*
+ * This function is used to define the DashboardSummary type.
+*/
 export type DashboardSummary = {
   totalMembers: number;
   activeChitGroups: number;
@@ -47,6 +68,9 @@ export type DashboardSummary = {
   groupsByStatus: DashboardStatusCount[];
 };
 
+/*
+ * This function is used to define the FinancialYearLookup type.
+*/
 export type FinancialYearLookup = {
   financialYearId: number;
   yearCode: string | null;
@@ -56,6 +80,9 @@ export type FinancialYearLookup = {
   status: string | null;
 };
 
+/*
+ * This function is used to define the fetchDashboardSummary type.
+*/
 export const fetchDashboardSummary = async (): Promise<DashboardSummary> => {
   const response = await api.get('/dashboard');
   const data = unwrapApiData<Partial<DashboardSummary>>(response.data);
@@ -79,8 +106,14 @@ export const fetchDashboardSummary = async (): Promise<DashboardSummary> => {
   };
 };
 
+/*
+ * This function is used to define the DashboardPeriod type.
+*/
 export type DashboardPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
 
+/*
+ * This function is used to define the BusinessCollectionPoint type.
+*/
 export type BusinessCollectionPoint = {
   key: string;
   label: string;
@@ -89,6 +122,9 @@ export type BusinessCollectionPoint = {
   receipts: number;
 };
 
+/*
+ * This function is used to define the BusinessCollectionReport type.
+*/
 export type BusinessCollectionReport = {
   period: DashboardPeriod;
   from: string;
@@ -103,6 +139,9 @@ export type BusinessCollectionReport = {
   series: BusinessCollectionPoint[];
 };
 
+/*
+ * This function is used to define the MasterEntityKey type.
+*/
 export type MasterEntityKey =
   | 'members'
   | 'chitGroups'
@@ -113,6 +152,9 @@ export type MasterEntityKey =
   | 'staff'
   | 'banks';
 
+/*
+ * This function is used to define the MasterCardTotals type.
+*/
 export type MasterCardTotals = {
   total: number;
   active: number;
@@ -120,6 +162,9 @@ export type MasterCardTotals = {
   newInPeriod: number;
 };
 
+/*
+ * This function is used to define the MasterTrendPoint type.
+*/
 export type MasterTrendPoint = {
   key: string;
   label: string;
@@ -128,6 +173,9 @@ export type MasterTrendPoint = {
   guarantors: number;
 };
 
+/*
+ * This function is used to define the MasterBranchRow type.
+*/
 export type MasterBranchRow = {
   branchId: number;
   branchName: string;
@@ -137,6 +185,9 @@ export type MasterBranchRow = {
   staff: number;
 };
 
+/*
+ * This function is used to define the MastersDashboard type.
+*/
 export type MastersDashboard = {
   from: string;
   to: string;
@@ -160,6 +211,9 @@ const MASTER_KEYS: MasterEntityKey[] = [
   'banks',
 ];
 
+/*
+ * This function is used to define the fetchMastersDashboard type.
+*/
 export const fetchMastersDashboard = async (params: {
   from: string;
   to: string;
@@ -194,6 +248,9 @@ export const fetchMastersDashboard = async (params: {
   };
 };
 
+/*
+ * This function is used to define the TransactionCardKey type.
+*/
 export type TransactionCardKey =
   | 'memberCollection'
   | 'advanceReceipts'
@@ -206,6 +263,9 @@ export type TransactionCardKey =
   | 'chequesReceived'
   | 'penalties';
 
+/*
+ * This function is used to define the TransactionCard type.
+*/
 export type TransactionCard = {
   available: boolean;
   amount: number;
@@ -215,12 +275,18 @@ export type TransactionCard = {
   split: Array<{ label: string; amount: number; count: number }>;
 };
 
+/*
+ * This function is used to define the TransactionAmountCount type.
+*/
 export type TransactionAmountCount = {
   status: string;
   count: number;
   amount: number;
 };
 
+/*
+ * This function is used to define the TransactionTrendPoint type.
+*/
 export type TransactionTrendPoint = {
   key: string;
   label: string;
@@ -228,6 +294,9 @@ export type TransactionTrendPoint = {
   payments: number;
 };
 
+/*
+ * This function is used to define the TransactionGroupRow type.
+*/
 export type TransactionGroupRow = {
   groupId: number;
   groupCode: string | null;
@@ -236,6 +305,9 @@ export type TransactionGroupRow = {
   receipts: number;
 };
 
+/*
+ * This function is used to define the TransactionBranchRow type.
+*/
 export type TransactionBranchRow = {
   branchId: number;
   branchName: string;
@@ -244,6 +316,9 @@ export type TransactionBranchRow = {
   receipts: number;
 };
 
+/*
+ * This function is used to define the TransactionRecentRow type.
+*/
 export type TransactionRecentRow = {
   type: string;
   flow: 'in' | 'out' | 'none';
@@ -254,6 +329,9 @@ export type TransactionRecentRow = {
   path: string;
 };
 
+/*
+ * This function is used to define the TransactionsDashboard type.
+*/
 export type TransactionsDashboard = {
   from: string;
   to: string;
@@ -285,6 +363,9 @@ const TRANSACTION_CARD_KEYS: TransactionCardKey[] = [
   'penalties',
 ];
 
+/*
+ * This function is used to define the toAmountCounts type.
+*/
 const toAmountCounts = (value: unknown): TransactionAmountCount[] =>
   Array.isArray(value)
     ? value.map((row: Partial<TransactionAmountCount>) => ({
@@ -294,6 +375,9 @@ const toAmountCounts = (value: unknown): TransactionAmountCount[] =>
       }))
     : [];
 
+/*
+ * This function is used to define the fetchTransactionsDashboard type.
+*/
 export const fetchTransactionsDashboard = async (params: {
   from: string;
   to: string;
@@ -371,11 +455,17 @@ export const fetchTransactionsDashboard = async (params: {
   };
 };
 
+/*
+ * This function is used to define the fetchActiveFinancialYear type.
+*/
 export const fetchActiveFinancialYear = async (): Promise<FinancialYearLookup | null> => {
   const response = await api.get('/dashboard/lookups/financial-year');
   return unwrapApiData<FinancialYearLookup | null>(response.data);
 };
 
+/*
+ * This function is used to define the fetchBusinessCollection type.
+*/
 export const fetchBusinessCollection = async (options: {
   period: DashboardPeriod;
   from?: string;
@@ -410,4 +500,58 @@ export const fetchBusinessCollection = async (options: {
         }))
       : [],
   };
+};
+
+/* ---------- Overall dashboard (date range) ---------- */
+export type LabelValue = { label: string; value: number };
+
+/*
+ * This function is used to define the DashboardOverview type.
+*/
+export type DashboardOverview = {
+  range: { from: string; to: string; bucket: 'day' | 'week' | 'month'; days: number; previousFrom: string; previousTo: string };
+  totals: {
+    members: { total: number; active: number; newInRange: number };
+    chits: { total: number; active: number; newInRange: number };
+    branches: { total: number; active: number };
+    agents: { total: number; active: number; newInRange: number };
+  };
+  collection: {
+    total: number;
+    receipts: number;
+    previousTotal: number;
+    trend: Array<{ key: string; label: string; amount: number; receipts: number }>;
+    byMode: LabelValue[];
+    byType: LabelValue[];
+  };
+  business: {
+    enrollments: number;
+    enrollmentValue: number;
+    auctions: number;
+    auctionValue: number;
+    series: Array<{ key: string; label: string; members: number; enrollments: number; auctions: number }>;
+  };
+  members: { byStatus: LabelValue[]; byGender: LabelValue[]; byType: LabelValue[]; byBranch: LabelValue[] };
+  agents: {
+    byStatus: LabelValue[];
+    topCollection: Array<LabelValue & { receipts: number }>;
+    memberLoad: LabelValue[];
+  };
+  branches: Array<{ id: number; name: string; members: number; chits: number; agents: number; staff: number; collection: number }>;
+  staff: {
+    total: number;
+    newInRange: number;
+    byDepartment: LabelValue[];
+    byStatus: LabelValue[];
+    byDesignation: LabelValue[];
+    attendance: LabelValue[];
+  };
+};
+
+/*
+ * This function is used to define the fetchDashboardOverview type.
+*/
+export const fetchDashboardOverview = async (from: string, to: string): Promise<DashboardOverview> => {
+  const response = await api.get('/dashboard/overview', { params: { from, to } });
+  return unwrapApiData<DashboardOverview>(response.data);
 };

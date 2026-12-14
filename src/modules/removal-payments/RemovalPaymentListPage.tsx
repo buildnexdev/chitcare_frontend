@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the removal payment list page for the removal payments.
+ */
 import { HandCoins, Printer, Ban } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,6 +17,9 @@ import {
 
 const ENTRY_PATH = '/transactions/members/payments-to-member-removal-entry';
 
+/*
+ * This function is used to define the RemovalPaymentListPage type.
+*/
 export default function RemovalPaymentListPage() {
   return (
     <TxnListPage<RemovalPaymentRecord>

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the transaction type list page for the transaction types.
+ */
 import { ArrowLeftRight } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
 import {
@@ -5,6 +11,9 @@ import {
   type TransactionTypeRecord,
 } from '../../services/transactionTypeService';
 
+/*
+ * This function is used to define the TransactionTypeListPage type.
+*/
 export default function TransactionTypeListPage() {
   return (
     <MasterCrudList<TransactionTypeRecord>

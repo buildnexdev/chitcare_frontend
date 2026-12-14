@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the penalty form page for the penalties.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Building2, CalendarCheck, Gavel, ReceiptIndianRupee, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -35,6 +41,9 @@ import {
 const LIST_PATH = '/transactions/members/penalties-entry-list';
 const SERIES = 'PNLT';
 
+/*
+ * This function is used to define the ChargeKey type.
+*/
 type ChargeKey = 'bankCharge' | 'prlAmount' | 'othersAmount' | 'ucplAmount' | 'mrclAmount';
 
 const CHARGES: Array<{ key: ChargeKey; label: string }> = [
@@ -45,6 +54,9 @@ const CHARGES: Array<{ key: ChargeKey; label: string }> = [
   { key: 'mrclAmount', label: 'MRCL' },
 ];
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -56,6 +68,9 @@ const clearedPosition: Partial<PenaltyFormValues> = {
   previousCharges: '0',
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -101,6 +116,9 @@ const buildSchema = (isEdit: boolean) =>
     ),
   });
 
+/*
+ * This function is used to define the PenaltyFormPage type.
+*/
 export default function PenaltyFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

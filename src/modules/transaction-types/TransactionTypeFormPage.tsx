@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the transaction type form page for the transaction types.
+ */
 import { Formik, Form, Field } from 'formik';
 import { ArrowLeftRight, Hash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,8 +31,14 @@ import {
 
 const LIST_PATH = '/masters/transaction-types';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the TransactionTypeFormPageProps type.
+*/
 type TransactionTypeFormPageProps = {
   mode: FormMode;
   transactionTypeId?: number;
@@ -49,6 +61,9 @@ const schema = Yup.object({
   voucherSeries: Yup.string().trim().max(100, 'Maximum 100 characters').nullable(),
 });
 
+/*
+ * This function is used to define the TransactionTypeFormPage type.
+*/
 export default function TransactionTypeFormPage({
   mode,
   transactionTypeId,

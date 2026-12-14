@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the salary structure list page for the hr payroll.
+ */
 import { IndianRupee, Pencil, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -19,8 +25,14 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the Filter type.
+*/
 type Filter = '' | 'Configured' | 'Not configured';
 
+/*
+ * This function is used to define the SalaryStructureListPage type.
+*/
 export default function SalaryStructureListPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

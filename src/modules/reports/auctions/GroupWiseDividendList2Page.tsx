@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise dividend list2 page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Coins, Layers, SlidersHorizontal } from 'lucide-react';
@@ -28,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/auctions/group-wise-dividend-list-2';
 
+/*
+ * This function is used to define the GroupWiseDividendList2Page type.
+*/
 export default function GroupWiseDividendList2Page() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

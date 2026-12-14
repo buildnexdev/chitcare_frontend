@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the support tickets page for the support modules.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the support tickets page for the support modules.
+ */
 import { LifeBuoy, Plus, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,6 +18,9 @@ import '../../styles/security.css';
 import '../../styles/attendance.css';
 import '../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the SupportTicketsPage type.
+*/
 export default function SupportTicketsPage() {
   const navigate = useNavigate();
 

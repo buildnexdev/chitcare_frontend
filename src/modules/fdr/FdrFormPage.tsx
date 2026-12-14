@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the fdr form page.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
@@ -57,18 +63,27 @@ import '../../styles/self-chit-form.css';
 
 const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
+/*
+ * This function is used to define the isImageFile type.
+*/
 function isImageFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
   if (file?.type?.startsWith('image/')) return true;
   const name = (file?.name || fileName || url || '').toLowerCase();
   return /\.(png|jpe?g|jfif|webp|gif|bmp)$/i.test(name);
 }
 
+/*
+ * This function is used to define the isPdfFile type.
+*/
 function isPdfFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
   if (file?.type === 'application/pdf') return true;
   const name = (file?.name || fileName || url || '').toLowerCase();
   return name.includes('.pdf');
 }
 
+/*
+ * This function is used to define the IfscAutoFillField type.
+*/
 function IfscAutoFillField({
   readOnly,
   value,
@@ -175,6 +190,9 @@ function IfscAutoFillField({
   );
 }
 
+/*
+ * This function is used to define the FdrDocumentField type.
+*/
 function FdrDocumentField({
   readOnly,
   selectedFile,
@@ -286,8 +304,14 @@ function FdrDocumentField({
 
 const LIST_PATH = '/chit-group/fdr-information';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the FdrFormPageProps type.
+*/
 type FdrFormPageProps = {
   mode: FormMode;
   fdrId?: number;
@@ -339,12 +363,18 @@ const schema = Yup.object({
     .required('Verification status is required'),
 });
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the formatDateTime type.
+*/
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return '-';
   const date = new Date(value);
@@ -352,6 +382,9 @@ const formatDateTime = (value: string | null | undefined) => {
   return date.toLocaleString('en-IN');
 };
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
@@ -360,6 +393,9 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+/*
+ * This function is used to define the FdrFormPage type.
+*/
 export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
@@ -1015,6 +1051,9 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
   );
 }
 
+/*
+ * This function is used to define the FormPageHeader type.
+*/
 function FormPageHeader({ title }: { title: string }) {
   return (
     <header className="sc-head">
@@ -1033,6 +1072,9 @@ function FormPageHeader({ title }: { title: string }) {
   );
 }
 
+/*
+ * This function is used to define the FormSectionHint type.
+*/
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
     <div className="sc-section-title">

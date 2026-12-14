@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pos export.
+ */
 import type { PosDownloadPayload } from '../../services/posService';
 
+/*
+ * This function is used to define the PosFileFormat type.
+*/
 export type PosFileFormat = 'json' | 'excel' | 'csv' | 'pdf' | 'txt';
 
 export const POS_FORMATS: { value: PosFileFormat; label: string; ext: string; hint: string }[] = [
@@ -10,17 +19,29 @@ export const POS_FORMATS: { value: PosFileFormat; label: string; ext: string; hi
   { value: 'txt', label: 'Notepad', ext: 'txt', hint: 'Plain text report' },
 ];
 
+/*
+ * This function is used to define the Cell type.
+*/
 type Cell = string | number | null;
 
+/*
+ * This function is used to define the posFileName type.
+*/
 export const posFileName = (agentId: string | number, format: PosFileFormat) =>
   `pos-outstanding-${agentId}.${POS_FORMATS.find((f) => f.value === format)?.ext ?? 'json'}`;
 
+/*
+ * This function is used to define the labelOf type.
+*/
 const labelOf = (key: string) =>
   key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .replace(/^\w/, (c) => c.toUpperCase());
 
+/*
+ * This function is used to define the cellOf type.
+*/
 const cellOf = (value: unknown): Cell => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return value;
@@ -41,6 +62,9 @@ const toTable = (payload: PosDownloadPayload) => {
   };
 };
 
+/*
+ * This function is used to define the metaOf type.
+*/
 const metaOf = (payload: PosDownloadPayload, branchName: string): [string, string][] => [
   ['Agent', `${payload.agent.agentName}${payload.agent.agentCode ? ` (${payload.agent.agentCode})` : ''}`],
   ['Branch', branchName || String(payload.branchId)],
@@ -48,14 +72,23 @@ const metaOf = (payload: PosDownloadPayload, branchName: string): [string, strin
   ['Records', String(payload.outstanding?.length ?? 0)],
 ];
 
+/*
+ * This function is used to define the escapeHtml type.
+*/
 const escapeHtml = (value: Cell) =>
   String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
+/*
+ * This function is used to define the escapeCsv type.
+*/
 const escapeCsv = (value: Cell) => {
   const text = String(value ?? '');
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
+/*
+ * This function is used to define the saveBlob type.
+*/
 const saveBlob = (content: BlobPart, type: string, fileName: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');
@@ -67,6 +100,9 @@ const saveBlob = (content: BlobPart, type: string, fileName: string) => {
   URL.revokeObjectURL(url);
 };
 
+/*
+ * This function is used to define the htmlReport type.
+*/
 const htmlReport = (payload: PosDownloadPayload, branchName: string, forPrint: boolean) => {
   const { headers, rows } = toTable(payload);
   const meta = metaOf(payload, branchName)
@@ -93,6 +129,9 @@ const htmlReport = (payload: PosDownloadPayload, branchName: string, forPrint: b
   </body></html>`;
 };
 
+/*
+ * This function is used to define the textReport type.
+*/
 const textReport = (payload: PosDownloadPayload, branchName: string) => {
   const { headers, rows } = toTable(payload);
   const widths = headers.map((h, i) => Math.min(40, Math.max(h.length, ...rows.map((r) => String(r[i] ?? '').length))));

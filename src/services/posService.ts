@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pos service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the PosAgentRecord type.
+*/
 export type PosAgentRecord = {
   agentId: number;
   agentCode: string;
@@ -8,6 +17,9 @@ export type PosAgentRecord = {
   isStaff?: boolean;
 };
 
+/*
+ * This function is used to define the PosDownloadPayload type.
+*/
 export type PosDownloadPayload = {
   generatedAt: string;
   branchId: number;
@@ -63,6 +75,9 @@ export const posApi = {
       .then((r) => unwrapApiData<{ uploadId: number; fileName: string; filePath: string }>(r.data)),
 };
 
+/*
+ * This function is used to define the fileToBase64 type.
+*/
 export const fileToBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

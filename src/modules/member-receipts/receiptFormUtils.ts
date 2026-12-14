@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the receipt form utils for the member receipts.
+ */
 import * as Yup from 'yup';
 import { CHEQUE_MODES } from '../../services/memberReceiptService';
 
 export const MAX_AMOUNT = 999999999;
 const MONEY_RE = /^\d+(\.\d{1,2})?$/;
 
+/*
+ * This function is used to define the money type.
+*/
 export const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -12,30 +21,51 @@ export const money = (value: number | null | undefined) =>
         maximumFractionDigits: 2,
       });
 
+/*
+ * This function is used to define the num type.
+*/
 export const num = (value: string | number | null | undefined) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 };
 
+/*
+ * This function is used to define the isoOf type.
+*/
 const isoOf = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/*
+ * This function is used to define the todayIso type.
+*/
 export const todayIso = () => isoOf(new Date());
 
+/*
+ * This function is used to define the monthsAgoIso type.
+*/
 export const monthsAgoIso = (months: number) => {
   const d = new Date();
   d.setMonth(d.getMonth() - months);
   return isoOf(d);
 };
 
+/*
+ * This function is used to define the sanitizeMoney type.
+*/
 export const sanitizeMoney = (raw: string) => {
   const cleaned = raw.replace(/[^\d.]/g, '');
   const [whole, ...rest] = cleaned.split('.');
   return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
 };
 
+/*
+ * This function is used to define the isChequeMode type.
+*/
 export const isChequeMode = (mode: string | undefined) => CHEQUE_MODES.has(mode ?? '');
 
+/*
+ * This function is used to define the moneyField type.
+*/
 export const moneyField = (label: string) =>
   Yup.string()
     .trim()

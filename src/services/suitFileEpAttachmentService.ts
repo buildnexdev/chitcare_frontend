@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep attachment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the JdrChecklistItem type.
+*/
 export type JdrChecklistItem = { id: number; name: string; selected: boolean };
 
+/*
+ * This function is used to define the SuitFileEpAttachmentPreview type.
+*/
 export type SuitFileEpAttachmentPreview = {
   suitFileId: number | null;
   suitFileNo: string | null;
@@ -17,6 +29,9 @@ export type SuitFileEpAttachmentPreview = {
   jdrs: JdrChecklistItem[];
 };
 
+/*
+ * This function is used to define the SuitFileEpAttachmentRecord type.
+*/
 export type SuitFileEpAttachmentRecord = {
   attachmentId: number;
   branchId: number;
@@ -37,6 +52,9 @@ export type SuitFileEpAttachmentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileEpAttachmentFormValues type.
+*/
 export type SuitFileEpAttachmentFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -61,6 +79,9 @@ export const ATTACH_TYPE_OPTIONS = [
   'Miscellaneous',
 ] as const;
 
+/*
+ * This function is used to define the emptySuitFileEpAttachmentForm type.
+*/
 export const emptySuitFileEpAttachmentForm = (): SuitFileEpAttachmentFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -78,6 +99,9 @@ export const emptySuitFileEpAttachmentForm = (): SuitFileEpAttachmentFormValues 
   epClaimAmount: '',
 });
 
+/*
+ * This function is used to define the recordToSuitFileEpAttachmentForm type.
+*/
 export const recordToSuitFileEpAttachmentForm = (
   record: SuitFileEpAttachmentRecord
 ): SuitFileEpAttachmentFormValues => ({
@@ -97,6 +121,9 @@ export const recordToSuitFileEpAttachmentForm = (
   epClaimAmount: String(record.epClaimAmount ?? ''),
 });
 
+/*
+ * This function is used to define the buildSuitFileEpAttachmentPayload type.
+*/
 export const buildSuitFileEpAttachmentPayload = (values: SuitFileEpAttachmentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   suitFileId: values.suitFileId ? Number(values.suitFileId) : null,

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid payment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BidPaymentRecord type.
+*/
 export type BidPaymentRecord = {
   paymentId: number;
   branchId: number;
@@ -39,6 +48,9 @@ export type BidPaymentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the BidPaymentFormValues type.
+*/
 export type BidPaymentFormValues = {
   branchId: string;
   groupId: string;
@@ -71,6 +83,9 @@ export type BidPaymentFormValues = {
   netPayable: string;
 };
 
+/*
+ * This function is used to define the emptyBidPaymentForm type.
+*/
 export const emptyBidPaymentForm = (): BidPaymentFormValues => ({
   branchId: '',
   groupId: '',
@@ -103,6 +118,9 @@ export const emptyBidPaymentForm = (): BidPaymentFormValues => ({
   netPayable: '0',
 });
 
+/*
+ * This function is used to define the recordToBidPaymentForm type.
+*/
 export const recordToBidPaymentForm = (record: BidPaymentRecord): BidPaymentFormValues => ({
   branchId: String(record.branchId || ''),
   groupId: record.groupId ? String(record.groupId) : '',
@@ -135,6 +153,9 @@ export const recordToBidPaymentForm = (record: BidPaymentRecord): BidPaymentForm
   netPayable: String(record.netPayable ?? 0),
 });
 
+/*
+ * This function is used to define the buildBidPaymentPayload type.
+*/
 export const buildBidPaymentPayload = (values: BidPaymentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

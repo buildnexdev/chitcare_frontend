@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court dairy service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the CourtDairyPreview type.
+*/
 export type CourtDairyPreview = {
   suitFileId: number;
   suitFileNo: string;
@@ -11,6 +20,9 @@ export type CourtDairyPreview = {
   sfAmount: number;
 };
 
+/*
+ * This function is used to define the CourtDairyRecord type.
+*/
 export type CourtDairyRecord = {
   dairyId: number;
   branchId: number;
@@ -32,6 +44,9 @@ export type CourtDairyRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the CourtDairyFormValues type.
+*/
 export type CourtDairyFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -52,6 +67,9 @@ export type CourtDairyFormValues = {
 
 export const CASE_STATUS_OPTIONS = ['Suit Filed', 'Decree', 'EP', 'SF'] as const;
 
+/*
+ * This function is used to define the emptyCourtDairyForm type.
+*/
 export const emptyCourtDairyForm = (): CourtDairyFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -70,6 +88,9 @@ export const emptyCourtDairyForm = (): CourtDairyFormValues => ({
   sfAmount: '',
 });
 
+/*
+ * This function is used to define the recordToCourtDairyForm type.
+*/
 export const recordToCourtDairyForm = (record: CourtDairyRecord): CourtDairyFormValues => ({
   branchId: String(record.branchId || ''),
   suitFileNo: record.suitFileNo ?? '',
@@ -88,6 +109,9 @@ export const recordToCourtDairyForm = (record: CourtDairyRecord): CourtDairyForm
   sfAmount: String(record.sfAmount ?? ''),
 });
 
+/*
+ * This function is used to define the buildCourtDairyPayload type.
+*/
 export const buildCourtDairyPayload = (values: CourtDairyFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   suitFileId: values.suitFileId ? Number(values.suitFileId) : null,

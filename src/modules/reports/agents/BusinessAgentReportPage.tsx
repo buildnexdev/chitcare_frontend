@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the business agent report page for the reports agents.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BriefcaseBusiness, Receipt, SlidersHorizontal } from 'lucide-react';
@@ -29,6 +35,9 @@ import {
 
 const PAGE_PATH = '/reports/agents/business-agent-report';
 
+/*
+ * This function is used to define the BusinessAgentReportPage type.
+*/
 export default function BusinessAgentReportPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

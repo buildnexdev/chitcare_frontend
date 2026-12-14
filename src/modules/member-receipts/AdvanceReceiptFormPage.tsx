@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the advance receipt form page for the member receipts.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -46,6 +52,9 @@ import {
 const LIST_PATH = '/transactions/members/advance-receipt-entry-list';
 const RECEIPT_TYPE = 'Advance' as const;
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = () => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { groupId, groupMemberId, ...base } = receiptBaseRules(ADVANCE_MODES);
@@ -62,6 +71,9 @@ const buildSchema = () => {
   });
 };
 
+/*
+ * This function is used to define the AdvanceReceiptFormPage type.
+*/
 export default function AdvanceReceiptFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

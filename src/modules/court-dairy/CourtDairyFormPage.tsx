@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court dairy form page.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarClock, FileText, Gavel, NotebookPen, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent, type FocusEvent } from 'react';
@@ -28,9 +34,15 @@ import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 const LIST_PATH = '/transactions/suite-file/court-dairy-entry-list';
 const NOTE_MAX = 1000;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -79,6 +91,9 @@ const clearedSuitFile = {
   sfAmount: '',
 };
 
+/*
+ * This function is used to define the CourtDairyFormPage type.
+*/
 export default function CourtDairyFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

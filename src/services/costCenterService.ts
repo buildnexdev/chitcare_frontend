@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost center service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -15,6 +21,9 @@ export const COST_CENTER_NATURES = ['Revenue', 'Expense', 'Both'] as const;
 export const BUDGET_PERIODS = ['Monthly', 'Quarterly', 'Yearly'] as const;
 export const COMPANIES = ['Chit Solution'] as const;
 
+/*
+ * This function is used to define the CostCenterRecord type.
+*/
 export type CostCenterRecord = {
   costCenterId: number;
   costCenterCode: string;
@@ -64,6 +73,9 @@ export type CostCenterRecord = {
   updatedAt?: string | null;
 };
 
+/*
+ * This function is used to define the CostCenterDetail type.
+*/
 export type CostCenterDetail = CostCenterRecord & {
   childCostCenters: Array<{
     costCenterId: number;
@@ -91,6 +103,9 @@ export type CostCenterDetail = CostCenterRecord & {
   };
 };
 
+/*
+ * This function is used to define the CostCenterFormValues type.
+*/
 export type CostCenterFormValues = {
   costCenterCode: string;
   costCenterName: string;
@@ -123,6 +138,9 @@ export type CostCenterFormValues = {
   displayOrder: string;
 };
 
+/*
+ * This function is used to define the emptyCostCenterForm type.
+*/
 export const emptyCostCenterForm = (): CostCenterFormValues => ({
   costCenterCode: '',
   costCenterName: '',
@@ -155,6 +173,9 @@ export const emptyCostCenterForm = (): CostCenterFormValues => ({
   displayOrder: '',
 });
 
+/*
+ * This function is used to define the CostCenterListParams type.
+*/
 export type CostCenterListParams = {
   page?: number;
   pageSize?: number;
@@ -171,18 +192,27 @@ export type CostCenterListParams = {
   status?: string;
 };
 
+/*
+ * This function is used to define the CostCenterEntryValues type.
+*/
 export type CostCenterEntryValues = {
   costCenterName: string;
   costCategoryId: string;
   defaultAccountId: string;
 };
 
+/*
+ * This function is used to define the emptyCostCenterEntry type.
+*/
 export const emptyCostCenterEntry = (): CostCenterEntryValues => ({
   costCenterName: '',
   costCategoryId: '',
   defaultAccountId: '',
 });
 
+/*
+ * This function is used to define the buildCostCenterEntryPayload type.
+*/
 export const buildCostCenterEntryPayload = (values: CostCenterEntryValues) => ({
   costCenterName: values.costCenterName.trim(),
   costCategoryId: values.costCategoryId ? Number(values.costCategoryId) : null,

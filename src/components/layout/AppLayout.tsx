@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the app layout for the components layout.
+ */
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -11,6 +17,9 @@ import Sidebar from './Sidebar';
 
 const SIDEBAR_KEY = 'chitcare-sidebar-open';
 
+/*
+ * This function is used to define the AppLayout type.
+*/
 export default function AppLayout() {
   const { token } = useAppSelector((state) => state.auth);
   const location = useLocation();

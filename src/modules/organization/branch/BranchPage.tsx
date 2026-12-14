@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch page for the organization branch.
+ */
 import { Building2, Download } from 'lucide-react';
 import { useRef, useState } from 'react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
@@ -9,17 +15,26 @@ import './branch-ui.css';
 const LIST_PATH = '/organization/branch-management';
 const EXPORT_PAGE_SIZE = 100;
 
+/*
+ * This function is used to define the countIds type.
+*/
 const countIds = (value: string | null | undefined) =>
   String(value ?? '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean).length;
 
+/*
+ * This function is used to define the escapeCsv type.
+*/
 const escapeCsv = (value: unknown) => {
   const text = value == null ? '' : String(value);
   return `"${text.replace(/"/g, '""')}"`;
 };
 
+/*
+ * This function is used to define the downloadBranchesExcel type.
+*/
 const downloadBranchesExcel = (rows: BranchRecord[]) => {
   const headers = [
     'Branch Code',
@@ -75,6 +90,9 @@ const downloadBranchesExcel = (rows: BranchRecord[]) => {
   URL.revokeObjectURL(url);
 };
 
+/*
+ * This function is used to define the toUpdatePayload type.
+*/
 const toUpdatePayload = (row: BranchRecord, isActive: boolean) => ({
   branchCode: row.branchCode,
   branchName: row.branchName,
@@ -95,6 +113,9 @@ const toUpdatePayload = (row: BranchRecord, isActive: boolean) => ({
   isPublish: row.isPublish,
 });
 
+/*
+ * This function is used to define the BranchPage type.
+*/
 export default function BranchPage() {
   const rowsRef = useRef(new Map<number, BranchRecord>());
   const filtersRef = useRef<Record<string, string>>({});

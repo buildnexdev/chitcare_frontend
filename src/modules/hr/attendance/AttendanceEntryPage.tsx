@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the attendance entry page for the hr attendance.
+ */
 import {
   CalendarCheck,
   ChevronLeft,
@@ -39,8 +45,14 @@ import '../../../styles/security.css';
 import '../../../styles/hr-register.css';
 import '../../../styles/attendance.css';
 
+/*
+ * This function is used to define the Draft type.
+*/
 type Draft = Record<number, DailyEntry>;
 
+/*
+ * This function is used to define the entryFromSheet type.
+*/
 const entryFromSheet = (sheet: DailySheet): Draft =>
   Object.fromEntries(
     sheet.data.map((row) => [
@@ -55,9 +67,15 @@ const entryFromSheet = (sheet: DailySheet): Draft =>
     ])
   );
 
+/*
+ * This function is used to define the sameEntry type.
+*/
 const sameEntry = (a: DailyEntry | undefined, b: DailyEntry | undefined) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/*
+ * This function is used to define the AttendanceEntryPage type.
+*/
 export default function AttendanceEntryPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

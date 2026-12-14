@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the masters dashboard page.
+ */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -25,6 +31,9 @@ import {
 import '../../styles/dashboard.css';
 import '../../styles/masters-dashboard.css';
 
+/*
+ * This function is used to define the RangePreset type.
+*/
 type RangePreset =
   | 'today'
   | 'yesterday'
@@ -48,15 +57,24 @@ const RANGE_OPTIONS: Array<{ id: RangePreset; label: string }> = [
 
 const PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#8b5cf6', '#f43f5e', '#0ea5e9', '#84cc16', '#64748b'];
 
+/*
+ * This function is used to define the iso type.
+*/
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+/*
+ * This function is used to define the shift type.
+*/
 const shift = (date: Date, days: number) => {
   const next = new Date(date);
   next.setDate(next.getDate() + days);
   return next;
 };
 
+/*
+ * This function is used to define the resolveRange type.
+*/
 const resolveRange = (preset: RangePreset, custom: { from: string; to: string }) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -87,8 +105,14 @@ const resolveRange = (preset: RangePreset, custom: { from: string; to: string })
   }
 };
 
+/*
+ * This function is used to define the fmt type.
+*/
 const fmt = (value: number) => new Intl.NumberFormat('en-IN').format(value || 0);
 
+/*
+ * This function is used to define the displayDate type.
+*/
 const displayDate = (value: string) =>
   new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', {
     day: '2-digit',
@@ -96,6 +120,9 @@ const displayDate = (value: string) =>
     year: 'numeric',
   });
 
+/*
+ * This function is used to define the Donut type.
+*/
 function Donut({
   items,
   caption,
@@ -143,6 +170,9 @@ function Donut({
   );
 }
 
+/*
+ * This function is used to define the statusItems type.
+*/
 const statusItems = (rows: DashboardStatusCount[]) =>
   rows.map((row, index) => ({
     label: row.status,
@@ -156,6 +186,9 @@ const TREND_SERIES = [
   { key: 'guarantors', label: 'Guarantors', color: '#f59e0b' },
 ] as const;
 
+/*
+ * This function is used to define the TrendChart type.
+*/
 function TrendChart({ data }: { data: MastersDashboard['trend'] }) {
   const max = Math.max(1, ...data.flatMap((point) => TREND_SERIES.map((s) => point[s.key])));
   const total = data.reduce(
@@ -224,6 +257,9 @@ function TrendChart({ data }: { data: MastersDashboard['trend'] }) {
   );
 }
 
+/*
+ * This function is used to define the CardDef type.
+*/
 type CardDef = MasterCardTotals & {
   key: MasterEntityKey;
   label: string;
@@ -234,6 +270,9 @@ type CardDef = MasterCardTotals & {
   path: string;
 };
 
+/*
+ * This function is used to define the MastersDashboardPage type.
+*/
 export default function MastersDashboardPage() {
   const navigate = useNavigate();
   const [preset, setPreset] = useState<RangePreset>('thisMonth');

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the standard narration form page for the standard narrations.
+ */
 import { Formik, Form, Field } from 'formik';
 import { MessageSquareText } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -24,8 +30,14 @@ import {
 const LIST_PATH = '/masters/standard-narrations';
 const NARRATION_MAX = 500;
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the StandardNarrationFormPageProps type.
+*/
 type StandardNarrationFormPageProps = {
   mode: FormMode;
   narrationId?: number;
@@ -40,6 +52,9 @@ const schema = Yup.object({
   ledgerAccountId: Yup.string().nullable(),
 });
 
+/*
+ * This function is used to define the StandardNarrationFormPage type.
+*/
 export default function StandardNarrationFormPage({
   mode,
   narrationId,

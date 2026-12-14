@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent advance payment form page for the agent advance payments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, HandCoins, UserRound, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -29,6 +35,9 @@ import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-recei
 const LIST_PATH = '/transactions/agents/agent-advance-payment-entry-list';
 const CODE_RE = /^[A-Za-z0-9/-]*$/;
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = AgentAdvancePaymentFormValues;
 
 const schema = Yup.object({
@@ -63,6 +72,9 @@ const schema = Yup.object({
   chequeDate: Yup.string().required('Cheque date is required'),
 });
 
+/*
+ * This function is used to define the AgentAdvancePaymentFormPage type.
+*/
 export default function AgentAdvancePaymentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

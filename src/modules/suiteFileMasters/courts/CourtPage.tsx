@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court page for the suite file masters courts.
+ */
 import { Gavel } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -7,6 +13,9 @@ import MasterCrudList, {
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { courtApi, type CourtRecord } from '../../../services/courtService';
 
+/*
+ * This function is used to define the CourtPage type.
+*/
 export default function CourtPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
 

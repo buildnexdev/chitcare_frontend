@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the designation page for the organization designation.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   BriefcaseBusiness,
@@ -38,8 +44,14 @@ const designationSchema = Yup.object({
   status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
 });
 
+/*
+ * This function is used to define the PanelMode type.
+*/
 type PanelMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the DesignationPage type.
+*/
 export default function DesignationPage() {
   const location = useLocation();
   const navigate = useNavigate();

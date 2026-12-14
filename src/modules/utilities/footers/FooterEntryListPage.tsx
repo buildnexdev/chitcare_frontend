@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the footer entry list page for the utilities footers.
+ */
 import {
   Ban,
   ChevronFirst,
@@ -23,11 +29,17 @@ const ENTRY_PATH = '/utilities/footers/footers-entry';
 const PAGE_SIZES = [10, 25, 50, 100];
 const COLUMNS = ['column1', 'column2', 'column3', 'column4', 'column5', 'column6'] as const;
 
+/*
+ * This function is used to define the footerLabel type.
+*/
 const footerLabel = (row: ReportFooterRecord) =>
   COLUMNS.map((key) => row[key])
     .filter(Boolean)
     .join(' / ') || `Footer #${row.footerId}`;
 
+/*
+ * This function is used to define the FooterEntryListPage type.
+*/
 export default function FooterEntryListPage() {
   const navigate = useNavigate();
   const location = useLocation();

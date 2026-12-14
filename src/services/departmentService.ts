@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the department service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the DepartmentStatus type.
+*/
 export type DepartmentStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the DepartmentRecord type.
+*/
 export type DepartmentRecord = {
   departmentId: number;
   departmentCode: string;
@@ -21,6 +33,9 @@ export type DepartmentRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the DepartmentFormValues type.
+*/
 export type DepartmentFormValues = {
   departmentCode: string;
   departmentName: string;
@@ -31,6 +46,9 @@ export type DepartmentFormValues = {
   status: DepartmentStatus;
 };
 
+/*
+ * This function is used to define the emptyDepartmentForm type.
+*/
 export const emptyDepartmentForm = (): DepartmentFormValues => ({
   departmentCode: '',
   departmentName: '',

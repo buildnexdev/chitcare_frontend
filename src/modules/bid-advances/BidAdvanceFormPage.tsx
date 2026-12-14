@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid advance form page for the bid advances.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, HandCoins, Ticket, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -44,6 +50,9 @@ const clearedPosition = {
   totalPaid: '0',
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -87,6 +96,9 @@ const buildSchema = (isEdit: boolean) =>
     adjTo: Yup.string().trim().max(120, 'Max 120 characters'),
   });
 
+/*
+ * This function is used to define the previewToPatch type.
+*/
 const previewToPatch = (preview: Record<string, unknown>): Partial<BidAdvanceFormValues> => ({
   groupMemberId: String(preview.groupMemberId ?? ''),
   paidTo: (preview.paidTo as string) || '',
@@ -101,6 +113,9 @@ const previewToPatch = (preview: Record<string, unknown>): Partial<BidAdvanceFor
   totalPaid: String(preview.totalPaid ?? 0),
 });
 
+/*
+ * This function is used to define the BidAdvanceFormPage type.
+*/
 export default function BidAdvanceFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

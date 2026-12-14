@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cheque report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ChequeReportLookups type.
+*/
 export type ChequeReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   banks: Array<{
@@ -13,6 +22,9 @@ export type ChequeReportLookups = {
   reportOrders: string[];
 };
 
+/*
+ * This function is used to define the HonoredChequeRow type.
+*/
 export type HonoredChequeRow = {
   receiptNo: string;
   receiptDate: string | null;
@@ -25,6 +37,9 @@ export type HonoredChequeRow = {
   branch: string;
 };
 
+/*
+ * This function is used to define the ReturnedChequeRow type.
+*/
 export type ReturnedChequeRow = {
   returnDate: string | null;
   bank: string;
@@ -38,6 +53,9 @@ export type ReturnedChequeRow = {
   reason: string;
 };
 
+/*
+ * This function is used to define the BankWiseDcrRow type.
+*/
 export type BankWiseDcrRow = {
   receiptDate: string | null;
   receiptNumber: string;

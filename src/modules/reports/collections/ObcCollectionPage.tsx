@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the obc collection page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, Landmark, SlidersHorizontal } from 'lucide-react';
@@ -27,6 +33,9 @@ import {
   ReportTableState,
 } from '../enrollments/reportShared';
 
+/*
+ * This function is used to define the Mode type.
+*/
 type Mode = 'our-at-other' | 'other-at-our';
 
 const config: Record<
@@ -58,9 +67,15 @@ const emptyTotals: ObcTotals = {
   totalAmt: 0,
 };
 
+/*
+ * This function is used to define the sumRows type.
+*/
 const sumRows = (rows: ObcCollectionRow[], key: keyof ObcTotals) =>
   rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
+/*
+ * This function is used to define the ObcCollectionPage type.
+*/
 export default function ObcCollectionPage({ mode }: { mode: Mode }) {
   const meta = config[mode];
   const navigate = useNavigate();
@@ -370,10 +385,16 @@ export default function ObcCollectionPage({ mode }: { mode: Mode }) {
   );
 }
 
+/*
+ * This function is used to define the ObcOurAtOtherPage type.
+*/
 export function ObcOurAtOtherPage() {
   return <ObcCollectionPage mode="our-at-other" />;
 }
 
+/*
+ * This function is used to define the ObcOtherAtOurPage type.
+*/
 export function ObcOtherAtOurPage() {
   return <ObcCollectionPage mode="other-at-our" />;
 }

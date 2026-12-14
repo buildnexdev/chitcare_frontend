@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suite file masters hub page.
+ */
 import { Gavel, MapPinned, Scale } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import '../../styles/employee-list.css';
@@ -39,6 +45,9 @@ const placeLinks = [
   { label: 'Area Creation', path: '/places/areas' },
 ];
 
+/*
+ * This function is used to define the SuiteFileMastersHubPage type.
+*/
 export default function SuiteFileMastersHubPage() {
   return (
     <div>

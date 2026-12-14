@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the area wise member list page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ListChecks, MapPinned, SlidersHorizontal } from 'lucide-react';
@@ -25,6 +31,9 @@ import {
 
 const PAGE_PATH = '/reports/enrolments/area-wise-member-list';
 
+/*
+ * This function is used to define the AreaWiseMemberListPage type.
+*/
 export default function AreaWiseMemberListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

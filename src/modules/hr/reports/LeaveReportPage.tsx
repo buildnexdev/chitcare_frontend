@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the leave report page for the hr reports.
+ */
 import { CalendarOff, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -11,6 +17,9 @@ const today = new Date();
 const yearStart = `${today.getFullYear()}-01-01`;
 const yearEnd = `${today.getFullYear()}-12-31`;
 
+/*
+ * This function is used to define the LeaveReportPage type.
+*/
 export default function LeaveReportPage() {
   const { branches, departments } = useAttendanceLookups();
   const [types, setTypes] = useState<LeaveType[]>([]);

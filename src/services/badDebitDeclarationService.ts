@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BadDebitDeclarationRecord type.
+*/
 export type BadDebitDeclarationRecord = {
   declarationId: number;
   branchId: number;
@@ -28,6 +31,9 @@ export type BadDebitDeclarationRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the BadDebitDeclarationFormValues type.
+*/
 export type BadDebitDeclarationFormValues = {
   branchId: string;
   groupId: string;
@@ -50,6 +56,9 @@ export type BadDebitDeclarationFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptyBadDebitDeclarationForm type.
+*/
 export const emptyBadDebitDeclarationForm = (): BadDebitDeclarationFormValues => ({
   branchId: '',
   groupId: '',
@@ -72,6 +81,9 @@ export const emptyBadDebitDeclarationForm = (): BadDebitDeclarationFormValues =>
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToBadDebitDeclarationForm type.
+*/
 export const recordToBadDebitDeclarationForm = (
   record: BadDebitDeclarationRecord
 ): BadDebitDeclarationFormValues => ({
@@ -96,6 +108,9 @@ export const recordToBadDebitDeclarationForm = (
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildBadDebitDeclarationPayload type.
+*/
 export const buildBadDebitDeclarationPayload = (values: BadDebitDeclarationFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

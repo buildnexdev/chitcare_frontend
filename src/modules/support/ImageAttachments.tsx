@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the image attachments for the support.
+ */
 import { ImagePlus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { showNotification } from '../../components/ui';
@@ -32,12 +38,18 @@ export const addImages = (current: File[], incoming: File[]): File[] => {
 export const imagesFromPaste = (event: ClipboardEvent): File[] =>
   Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'));
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props = {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
 };
 
+/*
+ * This function is used to define the ImageAttachments type.
+*/
 export default function ImageAttachments({ files, onChange, disabled }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);

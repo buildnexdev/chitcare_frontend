@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account group list page for the account groups.
+ */
 import { Layers3 } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
 import {
@@ -5,6 +11,9 @@ import {
   type AccountGroupRecord,
 } from '../../services/accountGroupService';
 
+/*
+ * This function is used to define the AccountGroupListPage type.
+*/
 export default function AccountGroupListPage() {
   return (
     <MasterCrudList<AccountGroupRecord>

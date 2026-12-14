@@ -1,4 +1,10 @@
-﻿import { Formik, Form, Field, getIn, useField, useFormikContext } from 'formik';
+﻿/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent form page for the agents.
+ */
+import { Formik, Form, Field, getIn, useField, useFormikContext } from 'formik';
 import {
   Briefcase,
   Building2,
@@ -45,8 +51,14 @@ import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/masters/agent-management';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the AgentFormPageProps type.
+*/
 type AgentFormPageProps = {
   mode: FormMode;
   agentId?: number;
@@ -60,8 +72,14 @@ const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 const TAN_RE = /^[A-Z]{4}\d{5}[A-Z]$/;
 const PF_RE = /^[A-Za-z0-9/-]+$/;
 
+/*
+ * This function is used to define the todayIso type.
+*/
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
+/*
+ * This function is used to define the ageOn type.
+*/
 const ageOn = (dob: string) => {
   const birth = new Date(dob);
   const now = new Date();
@@ -73,24 +91,46 @@ const ageOn = (dob: string) => {
   return age;
 };
 
+/*
+ * This function is used to define the text type.
+*/
 const text = (max: number) => Yup.string().trim().max(max, `Maximum ${max} characters`);
+
+/*
+ * This function is used to define the pattern type.
+*/
 const pattern = (re: RegExp, message: string, max = 100) =>
   text(max).matches(re, { message, excludeEmptyString: true });
+
+/*
+ * This function is used to define the personName type.
+*/
 const personName = (label: string) =>
   pattern(NAME_RE, `${label} must contain letters only`, 100);
 const mobile = pattern(MOBILE_RE, 'Enter a valid 10-digit mobile number', 10);
 const phone = pattern(PHONE_RE, 'Enter 6 to 12 digits', 12);
 const pincode = pattern(PIN_RE, 'Enter a valid 6-digit pin code', 6);
 const pan = pattern(PAN_RE, 'Invalid PAN (e.g. ABCDE1234F)', 10);
+
+/*
+ * This function is used to define the amount type.
+*/
 const amount = (label: string) =>
   Yup.number()
     .transform((value, original) => (original === '' || original == null ? 0 : value))
     .typeError(`${label} must be a number`)
     .min(0, `${label} cannot be negative`)
     .max(9999999999, `${label} is too large`);
+
+/*
+ * This function is used to define the notFuture type.
+*/
 const notFuture = (label: string) =>
   Yup.string().test('not-future', `${label} cannot be in the future`, (value) => !value || value <= todayIso());
 
+/*
+ * This function is used to define the grossSalary type.
+*/
 const grossSalary = (values: Record<string, unknown>) =>
   ['basicSalary', 'hra', 'da', 'othersAllowance'].reduce(
     (sum, key) => sum + (Number(values[key]) || 0),
@@ -202,12 +242,18 @@ const submitSchema = Yup.object({
   businessItPan: pan,
 });
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   const { errors, touched } = useFormikContext<AgentRegistrationFormValues>();
   const error = getIn(errors, name);
@@ -215,6 +261,9 @@ function FieldError({ name }: { name: string }) {
   return <div className="gr-field-error">{String(error)}</div>;
 }
 
+/*
+ * This function is used to define the FieldLabel type.
+*/
 function FieldLabel({
   children,
   required,
@@ -232,6 +281,9 @@ function FieldLabel({
   );
 }
 
+/*
+ * This function is used to define the MaskedField type.
+*/
 function MaskedField({
   name,
   maxLength,
@@ -267,6 +319,9 @@ function MaskedField({
   );
 }
 
+/*
+ * This function is used to define the residentialBlock type.
+*/
 const residentialBlock = (values: AgentRegistrationFormValues) => ({
   offDoorNo: values.resDoorNo,
   offStreetName: values.resStreetName,
@@ -280,6 +335,9 @@ const residentialBlock = (values: AgentRegistrationFormValues) => ({
   officeMobile: values.mobileNumber,
 });
 
+/*
+ * This function is used to define the residentialToCorrespond type.
+*/
 const residentialToCorrespond = (values: AgentRegistrationFormValues) => ({
   corrDoorNo: values.resDoorNo,
   corrStreetName: values.resStreetName,
@@ -293,6 +351,9 @@ const residentialToCorrespond = (values: AgentRegistrationFormValues) => ({
   correspondMobile: values.mobileNumber,
 });
 
+/*
+ * This function is used to define the officeToCorrespond type.
+*/
 const officeToCorrespond = (values: AgentRegistrationFormValues) => ({
   corrDoorNo: values.offDoorNo,
   corrStreetName: values.offStreetName,
@@ -306,6 +367,9 @@ const officeToCorrespond = (values: AgentRegistrationFormValues) => ({
   correspondMobile: values.officeMobile,
 });
 
+/*
+ * This function is used to define the AddressColumnFields type.
+*/
 const AddressColumnFields = ({
   prefix,
   doorField,
@@ -431,6 +495,9 @@ const AddressColumnFields = ({
   </div>
 );
 
+/*
+ * This function is used to define the PincodeAutofill type.
+*/
 function PincodeAutofill({
   pinField,
   areaField,
@@ -489,6 +556,9 @@ function PincodeAutofill({
   return <div className={`gr-pin-status is-${state.kind}`}>{state.text}</div>;
 }
 
+/*
+ * This function is used to define the AgentCodeAutofill type.
+*/
 function AgentCodeAutofill({ enabled }: { enabled: boolean }) {
   const { values, setFieldValue } = useFormikContext<AgentRegistrationFormValues>();
   const branchId = values.branchId;
@@ -516,6 +586,9 @@ function AgentCodeAutofill({ enabled }: { enabled: boolean }) {
 
 const MEDIA_MAX_SIDE = 600;
 
+/*
+ * This function is used to define the downscaleImage type.
+*/
 const downscaleImage = (file: File, outputType: 'image/jpeg' | 'image/png') =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -547,8 +620,14 @@ const downscaleImage = (file: File, outputType: 'image/jpeg' | 'image/png') =>
     reader.readAsDataURL(file);
   });
 
+/*
+ * This function is used to define the MediaPreview type.
+*/
 type MediaPreview = { src: string; title: string };
 
+/*
+ * This function is used to define the MediaUpload type.
+*/
 function MediaUpload({
   label,
   kind,
@@ -623,6 +702,9 @@ function MediaUpload({
   );
 }
 
+/*
+ * This function is used to define the AgentFormPage type.
+*/
 export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
   const navigate = useNavigate();
   const [preview, setPreview] = useState<MediaPreview | null>(null);

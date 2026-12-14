@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the state form page for the places states.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Map } from 'lucide-react';
 import { useMemo } from 'react';
@@ -28,6 +34,9 @@ const schema = Yup.object({
   stateName: Yup.string().trim().required('State name is required').max(150),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceStateRecord): PlaceStateFormValues => ({
   stateCode: record.stateCode ?? '',
   stateName: record.stateName ?? '',
@@ -35,6 +44,9 @@ const recordToForm = (record: PlaceStateRecord): PlaceStateFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the StateFormPage type.
+*/
 export default function StateFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

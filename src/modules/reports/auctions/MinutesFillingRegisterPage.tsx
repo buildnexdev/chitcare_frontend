@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the minutes filling register page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileSignature, NotebookPen, SlidersHorizontal } from 'lucide-react';
@@ -45,6 +51,9 @@ const MONTHS = [
 
 const SIGNATURE_ROLES = ['Regn. Asst', 'Accountant', 'Br. Manager', 'D.M', 'A.G.M'];
 
+/*
+ * This function is used to define the MinutesFillingRegisterPage type.
+*/
 export default function MinutesFillingRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

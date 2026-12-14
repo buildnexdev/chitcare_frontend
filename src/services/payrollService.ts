@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the payroll service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const PAYMENT_MODES = ['Bank Transfer', 'Cash', 'Cheque', 'UPI'] as const;
 
+/*
+ * This function is used to define the SalaryStructure type.
+*/
 export type SalaryStructure = {
   userID: number;
   employeeCode: string | null;
@@ -24,6 +33,9 @@ export type SalaryStructure = {
   configured: boolean;
 };
 
+/*
+ * This function is used to define the StructurePayload type.
+*/
 export type StructurePayload = {
   basicSalary: number | string;
   hra: number | string;
@@ -35,6 +47,9 @@ export type StructurePayload = {
   salaryEffectiveDate: string;
 };
 
+/*
+ * This function is used to define the StructuresResult type.
+*/
 export type StructuresResult = {
   page: number;
   pageSize: number;
@@ -43,6 +58,9 @@ export type StructuresResult = {
   data: SalaryStructure[];
 };
 
+/*
+ * This function is used to define the PreviewLine type.
+*/
 export type PreviewLine = {
   userID: number;
   employeeCode: string | null;
@@ -64,8 +82,14 @@ export type PreviewLine = {
   unmarkedDays: number;
 };
 
+/*
+ * This function is used to define the Totals type.
+*/
 export type Totals = { employees: number; totalGross: number; totalDeductions: number; totalNet: number };
 
+/*
+ * This function is used to define the PreviewResult type.
+*/
 export type PreviewResult = {
   month: string;
   branchId: number | null;
@@ -76,6 +100,9 @@ export type PreviewResult = {
   data: PreviewLine[];
 };
 
+/*
+ * This function is used to define the ProcessingRun type.
+*/
 export type ProcessingRun = {
   processingID: number;
   payMonth: string;
@@ -92,6 +119,9 @@ export type ProcessingRun = {
   paidAmount: number;
 };
 
+/*
+ * This function is used to define the SalaryLine type.
+*/
 export type SalaryLine = {
   lineID: number;
   processingID: number;
@@ -119,6 +149,9 @@ export type SalaryLine = {
   paymentReference: string | null;
 };
 
+/*
+ * This function is used to define the PaymentsResult type.
+*/
 export type PaymentsResult = {
   page: number;
   pageSize: number;
@@ -127,8 +160,14 @@ export type PaymentsResult = {
   data: SalaryLine[];
 };
 
+/*
+ * This function is used to define the Payslip type.
+*/
 export type Payslip = SalaryLine & { joiningDate: string | null; processingBranch: string };
 
+/*
+ * This function is used to define the clean type.
+*/
 const clean = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 

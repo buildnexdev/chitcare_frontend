@@ -1,21 +1,47 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the consolidation report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import type { CompanyInfo } from './accountReportService';
 
 export const CONSOLIDATION_POSITIONS = ['NPS', 'SB', 'PS', 'SF'] as const;
+
+/*
+ * This function is used to define the ConsolidationPosition type.
+*/
 export type ConsolidationPosition = (typeof CONSOLIDATION_POSITIONS)[number];
 export const GROUP_CHOICES = ['Running', 'Closed', 'Both'] as const;
+
+/*
+ * This function is used to define the GroupChoice type.
+*/
 export type GroupChoice = (typeof GROUP_CHOICES)[number];
 
+/*
+ * This function is used to define the ConsolidationLookups type.
+*/
 export type ConsolidationLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{ groupId: number; groupCode: string; groupName: string; branchId: number }>;
 };
 
+/*
+ * This function is used to define the ReportHeader type.
+*/
 type ReportHeader = { company: CompanyInfo; branchName: string };
 
+/*
+ * This function is used to define the PositionCell type.
+*/
 export type PositionCell = { count: number; outstanding: number };
 
+/*
+ * This function is used to define the ConsolidationMember type.
+*/
 export type ConsolidationMember = {
   ticketNumber: string;
   subscriberName: string;
@@ -29,6 +55,9 @@ export type ConsolidationMember = {
   outstanding: number;
 };
 
+/*
+ * This function is used to define the DuesTotals type.
+*/
 type DuesTotals = {
   tickets: number;
   defaulters: number;
@@ -40,6 +69,9 @@ type DuesTotals = {
   positions: Record<ConsolidationPosition, PositionCell>;
 };
 
+/*
+ * This function is used to define the ConsolidationGroupRow type.
+*/
 export type ConsolidationGroupRow = DuesTotals & {
   sno: number;
   groupId: number;
@@ -54,12 +86,18 @@ export type ConsolidationGroupRow = DuesTotals & {
   members?: ConsolidationMember[];
 };
 
+/*
+ * This function is used to define the GroupWiseResult type.
+*/
 export type GroupWiseResult = ReportHeader & {
   asOnDate: string;
   data: ConsolidationGroupRow[];
   totals: DuesTotals;
 };
 
+/*
+ * This function is used to define the TrialBalanceRow type.
+*/
 export type TrialBalanceRow = {
   sno: number;
   groupId: number;
@@ -77,14 +115,23 @@ export type TrialBalanceRow = {
   balance: number;
 };
 
+/*
+ * This function is used to define the TrialBalanceResult type.
+*/
 export type TrialBalanceResult = ReportHeader & {
   asOnDate: string;
   data: TrialBalanceRow[];
   totals: Omit<TrialBalanceRow, 'sno' | 'groupId' | 'groupCode' | 'groupName' | 'branchName' | 'chitValue'>;
 };
 
+/*
+ * This function is used to define the ModeTotals type.
+*/
 type ModeTotals = { receipts: number; cash: number; cheque: number; online: number; charges: number; total: number };
 
+/*
+ * This function is used to define the CollectionRow type.
+*/
 export type CollectionRow = ModeTotals & {
   sno: number;
   groupId: number;
@@ -94,6 +141,9 @@ export type CollectionRow = ModeTotals & {
   ticketsPaid: number;
 };
 
+/*
+ * This function is used to define the CollectionResult type.
+*/
 export type CollectionResult = ReportHeader & {
   fromDate: string;
   toDate: string;
@@ -101,8 +151,14 @@ export type CollectionResult = ReportHeader & {
   totals: ModeTotals & { ticketsPaid: number };
 };
 
+/*
+ * This function is used to define the DayToDayRow type.
+*/
 export type DayToDayRow = ModeTotals & { sno: number; date: string; groupCount: number; cumulative: number };
 
+/*
+ * This function is used to define the DayToDayResult type.
+*/
 export type DayToDayResult = ReportHeader & {
   fromDate: string;
   toDate: string;
@@ -110,6 +166,9 @@ export type DayToDayResult = ReportHeader & {
   totals: ModeTotals & { days: number; average: number };
 };
 
+/*
+ * This function is used to define the RecoveryRow type.
+*/
 export type RecoveryRow = {
   sno: number;
   groupId: number;
@@ -125,6 +184,9 @@ export type RecoveryRow = {
   recoveryPct: number;
 };
 
+/*
+ * This function is used to define the RecoveryResult type.
+*/
 export type RecoveryResult = ReportHeader & {
   fromDate: string;
   toDate: string;
@@ -132,6 +194,9 @@ export type RecoveryResult = ReportHeader & {
   totals: Omit<RecoveryRow, 'sno' | 'groupId' | 'groupCode' | 'groupName' | 'branchName'>;
 };
 
+/*
+ * This function is used to define the AuctionTurnoverRow type.
+*/
 export type AuctionTurnoverRow = {
   sno: number;
   groupId: number;
@@ -153,6 +218,9 @@ export type AuctionTurnoverRow = {
   prizePaid: number;
 };
 
+/*
+ * This function is used to define the AuctionTurnoverResult type.
+*/
 export type AuctionTurnoverResult = ReportHeader & {
   fromDate: string;
   toDate: string;

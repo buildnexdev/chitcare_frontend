@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ReallotmentRecord type.
+*/
 export type ReallotmentRecord = {
   reallotmentId: number;
   branchId: number;
@@ -27,6 +30,9 @@ export type ReallotmentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the ReallotmentFormValues type.
+*/
 export type ReallotmentFormValues = {
   branchId: string;
   groupId: string;
@@ -56,6 +62,9 @@ export type ReallotmentFormValues = {
   memberStatus: string;
 };
 
+/*
+ * This function is used to define the emptyReallotmentForm type.
+*/
 export const emptyReallotmentForm = (): ReallotmentFormValues => ({
   branchId: '',
   groupId: '',
@@ -85,6 +94,9 @@ export const emptyReallotmentForm = (): ReallotmentFormValues => ({
   memberStatus: '',
 });
 
+/*
+ * This function is used to define the recordToReallotmentForm type.
+*/
 export const recordToReallotmentForm = (record: ReallotmentRecord): ReallotmentFormValues => ({
   branchId: String(record.branchId || ''),
   groupId: String(record.groupId || ''),
@@ -114,6 +126,9 @@ export const recordToReallotmentForm = (record: ReallotmentRecord): ReallotmentF
   memberStatus: '',
 });
 
+/*
+ * This function is used to define the buildReallotmentPayload type.
+*/
 export const buildReallotmentPayload = (values: ReallotmentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

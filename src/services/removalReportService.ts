@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the removal report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the RemovalReportLookups type.
+*/
 export type RemovalReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -21,6 +30,9 @@ export type RemovalReportLookups = {
   reportOrders: string[];
 };
 
+/*
+ * This function is used to define the RemovalMemberListRow type.
+*/
 export type RemovalMemberListRow = {
   groupName: string;
   chitNo: string;
@@ -33,6 +45,9 @@ export type RemovalMemberListRow = {
   reason: string;
 };
 
+/*
+ * This function is used to define the ReallotmentRow type.
+*/
 export type ReallotmentRow = {
   reAllottedDate: string | null;
   cancelDate: string | null;
@@ -43,6 +58,9 @@ export type ReallotmentRow = {
   agentName: string;
 };
 
+/*
+ * This function is used to define the RemovalAccountCopyResult type.
+*/
 export type RemovalAccountCopyResult = {
   header: {
     subscriberName: string;

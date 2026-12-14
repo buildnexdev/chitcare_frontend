@@ -15,6 +15,9 @@ import '../../styles/list-views.css';
 import '../../styles/self-chit-form.css';
 import '../../styles/master-crud.css';
 
+/*
+ * This function is used to define the MasterFormShellProps type.
+*/
 type MasterFormShellProps = {
   icon: ReactNode;
   title: string;
@@ -24,6 +27,9 @@ type MasterFormShellProps = {
   children: ReactNode;
 };
 
+/*
+ * This function is used to define the MasterFormShell type.
+*/
 export function MasterFormShell({
   icon,
   title,
@@ -54,6 +60,9 @@ export function MasterFormShell({
   );
 }
 
+/*
+ * This function is used to define the MasterFormState type.
+*/
 export function MasterFormState({
   loading,
   error,
@@ -78,6 +87,9 @@ export function MasterFormState({
   return null;
 }
 
+/*
+ * This function is used to define the MasterSection type.
+*/
 export function MasterSection({
   icon,
   title,
@@ -101,6 +113,9 @@ export function MasterSection({
   );
 }
 
+/*
+ * This function is used to define the ReqLabel type.
+*/
 export function ReqLabel({
   children,
   required,
@@ -118,10 +133,16 @@ export function ReqLabel({
   );
 }
 
+/*
+ * This function is used to define the MasterFieldError type.
+*/
 export function MasterFieldError({ name }: { name: string }) {
   return <ErrorMessage name={name} component="div" className="gr-field-error" />;
 }
 
+/*
+ * This function is used to define the MasterFormActionsProps type.
+*/
 type MasterFormActionsProps = {
   readOnly?: boolean;
   submitting?: boolean;
@@ -131,6 +152,9 @@ type MasterFormActionsProps = {
   extra?: ReactNode;
 };
 
+/*
+ * This function is used to define the MasterFormActions type.
+*/
 export function MasterFormActions({
   readOnly,
   submitting,

@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the FooterConfigurationRecord type.
+*/
 export type FooterConfigurationRecord = {
   footerConfigId: number;
   configurationName: string;
@@ -18,6 +21,9 @@ export type FooterConfigurationRecord = {
   status: 'Active' | 'Inactive';
 };
 
+/*
+ * This function is used to define the FooterConfigurationFormValues type.
+*/
 export type FooterConfigurationFormValues = {
   configurationName: string;
   documentTypes: string[];
@@ -34,6 +40,9 @@ export type FooterConfigurationFormValues = {
   status: 'Active' | 'Inactive';
 };
 
+/*
+ * This function is used to define the emptyFooterConfigurationForm type.
+*/
 export const emptyFooterConfigurationForm = (): FooterConfigurationFormValues => ({
   configurationName: '',
   documentTypes: [],

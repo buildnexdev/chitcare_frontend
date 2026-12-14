@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the received cheque list page for the received cheques.
+ */
 import { FileSearch, Landmark } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TxnListPage, {
@@ -14,6 +20,9 @@ import {
 
 const ENTRY_PATH = '/transactions/members/received-cheques';
 
+/*
+ * This function is used to define the receivedChequeStatus type.
+*/
 const receivedChequeStatus = (status: string | null | undefined): TxnStatus => {
   const label = String(status ?? '').trim() || 'Pending';
   if (label === 'Honored') return { label, tone: 'active' };
@@ -21,6 +30,9 @@ const receivedChequeStatus = (status: string | null | undefined): TxnStatus => {
   return txnStatus(label);
 };
 
+/*
+ * This function is used to define the ReceivedChequeListPage type.
+*/
 export default function ReceivedChequeListPage() {
   const navigate = useNavigate();
 

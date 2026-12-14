@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch api for the lib.
+ */
 import api from './api';
 
+/*
+ * This function is used to define the BranchRecord type.
+*/
 export type BranchRecord = {
   branchID: number;
   branchCode: string;
@@ -18,6 +27,9 @@ export type BranchRecord = {
   isActive: boolean;
 };
 
+/*
+ * This function is used to define the BranchManager type.
+*/
 export type BranchManager = {
   userID: number;
   employeeCode: string | null;
@@ -28,6 +40,9 @@ export type BranchManager = {
   designation: string | null;
 };
 
+/*
+ * This function is used to define the BranchFormValues type.
+*/
 export type BranchFormValues = {
   branchCode: string;
   branchName: string;
@@ -42,6 +57,9 @@ export type BranchFormValues = {
   branchManagerID: string;
 };
 
+/*
+ * This function is used to define the emptyBranchForm type.
+*/
 export const emptyBranchForm = (): BranchFormValues => ({
   branchCode: '',
   branchName: '',

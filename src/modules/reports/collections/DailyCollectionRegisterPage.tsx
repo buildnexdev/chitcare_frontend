@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the daily collection register page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarCheck, ReceiptIndianRupee, SlidersHorizontal } from 'lucide-react';
@@ -40,6 +46,9 @@ const emptyTotals = {
   grand: 0,
 };
 
+/*
+ * This function is used to define the DailyCollectionRegisterPage type.
+*/
 export default function DailyCollectionRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

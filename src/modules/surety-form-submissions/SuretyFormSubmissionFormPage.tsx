@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form submission form page for the surety form submissions.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarCheck, FileCheck2, Ticket, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -29,11 +35,20 @@ import SuretyGuarantorLines from '../surety-form-issues/SuretyGuarantorLines';
 
 const LIST_PATH = '/transactions/guarantors/surety-forms-submission-entry-list';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the ticketValue type.
+*/
 const ticketValue = (ticket: GroupMemberOption) => ticket.ticketNumber || ticket.chitNumber || '';
 
+/*
+ * This function is used to define the notFuture type.
+*/
 const notFuture = (label: string) =>
   Yup.string().test('not-future', `${label} cannot be in the future`, (value) =>
     !value ? true : value <= todayIso()
@@ -69,8 +84,14 @@ const createSchema = editSchema.shape({
     .required('Prized subscriber could not be loaded for this ticket'),
 });
 
+/*
+ * This function is used to define the SourceIssue type.
+*/
 type SourceIssue = { issueId: number | null; loaded: boolean };
 
+/*
+ * This function is used to define the SuretyFormSubmissionFormPage type.
+*/
 export default function SuretyFormSubmissionFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

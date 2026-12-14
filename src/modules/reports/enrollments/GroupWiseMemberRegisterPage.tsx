@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise member register page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -29,6 +35,9 @@ import {
 const PAGE_PATH = '/reports/enrolments/group-wise-member-register';
 const AGENT_TYPES = ['Business', 'Collection'] as const;
 
+/*
+ * This function is used to define the GroupWiseMemberRegisterPage type.
+*/
 export default function GroupWiseMemberRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

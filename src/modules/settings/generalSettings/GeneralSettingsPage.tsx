@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the general settings page.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -44,6 +50,9 @@ const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 const CIN_RE = /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/;
 const WEBSITE_RE = /^(https?:\/\/)?([\w-]+\.)+[A-Za-z]{2,}(:\d+)?(\/\S*)?$/;
 
+/*
+ * This function is used to define the optionalFormat type.
+*/
 const optionalFormat = (pattern: RegExp, message: string) =>
   Yup.string()
     .trim()
@@ -120,8 +129,14 @@ const schema = Yup.object({
     .required(),
 });
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = GeneralSettingsFormValues;
 
+/*
+ * This function is used to define the previewDate type.
+*/
 const previewDate = (format: string) => {
   const d = new Date();
   const dd = String(d.getDate()).padStart(2, '0');
@@ -132,6 +147,9 @@ const previewDate = (format: string) => {
   return `${dd}-${mm}-${yyyy}`;
 };
 
+/*
+ * This function is used to define the previewTime type.
+*/
 const previewTime = (format: string) =>
   new Date().toLocaleTimeString('en-IN', {
     hour: '2-digit',
@@ -139,6 +157,9 @@ const previewTime = (format: string) =>
     hour12: format !== '24 Hours',
   });
 
+/*
+ * This function is used to define the previewNumber type.
+*/
 const previewNumber = (values: Values) => {
   const places = Math.min(6, Math.max(0, Number.parseInt(String(values.decimalPlaces), 10) || 0));
   const locale = values.numberFormat.startsWith('International') ? 'en-US' : 'en-IN';
@@ -149,6 +170,9 @@ const previewNumber = (values: Values) => {
   return `${values.currencySymbol || ''}${amount}`;
 };
 
+/*
+ * This function is used to define the SelectField type.
+*/
 function SelectField({
   name,
   label,
@@ -182,6 +206,9 @@ function SelectField({
   );
 }
 
+/*
+ * This function is used to define the GeneralSettingsPage type.
+*/
 export default function GeneralSettingsPage() {
   const nav = resolveBackNavigation(PAGE_PATH);
   const backTo = nav?.backTo || '/';

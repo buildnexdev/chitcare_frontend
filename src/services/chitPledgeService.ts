@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit pledge service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ChitPledgeLine type.
+*/
 export type ChitPledgeLine = {
   id?: number;
   pledgeDate: string | null;
@@ -14,6 +23,9 @@ export type ChitPledgeLine = {
   sortOrder?: number;
 };
 
+/*
+ * This function is used to define the ChitPledgeRecord type.
+*/
 export type ChitPledgeRecord = {
   pledgeId: number;
   branchId: number;
@@ -30,6 +42,9 @@ export type ChitPledgeRecord = {
   lines: ChitPledgeLine[];
 };
 
+/*
+ * This function is used to define the ChitPledgeFormValues type.
+*/
 export type ChitPledgeFormValues = {
   branchId: string;
   groupId: string;
@@ -46,6 +61,9 @@ export type ChitPledgeFormValues = {
   lines: ChitPledgeLine[];
 };
 
+/*
+ * This function is used to define the emptyChitPledgeForm type.
+*/
 export const emptyChitPledgeForm = (): ChitPledgeFormValues => ({
   branchId: '',
   groupId: '',
@@ -62,6 +80,9 @@ export const emptyChitPledgeForm = (): ChitPledgeFormValues => ({
   lines: [],
 });
 
+/*
+ * This function is used to define the recordToChitPledgeForm type.
+*/
 export const recordToChitPledgeForm = (record: ChitPledgeRecord): ChitPledgeFormValues => ({
   branchId: String(record.branchId || ''),
   groupId: record.groupId ? String(record.groupId) : '',
@@ -89,6 +110,9 @@ export const recordToChitPledgeForm = (record: ChitPledgeRecord): ChitPledgeForm
   })),
 });
 
+/*
+ * This function is used to define the buildChitPledgePayload type.
+*/
 export const buildChitPledgePayload = (values: ChitPledgeFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

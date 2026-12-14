@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the department page for the organization department.
+ */
 import {
   Network,
   Pencil,
@@ -32,9 +38,20 @@ import '../../../styles/security.css';
 import '../../../styles/department-page.css';
 
 const STATUS_FILTERS = ['All', 'Active', 'Inactive'] as const;
+
+/*
+ * This function is used to define the StatusFilter type.
+*/
 type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+/*
+ * This function is used to define the FormErrors type.
+*/
 type FormErrors = Partial<Record<keyof DepartmentFormValues, string>>;
 
+/*
+ * This function is used to define the toForm type.
+*/
 const toForm = (record: DepartmentRecord): DepartmentFormValues => ({
   departmentCode: record.departmentCode ?? '',
   departmentName: record.departmentName ?? '',
@@ -45,6 +62,9 @@ const toForm = (record: DepartmentRecord): DepartmentFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the validate type.
+*/
 const validate = (values: DepartmentFormValues): FormErrors => {
   const errors: FormErrors = {};
   if (!values.departmentCode.trim()) errors.departmentCode = 'Department code is required.';
@@ -56,6 +76,9 @@ const validate = (values: DepartmentFormValues): FormErrors => {
   return errors;
 };
 
+/*
+ * This function is used to define the loadAllDepartments type.
+*/
 async function loadAllDepartments() {
   const all: DepartmentRecord[] = [];
   for (let page = 1; page <= 50; page += 1) {
@@ -66,6 +89,9 @@ async function loadAllDepartments() {
   return all;
 }
 
+/*
+ * This function is used to define the DepartmentPage type.
+*/
 export default function DepartmentPage() {
   const location = useLocation();
   const navigate = useNavigate();

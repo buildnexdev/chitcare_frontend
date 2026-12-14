@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost category form page for the cost categories.
+ */
 import { Formik, Form, Field } from 'formik';
 import { FolderTree } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -23,8 +29,14 @@ import {
 
 const LIST_PATH = '/masters/cost-categories';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the CostCategoryFormPageProps type.
+*/
 type CostCategoryFormPageProps = {
   mode: FormMode;
   categoryId?: number;
@@ -39,6 +51,9 @@ const schema = Yup.object({
   expenseLedgerAccountId: Yup.string().required('Account is required'),
 });
 
+/*
+ * This function is used to define the CostCategoryFormPage type.
+*/
 export default function CostCategoryFormPage({ mode, categoryId }: CostCategoryFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

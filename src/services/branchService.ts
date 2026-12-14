@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BranchRecord type.
+*/
 export type BranchRecord = {
   branchID: number;
   branchCode: string;
@@ -30,6 +39,9 @@ export type BranchRecord = {
   updatedAt?: string | null;
 };
 
+/*
+ * This function is used to define the BranchManager type.
+*/
 export type BranchManager = {
   userID: number;
   employeeCode: string | null;
@@ -40,6 +52,9 @@ export type BranchManager = {
   designation: string | null;
 };
 
+/*
+ * This function is used to define the BranchAccountOption type.
+*/
 export type BranchAccountOption = {
   accountId: number;
   accountCode: string;
@@ -50,6 +65,9 @@ export type BranchAccountOption = {
   label: string;
 };
 
+/*
+ * This function is used to define the BranchPincodeLookup type.
+*/
 export type BranchPincodeLookup = {
   pincode: string;
   city: string;
@@ -60,6 +78,9 @@ export type BranchPincodeLookup = {
   block: string;
 };
 
+/*
+ * This function is used to define the BranchFormValues type.
+*/
 export type BranchFormValues = {
   branchCode: string;
   branchName: string;
@@ -80,12 +101,18 @@ export type BranchFormValues = {
   isPublish: boolean;
 };
 
+/*
+ * This function is used to define the splitCsv type.
+*/
 const splitCsv = (value: string | null | undefined) =>
   String(value ?? '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
 
+/*
+ * This function is used to define the emptyBranchForm type.
+*/
 export const emptyBranchForm = (): BranchFormValues => ({
   branchCode: '',
   branchName: '',
@@ -106,6 +133,9 @@ export const emptyBranchForm = (): BranchFormValues => ({
   isPublish: true, // always published on Branches List
 });
 
+/*
+ * This function is used to define the branchRecordToForm type.
+*/
 export const branchRecordToForm = (record: BranchRecord): BranchFormValues => ({
   branchCode: record.branchCode ?? '',
   branchName: record.branchName ?? '',

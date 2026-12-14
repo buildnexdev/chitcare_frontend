@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the tr book service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -19,6 +25,9 @@ export const NUMBER_RESET_FREQUENCIES = [
 
 export const COMPANIES = ['Chit Solution'] as const;
 
+/*
+ * This function is used to define the FinancialYearOption type.
+*/
 export type FinancialYearOption = {
   financialYearId: number;
   yearCode: string;
@@ -26,6 +35,9 @@ export type FinancialYearOption = {
   status: string;
 };
 
+/*
+ * This function is used to define the TrBookRecord type.
+*/
 export type TrBookRecord = {
   trBookId: number;
   trBookCode: string;
@@ -78,6 +90,9 @@ export type TrBookRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the TrBookDetail type.
+*/
 export type TrBookDetail = TrBookRecord & {
   statusHistory: Array<{
     historyId: number;
@@ -89,6 +104,9 @@ export type TrBookDetail = TrBookRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the TrBookFormValues type.
+*/
 export type TrBookFormValues = {
   trBookCode: string;
   trBookName: string;
@@ -129,6 +147,9 @@ export type TrBookFormValues = {
   allowExport: boolean;
 };
 
+/*
+ * This function is used to define the emptyTrBookForm type.
+*/
 export const emptyTrBookForm = (): TrBookFormValues => ({
   trBookCode: '',
   trBookName: '',
@@ -169,6 +190,9 @@ export const emptyTrBookForm = (): TrBookFormValues => ({
   allowExport: true,
 });
 
+/*
+ * This function is used to define the TrBookSummary type.
+*/
 export type TrBookSummary = {
   totalTrBooks: number;
   activeTrBooks: number;
@@ -176,6 +200,9 @@ export type TrBookSummary = {
   bankBooks: number;
 };
 
+/*
+ * This function is used to define the TrBookListParams type.
+*/
 export type TrBookListParams = {
   page?: number;
   pageSize?: number;
@@ -188,6 +215,9 @@ export type TrBookListParams = {
   status?: string;
 };
 
+/*
+ * This function is used to define the TrBookTransaction type.
+*/
 export type TrBookTransaction = {
   transactionId?: number;
   transactionDate: string;
@@ -202,6 +232,9 @@ export type TrBookTransaction = {
   status: string;
 };
 
+/*
+ * This function is used to define the TrBookRegister type.
+*/
 export type TrBookRegister = {
   book: TrBookRecord;
   summary: {

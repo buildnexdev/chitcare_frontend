@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch page for the pages master.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
@@ -36,6 +42,9 @@ const branchSchema = Yup.object({
     .nullable(),
 });
 
+/*
+ * This function is used to define the BranchPage type.
+*/
 export default function BranchPage() {
   const [records, setRecords] = useState<BranchRecord[]>([]);
   const [managers, setManagers] = useState<BranchManager[]>([]);

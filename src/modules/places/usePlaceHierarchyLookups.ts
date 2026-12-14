@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the use place hierarchy lookups for the places.
+ */
 import { useCallback, useEffect, useState } from 'react';
 import {
   placeCityApi,
@@ -12,8 +18,14 @@ import {
   type PlaceStateRecord,
 } from '../../services/placeService';
 
+/*
+ * This function is used to define the HierarchyLevel type.
+*/
 type HierarchyLevel = 'country' | 'state' | 'district' | 'city' | 'route' | 'area';
 
+/*
+ * This function is used to define the usePlaceHierarchyLookups type.
+*/
 export function usePlaceHierarchyLookups(
   level: HierarchyLevel,
   selected: {

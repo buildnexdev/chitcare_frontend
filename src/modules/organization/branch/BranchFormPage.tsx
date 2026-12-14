@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch form page for the organization branch.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -37,12 +43,18 @@ const COL = 'col-12 col-md-6';
 const COL_THIRD = 'col-12 col-md-6 col-xl-4';
 const ACCOUNT_IDS_MAX = 150;
 
+/*
+ * This function is used to define the joinIds type.
+*/
 const joinIds = (values: Array<string | undefined>) =>
   values
     .map((item) => (item ?? '').trim())
     .filter(Boolean)
     .join(',');
 
+/*
+ * This function is used to define the fitsAccountColumn type.
+*/
 const fitsAccountColumn = (value: Array<string | undefined> | undefined) =>
   joinIds(value ?? []).length <= ACCOUNT_IDS_MAX;
 
@@ -83,8 +95,14 @@ const schema = Yup.object({
     .test('fits', 'Too many branch accounts selected', fitsAccountColumn),
 });
 
+/*
+ * This function is used to define the LookupStatus type.
+*/
 type LookupStatus = 'idle' | 'loading' | 'done' | 'error';
 
+/*
+ * This function is used to define the PincodeAutoFill type.
+*/
 function PincodeAutoFill({
   branchName,
   branchCode,
@@ -170,6 +188,9 @@ function PincodeAutoFill({
   );
 }
 
+/*
+ * This function is used to define the BranchFormPage type.
+*/
 export default function BranchFormPage() {
   const { branchID } = useParams();
   const location = useLocation();

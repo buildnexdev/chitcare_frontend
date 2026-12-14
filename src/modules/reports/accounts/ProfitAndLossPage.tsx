@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the profit and loss page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReceiptText, SlidersHorizontal, TrendingUp } from 'lucide-react';
@@ -35,8 +41,14 @@ import {
 
 const PAGE_PATH = '/reports/accounts/profit-and-loss';
 
+/*
+ * This function is used to define the isResultLine type.
+*/
 const isResultLine = (line: StatementLine) => /^net (profit|loss)$/i.test(line.particulars.trim());
 
+/*
+ * This function is used to define the ProfitAndLossPage type.
+*/
 export default function ProfitAndLossPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

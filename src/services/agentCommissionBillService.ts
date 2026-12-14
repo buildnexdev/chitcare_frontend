@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission bill service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AgentCommissionBillLine type.
+*/
 export type AgentCommissionBillLine = {
   lineId?: number;
   selected: boolean;
@@ -24,6 +33,9 @@ export type AgentCommissionBillLine = {
   tds?: number;
 };
 
+/*
+ * This function is used to define the AgentCommissionBillRecord type.
+*/
 export type AgentCommissionBillRecord = {
   billId: number;
   branchId: number;
@@ -45,6 +57,9 @@ export type AgentCommissionBillRecord = {
   lines: AgentCommissionBillLine[];
 };
 
+/*
+ * This function is used to define the AgentCommissionAgentLookup type.
+*/
 export type AgentCommissionAgentLookup = {
   agentId: number;
   agentCode: string;
@@ -54,6 +69,9 @@ export type AgentCommissionAgentLookup = {
   isStaff: boolean;
 };
 
+/*
+ * This function is used to define the AgentCommissionBillFormValues type.
+*/
 export type AgentCommissionBillFormValues = {
   branchId: string;
   agentId: string;
@@ -72,6 +90,9 @@ export type AgentCommissionBillFormValues = {
   lines: AgentCommissionBillLine[];
 };
 
+/*
+ * This function is used to define the emptyLine type.
+*/
 const emptyLine = (): AgentCommissionBillLine => ({
   selected: true,
   memberName: '',
@@ -80,6 +101,9 @@ const emptyLine = (): AgentCommissionBillLine => ({
   tdsAmount: 0,
 });
 
+/*
+ * This function is used to define the emptyAgentCommissionBillForm type.
+*/
 export const emptyAgentCommissionBillForm = (): AgentCommissionBillFormValues => ({
   branchId: '',
   agentId: '',
@@ -98,6 +122,9 @@ export const emptyAgentCommissionBillForm = (): AgentCommissionBillFormValues =>
   lines: [],
 });
 
+/*
+ * This function is used to define the recalcBillTotals type.
+*/
 export const recalcBillTotals = (
   lines: AgentCommissionBillLine[],
   tdsPercent: number
@@ -123,8 +150,14 @@ export const recalcBillTotals = (
   };
 };
 
+/*
+ * This function is used to define the round2 type.
+*/
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+/*
+ * This function is used to define the recalcLineTds type.
+*/
 export const recalcLineTds = (
   line: AgentCommissionBillLine,
   tdsPercent: number
@@ -134,6 +167,9 @@ export const recalcLineTds = (
   return { ...line, tdsAmount, tds: tdsAmount };
 };
 
+/*
+ * This function is used to define the recordToAgentCommissionBillForm type.
+*/
 export const recordToAgentCommissionBillForm = (
   record: AgentCommissionBillRecord
 ): AgentCommissionBillFormValues => ({
@@ -158,6 +194,9 @@ export const recordToAgentCommissionBillForm = (
   })),
 });
 
+/*
+ * This function is used to define the buildAgentCommissionBillPayload type.
+*/
 export const buildAgentCommissionBillPayload = (values: AgentCommissionBillFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   agentId: values.agentId ? Number(values.agentId) : null,

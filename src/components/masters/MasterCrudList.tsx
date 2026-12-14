@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the master crud list for the components masters.
+ */
 import {
   ChevronFirst,
   ChevronLast,
@@ -20,20 +26,35 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 
+/*
+ * This function is used to define the MasterFilterOption type.
+*/
 export type MasterFilterOption = { value: string; label: string };
 
+/*
+ * This function is used to define the MasterFilter type.
+*/
 export type MasterFilter =
   | { key: string; label: string; type: 'text'; placeholder?: string }
   | { key: string; label: string; type: 'select'; options: MasterFilterOption[]; allLabel?: string };
 
+/*
+ * This function is used to define the MasterColumn type.
+*/
 export type MasterColumn<T> = {
   header: string;
   render: (row: T) => ReactNode;
   className?: string;
 };
 
+/*
+ * This function is used to define the LoadArgs type.
+*/
 type LoadArgs = { page: number; pageSize: number; filters: Record<string, string> };
 
+/*
+ * This function is used to define the MasterCrudListProps type.
+*/
 type MasterCrudListProps<T> = {
   icon: ReactNode;
   title: string;
@@ -57,10 +78,16 @@ type MasterCrudListProps<T> = {
   summary?: ReactNode;
 };
 
+/*
+ * This function is used to define the PendingAction type.
+*/
 type PendingAction<T> = { kind: 'toggle' | 'delete'; row: T } | null;
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
+/*
+ * This function is used to define the masterStatusClass type.
+*/
 export const masterStatusClass = (status: string | null | undefined) => {
   const key = String(status ?? '').trim().toLowerCase();
   if (['active', 'approved', 'open', 'accepted', 'settled'].includes(key)) return 'is-active';
@@ -69,6 +96,9 @@ export const masterStatusClass = (status: string | null | undefined) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the MasterStack type.
+*/
 export function MasterStack({ title, sub }: { title: ReactNode; sub?: ReactNode }) {
   return (
     <div className="enr-stack">
@@ -78,6 +108,9 @@ export function MasterStack({ title, sub }: { title: ReactNode; sub?: ReactNode 
   );
 }
 
+/*
+ * This function is used to define the MasterCrudList type.
+*/
 export default function MasterCrudList<T>({
   icon,
   title,

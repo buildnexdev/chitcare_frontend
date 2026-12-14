@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cancel member receipt form page for the settings receipt cancellation.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   AlertTriangle,
@@ -46,6 +52,9 @@ const DEFAULT_REASONS = [
   'Other',
 ];
 
+/*
+ * This function is used to define the FormValues type.
+*/
 type FormValues = {
   branchId: string;
   receiptDate: string;
@@ -60,6 +69,9 @@ type FormValues = {
   additionalRemarks: string;
 };
 
+/*
+ * This function is used to define the emptyForm type.
+*/
 const emptyForm = (): FormValues => ({
   branchId: '',
   receiptDate: todayIso(),
@@ -116,15 +128,24 @@ const schema = Yup.object({
     .max(250, 'Max 250 characters'),
 });
 
+/*
+ * This function is used to define the receiptLabel type.
+*/
 const receiptLabel = (values: FormValues) =>
   [values.receiptSeries.trim(), values.receiptNo.trim()].filter(Boolean).join('/');
 
+/*
+ * This function is used to define the PendingSave type.
+*/
 type PendingSave = {
   values: FormValues;
   helpers: FormikHelpers<FormValues>;
   resolve: () => void;
 };
 
+/*
+ * This function is used to define the CancelMemberReceiptFormPage type.
+*/
 export default function CancelMemberReceiptFormPage() {
   const navigate = useNavigate();
   const [branches, setBranches] = useState<BranchRecord[]>([]);

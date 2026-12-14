@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pos upload file page.
+ */
 import { Form, Formik, Field, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -27,14 +33,27 @@ const HUB_PATH = '/hub/transactions/pos';
 const ALLOWED_EXTENSIONS = ['.json', '.csv', '.txt'];
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = { branchId: string; agentId: string; file: File | null };
+
+/*
+ * This function is used to define the UploadResult type.
+*/
 type UploadResult = { uploadId: number; fileName: string; filePath: string; size: number; at: string };
 
+/*
+ * This function is used to define the extensionOf type.
+*/
 const extensionOf = (name: string) => {
   const dot = name.lastIndexOf('.');
   return dot >= 0 ? name.slice(dot).toLowerCase() : '';
 };
 
+/*
+ * This function is used to define the formatBytes type.
+*/
 const formatBytes = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -62,6 +81,9 @@ const schema = Yup.object({
 
 const EMPTY: Values = { branchId: '', agentId: '', file: null };
 
+/*
+ * This function is used to define the PosUploadFilePage type.
+*/
 export default function PosUploadFilePage() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);

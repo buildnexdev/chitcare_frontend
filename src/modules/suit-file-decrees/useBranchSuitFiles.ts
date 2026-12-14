@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the use branch suit files for the suit file decrees.
+ */
 import { useEffect, useState } from 'react';
 import { suitFileApi, type SuitFileRecord } from '../../services/suitFileService';
 
@@ -32,5 +38,8 @@ export function useBranchSuitFiles(branchId: string) {
   return { suitFiles, loading };
 }
 
+/*
+ * This function is used to define the suitFileOptionLabel type.
+*/
 export const suitFileOptionLabel = (file: SuitFileRecord) =>
   [file.suitFileCode, file.subscriberName, file.chitReference].filter(Boolean).join(' — ');

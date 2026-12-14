@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise collection statement page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -28,9 +34,15 @@ import {
 
 const PAGE_PATH = '/reports/collections/group-wise-collection-statement';
 
+/*
+ * This function is used to define the sum type.
+*/
 const sum = (rows: GroupWiseCollectionRow[], key: 'subAmt' | 'others' | 'rectAmt') =>
   rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
+/*
+ * This function is used to define the GroupWiseCollectionStatementPage type.
+*/
 export default function GroupWiseCollectionStatementPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

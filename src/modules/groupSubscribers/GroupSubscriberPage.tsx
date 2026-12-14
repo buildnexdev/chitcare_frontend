@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group subscriber page for the group subscribers.
+ */
 import {
   Calendar,
   CheckCircle2,
@@ -40,14 +46,26 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/chit-group/group-subscribers';
 const VIEW_MODE_KEY = 'group-subscriber-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '-';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -57,6 +75,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string) => {
   switch (status) {
     case 'Active':
@@ -73,6 +94,9 @@ const statusClass = (status: string) => {
   }
 };
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string | null | undefined) =>
   (name || '?')
     .split(/\s+/)
@@ -81,18 +105,27 @@ const initials = (name: string | null | undefined) =>
     .map((part) => part[0]?.toUpperCase())
     .join('') || '?';
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the escapeCsv type.
+*/
 const escapeCsv = (value: string | number | null | undefined) => {
   const text = value === null || value === undefined ? '' : String(value);
   if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 };
 
+/*
+ * This function is used to define the RowAction type.
+*/
 type RowAction =
   | 'assignTicket'
   | 'changeAgent'
@@ -101,6 +134,9 @@ type RowAction =
   | 'approve'
   | 'withdraw';
 
+/*
+ * This function is used to define the GroupSubscriberPage type.
+*/
 export default function GroupSubscriberPage() {
   const navigate = useNavigate();
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);

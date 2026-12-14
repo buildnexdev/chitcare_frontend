@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook entry list page for the staff tr books.
+ */
 import { BookMarked } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
 import {
@@ -5,6 +11,9 @@ import {
   type StaffTRBookEntryRecord,
 } from '../../services/staffTrBookService';
 
+/*
+ * This function is used to define the TRBookEntryListPage type.
+*/
 export default function TRBookEntryListPage() {
   return (
     <MasterCrudList<StaffTRBookEntryRecord>

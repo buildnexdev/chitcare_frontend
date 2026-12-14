@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent opening balance page for the agents.
+ */
 import {
   Building2,
   Handshake,
@@ -24,8 +30,14 @@ import '../../styles/agent-opening-balance.css';
 const LIST_PATH = '/masters/agent-management';
 const AMOUNT_RE = /^\d{0,12}(\.\d{0,2})?$/;
 
+/*
+ * This function is used to define the BalanceType type.
+*/
 type BalanceType = 'Dr' | 'Cr';
 
+/*
+ * This function is used to define the BalanceRow type.
+*/
 type BalanceRow = {
   branchId: number;
   branchName: string;
@@ -34,9 +46,15 @@ type BalanceRow = {
   balanceType: BalanceType;
 };
 
+/*
+ * This function is used to define the formatMoney type.
+*/
 const formatMoney = (value: number) =>
   value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/*
+ * This function is used to define the AgentOpeningBalancePage type.
+*/
 export default function AgentOpeningBalancePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(LIST_PATH);

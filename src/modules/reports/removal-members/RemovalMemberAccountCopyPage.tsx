@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the removal member account copy page for the reports removal members.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileText, SlidersHorizontal, UserX } from 'lucide-react';
@@ -48,8 +54,14 @@ const receiptColumns: ReportExportInput['columns'] = [
   { header: 'Remarks' },
 ];
 
+/*
+ * This function is used to define the creditOrDue type.
+*/
 const creditOrDue = (value: number) => `${money(Math.abs(value))}${value < 0 ? ' Dr' : ''}`;
 
+/*
+ * This function is used to define the RemovalMemberAccountCopyPage type.
+*/
 export default function RemovalMemberAccountCopyPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

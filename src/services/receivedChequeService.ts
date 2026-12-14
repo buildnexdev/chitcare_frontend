@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the received cheque service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ReceivedChequeLine type.
+*/
 export type ReceivedChequeLine = {
   receiptId: number;
   receiptDate: string | null;
@@ -11,6 +20,9 @@ export type ReceivedChequeLine = {
   totalAmount: number;
 };
 
+/*
+ * This function is used to define the ReceivedChequeLookup type.
+*/
 export type ReceivedChequeLookup = {
   branchId: number;
   branchName: string | null;
@@ -27,6 +39,9 @@ export type ReceivedChequeLookup = {
   lines: ReceivedChequeLine[];
 };
 
+/*
+ * This function is used to define the ReceivedChequeListItem type.
+*/
 export type ReceivedChequeListItem = {
   branchId: number;
   branchName: string | null;

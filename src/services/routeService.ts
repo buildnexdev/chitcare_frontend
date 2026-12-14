@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the route service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the RouteStatus type.
+*/
 export type RouteStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the RouteAreaItem type.
+*/
 export type RouteAreaItem = {
   routeAreaId?: number;
   routeId?: number;
@@ -14,6 +26,9 @@ export type RouteAreaItem = {
   city?: string | null;
 };
 
+/*
+ * This function is used to define the RouteRecord type.
+*/
 export type RouteRecord = {
   routeId: number;
   routeCode: string;
@@ -37,6 +52,9 @@ export type RouteRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the RouteFormValues type.
+*/
 export type RouteFormValues = {
   routeCode: string;
   routeName: string;
@@ -52,6 +70,9 @@ export type RouteFormValues = {
   areaIds: string[];
 };
 
+/*
+ * This function is used to define the emptyRouteForm type.
+*/
 export const emptyRouteForm = (): RouteFormValues => ({
   routeCode: '',
   routeName: '',

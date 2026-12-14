@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the outstanding report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the OutstandingReportLookups type.
+*/
 export type OutstandingReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -35,6 +44,9 @@ export type OutstandingReportLookups = {
   areaCityModes: string[];
 };
 
+/*
+ * This function is used to define the MonthTotals type.
+*/
 export type MonthTotals = {
   prevDue: number;
   month1: number;
@@ -45,6 +57,9 @@ export type MonthTotals = {
   penalty: number;
 };
 
+/*
+ * This function is used to define the GroupWiseOutstandingMember type.
+*/
 export type GroupWiseOutstandingMember = {
   chitNo: string;
   subName: string;
@@ -57,6 +72,9 @@ export type GroupWiseOutstandingMember = {
   agentCity: string;
 };
 
+/*
+ * This function is used to define the AgentWiseOutstandingRow type.
+*/
 export type AgentWiseOutstandingRow = {
   sno: number;
   chitRef: string;
@@ -75,15 +93,24 @@ export type AgentWiseOutstandingRow = {
   address?: string;
 };
 
+/*
+ * This function is used to define the BusinessAgentOutstandingRow type.
+*/
 export type BusinessAgentOutstandingRow = AgentWiseOutstandingRow & {
   groupCode: string;
   cityName?: string;
 };
 
+/*
+ * This function is used to define the AreaWiseOutstandingRow type.
+*/
 export type AreaWiseOutstandingRow = BusinessAgentOutstandingRow & {
   notice?: string;
 };
 
+/*
+ * This function is used to define the AgentDefaultStatementRow type.
+*/
 export type AgentDefaultStatementRow = {
   sno: number;
   chitRef: string;
@@ -94,6 +121,9 @@ export type AgentDefaultStatementRow = {
   address: string;
 };
 
+/*
+ * This function is used to define the MonthWiseOutstandingRow type.
+*/
 export type MonthWiseOutstandingRow = {
   sno: number;
   tkt: string;

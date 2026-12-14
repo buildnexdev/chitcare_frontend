@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the monthly collection analysis page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChartColumn, SlidersHorizontal, TrendingUp } from 'lucide-react';
@@ -26,9 +32,15 @@ import {
 
 const PAGE_PATH = '/reports/collections/monthly-collection-analysis';
 
+/*
+ * This function is used to define the lineAmount type.
+*/
 const lineAmount = (line: MonthlyAnalysisLine) =>
   line.amount == null ? '' : line.isPercent ? `${money(line.amount)} %` : money(line.amount);
 
+/*
+ * This function is used to define the MonthlyCollectionAnalysisPage type.
+*/
 export default function MonthlyCollectionAnalysisPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the collection agent summary page for the reports new reports.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HandCoins, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -25,9 +31,19 @@ import {
 
 const PAGE_PATH = '/reports/new-reports/collection-agent-summary';
 
+/*
+ * This function is used to define the SummaryRow type.
+*/
 type SummaryRow = { sno: number; agentName: string; daily: number; monthly: number; total: number };
+
+/*
+ * This function is used to define the SummaryTotals type.
+*/
 type SummaryTotals = { daily: number; monthly: number; total: number };
 
+/*
+ * This function is used to define the CollectionAgentSummaryPage type.
+*/
 export default function CollectionAgentSummaryPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

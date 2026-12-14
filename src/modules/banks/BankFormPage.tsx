@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bank form page for the banks.
+ */
 import { Field, Form, Formik, useFormikContext } from 'formik';
 import {
   Building2,
@@ -41,6 +47,9 @@ const LIST_PATH = '/masters/banks';
 const COL = 'col-12 col-md-6 col-lg-4';
 const COL_QUARTER = 'col-12 col-sm-6 col-lg-3';
 
+/*
+ * This function is used to define the FieldProps type.
+*/
 type FieldProps = {
   name: keyof BankFormValues;
   label: string;
@@ -51,6 +60,9 @@ type FieldProps = {
   disabled?: boolean;
 };
 
+/*
+ * This function is used to define the CheckChip type.
+*/
 function CheckChip({
   name,
   label,
@@ -70,6 +82,9 @@ function CheckChip({
   );
 }
 
+/*
+ * This function is used to define the IfscLookupButton type.
+*/
 function IfscLookupButton({ disabled }: { disabled?: boolean }) {
   const { values, setFieldValue } = useFormikContext<BankFormValues>();
   const [busy, setBusy] = useState(false);
@@ -116,6 +131,9 @@ function IfscLookupButton({ disabled }: { disabled?: boolean }) {
   );
 }
 
+/*
+ * This function is used to define the BankFormPage type.
+*/
 export default function BankFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

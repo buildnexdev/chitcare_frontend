@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the login page for the auth.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +24,9 @@ const forgotSchema = Yup.object({
   identifier: Yup.string().trim().required('Username or email is required'),
 });
 
+/*
+ * This function is used to define the makeCaptchaCode type.
+*/
 const makeCaptchaCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -27,6 +36,9 @@ const makeCaptchaCode = () => {
   return code;
 };
 
+/*
+ * This function is used to define the LoginPage type.
+*/
 export default function LoginPage() {
   const dispatch = useAppDispatch();
   const { token, loading, error } = useAppSelector((state) => state.auth);

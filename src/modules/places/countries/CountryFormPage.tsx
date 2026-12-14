@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the country form page for the places countries.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Globe2 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -27,12 +33,18 @@ const schema = Yup.object({
   countryName: Yup.string().trim().required('Country name is required').max(150),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceCountryRecord): PlaceCountryFormValues => ({
   countryCode: record.countryCode ?? '',
   countryName: record.countryName ?? '',
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the CountryFormPage type.
+*/
 export default function CountryFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

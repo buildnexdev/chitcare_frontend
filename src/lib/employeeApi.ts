@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee api for the lib.
+ */
 import api from './api';
 
+/*
+ * This function is used to define the EmployeeListItem type.
+*/
 export type EmployeeListItem = {
   userID: number;
   employeeCode: string | null;

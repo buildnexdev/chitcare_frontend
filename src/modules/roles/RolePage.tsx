@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the role page for the roles.
+ */
 import {
   FileDown,
   FileSpreadsheet,
@@ -30,8 +36,14 @@ const ENTRY_PATH = '/user-access/role-management/add';
 const PERMISSION_PATH = '/user-access/user-access-control';
 const VIEW_KEY = 'chitsolution-role-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the loadAllRoles type.
+*/
 const loadAllRoles = async (search: string) => {
   const exportPageSize = 100;
   const first = await roleApi.list({ page: 1, pageSize: exportPageSize, search: search || undefined });
@@ -44,6 +56,9 @@ const loadAllRoles = async (search: string) => {
   return rows;
 };
 
+/*
+ * This function is used to define the rolesExport type.
+*/
 const rolesExport = (rows: RoleRecord[], search: string): ReportExportInput => ({
   title: 'Roles List',
   fileName: 'roles-list',
@@ -67,6 +82,9 @@ const rolesExport = (rows: RoleRecord[], search: string): ReportExportInput => (
   ]),
 });
 
+/*
+ * This function is used to define the RolePage type.
+*/
 export default function RolePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(LIST_PATH);

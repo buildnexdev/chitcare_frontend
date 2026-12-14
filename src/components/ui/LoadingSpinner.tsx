@@ -1,3 +1,12 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the loading spinner for the components ui.
+ */
+/*
+ * This function is used to define the LoadingSpinnerProps type.
+*/
 type LoadingSpinnerProps = {
   label?: string;
   size?: 'sm' | 'md' | 'lg';
@@ -6,6 +15,9 @@ type LoadingSpinnerProps = {
   className?: string;
 };
 
+/*
+ * This function is used to define the LoadingSpinner type.
+*/
 export default function LoadingSpinner({
   label = 'Loading…',
   size = 'md',

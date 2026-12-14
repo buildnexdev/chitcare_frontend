@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the transaction type service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -36,6 +42,9 @@ export const APPROVAL_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Multi-Level'] 
 export const SERIES_TYPES = ['Daily', 'Monthly', 'Yearly'] as const;
 export const VAT_TYPES = ['Inclusive', 'Exclusive'] as const;
 
+/*
+ * This function is used to define the TransactionTypeEntryValues type.
+*/
 export type TransactionTypeEntryValues = {
   voucherType: string;
   transactionTypeName: string;
@@ -45,6 +54,9 @@ export type TransactionTypeEntryValues = {
   voucherSeries: string;
 };
 
+/*
+ * This function is used to define the emptyTransactionTypeEntry type.
+*/
 export const emptyTransactionTypeEntry = (): TransactionTypeEntryValues => ({
   voucherType: 'Journal Voucher',
   transactionTypeName: '',
@@ -54,6 +66,9 @@ export const emptyTransactionTypeEntry = (): TransactionTypeEntryValues => ({
   voucherSeries: '',
 });
 
+/*
+ * This function is used to define the buildTransactionTypeEntryPayload type.
+*/
 export const buildTransactionTypeEntryPayload = (values: TransactionTypeEntryValues) => ({
   voucherType: values.voucherType,
   transactionTypeName: values.transactionTypeName.trim(),
@@ -67,6 +82,9 @@ export const buildTransactionTypeEntryPayload = (values: TransactionTypeEntryVal
   branchScope: 'All Branches',
 });
 
+/*
+ * This function is used to define the transactionTypeEntryFromDetail type.
+*/
 export const transactionTypeEntryFromDetail = (
   detail: TransactionTypeRecord | TransactionTypeDetail
 ): TransactionTypeEntryValues => ({
@@ -78,6 +96,9 @@ export const transactionTypeEntryFromDetail = (
   voucherSeries: detail.voucherSeries ?? '',
 });
 
+/*
+ * This function is used to define the TransactionTypeRecord type.
+*/
 export type TransactionTypeRecord = {
   transactionTypeId: number;
   transactionTypeCode: string;
@@ -140,6 +161,9 @@ export type TransactionTypeRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the TransactionTypeDetail type.
+*/
 export type TransactionTypeDetail = TransactionTypeRecord & {
   statusHistory: Array<{
     historyId: number;
@@ -151,6 +175,9 @@ export type TransactionTypeDetail = TransactionTypeRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the TransactionTypeFormValues type.
+*/
 export type TransactionTypeFormValues = {
   transactionTypeCode: string;
   transactionTypeName: string;
@@ -196,6 +223,9 @@ export type TransactionTypeFormValues = {
   effectiveTo: string;
 };
 
+/*
+ * This function is used to define the emptyTransactionTypeForm type.
+*/
 export const emptyTransactionTypeForm = (): TransactionTypeFormValues => ({
   transactionTypeCode: '',
   transactionTypeName: '',
@@ -241,6 +271,9 @@ export const emptyTransactionTypeForm = (): TransactionTypeFormValues => ({
   effectiveTo: '',
 });
 
+/*
+ * This function is used to define the TransactionTypeSummary type.
+*/
 export type TransactionTypeSummary = {
   totalTransactionTypes: number;
   activeTypes: number;
@@ -248,6 +281,9 @@ export type TransactionTypeSummary = {
   approvalRequired: number;
 };
 
+/*
+ * This function is used to define the TransactionTypeListParams type.
+*/
 export type TransactionTypeListParams = {
   page?: number;
   pageSize?: number;

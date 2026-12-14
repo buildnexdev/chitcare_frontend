@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member transfer list page for the member transfers.
+ */
 import { ArrowLeftRight, Ban } from 'lucide-react';
 import TxnListPage, { txnDate, txnStatus } from '../../components/transactions/TxnListPage';
 import {
@@ -7,6 +13,9 @@ import {
 
 const ENTRY_PATH = '/transactions/members/member-transfer-entry';
 
+/*
+ * This function is used to define the MemberTransferListPage type.
+*/
 export default function MemberTransferListPage() {
   return (
     <TxnListPage<MemberTransferRecord>

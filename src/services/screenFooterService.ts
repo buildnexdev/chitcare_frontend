@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the screen footer service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ScreenFooterCatalogModule type.
+*/
 export type ScreenFooterCatalogModule = {
   moduleKey: string;
   moduleName: string;
@@ -10,6 +19,9 @@ export type ScreenFooterCatalogModule = {
   }>;
 };
 
+/*
+ * This function is used to define the ScreenFooterRow type.
+*/
 export type ScreenFooterRow = {
   screenFooterId?: number;
   moduleKey: string;

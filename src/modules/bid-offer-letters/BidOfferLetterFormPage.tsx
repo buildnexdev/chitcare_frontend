@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid offer letter form page for the bid offer letters.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Mail, NotebookPen, Ticket, UserRound, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -29,6 +35,9 @@ const LIST_PATH = '/transactions/members/bid-offer-letter-entry-list';
 
 const clearedSubscriber = { groupMemberId: '', subscriberName: '' };
 
+/*
+ * This function is used to define the auctionField type.
+*/
 const auctionField = (label: string) =>
   Yup.string()
     .trim()
@@ -36,6 +45,9 @@ const auctionField = (label: string) =>
     .matches(/^\d{1,3}$/, `${label} must be a number (max 3 digits)`)
     .test('min', `${label} must be at least 1`, (value) => !value || num(value) >= 1);
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (group: ChitGroupListRecord | undefined) => {
   const chitValue = num(group?.totalChitValue);
   const duration = num(group?.chitDurationMonths);
@@ -87,6 +99,9 @@ const buildSchema = (group: ChitGroupListRecord | undefined) => {
   });
 };
 
+/*
+ * This function is used to define the BidOfferLetterFormPage type.
+*/
 export default function BidOfferLetterFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

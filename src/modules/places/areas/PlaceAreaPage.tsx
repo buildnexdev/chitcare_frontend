@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place area page for the places areas.
+ */
 import { MapPinned } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
 import { placeAreaApi, type PlaceAreaRecord } from '../../../services/placeService';
 import { idFilter, placeStatusActions, STATUS_FILTER, useBranchFilter } from '../placeListOptions';
 
+/*
+ * This function is used to define the PlaceAreaPage type.
+*/
 export default function PlaceAreaPage() {
   const branchFilter = useBranchFilter();
   return (

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sidebar for the components layout.
+ */
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
@@ -30,6 +36,9 @@ import {
   type AppMenuSection,
 } from '../../config/appMenu';
 
+/*
+ * This function is used to define the SidebarProps type.
+*/
 type SidebarProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -57,8 +66,14 @@ const sectionIcons: Record<string, ComponentType<{ size?: number; className?: st
   settings: Settings2,
 };
 
+/*
+ * This function is used to define the isLeaf type.
+*/
 const isLeaf = (node: AppMenuLeaf | AppMenuNode): node is AppMenuLeaf => 'path' in node;
 
+/*
+ * This function is used to define the sectionHasPath type.
+*/
 const sectionHasPath = (section: AppMenuSection, pathname: string) => {
   const walk = (nodes: Array<AppMenuLeaf | AppMenuNode>): boolean =>
     nodes.some((node) =>
@@ -67,6 +82,9 @@ const sectionHasPath = (section: AppMenuSection, pathname: string) => {
   return walk(section.children);
 };
 
+/*
+ * This function is used to define the Sidebar type.
+*/
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const activeSectionId = useMemo(

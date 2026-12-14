@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep declaration form page for the suit file ep declarations.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Calculator, FileSignature, FileText, Receipt, Scale } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
@@ -35,6 +41,9 @@ const AWARD_LABELS: Record<(typeof EP_AWARD_FEE_KEYS)[number], string> = {
   stampsMisc: 'Stamps / Misc',
 };
 
+/*
+ * This function is used to define the MoneyKey type.
+*/
 type MoneyKey =
   | 'decreeAmt'
   | 'decreeCost'
@@ -43,6 +52,9 @@ type MoneyKey =
   | 'lessInterest'
   | (typeof EP_AWARD_FEE_KEYS)[number];
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -105,6 +117,9 @@ const clearedSuitFile = {
   noOfDays: '0',
 };
 
+/*
+ * This function is used to define the SuitFileEpDeclarationFormPage type.
+*/
 export default function SuitFileEpDeclarationFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

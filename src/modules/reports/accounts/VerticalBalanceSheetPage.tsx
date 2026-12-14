@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the vertical balance sheet page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, Rows3, SlidersHorizontal } from 'lucide-react';
@@ -30,6 +36,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/vertical-balance-sheet';
 
+/*
+ * This function is used to define the Section type.
+*/
 type Section = {
   title: string;
   lines: Array<{ name: string; amount: number }>;
@@ -38,6 +47,9 @@ type Section = {
 
 const STAT_TONES = ['primary', 'success', 'warning', 'default'] as const;
 
+/*
+ * This function is used to define the VerticalBalanceSheetPage type.
+*/
 export default function VerticalBalanceSheetPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -36,6 +36,9 @@ import {
 
 const PAGE_PATH = '/reports/outstandings/collection-agent-wise-default-statement';
 
+/*
+ * This function is used to define the CollectionAgentDefaultStatementPage type.
+*/
 export default function CollectionAgentDefaultStatementPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

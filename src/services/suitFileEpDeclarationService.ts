@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep declaration service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitFileEpDeclarationPreview type.
+*/
 export type SuitFileEpDeclarationPreview = {
   suitFileId: number;
   suitFileNo: string;
@@ -19,6 +28,9 @@ export type SuitFileEpDeclarationPreview = {
   noOfDays: number;
 };
 
+/*
+ * This function is used to define the SuitFileEpDeclarationRecord type.
+*/
 export type SuitFileEpDeclarationRecord = {
   epId: number;
   branchId: number;
@@ -53,6 +65,9 @@ export type SuitFileEpDeclarationRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileEpDeclarationFormValues type.
+*/
 export type SuitFileEpDeclarationFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -91,8 +106,14 @@ export const EP_AWARD_FEE_KEYS = [
   'stampsMisc',
 ] as const;
 
+/*
+ * This function is used to define the num type.
+*/
 const num = (value: string) => Number(value || 0);
 
+/*
+ * This function is used to define the computeEpDeclarationAmounts type.
+*/
 export const computeEpDeclarationAmounts = (
   values: Pick<
     SuitFileEpDeclarationFormValues,
@@ -111,6 +132,9 @@ export const computeEpDeclarationAmounts = (
   return { totalAmt, balance, epCost, totalEpClaim };
 };
 
+/*
+ * This function is used to define the emptySuitFileEpDeclarationForm type.
+*/
 export const emptySuitFileEpDeclarationForm = (): SuitFileEpDeclarationFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -142,6 +166,9 @@ export const emptySuitFileEpDeclarationForm = (): SuitFileEpDeclarationFormValue
   noOfDays: '0',
 });
 
+/*
+ * This function is used to define the recordToSuitFileEpDeclarationForm type.
+*/
 export const recordToSuitFileEpDeclarationForm = (
   record: SuitFileEpDeclarationRecord
 ): SuitFileEpDeclarationFormValues => ({
@@ -175,6 +202,9 @@ export const recordToSuitFileEpDeclarationForm = (
   noOfDays: String(record.noOfDays ?? 0),
 });
 
+/*
+ * This function is used to define the buildSuitFileEpDeclarationPayload type.
+*/
 export const buildSuitFileEpDeclarationPayload = (values: SuitFileEpDeclarationFormValues) => {
   const amounts = computeEpDeclarationAmounts(values);
   return {

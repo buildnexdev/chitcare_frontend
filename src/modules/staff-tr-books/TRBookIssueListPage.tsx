@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook issue list page for the staff tr books.
+ */
 import { BookOpenCheck } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
 import {
@@ -5,6 +11,9 @@ import {
   type StaffTRBookIssueRecord,
 } from '../../services/staffTrBookService';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) => {
   if (!value) return '—';
   const date = new Date(value);
@@ -12,6 +21,9 @@ const formatDate = (value: string | null | undefined) => {
   return date.toLocaleDateString('en-GB');
 };
 
+/*
+ * This function is used to define the TRBookIssueListPage type.
+*/
 export default function TRBookIssueListPage() {
   return (
     <MasterCrudList<StaffTRBookIssueRecord>

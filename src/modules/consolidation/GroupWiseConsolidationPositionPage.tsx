@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise consolidation position page.
+ */
 import { useState, type ComponentType } from 'react';
 import { Gavel, ListTree, Scale, Trophy, UserRound } from 'lucide-react';
 import {
@@ -51,6 +57,9 @@ const meta: Record<
 
 const COLS = 11;
 
+/*
+ * This function is used to define the GroupWiseConsolidationPositionPage type.
+*/
 export default function GroupWiseConsolidationPositionPage({ position }: { position: ConsolidationPosition }) {
   const cfg = meta[position];
   const positionLabel = POSITION_META[position].label;
@@ -302,7 +311,22 @@ export default function GroupWiseConsolidationPositionPage({ position }: { posit
   );
 }
 
+/*
+ * This function is used to define the GroupWiseConsolidationSbPage type.
+*/
 export const GroupWiseConsolidationSbPage = () => <GroupWiseConsolidationPositionPage position="SB" />;
+
+/*
+ * This function is used to define the GroupWiseConsolidationSfPage type.
+*/
 export const GroupWiseConsolidationSfPage = () => <GroupWiseConsolidationPositionPage position="SF" />;
+
+/*
+ * This function is used to define the GroupWiseConsolidationNpsPage type.
+*/
 export const GroupWiseConsolidationNpsPage = () => <GroupWiseConsolidationPositionPage position="NPS" />;
+
+/*
+ * This function is used to define the GroupWiseConsolidationPsPage type.
+*/
 export const GroupWiseConsolidationPsPage = () => <GroupWiseConsolidationPositionPage position="PS" />;

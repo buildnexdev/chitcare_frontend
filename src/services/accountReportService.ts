@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccountReportLookups type.
+*/
 export type AccountReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   accounts: Array<{ accountId: number; accountName: string; accountType: string }>;
@@ -11,6 +20,9 @@ export type AccountReportLookups = {
   accountSelectModes: string[];
 };
 
+/*
+ * This function is used to define the CompanyInfo type.
+*/
 export type CompanyInfo = {
   companyName: string;
   companyAddress: string;

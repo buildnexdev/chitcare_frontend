@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the service for the access user management.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccessUserRecord type.
+*/
 export type AccessUserRecord = {
   userId: number;
   employeeName: string;
@@ -15,6 +24,9 @@ export type AccessUserRecord = {
   status: 'Active' | 'Inactive';
 };
 
+/*
+ * This function is used to define the AccessUserFormValues type.
+*/
 export type AccessUserFormValues = {
   employeeName: string;
   username: string;
@@ -28,6 +40,9 @@ export type AccessUserFormValues = {
   status: 'Active' | 'Inactive';
 };
 
+/*
+ * This function is used to define the emptyAccessUserForm type.
+*/
 export const emptyAccessUserForm = (): AccessUserFormValues => ({
   employeeName: '',
   username: '',
@@ -41,6 +56,9 @@ export const emptyAccessUserForm = (): AccessUserFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the accessUserApi type.
+*/
 export const accessUserApi = {
   list: (options: { page?: number; pageSize?: number; search?: string } = {}) =>
     api.get('/access-users', { params: options }).then(

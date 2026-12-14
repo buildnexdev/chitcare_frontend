@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the adjustment report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AdjustmentReportLookups type.
+*/
 export type AdjustmentReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   agents: Array<{
@@ -13,6 +22,9 @@ export type AdjustmentReportLookups = {
   reportOrders: string[];
 };
 
+/*
+ * This function is used to define the BpAdjustmentRow type.
+*/
 export type BpAdjustmentRow = {
   receiptDate: string | null;
   receiptNo: string;
@@ -25,6 +37,9 @@ export type BpAdjustmentRow = {
   verifCharges: number;
 };
 
+/*
+ * This function is used to define the AgentCommissionAdjRow type.
+*/
 export type AgentCommissionAdjRow = {
   sno: number;
   receiptDate: string | null;
@@ -38,6 +53,9 @@ export type AgentCommissionAdjRow = {
   charges: number;
 };
 
+/*
+ * This function is used to define the TransferAdjustmentRow type.
+*/
 export type TransferAdjustmentRow = {
   sno: number;
   receiptDate: string | null;
@@ -51,6 +69,9 @@ export type TransferAdjustmentRow = {
   incCharges: number;
 };
 
+/*
+ * This function is used to define the RemovalAdjustmentRow type.
+*/
 export type RemovalAdjustmentRow = {
   receiptDate: string | null;
   receiptNo: string;

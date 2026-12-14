@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cancel member receipt list page for the settings receipt cancellation.
+ */
 import { FileX2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import TxnListPage, {
@@ -14,6 +20,9 @@ import {
 const ENTRY_PATH = '/settings/receipt-cancellation/add';
 const MODES = ['Cash', 'Cheque', 'DD', 'RTGS/NEFT', 'Transfer'];
 
+/*
+ * This function is used to define the receiptNoOf type.
+*/
 const receiptNoOf = (row: ReceiptCancellationRecord) => {
   const series = row.receiptSeries?.trim();
   const number = row.receiptNumber?.trim() ?? '';
@@ -21,6 +30,9 @@ const receiptNoOf = (row: ReceiptCancellationRecord) => {
   return number || series || '—';
 };
 
+/*
+ * This function is used to define the CancelMemberReceiptListPage type.
+*/
 export default function CancelMemberReceiptListPage() {
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
 

@@ -1,13 +1,31 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the fdr service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const FDR_STATUSES = ['Active', 'Matured', 'Closed', 'Renewed'] as const;
+
+/*
+ * This function is used to define the FdrStatus type.
+*/
 export type FdrStatus = (typeof FDR_STATUSES)[number];
 
 export const VERIFICATION_STATUSES = ['Pending', 'Verified', 'Rejected'] as const;
+
+/*
+ * This function is used to define the VerificationStatus type.
+*/
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
 export const DEPOSIT_TYPES = ['Cumulative', 'Non-Cumulative'] as const;
+
+/*
+ * This function is used to define the DepositType type.
+*/
 export type DepositType = (typeof DEPOSIT_TYPES)[number];
 
 export const INTEREST_PAYMENT_FREQUENCIES = [
@@ -18,6 +36,9 @@ export const INTEREST_PAYMENT_FREQUENCIES = [
   'At Maturity',
 ] as const;
 
+/*
+ * This function is used to define the FdrHistoryItem type.
+*/
 export type FdrHistoryItem = {
   historyId: number;
   changeType: string;
@@ -29,6 +50,9 @@ export type FdrHistoryItem = {
   changedAt: string;
 };
 
+/*
+ * This function is used to define the FdrRecord type.
+*/
 export type FdrRecord = {
   fdrId: number;
   fdrCode: string;
@@ -76,6 +100,9 @@ export type FdrRecord = {
   history?: FdrHistoryItem[];
 };
 
+/*
+ * This function is used to define the FdrFormValues type.
+*/
 export type FdrFormValues = {
   fdrCode: string;
   fdrNumber: string;
@@ -111,6 +138,9 @@ export type FdrFormValues = {
   renewMaturityDate: string;
 };
 
+/*
+ * This function is used to define the emptyFdrForm type.
+*/
 export const emptyFdrForm = (): FdrFormValues => ({
   fdrCode: '',
   fdrNumber: '',
@@ -144,6 +174,9 @@ export const emptyFdrForm = (): FdrFormValues => ({
   renewMaturityDate: '',
 });
 
+/*
+ * This function is used to define the recordToFdrForm type.
+*/
 export const recordToFdrForm = (record: FdrRecord): FdrFormValues => ({
   fdrCode: record.fdrCode ?? '',
   fdrNumber: record.fdrNumber ?? '',
@@ -181,6 +214,9 @@ export const recordToFdrForm = (record: FdrRecord): FdrFormValues => ({
   renewMaturityDate: '',
 });
 
+/*
+ * This function is used to define the buildFdrFormData type.
+*/
 export const buildFdrFormData = (values: FdrFormValues) => {
   const formData = new FormData();
   formData.append('fdrCode', values.fdrCode.trim());
@@ -216,6 +252,9 @@ export const buildFdrFormData = (values: FdrFormValues) => {
   return formData;
 };
 
+/*
+ * This function is used to define the buildFdrRenewFormData type.
+*/
 export const buildFdrRenewFormData = (values: {
   fdrNumber: string;
   maturityDate: string;
@@ -275,6 +314,9 @@ export const resolveUploadUrl = (filePath: string | null | undefined) => {
   return `${origin}${path}`;
 };
 
+/*
+ * This function is used to define the FdrListParams type.
+*/
 export type FdrListParams = {
   page?: number;
   pageSize?: number;

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the consolidation shared.
+ */
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
@@ -24,6 +30,9 @@ import {
   ReportToggle,
 } from '../reports/enrollments/reportShared';
 
+/*
+ * This function is used to define the IconType type.
+*/
 type IconType = ComponentType<{ size?: number; strokeWidth?: number }>;
 
 export const POSITION_META: Record<ConsolidationPosition, { short: string; label: string }> = {
@@ -33,8 +42,14 @@ export const POSITION_META: Record<ConsolidationPosition, { short: string; label
   SF: { short: 'S.F', label: 'Suit Filed Subscribers' },
 };
 
+/*
+ * This function is used to define the percent type.
+*/
 export const percent = (value: number) => `${Number(value || 0).toFixed(2)}%`;
 
+/*
+ * This function is used to define the recoveryTone type.
+*/
 export const recoveryTone = (pct: number) =>
   pct >= 90 ? 'rpt-pill rpt-pill--success' : pct >= 60 ? 'rpt-pill' : 'rpt-pill rpt-pill--warning';
 
@@ -72,8 +87,14 @@ export function useBranchScope() {
   return { lookups, branchId, setBranchId, allBranches, setAllBranches, branchName, groups, params, validate };
 }
 
+/*
+ * This function is used to define the BranchScope type.
+*/
 export type BranchScope = ReturnType<typeof useBranchScope>;
 
+/*
+ * This function is used to define the BranchField type.
+*/
 export function BranchField({ scope, className = 'col-lg-4 col-md-6' }: { scope: BranchScope; className?: string }) {
   return (
     <div className={className}>
@@ -97,6 +118,9 @@ export function BranchField({ scope, className = 'col-lg-4 col-md-6' }: { scope:
   );
 }
 
+/*
+ * This function is used to define the AllBranchesToggle type.
+*/
 export function AllBranchesToggle({ scope, id }: { scope: BranchScope; id: string }) {
   return (
     <ReportToggle
@@ -108,6 +132,9 @@ export function AllBranchesToggle({ scope, id }: { scope: BranchScope; id: strin
   );
 }
 
+/*
+ * This function is used to define the GroupChoiceField type.
+*/
 export function GroupChoiceField({
   value,
   onChange,
@@ -125,6 +152,9 @@ export function GroupChoiceField({
   );
 }
 
+/*
+ * This function is used to define the DateField type.
+*/
 export function DateField({
   label,
   value,
@@ -149,11 +179,17 @@ export function DateField({
   );
 }
 
+/*
+ * This function is used to define the firstOfMonthIso type.
+*/
 export const firstOfMonthIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 };
 
+/*
+ * This function is used to define the FrameProps type.
+*/
 type FrameProps = {
   path: string;
   title: string;

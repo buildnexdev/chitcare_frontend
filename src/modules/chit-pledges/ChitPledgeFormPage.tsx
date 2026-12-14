@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit pledge form page for the chit pledges.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   HandCoins,
@@ -49,6 +55,9 @@ const TICKET_MAX = 40;
 const MONEY_RE = /^\d+(\.\d{1,2})?$/;
 const TICKET_RE = /^[A-Za-z0-9/-]*$/;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -80,6 +89,9 @@ const clearedLine = {
   linePledgeValue: '',
 };
 
+/*
+ * This function is used to define the ChitPledgeFormPage type.
+*/
 export default function ChitPledgeFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

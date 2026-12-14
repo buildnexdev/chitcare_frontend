@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the credit balance return form page for the credit balance returns.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, Ticket, Undo2, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -38,6 +44,9 @@ const clearedPosition = {
   netPayable: '0',
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -77,6 +86,9 @@ const buildSchema = (isEdit: boolean) =>
     ),
   });
 
+/*
+ * This function is used to define the previewToPatch type.
+*/
 const previewToPatch = (
   preview: Record<string, unknown>
 ): Partial<CreditBalanceReturnFormValues> => ({
@@ -88,6 +100,9 @@ const previewToPatch = (
   netPayable: String(preview.netPayable ?? 0),
 });
 
+/*
+ * This function is used to define the CreditBalanceReturnFormPage type.
+*/
 export default function CreditBalanceReturnFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

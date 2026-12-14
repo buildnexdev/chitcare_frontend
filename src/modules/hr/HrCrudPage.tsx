@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr crud page.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -5,10 +11,16 @@ import * as Yup from 'yup';
 import type { ResourceDefinition } from '../../constants/hrDefinitions';
 import { hrApi, type HrRecord } from '../../services/hrService';
 
+/*
+ * This function is used to define the HrCrudPageProps type.
+*/
 type HrCrudPageProps = {
   definition: ResourceDefinition;
 };
 
+/*
+ * This function is used to define the buildInitialValues type.
+*/
 const buildInitialValues = (
   definition: ResourceDefinition,
   record?: HrRecord | null
@@ -22,6 +34,9 @@ const buildInitialValues = (
   return values;
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (definition: ResourceDefinition) => {
   const shape: Record<string, Yup.AnySchema> = {};
   for (const field of definition.fields) {
@@ -41,6 +56,9 @@ const buildSchema = (definition: ResourceDefinition) => {
   return Yup.object(shape);
 };
 
+/*
+ * This function is used to define the HrCrudPage type.
+*/
 export default function HrCrudPage({ definition }: HrCrudPageProps) {
   const [records, setRecords] = useState<HrRecord[]>([]);
   const [total, setTotal] = useState(0);

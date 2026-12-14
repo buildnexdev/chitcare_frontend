@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the role form page for the roles.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { ListChecks, Save, Shield, ShieldPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,6 +18,9 @@ import '../../styles/security.css';
 
 const LIST_PATH = '/user-access/role-management';
 
+/*
+ * This function is used to define the slugCode type.
+*/
 const slugCode = (name: string) =>
   name
     .trim()
@@ -20,6 +29,9 @@ const slugCode = (name: string) =>
     .replace(/^_+|_+$/g, '')
     .slice(0, 40) || 'ROLE';
 
+/*
+ * This function is used to define the RoleFormPage type.
+*/
 export default function RoleFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

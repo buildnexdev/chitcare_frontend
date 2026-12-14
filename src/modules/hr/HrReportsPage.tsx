@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr reports page.
+ */
 import { useEffect, useState } from 'react';
 import { hrApi, hrResources } from '../../services/hrService';
 
+/*
+ * This function is used to define the HrReportsPage type.
+*/
 export default function HrReportsPage() {
   const [counts, setCounts] = useState<Record<string, Record<string, number>>>({});
   const [error, setError] = useState<string | null>(null);

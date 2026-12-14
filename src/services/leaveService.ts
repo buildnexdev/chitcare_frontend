@@ -1,9 +1,22 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the leave service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'] as const;
+
+/*
+ * This function is used to define the LeaveStatus type.
+*/
 export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
 
+/*
+ * This function is used to define the LeaveType type.
+*/
 export type LeaveType = {
   leaveTypeID: number;
   leaveCode: string;
@@ -16,6 +29,9 @@ export type LeaveType = {
   usedCount: number;
 };
 
+/*
+ * This function is used to define the LeaveTypePayload type.
+*/
 export type LeaveTypePayload = {
   leaveCode: string;
   leaveName: string;
@@ -25,6 +41,9 @@ export type LeaveTypePayload = {
   description: string;
 };
 
+/*
+ * This function is used to define the LeaveEmployee type.
+*/
 export type LeaveEmployee = {
   userID: number;
   employeeCode: string | null;
@@ -33,6 +52,9 @@ export type LeaveEmployee = {
   branchName: string | null;
 };
 
+/*
+ * This function is used to define the LeaveApplication type.
+*/
 export type LeaveApplication = {
   leaveApplicationID: number;
   userID: number;
@@ -57,6 +79,9 @@ export type LeaveApplication = {
   isPaid: boolean;
 };
 
+/*
+ * This function is used to define the ApplicationPayload type.
+*/
 export type ApplicationPayload = {
   userID: number | '';
   leaveTypeID: number | '';
@@ -66,6 +91,9 @@ export type ApplicationPayload = {
   reason: string;
 };
 
+/*
+ * This function is used to define the ApplicationsResult type.
+*/
 export type ApplicationsResult = {
   page: number;
   pageSize: number;
@@ -75,6 +103,9 @@ export type ApplicationsResult = {
   data: LeaveApplication[];
 };
 
+/*
+ * This function is used to define the LeaveBalance type.
+*/
 export type LeaveBalance = {
   year: number;
   quota: number;
@@ -83,7 +114,14 @@ export type LeaveBalance = {
   balance: number | null;
 };
 
+/*
+ * This function is used to define the RegisterBalance type.
+*/
 export type RegisterBalance = { quota: number; taken: number; pending: number; balance: number | null };
+
+/*
+ * This function is used to define the RegisterRow type.
+*/
 export type RegisterRow = {
   userID: number;
   employeeCode: string | null;
@@ -94,6 +132,10 @@ export type RegisterRow = {
   balances: Record<string, RegisterBalance>;
   totalTaken: number;
 };
+
+/*
+ * This function is used to define the RegisterResult type.
+*/
 export type RegisterResult = {
   year: number;
   leaveTypes: LeaveType[];
@@ -101,6 +143,9 @@ export type RegisterResult = {
   summary: { employees: number; totalTaken: number };
 };
 
+/*
+ * This function is used to define the clean type.
+*/
 const clean = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 

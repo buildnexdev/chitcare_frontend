@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place bank form page for the places banks.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Landmark } from 'lucide-react';
 import { useMemo } from 'react';
@@ -33,6 +39,9 @@ const schema = Yup.object({
   placeName: Yup.string().trim().max(150),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceBankRecord): PlaceBankFormValues => ({
   bankName: record.bankName ?? '',
   bankCode: record.bankCode ?? '',
@@ -41,6 +50,9 @@ const recordToForm = (record: PlaceBankRecord): PlaceBankFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the PlaceBankFormPage type.
+*/
 export default function PlaceBankFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

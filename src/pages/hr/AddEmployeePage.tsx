@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the add employee page for the pages hr.
+ */
 import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import {
   ArrowLeft,
@@ -33,6 +39,9 @@ const personalSchema = Yup.object({
 
 const tabIcons = [UserRound, GraduationCap, Briefcase, ClipboardList, IdCard, FileText];
 
+/*
+ * This function is used to define the calcExperience type.
+*/
 const calcExperience = (joiningDate: string, relievingDate: string) => {
   if (!joiningDate || !relievingDate) return '';
   const start = new Date(joiningDate);
@@ -45,6 +54,9 @@ const calcExperience = (joiningDate: string, relievingDate: string) => {
   return `${years}y ${rem}m`;
 };
 
+/*
+ * This function is used to define the AddEmployeePage type.
+*/
 export default function AddEmployeePage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(0);

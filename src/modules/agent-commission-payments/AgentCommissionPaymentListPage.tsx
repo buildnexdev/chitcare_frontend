@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission payment list page for the agent commission payments.
+ */
 import { Ban, Printer, Wallet } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,12 +17,21 @@ import {
 
 const ENTRY_PATH = '/transactions/agents/agent-commission-payment-entry';
 
+/*
+ * This function is used to define the voucherNo type.
+*/
 const voucherNo = (row: AgentCommissionPaymentRecord) =>
   [row.paymentSeries, row.paymentNo].filter(Boolean).join(' ') || '—';
 
+/*
+ * This function is used to define the billRef type.
+*/
 const billRef = (row: AgentCommissionPaymentRecord) =>
   row.billNo ? [row.billSeries, row.billNo].filter(Boolean).join(' ') : '—';
 
+/*
+ * This function is used to define the AgentCommissionPaymentListPage type.
+*/
 export default function AgentCommissionPaymentListPage() {
   return (
     <TxnListPage<AgentCommissionPaymentRecord>

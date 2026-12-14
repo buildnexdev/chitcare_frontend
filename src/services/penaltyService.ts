@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the penalty service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the PenaltyRecord type.
+*/
 export type PenaltyRecord = {
   penaltyId: number;
   branchId: number;
@@ -29,6 +38,9 @@ export type PenaltyRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the PenaltyFormValues type.
+*/
 export type PenaltyFormValues = {
   branchId: string;
   groupId: string;
@@ -51,6 +63,9 @@ export type PenaltyFormValues = {
   enrollmentDate: string;
 };
 
+/*
+ * This function is used to define the emptyPenaltyForm type.
+*/
 export const emptyPenaltyForm = (): PenaltyFormValues => ({
   branchId: '',
   groupId: '',
@@ -73,6 +88,9 @@ export const emptyPenaltyForm = (): PenaltyFormValues => ({
   enrollmentDate: '',
 });
 
+/*
+ * This function is used to define the sumChargeFields type.
+*/
 export const sumChargeFields = (values: Pick<
   PenaltyFormValues,
   'bankCharge' | 'prlAmount' | 'othersAmount' | 'ucplAmount' | 'mrclAmount'
@@ -82,6 +100,9 @@ export const sumChargeFields = (values: Pick<
     0
   );
 
+/*
+ * This function is used to define the recordToPenaltyForm type.
+*/
 export const recordToPenaltyForm = (record: PenaltyRecord): PenaltyFormValues => ({
   branchId: String(record.branchId || ''),
   groupId: record.groupId ? String(record.groupId) : '',
@@ -104,6 +125,9 @@ export const recordToPenaltyForm = (record: PenaltyRecord): PenaltyFormValues =>
   enrollmentDate: record.enrollmentDate ? String(record.enrollmentDate).slice(0, 10) : '',
 });
 
+/*
+ * This function is used to define the buildPenaltyPayload type.
+*/
 export const buildPenaltyPayload = (values: PenaltyFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

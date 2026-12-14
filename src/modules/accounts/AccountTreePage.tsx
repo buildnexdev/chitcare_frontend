@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account tree page for the accounts.
+ */
 import {
   ChevronDown,
   ChevronRight,
@@ -21,12 +27,18 @@ import '../../styles/self-chit-form.css';
 import '../../styles/master-crud.css';
 import '../../styles/account-tree.css';
 
+/*
+ * This function is used to define the countLeaves type.
+*/
 const countLeaves = (node: AccountTreeNode): number =>
   node.children.reduce(
     (sum, child) => sum + (child.type === 'group' ? countLeaves(child) : 1),
     0
   );
 
+/*
+ * This function is used to define the filterTree type.
+*/
 const filterTree = (items: AccountTreeNode[], term: string): AccountTreeNode[] => {
   if (!term) return items;
   const result: AccountTreeNode[] = [];
@@ -39,6 +51,9 @@ const filterTree = (items: AccountTreeNode[], term: string): AccountTreeNode[] =
   return result;
 };
 
+/*
+ * This function is used to define the TreeItem type.
+*/
 const TreeItem = ({
   node,
   depth = 0,
@@ -111,6 +126,9 @@ const TreeItem = ({
   );
 };
 
+/*
+ * This function is used to define the AccountTreePage type.
+*/
 export default function AccountTreePage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [branchId, setBranchId] = useState('');

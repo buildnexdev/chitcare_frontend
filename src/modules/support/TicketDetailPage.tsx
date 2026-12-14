@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the ticket detail page for the support.
+ */
 import { LifeBuoy, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -13,6 +19,9 @@ import '../../styles/security.css';
 import '../../styles/attendance.css';
 import '../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the TicketDetailPage type.
+*/
 export default function TicketDetailPage() {
   const navigate = useNavigate();
   const ticketId = Number(useParams().id) || 0;

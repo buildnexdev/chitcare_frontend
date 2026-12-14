@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the header for the components layout.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -11,6 +17,9 @@ import {
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { logout } from '../../store/slices/authSlice';
 
+/*
+ * This function is used to define the HeaderProps type.
+*/
 type HeaderProps = {
   title: string;
   breadcrumb?: string;
@@ -18,6 +27,9 @@ type HeaderProps = {
   onToggleSidebar: () => void;
 };
 
+/*
+ * This function is used to define the Header type.
+*/
 export default function Header({
   title,
   breadcrumb,

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file decree service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitFileDecreePreview type.
+*/
 export type SuitFileDecreePreview = {
   suitFileId: number;
   suitFileNo: string;
@@ -11,6 +20,9 @@ export type SuitFileDecreePreview = {
   sfAmount: number;
 };
 
+/*
+ * This function is used to define the SuitFileDecreeRecord type.
+*/
 export type SuitFileDecreeRecord = {
   decreeId: number;
   branchId: number;
@@ -41,6 +53,9 @@ export type SuitFileDecreeRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileDecreeFormValues type.
+*/
 export type SuitFileDecreeFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -72,10 +87,16 @@ export const AWARD_FEE_FIELD_KEYS = [
   'advertisement',
 ] as const;
 
+/*
+ * This function is used to define the sumAwardDecreeFees type.
+*/
 export const sumAwardDecreeFees = (
   values: Pick<SuitFileDecreeFormValues, (typeof AWARD_FEE_FIELD_KEYS)[number]>
 ) => AWARD_FEE_FIELD_KEYS.reduce((total, key) => total + Number(values[key] || 0), 0);
 
+/*
+ * This function is used to define the daysBetween type.
+*/
 const daysBetween = (fromDate: string, toDate: string) => {
   if (!fromDate || !toDate) return 0;
   const from = new Date(fromDate);
@@ -85,6 +106,9 @@ const daysBetween = (fromDate: string, toDate: string) => {
   return diff >= 0 ? diff : 0;
 };
 
+/*
+ * This function is used to define the computeDecreeSummary type.
+*/
 export const computeDecreeSummary = (values: SuitFileDecreeFormValues) => {
   const decreeAmount = Number(values.decreeAmount || 0);
   const interestBefore = Number(values.interestBefore || 0);
@@ -96,6 +120,9 @@ export const computeDecreeSummary = (values: SuitFileDecreeFormValues) => {
   return { decreeAmount, decreeCost, interestAmount, claimAmount, noOfDays };
 };
 
+/*
+ * This function is used to define the emptySuitFileDecreeForm type.
+*/
 export const emptySuitFileDecreeForm = (): SuitFileDecreeFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -118,6 +145,9 @@ export const emptySuitFileDecreeForm = (): SuitFileDecreeFormValues => ({
   sfAmount: '',
 });
 
+/*
+ * This function is used to define the recordToSuitFileDecreeForm type.
+*/
 export const recordToSuitFileDecreeForm = (record: SuitFileDecreeRecord): SuitFileDecreeFormValues => ({
   branchId: String(record.branchId || ''),
   suitFileNo: record.suitFileNo ?? '',
@@ -140,6 +170,9 @@ export const recordToSuitFileDecreeForm = (record: SuitFileDecreeRecord): SuitFi
   sfAmount: String(record.sfAmount ?? ''),
 });
 
+/*
+ * This function is used to define the buildSuitFileDecreePayload type.
+*/
 export const buildSuitFileDecreePayload = (values: SuitFileDecreeFormValues) => {
   const summary = computeDecreeSummary(values);
   return {

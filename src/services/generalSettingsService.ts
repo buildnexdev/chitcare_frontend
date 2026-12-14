@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the general settings service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the GeneralSettingsRecord type.
+*/
 export type GeneralSettingsRecord = {
   company: {
     companySettingId: number | null;
@@ -55,6 +64,9 @@ export type GeneralSettingsRecord = {
   };
 };
 
+/*
+ * This function is used to define the GeneralSettingsFormValues type.
+*/
 export type GeneralSettingsFormValues = {
   companyName: string;
   companyShortName: string;
@@ -97,12 +109,18 @@ export type GeneralSettingsFormValues = {
   defaultPrintFormat: string;
 };
 
+/*
+ * This function is used to define the GeneralSettingsLookups type.
+*/
 export type GeneralSettingsLookups = {
   branches: Array<{ branchId: number; branchCode: string; branchName: string }>;
   financialYears: Array<{ financialYearId: number; yearCode: string; yearName: string }>;
   countries: Array<{ countryId: number; countryName: string }>;
 };
 
+/*
+ * This function is used to define the emptyGeneralSettingsForm type.
+*/
 export const emptyGeneralSettingsForm = (): GeneralSettingsFormValues => ({
   companyName: '',
   companyShortName: '',
@@ -145,6 +163,9 @@ export const emptyGeneralSettingsForm = (): GeneralSettingsFormValues => ({
   defaultPrintFormat: 'PDF',
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 export const recordToForm = (record: GeneralSettingsRecord): GeneralSettingsFormValues => ({
   companyName: record.company.companyName ?? '',
   companyShortName: record.company.companyShortName ?? '',
@@ -189,6 +210,9 @@ export const recordToForm = (record: GeneralSettingsRecord): GeneralSettingsForm
   defaultPrintFormat: record.defaults.defaultPrintFormat || 'PDF',
 });
 
+/*
+ * This function is used to define the buildGeneralSettingsPayload type.
+*/
 export const buildGeneralSettingsPayload = (values: GeneralSettingsFormValues) => ({
   company: {
     companyName: values.companyName,

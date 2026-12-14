@@ -1,4 +1,10 @@
 /**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit group page for the chit groups.
+ */
+/**
  * Chit Group Page
  * @description This page displays the list of chit groups.
  * @returns {JSX.Element} The Chit Group Page component.
@@ -46,12 +52,25 @@ const LIST_PATH = '/masters/chit-group-management';
 const ENTRY_PATH = '/masters/chit-group-management/add';
 const VIEW_MODE_KEY = 'chit-group-list-view';
 
+/*
+ * This function is used to define the GroupFilter type.
+*/
 type GroupFilter = 'all' | 'running' | 'draft' | 'closed' | 'completed';
+
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the statusTone type.
+*/
 const statusTone = (status: string): StatusBadgeTone => {
   const key = status.trim().toLowerCase();
   if (key === 'running' || key === 'active') return 'success';
@@ -61,6 +80,9 @@ const statusTone = (status: string): StatusBadgeTone => {
   return 'neutral';
 };
 
+/*
+ * This function is used to define the DateRangeKey type.
+*/
 type DateRangeKey =
   | 'today'
   | 'yesterday'
@@ -73,11 +95,17 @@ type DateRangeKey =
   | 'custom'
   | 'all';
 
+/*
+ * This function is used to define the ConfirmState type.
+*/
 type ConfirmState =
   | { type: 'close'; record: ChitGroupListRecord }
   | { type: 'delete'; record: ChitGroupListRecord }
   | null;
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -87,6 +115,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) => {
   if (!value) return '—';
   const date = new Date(`${value}T00:00:00`);
@@ -94,6 +125,9 @@ const formatDate = (value: string | null | undefined) => {
   return date.toLocaleDateString('en-GB');
 };
 
+/*
+ * This function is used to define the toIsoDate type.
+*/
 const toIsoDate = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -101,8 +135,14 @@ const toIsoDate = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
+/*
+ * This function is used to define the startOfDay type.
+*/
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
+/*
+ * This function is used to define the startOfWeek type.
+*/
 const startOfWeek = (date: Date) => {
   const copy = startOfDay(date);
   const day = copy.getDay();
@@ -111,6 +151,9 @@ const startOfWeek = (date: Date) => {
   return copy;
 };
 
+/*
+ * This function is used to define the endOfWeek type.
+*/
 const endOfWeek = (date: Date) => {
   const start = startOfWeek(date);
   const end = new Date(start);
@@ -118,6 +161,9 @@ const endOfWeek = (date: Date) => {
   return end;
 };
 
+/*
+ * This function is used to define the resolveDateRange type.
+*/
 const resolveDateRange = (
   range: DateRangeKey,
   customFrom?: string,
@@ -181,15 +227,24 @@ const resolveDateRange = (
   return { from: undefined, to: undefined };
 };
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the isRunning type.
+*/
 const isRunning = (status: ChitGroupStatus) =>
   status === 'running' || status === 'Active' || status === 'Pending Approval';
 
+/*
+ * This function is used to define the ChitGroupPage type.
+*/
 export default function ChitGroupPage() {
   const navigate = useNavigate();
 

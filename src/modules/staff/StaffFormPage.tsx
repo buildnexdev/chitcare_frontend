@@ -45,8 +45,20 @@ import '../../styles/self-chit-form.css';
 import '../../styles/master-crud.css';
 
 const LIST_PATH = '/masters/staffpage';
+
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
+
+/*
+ * This function is used to define the SectionId type.
+*/
 type SectionId = 'personal' | 'contact' | 'address';
+
+/*
+ * This function is used to define the StaffFormPageProps type.
+*/
 type StaffFormPageProps = {
   mode: FormMode;
   userId?: number;
@@ -57,6 +69,9 @@ const PHONE_RE = /^\d{6,12}$/;
 const PIN_RE = /^[1-9]\d{5}$/;
 const NAME_RE = /^[A-Za-z][A-Za-z .']*$/;
 
+/*
+ * This function is used to define the todayIso type.
+*/
 const todayIso = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
@@ -64,11 +79,17 @@ const todayIso = () => {
   ).padStart(2, '0')}`;
 };
 
+/*
+ * This function is used to define the optionalMatch type.
+*/
 const optionalMatch = (pattern: RegExp, message: string) =>
   Yup.string()
     .trim()
     .test('format', message, (value) => !value || pattern.test(value));
 
+/*
+ * This function is used to define the optionalPastDate type.
+*/
 const optionalPastDate = (label: string) =>
   Yup.string().test('not-future', `${label} cannot be in the future`, (value) =>
     !value || value <= todayIso()
@@ -146,20 +167,32 @@ const FIELD_SECTION: Record<string, SectionId> = {
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return <ErrorMessage name={name} component="div" className="gr-field-error" />;
 }
 
+/*
+ * This function is used to define the Req type.
+*/
 function Req() {
   return <span className="req">*</span>;
 }
 
+/*
+ * This function is used to define the StaffSection type.
+*/
 function StaffSection({
   id,
   icon: Icon,
@@ -196,6 +229,9 @@ function StaffSection({
   );
 }
 
+/*
+ * This function is used to define the residentialBlock type.
+*/
 const residentialBlock = (values: StaffRegistrationFormValues) => ({
   offDoorNo: values.resDoorNo,
   offStreetName: values.resStreetName,
@@ -209,6 +245,9 @@ const residentialBlock = (values: StaffRegistrationFormValues) => ({
   officeMobile: values.mobileNumber,
 });
 
+/*
+ * This function is used to define the residentialToCorrespond type.
+*/
 const residentialToCorrespond = (values: StaffRegistrationFormValues) => ({
   corrDoorNo: values.resDoorNo,
   corrStreetName: values.resStreetName,
@@ -222,6 +261,9 @@ const residentialToCorrespond = (values: StaffRegistrationFormValues) => ({
   correspondMobile: values.mobileNumber,
 });
 
+/*
+ * This function is used to define the officeToCorrespond type.
+*/
 const officeToCorrespond = (values: StaffRegistrationFormValues) => ({
   corrDoorNo: values.offDoorNo,
   corrStreetName: values.offStreetName,
@@ -235,8 +277,14 @@ const officeToCorrespond = (values: StaffRegistrationFormValues) => ({
   correspondMobile: values.officeMobile,
 });
 
+/*
+ * This function is used to define the AddressKey type.
+*/
 type AddressKey = keyof StaffRegistrationFormValues;
 
+/*
+ * This function is used to define the PincodeAutofill type.
+*/
 function PincodeAutofill({
   pinField,
   areaField,
@@ -295,6 +343,9 @@ function PincodeAutofill({
   return <div className={`gr-pin-status is-${state.kind}`}>{state.text}</div>;
 }
 
+/*
+ * This function is used to define the AddressCard type.
+*/
 const AddressCard = ({
   title,
   actions,
@@ -417,6 +468,9 @@ const AddressCard = ({
   </div>
 );
 
+/*
+ * This function is used to define the StaffFormPage type.
+*/
 export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the standard narration service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -113,21 +119,33 @@ export const VOUCHER_PLACEHOLDERS: Record<string, string[]> = {
   ],
 };
 
+/*
+ * This function is used to define the NarrationPlaceholder type.
+*/
 export type NarrationPlaceholder = {
   key: string;
   description: string;
 };
 
+/*
+ * This function is used to define the StandardNarrationEntryValues type.
+*/
 export type StandardNarrationEntryValues = {
   narration: string;
   ledgerAccountId: string;
 };
 
+/*
+ * This function is used to define the emptyStandardNarrationEntry type.
+*/
 export const emptyStandardNarrationEntry = (): StandardNarrationEntryValues => ({
   narration: '',
   ledgerAccountId: '',
 });
 
+/*
+ * This function is used to define the buildStandardNarrationEntryPayload type.
+*/
 export const buildStandardNarrationEntryPayload = (values: StandardNarrationEntryValues) => {
   const narration = values.narration.trim();
   return {
@@ -141,6 +159,9 @@ export const buildStandardNarrationEntryPayload = (values: StandardNarrationEntr
   };
 };
 
+/*
+ * This function is used to define the standardNarrationEntryFromDetail type.
+*/
 export const standardNarrationEntryFromDetail = (
   detail: StandardNarrationRecord | StandardNarrationDetail
 ): StandardNarrationEntryValues => ({
@@ -148,6 +169,9 @@ export const standardNarrationEntryFromDetail = (
   ledgerAccountId: detail.ledgerAccountId ? String(detail.ledgerAccountId) : '',
 });
 
+/*
+ * This function is used to define the StandardNarrationRecord type.
+*/
 export type StandardNarrationRecord = {
   narrationId: number;
   narrationCode: string;
@@ -172,6 +196,9 @@ export type StandardNarrationRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the StandardNarrationDetail type.
+*/
 export type StandardNarrationDetail = StandardNarrationRecord & {
   allowedPlaceholders: NarrationPlaceholder[];
   statusHistory: Array<{
@@ -184,6 +211,9 @@ export type StandardNarrationDetail = StandardNarrationRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the StandardNarrationFormValues type.
+*/
 export type StandardNarrationFormValues = {
   narrationCode: string;
   narrationTitle: string;
@@ -201,6 +231,9 @@ export type StandardNarrationFormValues = {
   effectiveTo: string;
 };
 
+/*
+ * This function is used to define the emptyStandardNarrationForm type.
+*/
 export const emptyStandardNarrationForm = (): StandardNarrationFormValues => ({
   narrationCode: '',
   narrationTitle: '',
@@ -218,6 +251,9 @@ export const emptyStandardNarrationForm = (): StandardNarrationFormValues => ({
   effectiveTo: '',
 });
 
+/*
+ * This function is used to define the StandardNarrationSummary type.
+*/
 export type StandardNarrationSummary = {
   totalNarrations: number;
   activeNarrations: number;
@@ -225,6 +261,9 @@ export type StandardNarrationSummary = {
   defaultNarrations: number;
 };
 
+/*
+ * This function is used to define the StandardNarrationListParams type.
+*/
 export type StandardNarrationListParams = {
   page?: number;
   pageSize?: number;
@@ -236,6 +275,9 @@ export type StandardNarrationListParams = {
   status?: string;
 };
 
+/*
+ * This function is used to define the allowedPlaceholdersForVouchers type.
+*/
 export const allowedPlaceholdersForVouchers = (voucherTypes: string[]) => {
   const keys = new Set<string>();
   for (const voucher of voucherTypes) {

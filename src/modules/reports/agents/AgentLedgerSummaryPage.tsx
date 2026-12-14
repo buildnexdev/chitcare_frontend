@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent ledger summary page for the reports agents.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookUser, Scale, SlidersHorizontal } from 'lucide-react';
@@ -28,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/agents/agent-ledger-summary';
 
+/*
+ * This function is used to define the AmountKey type.
+*/
 type AmountKey = Exclude<keyof AgentLedgerSummaryRow, 'sno' | 'agentName'>;
 
 const AMOUNT_KEYS: AmountKey[] = [
@@ -41,9 +50,15 @@ const AMOUNT_KEYS: AmountKey[] = [
   'closingBilling',
 ];
 
+/*
+ * This function is used to define the sum type.
+*/
 const sum = (rows: AgentLedgerSummaryRow[], key: AmountKey) =>
   rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
+/*
+ * This function is used to define the AgentLedgerSummaryPage type.
+*/
 export default function AgentLedgerSummaryPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

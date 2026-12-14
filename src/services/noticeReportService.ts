@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the notice report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the NoticeReportLookups type.
+*/
 export type NoticeReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -12,6 +21,9 @@ export type NoticeReportLookups = {
   noticeTypes: string[];
 };
 
+/*
+ * This function is used to define the NoticeLetter type.
+*/
 export type NoticeLetter = {
   ticketNumber: string;
   subscriberName: string;
@@ -23,6 +35,9 @@ export type NoticeLetter = {
   [key: string]: unknown;
 };
 
+/*
+ * This function is used to define the NoticeResult type.
+*/
 export type NoticeResult = {
   letters: NoticeLetter[];
   company: {

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the due notice letter page for the reports notices.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -13,6 +19,9 @@ import { AlarmClock, BellRing, CalendarCheck, FileClock, FileWarning, UserCheck 
 import { formatDate, ReportToggle, todayIso } from '../enrollments/reportShared';
 import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared';
 
+/*
+ * This function is used to define the Kind type.
+*/
 type Kind = 'ucpl' | 'prl' | 'prlg' | 'mrcl' | 'final-reminder' | 'year-ending';
 
 const meta: Record<
@@ -76,6 +85,9 @@ const meta: Record<
   },
 };
 
+/*
+ * This function is used to define the DueNoticeLetterPage type.
+*/
 export default function DueNoticeLetterPage({ kind }: { kind: Kind }) {
   const cfg = meta[kind];
   const navigate = useNavigate();
@@ -295,21 +307,44 @@ export default function DueNoticeLetterPage({ kind }: { kind: Kind }) {
   );
 }
 
+/*
+ * This function is used to define the UcplLetterPage type.
+*/
 export function UcplLetterPage() {
   return <DueNoticeLetterPage kind="ucpl" />;
 }
+
+/*
+ * This function is used to define the PrlLetterPage type.
+*/
 export function PrlLetterPage() {
   return <DueNoticeLetterPage kind="prl" />;
 }
+
+/*
+ * This function is used to define the PrlgLetterPage type.
+*/
 export function PrlgLetterPage() {
   return <DueNoticeLetterPage kind="prlg" />;
 }
+
+/*
+ * This function is used to define the MrclLetterPage type.
+*/
 export function MrclLetterPage() {
   return <DueNoticeLetterPage kind="mrcl" />;
 }
+
+/*
+ * This function is used to define the FinalReminderNoticePage type.
+*/
 export function FinalReminderNoticePage() {
   return <DueNoticeLetterPage kind="final-reminder" />;
 }
+
+/*
+ * This function is used to define the YearEndingNoticePage type.
+*/
 export function YearEndingNoticePage() {
   return <DueNoticeLetterPage kind="year-ending" />;
 }

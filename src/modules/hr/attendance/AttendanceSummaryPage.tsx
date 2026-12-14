@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the attendance summary page for the hr attendance.
+ */
 import {
   BarChart3,
   CalendarDays,
@@ -31,15 +37,32 @@ import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = { month: string; branchId: string; department: string; search: string };
+
+/*
+ * This function is used to define the View type.
+*/
 type View = 'totals' | 'calendar';
 
 const VIEW_KEY = 'chitsolution-attendance-summary-view';
+
+/*
+ * This function is used to define the defaultFilters type.
+*/
 const defaultFilters = (): Filters => ({ month: localToday().slice(0, 7), branchId: '', department: '', search: '' });
 
+/*
+ * This function is used to define the percentTone type.
+*/
 const percentTone = (value: number | null) =>
   value === null ? 'none' : value >= 90 ? 'good' : value >= 75 ? 'fair' : 'poor';
 
+/*
+ * This function is used to define the AttendanceSummaryPage type.
+*/
 export default function AttendanceSummaryPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();

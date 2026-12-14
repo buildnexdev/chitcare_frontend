@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the audit logs page for the user access.
+ */
 import {
   Eye,
   FileDown,
@@ -28,6 +34,9 @@ import {
 import { formatDateTime, SecurityModal, SecurityPager, SecuritySearch } from './securityShared';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the LookupState type.
+*/
 type LookupState = {
   users: Array<{ userId: number; name: string }>;
   modules: string[];
@@ -35,6 +44,9 @@ type LookupState = {
   branches: Array<{ branchId: number; branchName: string }>;
 };
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = {
   userId: string;
   moduleName: string;
@@ -45,6 +57,9 @@ type Filters = {
   search: string;
 };
 
+/*
+ * This function is used to define the emptyFilters type.
+*/
 const emptyFilters = (): Filters => ({
   userId: '',
   moduleName: '',
@@ -55,6 +70,9 @@ const emptyFilters = (): Filters => ({
   search: '',
 });
 
+/*
+ * This function is used to define the listParams type.
+*/
 const listParams = (filters: Filters) => ({
   search: filters.search || undefined,
   userId: filters.userId || undefined,
@@ -65,6 +83,9 @@ const listParams = (filters: Filters) => ({
   dateTo: filters.dateTo || undefined,
 });
 
+/*
+ * This function is used to define the actionTone type.
+*/
 const actionTone = (action: string) => {
   const key = action.toLowerCase();
   if (key.includes('delete') || key.includes('remove') || key.includes('cancel')) return 'danger';
@@ -74,10 +95,16 @@ const actionTone = (action: string) => {
   return 'muted';
 };
 
+/*
+ * This function is used to define the actionPill type.
+*/
 const actionPill = (action: string) => (
   <span className={`sec-pill sec-pill--${actionTone(action)}`}>{action || '—'}</span>
 );
 
+/*
+ * This function is used to define the prettyValue type.
+*/
 const prettyValue = (value: string | null | undefined) => {
   if (!value) return '—';
   try {
@@ -87,6 +114,9 @@ const prettyValue = (value: string | null | undefined) => {
   }
 };
 
+/*
+ * This function is used to define the AuditLogsPage type.
+*/
 export default function AuditLogsPage() {
   const [records, setRecords] = useState<AuditLogRecord[]>([]);
   const [total, setTotal] = useState(0);

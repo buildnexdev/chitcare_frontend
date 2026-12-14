@@ -21,6 +21,9 @@ api.interceptors.request.use((config) => {
 
 let interceptorsReady = false;
 
+/*
+ * This function is used to define the setupApiInterceptors type.
+*/
 export const setupApiInterceptors = (store: Store) => {
   if (interceptorsReady) return;
   interceptorsReady = true;

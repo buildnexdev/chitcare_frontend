@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr module page.
+ */
 import { Navigate, useLocation } from 'react-router-dom';
 import { hrDefinitions, routeToResource } from '../../constants/hrDefinitions';
 import EmployeeListPage from './employee/EmployeeListPage';
@@ -5,6 +11,9 @@ import HrCrudPage from './HrCrudPage';
 import HrDashboardPage from './HrDashboardPage';
 import HrReportsPage from './HrReportsPage';
 
+/*
+ * This function is used to define the HrModulePage type.
+*/
 export default function HrModulePage() {
   const location = useLocation();
   const key = routeToResource[location.pathname];

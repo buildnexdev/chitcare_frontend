@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee hr profile page.
+ */
 import {
   ArrowLeft,
   BadgeIndianRupee,
@@ -51,6 +57,9 @@ const TABS = [
   { id: 'documents', label: 'Documents', icon: FileText },
 ] as const;
 
+/*
+ * This function is used to define the TabId type.
+*/
 type TabId = (typeof TABS)[number]['id'];
 
 const EMPLOYMENT_TYPES = ['Permanent', 'Probation', 'Contract', 'Temporary', 'Intern', 'Part Time'];
@@ -99,13 +108,32 @@ const DOCUMENT_TYPES = [
 const REQUIRED_DOCUMENTS = DOCUMENT_TYPES.slice(0, 5).concat('Offer / Appointment Letter');
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
+/*
+ * This function is used to define the FlatForm type.
+*/
 type FlatForm = Record<string, string | boolean>;
+
+/*
+ * This function is used to define the ExperienceForm type.
+*/
 type ExperienceForm = { isFresher: boolean; items: Record<string, string>[] };
+
+/*
+ * This function is used to define the PolicyAck type.
+*/
 type PolicyAck = { name: string; acknowledged: boolean; acknowledgedOn: string };
+
+/*
+ * This function is used to define the BenefitsForm type.
+*/
 type BenefitsForm = Record<string, string | boolean | string[] | PolicyAck[]> & {
   benefits: string[];
   policies: PolicyAck[];
 };
+
+/*
+ * This function is used to define the Forms type.
+*/
 type Forms = {
   experience: ExperienceForm;
   kyc: FlatForm;
@@ -114,10 +142,25 @@ type Forms = {
   payroll: FlatForm;
   benefits: BenefitsForm;
 };
+
+/*
+ * This function is used to define the FlatSection type.
+*/
 type FlatSection = 'kyc' | 'bank' | 'office' | 'payroll';
 
+/*
+ * This function is used to define the s type.
+*/
 const s = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+
+/*
+ * This function is used to define the n type.
+*/
 const n = (value: unknown) => Number(value) || 0;
+
+/*
+ * This function is used to define the today type.
+*/
 const today = () => new Date().toISOString().slice(0, 10);
 
 const EXPERIENCE_KEYS: (keyof HrExperienceRow)[] = [
@@ -137,9 +180,15 @@ const EXPERIENCE_KEYS: (keyof HrExperienceRow)[] = [
   'relievingLetterFile',
 ];
 
+/*
+ * This function is used to define the emptyExperience type.
+*/
 const emptyExperience = () =>
   Object.fromEntries(EXPERIENCE_KEYS.map((key) => [key, ''])) as Record<string, string>;
 
+/*
+ * This function is used to define the monthsBetween type.
+*/
 const monthsBetween = (from: string, to: string) => {
   if (!from || !to || from > to) return 0;
   const a = new Date(`${from}T00:00:00`);
@@ -149,6 +198,9 @@ const monthsBetween = (from: string, to: string) => {
   return Math.max(0, months);
 };
 
+/*
+ * This function is used to define the durationLabel type.
+*/
 const durationLabel = (months: number) => {
   const years = Math.floor(months / 12);
   const rest = months % 12;
@@ -156,6 +208,9 @@ const durationLabel = (months: number) => {
   return [years ? `${years} yr` : '', rest ? `${rest} mo` : ''].filter(Boolean).join(' ');
 };
 
+/*
+ * This function is used to define the toForms type.
+*/
 const toForms = (profile: HrProfile): Forms => {
   const official = profile.official ?? {};
   const kyc = profile.kyc ?? {};
@@ -253,6 +308,9 @@ const toForms = (profile: HrProfile): Forms => {
   };
 };
 
+/*
+ * This function is used to define the payrollTotals type.
+*/
 const payrollTotals = (form: FlatForm) => {
   const gross = n(form.basicSalary) + n(form.hra) + n(form.da) + n(form.otherAllowance);
   const deductions =
@@ -260,6 +318,9 @@ const payrollTotals = (form: FlatForm) => {
   return { gross, deductions, net: gross - deductions, ctc: gross * 12 };
 };
 
+/*
+ * This function is used to define the statusPill type.
+*/
 const statusPill = (status: string) => (
   <span
     className={`sec-pill ${
@@ -276,6 +337,9 @@ const statusPill = (status: string) => (
   </span>
 );
 
+/*
+ * This function is used to define the Field type.
+*/
 function Field({
   label,
   htmlFor,
@@ -303,6 +367,9 @@ function Field({
   );
 }
 
+/*
+ * This function is used to define the EmployeeHrProfilePage type.
+*/
 export default function EmployeeHrProfilePage() {
   const navigate = useNavigate();
   const { id } = useParams();

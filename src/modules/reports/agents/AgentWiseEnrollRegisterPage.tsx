@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent wise enroll register page for the reports agents.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, SlidersHorizontal, UserPlus } from 'lucide-react';
@@ -28,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/agents/agent-wise-enroll-register';
 
+/*
+ * This function is used to define the AgentWiseEnrollRegisterPage type.
+*/
 export default function AgentWiseEnrollRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

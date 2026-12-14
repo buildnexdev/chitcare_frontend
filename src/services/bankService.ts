@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bank service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -47,6 +53,9 @@ export const COMMON_BANKS = [
 export const APPROVAL_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Multi-Level'] as const;
 export const COMPANIES = ['Chit Solution'] as const;
 
+/*
+ * This function is used to define the BankRecord type.
+*/
 export type BankRecord = {
   bankId: number;
   bankCode: string;
@@ -112,6 +121,9 @@ export type BankRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the BankDetail type.
+*/
 export type BankDetail = BankRecord & {
   statusHistory: Array<{
     historyId: number;
@@ -123,6 +135,9 @@ export type BankDetail = BankRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the BankFormValues type.
+*/
 export type BankFormValues = {
   bankCode: string;
   bankName: string;
@@ -178,6 +193,9 @@ export type BankFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyBankForm type.
+*/
 export const emptyBankForm = (): BankFormValues => ({
   bankCode: '',
   bankName: '',
@@ -233,6 +251,9 @@ export const emptyBankForm = (): BankFormValues => ({
   remarks: '',
 });
 
+/*
+ * This function is used to define the BankSummary type.
+*/
 export type BankSummary = {
   totalBankAccounts: number;
   activeBankAccounts: number;
@@ -240,6 +261,9 @@ export type BankSummary = {
   reconciliationPending: number;
 };
 
+/*
+ * This function is used to define the BankListParams type.
+*/
 export type BankListParams = {
   page?: number;
   pageSize?: number;
@@ -251,6 +275,9 @@ export type BankListParams = {
   reconciliation?: string;
 };
 
+/*
+ * This function is used to define the IfscLookup type.
+*/
 export type IfscLookup = {
   ifscCode: string;
   bankName: string;

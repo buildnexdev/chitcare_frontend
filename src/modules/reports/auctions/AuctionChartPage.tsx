@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auction chart page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, ChartColumn, SlidersHorizontal } from 'lucide-react';
@@ -29,6 +35,9 @@ import {
 
 const PAGE_PATH = '/reports/auctions/auction-chart';
 
+/*
+ * This function is used to define the AuctionChartPage type.
+*/
 export default function AuctionChartPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

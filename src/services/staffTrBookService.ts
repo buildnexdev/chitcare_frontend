@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the staff tr book service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the StaffTRBookEntryRecord type.
+*/
 export type StaffTRBookEntryRecord = {
   entryId: number;
   bookSeries: string;
@@ -14,6 +23,9 @@ export type StaffTRBookEntryRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the StaffTRBookIssueRecord type.
+*/
 export type StaffTRBookIssueRecord = {
   issueId: number;
   entryId: number;
@@ -30,6 +42,9 @@ export type StaffTRBookIssueRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the StaffTRBookLookupItem type.
+*/
 export type StaffTRBookLookupItem = {
   entryId: number;
   bookSeries: string;
@@ -39,6 +54,9 @@ export type StaffTRBookLookupItem = {
   status: string;
 };
 
+/*
+ * This function is used to define the StaffTRBookEntryValues type.
+*/
 export type StaffTRBookEntryValues = {
   bookSeries: string;
   bookNo: string;
@@ -46,6 +64,9 @@ export type StaffTRBookEntryValues = {
   toNo: string;
 };
 
+/*
+ * This function is used to define the StaffTRBookIssueValues type.
+*/
 export type StaffTRBookIssueValues = {
   bookSeries: string;
   entryId: string;
@@ -54,6 +75,9 @@ export type StaffTRBookIssueValues = {
   allottedToUserId: string;
 };
 
+/*
+ * This function is used to define the emptyStaffTRBookEntry type.
+*/
 export const emptyStaffTRBookEntry = (): StaffTRBookEntryValues => ({
   bookSeries: '',
   bookNo: '',
@@ -61,6 +85,9 @@ export const emptyStaffTRBookEntry = (): StaffTRBookEntryValues => ({
   toNo: '',
 });
 
+/*
+ * This function is used to define the emptyStaffTRBookIssue type.
+*/
 export const emptyStaffTRBookIssue = (): StaffTRBookIssueValues => ({
   bookSeries: '',
   entryId: '',
@@ -69,6 +96,9 @@ export const emptyStaffTRBookIssue = (): StaffTRBookIssueValues => ({
   allottedToUserId: '',
 });
 
+/*
+ * This function is used to define the buildStaffTRBookEntryPayload type.
+*/
 export const buildStaffTRBookEntryPayload = (values: StaffTRBookEntryValues) => ({
   bookSeries: values.bookSeries.trim(),
   bookNo: Number(values.bookNo),
@@ -77,6 +107,9 @@ export const buildStaffTRBookEntryPayload = (values: StaffTRBookEntryValues) => 
   status: 'Active',
 });
 
+/*
+ * This function is used to define the buildStaffTRBookIssuePayload type.
+*/
 export const buildStaffTRBookIssuePayload = (values: StaffTRBookIssueValues) => ({
   entryId: values.entryId ? Number(values.entryId) : undefined,
   bookSeries: values.bookSeries.trim(),
@@ -86,6 +119,9 @@ export const buildStaffTRBookIssuePayload = (values: StaffTRBookIssueValues) => 
   status: 'Active',
 });
 
+/*
+ * This function is used to define the StaffTRBookListFilters type.
+*/
 export type StaffTRBookListFilters = {
   page?: number;
   pageSize?: number;

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the salary structure page for the hr payroll.
+ */
 import { IndianRupee, List, Save } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,6 +29,9 @@ const blank: StructurePayload = {
   salaryEffectiveDate: '',
 };
 
+/*
+ * This function is used to define the num type.
+*/
 const num = (value: number | string) => {
   const parsed = Number(value === '' ? 0 : value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -37,6 +46,9 @@ const AMOUNTS: Array<{ key: keyof StructurePayload; label: string; group: 'earn'
   { key: 'otherDeductions', label: 'Other Deductions', group: 'deduct' },
 ];
 
+/*
+ * This function is used to define the SalaryStructurePage type.
+*/
 export default function SalaryStructurePage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the reallotment form page for the reallotments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarCheck, FileX2, NotebookPen, Repeat, Ticket, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -27,9 +33,15 @@ import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/re-allotment-entry-list';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the dateOnly type.
+*/
 const dateOnly = (value: unknown) => (value ? String(value).slice(0, 10) : '');
 
 const clearedPosition: Partial<ReallotmentFormValues> = {
@@ -55,6 +67,9 @@ const clearedPosition: Partial<ReallotmentFormValues> = {
   memberStatus: '',
 };
 
+/*
+ * This function is used to define the previewToForm type.
+*/
 const previewToForm = (preview: Record<string, unknown>): Partial<ReallotmentFormValues> => ({
   groupMemberId: String(preview.groupMemberId ?? ''),
   subscriberName: (preview.subscriberName as string) || '',
@@ -79,6 +94,9 @@ const previewToForm = (preview: Record<string, unknown>): Partial<ReallotmentFor
   ...(preview.branchId ? { branchId: String(preview.branchId) } : {}),
 });
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -107,6 +125,9 @@ const buildSchema = (isEdit: boolean) =>
     remarks: Yup.string().trim().max(250, 'Max 250 characters'),
   });
 
+/*
+ * This function is used to define the ReallotmentFormPage type.
+*/
 export default function ReallotmentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

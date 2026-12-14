@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the area service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AreaStatus type.
+*/
 export type AreaStatus = 'Active' | 'Inactive';
 
+/*
+ * This function is used to define the AreaRecord type.
+*/
 export type AreaRecord = {
   areaId: number;
   areaCode: string;
@@ -28,6 +40,9 @@ export type AreaRecord = {
   createdBy?: number | null;
 };
 
+/*
+ * This function is used to define the AreaRouteOption type.
+*/
 export type AreaRouteOption = {
   routeId: number;
   routeCode: string;
@@ -35,6 +50,9 @@ export type AreaRouteOption = {
   branchId: number | null;
 };
 
+/*
+ * This function is used to define the AreaFormValues type.
+*/
 export type AreaFormValues = {
   areaCode: string;
   areaName: string;
@@ -50,6 +68,9 @@ export type AreaFormValues = {
   status: AreaStatus;
 };
 
+/*
+ * This function is used to define the emptyAreaForm type.
+*/
 export const emptyAreaForm = (): AreaFormValues => ({
   areaCode: '',
   areaName: '',

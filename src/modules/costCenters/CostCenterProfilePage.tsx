@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the cost center profile page for the cost centers.
+ */
 import { List, Pencil, Target } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -8,6 +14,9 @@ import '../../styles/enrollment-list.css';
 
 const LIST_PATH = '/masters/cost-centers';
 
+/*
+ * This function is used to define the TabKey type.
+*/
 type TabKey =
   | 'overview'
   | 'organization'
@@ -29,6 +38,9 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'history', label: 'Activity History' },
 ];
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -38,8 +50,14 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the yesNo type.
+*/
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
+/*
+ * This function is used to define the Info type.
+*/
 const Info = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="col-12 col-sm-6 col-lg-4 mb-2">
     <div className="mc-info">
@@ -49,10 +67,16 @@ const Info = ({ label, value }: { label: string; value: ReactNode }) => (
   </div>
 );
 
+/*
+ * This function is used to define the EmptyState type.
+*/
 const EmptyState = ({ message }: { message: string }) => (
   <div className="sc-table-empty py-4 text-center">{message}</div>
 );
 
+/*
+ * This function is used to define the CostCenterProfilePage type.
+*/
 export default function CostCenterProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();

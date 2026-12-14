@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auction entry list page for the auction entries.
+ */
 import { Ban, Gavel } from 'lucide-react';
 import TxnListPage, { txnDate, txnMoney } from '../../components/transactions/TxnListPage';
 import { auctionEntryApi, type AuctionEntryRecord } from '../../services/auctionEntryService';
 
 const ENTRY_PATH = '/transactions/members/auction-entry';
 
+/*
+ * This function is used to define the AuctionEntryListPage type.
+*/
 export default function AuctionEntryListPage() {
   return (
     <TxnListPage<AuctionEntryRecord>

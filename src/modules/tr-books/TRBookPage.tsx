@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook page for the tr books.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   BookOpen,
@@ -63,8 +69,14 @@ const schema = Yup.object({
     }),
 });
 
+/*
+ * This function is used to define the PanelMode type.
+*/
 type PanelMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -74,6 +86,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the toForm type.
+*/
 const toForm = (detail: TrBookDetail | TrBookRecord): TrBookFormValues => ({
   ...emptyTrBookForm(),
   trBookCode: detail.trBookCode,
@@ -123,6 +138,9 @@ const toForm = (detail: TrBookDetail | TrBookRecord): TrBookFormValues => ({
   allowExport: detail.allowExport,
 });
 
+/*
+ * This function is used to define the buildPayload type.
+*/
 const buildPayload = (values: TrBookFormValues) => ({
   trBookCode: values.trBookCode.trim() || null,
   trBookName: values.trBookName.trim(),
@@ -162,6 +180,9 @@ const buildPayload = (values: TrBookFormValues) => ({
   allowExport: values.allowExport,
 });
 
+/*
+ * This function is used to define the Toggle type.
+*/
 const Toggle = ({
   name,
   label,
@@ -179,12 +200,18 @@ const Toggle = ({
   </div>
 );
 
+/*
+ * This function is used to define the ledgerFilterForType type.
+*/
 const ledgerFilterForType = (trBookType: string, account: AccountListRecord) => {
   if (trBookType === 'Cash Book') return account.accountType === 'Cash-in-Hand';
   if (trBookType === 'Bank Book') return account.accountType === 'Bank Accounts';
   return true;
 };
 
+/*
+ * This function is used to define the TRBookPage type.
+*/
 export default function TRBookPage() {
   const location = useLocation();
   const navigate = useNavigate();

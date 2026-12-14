@@ -1,7 +1,16 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import { computeNetSalary } from './memberService';
 
+/*
+ * This function is used to define the EmployeeListItem type.
+*/
 export type EmployeeListItem = {
   userID: number;
   employeeCode: string | null;
@@ -23,6 +32,9 @@ export type EmployeeListItem = {
   activity?: string | null;
 };
 
+/*
+ * This function is used to define the EmployeeDetail type.
+*/
 export type EmployeeDetail = {
   userID: number;
   personal: {
@@ -55,6 +67,9 @@ export type EmployeeDetail = {
   kyc: { panNumberMasked?: string | null } | null;
 };
 
+/*
+ * This function is used to define the EmployeeListFilters type.
+*/
 export type EmployeeListFilters = {
   page?: number;
   pageSize?: number;
@@ -67,6 +82,9 @@ export type EmployeeListFilters = {
 const META_START = '---STAFF_META---';
 const META_END = '---END_STAFF_META---';
 
+/*
+ * This function is used to define the StaffRegistrationMeta type.
+*/
 export type StaffRegistrationMeta = {
   namePrefix?: string;
   relationType?: string;
@@ -92,6 +110,9 @@ export type StaffRegistrationMeta = {
   business?: Record<string, string>;
 };
 
+/*
+ * This function is used to define the StaffRegistrationFormValues type.
+*/
 export type StaffRegistrationFormValues = {
   agentCode: string;
   agentName: string;
@@ -175,6 +196,9 @@ export type StaffRegistrationFormValues = {
   businessItPan: string;
 };
 
+/*
+ * This function is used to define the emptyStaffRegistrationForm type.
+*/
 export const emptyStaffRegistrationForm = (): StaffRegistrationFormValues => ({
   agentCode: '',
   agentName: '',
@@ -258,8 +282,14 @@ export const emptyStaffRegistrationForm = (): StaffRegistrationFormValues => ({
   businessItPan: '',
 });
 
+/*
+ * This function is used to define the generateStaffCode type.
+*/
 export const generateStaffCode = () => `STF-${Date.now().toString().slice(-8)}`;
 
+/*
+ * This function is used to define the parseStaffRemarksMeta type.
+*/
 export const parseStaffRemarksMeta = (remarks?: string | null): StaffRegistrationMeta => {
   if (!remarks) return {};
   const start = remarks.indexOf(META_START);
@@ -272,9 +302,15 @@ export const parseStaffRemarksMeta = (remarks?: string | null): StaffRegistratio
   }
 };
 
+/*
+ * This function is used to define the encodeStaffRemarksMeta type.
+*/
 export const encodeStaffRemarksMeta = (meta: StaffRegistrationMeta) =>
   `${META_START}\n${JSON.stringify(meta)}\n${META_END}`;
 
+/*
+ * This function is used to define the dataUrlToBlob type.
+*/
 const dataUrlToBlob = (dataUrl: string): Blob | null => {
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
@@ -286,6 +322,9 @@ const dataUrlToBlob = (dataUrl: string): Blob | null => {
   return new Blob([bytes], { type: match[1] });
 };
 
+/*
+ * This function is used to define the stripDisplayPrefix type.
+*/
 const stripDisplayPrefix = (fullName: string | null | undefined, firstName: string | null) => {
   const raw = (fullName ?? firstName ?? '').trim();
   const parts = raw.split(/\s+/);
@@ -295,6 +334,9 @@ const stripDisplayPrefix = (fullName: string | null | undefined, firstName: stri
   return firstName ?? raw;
 };
 
+/*
+ * This function is used to define the detailToStaffRegistrationForm type.
+*/
 export const detailToStaffRegistrationForm = (detail: EmployeeDetail): StaffRegistrationFormValues => {
   const meta = parseStaffRemarksMeta(detail.personal.staffMeta);
   const form = emptyStaffRegistrationForm();
@@ -392,6 +434,9 @@ export const detailToStaffRegistrationForm = (detail: EmployeeDetail): StaffRegi
   return form;
 };
 
+/*
+ * This function is used to define the buildStaffRegistrationPayload type.
+*/
 export const buildStaffRegistrationPayload = (
   values: StaffRegistrationFormValues,
   branchName?: string
@@ -554,6 +599,9 @@ export const buildStaffRegistrationPayload = (
   return formData;
 };
 
+/*
+ * This function is used to define the HrAttendanceSummary type.
+*/
 export type HrAttendanceSummary = {
   present: number;
   absent: number;
@@ -563,6 +611,9 @@ export type HrAttendanceSummary = {
   marked: number;
 };
 
+/*
+ * This function is used to define the HrRegisterEmployee type.
+*/
 export type HrRegisterEmployee = {
   userID: number;
   employeeCode: string | null;
@@ -605,6 +656,9 @@ export type HrRegisterEmployee = {
   leave: { approvedDays: number; pending: number };
 };
 
+/*
+ * This function is used to define the HrRegisterResult type.
+*/
 export type HrRegisterResult = {
   month: string;
   data: HrRegisterEmployee[];
@@ -624,6 +678,9 @@ export type HrRegisterResult = {
   lookups: { departments: string[]; designations: string[] };
 };
 
+/*
+ * This function is used to define the HrRegisterFilters type.
+*/
 export type HrRegisterFilters = {
   search?: string;
   branchId?: string;
@@ -635,8 +692,14 @@ export type HrRegisterFilters = {
   month?: string;
 };
 
+/*
+ * This function is used to define the HrProfileSection type.
+*/
 export type HrProfileSection = 'experience' | 'kyc' | 'bank' | 'office' | 'payroll' | 'benefits';
 
+/*
+ * This function is used to define the HrExperienceRow type.
+*/
 export type HrExperienceRow = {
   isFresher?: number | boolean;
   previousCompanyName: string | null;
@@ -655,6 +718,9 @@ export type HrExperienceRow = {
   relievingLetterFile?: string | null;
 };
 
+/*
+ * This function is used to define the HrDocumentRow type.
+*/
 export type HrDocumentRow = {
   userDocumentDetailsID: number;
   documentName: string;
@@ -667,6 +733,9 @@ export type HrDocumentRow = {
   remarks: string | null;
 };
 
+/*
+ * This function is used to define the HrProfile type.
+*/
 export type HrProfile = {
   userID: number;
   personal: EmployeeDetail['personal'] & { employeePhoto: string | null };

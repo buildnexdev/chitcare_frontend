@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the place area form page for the places areas.
+ */
 import { Formik, Form, Field } from 'formik';
 import { MapPinned } from 'lucide-react';
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -36,6 +42,9 @@ const schema = Yup.object({
   description: Yup.string().trim().max(500),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: PlaceAreaRecord): PlaceAreaFormValues => ({
   areaCode: record.areaCode ?? '',
   areaName: record.areaName ?? '',
@@ -50,6 +59,9 @@ const recordToForm = (record: PlaceAreaRecord): PlaceAreaFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the PlaceAreaFormPage type.
+*/
 export default function PlaceAreaFormPage() {
   const navigate = useNavigate();
   const { recordId, isEdit, readOnly, record, loading, error } = usePlaceFormRecord(

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account voucher list page for the account vouchers.
+ */
 import { Ban, BookOpen, Landmark, Printer, Wallet } from 'lucide-react';
 import TxnListPage, { txnDate, txnMoney } from '../../components/transactions/TxnListPage';
 import {
@@ -6,6 +12,9 @@ import {
   type AccountVoucherType,
 } from '../../services/accountVoucherService';
 
+/*
+ * This function is used to define the AccountVoucherListPageProps type.
+*/
 export type AccountVoucherListPageProps = {
   voucherType: AccountVoucherType;
   transactionLabel: string;
@@ -13,6 +22,9 @@ export type AccountVoucherListPageProps = {
   entryPath: string;
 };
 
+/*
+ * This function is used to define the formatDateTime type.
+*/
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return '—';
   const text = String(value).replace('T', ' ').slice(0, 16);
@@ -22,14 +34,23 @@ const formatDateTime = (value: string | null | undefined) => {
   return time ? `${displayDate} ${time}` : displayDate;
 };
 
+/*
+ * This function is used to define the voucherIcon type.
+*/
 export const voucherIcon = (voucherType: AccountVoucherType, size = 18) => {
   if (voucherType === 'Journal') return <BookOpen size={size} />;
   if (voucherType === 'BankDeposit' || voucherType === 'BankPayment') return <Landmark size={size} />;
   return <Wallet size={size} />;
 };
 
+/*
+ * This function is used to define the docNo type.
+*/
 const docNo = (row: AccountVoucherRecord) => `${row.voucherSeries} ${row.voucherNo}`.trim();
 
+/*
+ * This function is used to define the AccountVoucherListPage type.
+*/
 export default function AccountVoucherListPage({
   voucherType,
   transactionLabel,

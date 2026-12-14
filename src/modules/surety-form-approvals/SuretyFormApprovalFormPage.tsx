@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form approval form page for the surety form approvals.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   CalendarCheck,
@@ -40,9 +46,15 @@ import { todayIso } from '../member-receipts/receiptFormUtils';
 const LIST_PATH = '/transactions/guarantors/surety-forms-approval-entry-list';
 const NAME_MAX = 180;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the notFuture type.
+*/
 const notFuture = (label: string) =>
   Yup.string().test('not-future', `${label} cannot be in the future`, (value) =>
     !value ? true : value <= todayIso()
@@ -83,6 +95,9 @@ const clearedPreview = {
 
 const clearedLine = { guarantorId: '', guarantorName: '', verifiedDate: '' };
 
+/*
+ * This function is used to define the SuretyFormApprovalFormPage type.
+*/
 export default function SuretyFormApprovalFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

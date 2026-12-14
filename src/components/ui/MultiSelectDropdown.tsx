@@ -1,14 +1,26 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the multi select dropdown for the components ui.
+ */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, X } from 'lucide-react';
 
 const MENU_MAX_HEIGHT = 320;
 
+/*
+ * This function is used to define the MultiSelectOption type.
+*/
 export type MultiSelectOption = {
   value: string;
   label: string;
 };
 
+/*
+ * This function is used to define the MultiSelectDropdownProps type.
+*/
 type MultiSelectDropdownProps = {
   options: MultiSelectOption[];
   value: string[];
@@ -18,6 +30,9 @@ type MultiSelectDropdownProps = {
   className?: string;
 };
 
+/*
+ * This function is used to define the MultiSelectDropdown type.
+*/
 export default function MultiSelectDropdown({
   options,
   value,

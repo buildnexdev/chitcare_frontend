@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the header for the admin layout.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the header for the admin layout.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -56,6 +57,8 @@ let financialYearCache: FinancialYearLookup | null | undefined;
 let yearOptionsCache: YearOption[] | undefined;
 let branchOptionsCache: BranchOption[] | undefined;
 let companyNameCache: string | undefined;
+/* Lookup caches belong to one signed-in user (company / branch scope differs per user). */
+let cacheOwner: number | null = null;
 
 /* Create the format financial year label */
 const formatFyLabel = (yearCode: string, yearName: string, start?: string | null, end?: string | null) => {
@@ -82,6 +85,18 @@ export default function Header({
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
+
+  if (cacheOwner !== (user?.userId ?? null)) {
+    if (cacheOwner !== null) {
+      localStorage.removeItem(BRANCH_KEY);
+      localStorage.removeItem(FY_KEY);
+    }
+    financialYearCache = undefined;
+    yearOptionsCache = undefined;
+    branchOptionsCache = undefined;
+    companyNameCache = undefined;
+    cacheOwner = user?.userId ?? null;
+  }
 
   /* Create the date string */
   const [dateStr, setDateStr] = useState('');

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the credit balance return service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the CreditBalanceReturnRecord type.
+*/
 export type CreditBalanceReturnRecord = {
   returnId: number;
   branchId: number;
@@ -28,6 +37,9 @@ export type CreditBalanceReturnRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the CreditBalanceReturnFormValues type.
+*/
 export type CreditBalanceReturnFormValues = {
   branchId: string;
   groupId: string;
@@ -50,6 +62,9 @@ export type CreditBalanceReturnFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptyCreditBalanceReturnForm type.
+*/
 export const emptyCreditBalanceReturnForm = (): CreditBalanceReturnFormValues => ({
   branchId: '',
   groupId: '',
@@ -72,6 +87,9 @@ export const emptyCreditBalanceReturnForm = (): CreditBalanceReturnFormValues =>
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToCreditBalanceReturnForm type.
+*/
 export const recordToCreditBalanceReturnForm = (
   record: CreditBalanceReturnRecord
 ): CreditBalanceReturnFormValues => ({
@@ -96,6 +114,9 @@ export const recordToCreditBalanceReturnForm = (
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildCreditBalanceReturnPayload type.
+*/
 export const buildCreditBalanceReturnPayload = (values: CreditBalanceReturnFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auction report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AuctionReportLookups type.
+*/
 export type AuctionReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -17,6 +26,9 @@ export type AuctionReportLookups = {
   weekNos: string[];
 };
 
+/*
+ * This function is used to define the DividendListRow type.
+*/
 export type DividendListRow = {
   sno: number;
   groupName: string;
@@ -31,6 +43,9 @@ export type DividendListRow = {
   auctionTime: string;
 };
 
+/*
+ * This function is used to define the BidRegister2Row type.
+*/
 export type BidRegister2Row = {
   sno: number;
   auctionNo: number;
@@ -42,6 +57,9 @@ export type BidRegister2Row = {
   bidPayable: number;
 };
 
+/*
+ * This function is used to define the SbListRow type.
+*/
 export type SbListRow = {
   sno: number;
   chitRef: string;
@@ -57,6 +75,9 @@ export type SbListRow = {
   dividend: number;
 };
 
+/*
+ * This function is used to define the GuarantorListRow type.
+*/
 export type GuarantorListRow = {
   ticketNo: string;
   subscriberName: string;
@@ -66,6 +87,9 @@ export type GuarantorListRow = {
   addressText: string;
 };
 
+/*
+ * This function is used to define the GroupWiseDividend2Row type.
+*/
 export type GroupWiseDividend2Row = {
   date: string | null;
   acnNo: number;
@@ -78,6 +102,9 @@ export type GroupWiseDividend2Row = {
   dividend: number;
 };
 
+/*
+ * This function is used to define the AuctionChartRow type.
+*/
 export type AuctionChartRow = {
   sno: number;
   groupName: string;
@@ -93,6 +120,9 @@ export type AuctionChartRow = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the FdrReleaseRow type.
+*/
 export type FdrReleaseRow = {
   auctionDate: string | null;
   auctionNo: number;
@@ -106,6 +136,9 @@ export type FdrReleaseRow = {
   mfDate: string | null;
 };
 
+/*
+ * This function is used to define the MinutesFillingRow type.
+*/
 export type MinutesFillingRow = {
   groupName: string;
   blawNo: string;

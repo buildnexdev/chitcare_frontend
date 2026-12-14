@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the transfer member list page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, ListChecks, SlidersHorizontal } from 'lucide-react';
@@ -23,6 +29,9 @@ import {
 
 const PAGE_PATH = '/reports/enrolments/transfer-agent-member-list';
 
+/*
+ * This function is used to define the TransferMemberListPage type.
+*/
 export default function TransferMemberListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

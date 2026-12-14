@@ -1,15 +1,27 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the court dairy list page.
+ */
 import { Ban, Gavel } from 'lucide-react';
 import TxnListPage, { txnDate, txnStatus } from '../../components/transactions/TxnListPage';
 import { courtDairyApi, type CourtDairyRecord } from '../../services/courtDairyService';
 
 const ENTRY_PATH = '/transactions/suite-file/court-dairy-entry';
 
+/*
+ * This function is used to define the clip type.
+*/
 const clip = (value: string | null | undefined, length = 60) => {
   const text = String(value ?? '').trim();
   if (!text) return '—';
   return text.length > length ? `${text.slice(0, length)}…` : text;
 };
 
+/*
+ * This function is used to define the CourtDairyListPage type.
+*/
 export default function CourtDairyListPage() {
   return (
     <TxnListPage<CourtDairyRecord>

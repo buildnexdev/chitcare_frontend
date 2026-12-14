@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the route page for the organization route.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   ArrowDown,
@@ -47,8 +53,14 @@ const routeSchema = Yup.object({
   status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
 });
 
+/*
+ * This function is used to define the PanelMode type.
+*/
 type PanelMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the formatDuration type.
+*/
 const formatDuration = (minutes: number | null | undefined) => {
   if (minutes === null || minutes === undefined) return '-';
   if (minutes < 60) return `${minutes} min`;
@@ -57,6 +69,9 @@ const formatDuration = (minutes: number | null | undefined) => {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 };
 
+/*
+ * This function is used to define the RoutePage type.
+*/
 export default function RoutePage() {
   const location = useLocation();
   const navigate = useNavigate();

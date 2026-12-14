@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the country page for the places countries.
+ */
 import { Globe2 } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
 import { placeCountryApi, type PlaceCountryRecord } from '../../../services/placeService';
 import { placeStatusActions, STATUS_FILTER } from '../placeListOptions';
 
+/*
+ * This function is used to define the CountryPage type.
+*/
 export default function CountryPage() {
   return (
     <MasterCrudList<PlaceCountryRecord>

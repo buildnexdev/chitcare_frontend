@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file settlement list page for the suit file settlements.
+ */
 import { Ban, Handshake } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -12,6 +18,9 @@ import {
 
 const ENTRY_PATH = '/transactions/suite-file/suite-file-settlement-entry';
 
+/*
+ * This function is used to define the SuitFileSettlementListPage type.
+*/
 export default function SuitFileSettlementListPage() {
   return (
     <TxnListPage<SuitFileSettlementRecord>

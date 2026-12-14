@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the footer configuration page for the settings footer configuration.
+ */
 import { Field, Form, Formik, type FormikProps } from 'formik';
 import { Eye, LayoutList, PanelBottom, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
@@ -25,6 +31,9 @@ const PAGE_PATH = '/settings/footer-configuration';
 const FOOTER_MAX = 500;
 const DEFAULT_FOOTER = 'Accountant/A.B.M./Br.Manager/A.O./A.G.M./';
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = {
   moduleKey: string;
   subModule: string;
@@ -48,6 +57,9 @@ const schema = Yup.object({
     .max(FOOTER_MAX, `Maximum ${FOOTER_MAX} characters`),
 });
 
+/*
+ * This function is used to define the FooterConfigurationPage type.
+*/
 export default function FooterConfigurationPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

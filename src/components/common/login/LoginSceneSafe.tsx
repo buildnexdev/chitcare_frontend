@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the login scene safe for the common login.
+ */
 import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
 import LoginScene3D from './LoginScene3D';
 
+/*
+ * This function is used to define the BoundaryProps type.
+*/
 type BoundaryProps = {
   children: ReactNode;
   onError: () => void;
@@ -23,10 +32,16 @@ class SceneErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
   }
 }
 
+/*
+ * This function is used to define the LoginSceneSafeProps type.
+*/
 type LoginSceneSafeProps = {
   fallbackSrc?: string;
 };
 
+/*
+ * This function is used to define the LoginSceneSafe type.
+*/
 export default function LoginSceneSafe({ fallbackSrc }: LoginSceneSafeProps) {
   const [use3d, setUse3d] = useState(true);
   const [ready3d, setReady3d] = useState(false);

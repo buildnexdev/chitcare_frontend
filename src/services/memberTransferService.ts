@@ -1,6 +1,9 @@
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the MemberTransferRecord type.
+*/
 export type MemberTransferRecord = {
   transferId: number;
   branchId: number;
@@ -38,6 +41,9 @@ export type MemberTransferRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the MemberTransferFormValues type.
+*/
 export type MemberTransferFormValues = {
   branchId: string;
   groupId: string;
@@ -69,6 +75,9 @@ export type MemberTransferFormValues = {
   nomineePincode: string;
 };
 
+/*
+ * This function is used to define the emptyMemberTransferForm type.
+*/
 export const emptyMemberTransferForm = (): MemberTransferFormValues => ({
   branchId: '',
   groupId: '',
@@ -100,6 +109,9 @@ export const emptyMemberTransferForm = (): MemberTransferFormValues => ({
   nomineePincode: '',
 });
 
+/*
+ * This function is used to define the recordToMemberTransferForm type.
+*/
 export const recordToMemberTransferForm = (
   record: MemberTransferRecord
 ): MemberTransferFormValues => ({
@@ -133,6 +145,9 @@ export const recordToMemberTransferForm = (
   nomineePincode: record.nomineePincode ?? '',
 });
 
+/*
+ * This function is used to define the buildMemberTransferPayload type.
+*/
 export const buildMemberTransferPayload = (values: MemberTransferFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

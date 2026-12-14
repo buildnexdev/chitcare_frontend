@@ -1,8 +1,20 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bid advance service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BidAdvanceType type.
+*/
 export type BidAdvanceType = 'Loan' | 'BidAdvance';
 
+/*
+ * This function is used to define the BidAdvanceRecord type.
+*/
 export type BidAdvanceRecord = {
   advanceId: number;
   branchId: number;
@@ -37,6 +49,9 @@ export type BidAdvanceRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the BidAdvanceFormValues type.
+*/
 export type BidAdvanceFormValues = {
   branchId: string;
   groupId: string;
@@ -66,6 +81,9 @@ export type BidAdvanceFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptyBidAdvanceForm type.
+*/
 export const emptyBidAdvanceForm = (): BidAdvanceFormValues => ({
   branchId: '',
   groupId: '',
@@ -95,6 +113,9 @@ export const emptyBidAdvanceForm = (): BidAdvanceFormValues => ({
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToBidAdvanceForm type.
+*/
 export const recordToBidAdvanceForm = (record: BidAdvanceRecord): BidAdvanceFormValues => ({
   branchId: String(record.branchId || ''),
   groupId: record.groupId ? String(record.groupId) : '',
@@ -124,6 +145,9 @@ export const recordToBidAdvanceForm = (record: BidAdvanceRecord): BidAdvanceForm
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildBidAdvancePayload type.
+*/
 export const buildBidAdvancePayload = (values: BidAdvanceFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the guarantors list page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -27,6 +33,9 @@ import {
 
 const PAGE_PATH = '/reports/auctions/guarantors-list';
 
+/*
+ * This function is used to define the GuarantorsListPage type.
+*/
 export default function GuarantorsListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

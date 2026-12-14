@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the role api for the lib.
+ */
 import api from './api';
 
+/*
+ * This function is used to define the RoleRecord type.
+*/
 export type RoleRecord = {
   roleID: number;
   roleCode: string;
@@ -7,11 +16,17 @@ export type RoleRecord = {
   isActive: boolean;
 };
 
+/*
+ * This function is used to define the RoleFormValues type.
+*/
 export type RoleFormValues = {
   roleCode: string;
   roleName: string;
 };
 
+/*
+ * This function is used to define the emptyRoleForm type.
+*/
 export const emptyRoleForm = (): RoleFormValues => ({
   roleCode: '',
   roleName: '',

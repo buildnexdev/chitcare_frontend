@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -16,8 +22,14 @@ export const hrResources = [
   'settings',
 ] as const;
 
+/*
+ * This function is used to define the HrResource type.
+*/
 export type HrResource = (typeof hrResources)[number];
 
+/*
+ * This function is used to define the HrRecord type.
+*/
 export type HrRecord = {
   id: string;
   resource: HrResource;
@@ -27,6 +39,9 @@ export type HrRecord = {
   updatedAt: string;
 };
 
+/*
+ * This function is used to define the HrList type.
+*/
 type HrList = {
   data: HrRecord[];
   page: number;

@@ -1,7 +1,16 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form approval service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import type { SuretyGuarantorLine } from './suretyFormIssueService';
 
+/*
+ * This function is used to define the SuretyFormApprovalRecord type.
+*/
 export type SuretyFormApprovalRecord = {
   approvalId: number;
   branchId: number;
@@ -19,6 +28,9 @@ export type SuretyFormApprovalRecord = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the SuretyFormApprovalFormValues type.
+*/
 export type SuretyFormApprovalFormValues = {
   branchId: string;
   groupId: string;
@@ -33,6 +45,9 @@ export type SuretyFormApprovalFormValues = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the emptySuretyFormApprovalForm type.
+*/
 export const emptySuretyFormApprovalForm = (): SuretyFormApprovalFormValues => ({
   branchId: '',
   groupId: '',
@@ -47,6 +62,9 @@ export const emptySuretyFormApprovalForm = (): SuretyFormApprovalFormValues => (
   guarantors: [],
 });
 
+/*
+ * This function is used to define the recordToSuretyFormApprovalForm type.
+*/
 export const recordToSuretyFormApprovalForm = (
   record: SuretyFormApprovalRecord
 ): SuretyFormApprovalFormValues => ({
@@ -69,6 +87,9 @@ export const recordToSuretyFormApprovalForm = (
   })),
 });
 
+/*
+ * This function is used to define the buildSuretyFormApprovalPayload type.
+*/
 export const buildSuretyFormApprovalPayload = (values: SuretyFormApprovalFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

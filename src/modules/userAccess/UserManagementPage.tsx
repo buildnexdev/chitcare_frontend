@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the user management page for the user access.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Eye,
@@ -25,6 +31,9 @@ import {
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the userSchema type.
+*/
 const userSchema = (isCreate: boolean) =>
   Yup.object({
     employeeName: Yup.string().trim().required('Employee name is required'),
@@ -41,12 +50,18 @@ const userSchema = (isCreate: boolean) =>
     status: Yup.mixed<'Active' | 'Inactive'>().oneOf(['Active', 'Inactive']).required(),
   });
 
+/*
+ * This function is used to define the LookupState type.
+*/
 type LookupState = {
   branches: Array<{ branchId: number; branchCode: string; branchName: string }>;
   departments: Array<{ departmentId: number; departmentName: string }>;
   designations: Array<{ designationId: number; designationName: string }>;
 };
 
+/*
+ * This function is used to define the UserManagementPage type.
+*/
 export default function UserManagementPage() {
   const [records, setRecords] = useState<AccessUserRecord[]>([]);
   const [total, setTotal] = useState(0);

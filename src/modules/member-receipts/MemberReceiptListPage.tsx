@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member receipt list page for the member receipts.
+ */
 import {
   Ban,
   ChevronFirst,
@@ -34,10 +40,16 @@ import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
 
+/*
+ * This function is used to define the Props type.
+*/
 type Props = {
   receiptType?: ReceiptType;
 };
 
+/*
+ * This function is used to define the DateRangeKey type.
+*/
 type DateRangeKey = 'today' | 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
 
 const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
@@ -51,9 +63,15 @@ const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
 
 const PAGE_SIZES = [10, 25, 50, 100];
 
+/*
+ * This function is used to define the iso type.
+*/
 const iso = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+/*
+ * This function is used to define the resolveDates type.
+*/
 const resolveDates = (range: DateRangeKey, customFrom: string, customTo: string) => {
   const today = new Date();
   const year = today.getFullYear();
@@ -73,11 +91,17 @@ const resolveDates = (range: DateRangeKey, customFrom: string, customTo: string)
   }
 };
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
     : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -129,6 +153,9 @@ const CONFIG: Record<
   },
 };
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = {
   branchId: string;
   chitGroupId: string;
@@ -141,8 +168,14 @@ type Filters = {
   receiptTo: string;
 };
 
+/*
+ * This function is used to define the PendingAction type.
+*/
 type PendingAction = { kind: 'cancel' | 'delete'; row: MemberReceiptRecord } | null;
 
+/*
+ * This function is used to define the MemberReceiptListPage type.
+*/
 export default function MemberReceiptListPage({ receiptType = 'Member' }: Props) {
   const config = CONFIG[receiptType] ?? CONFIG.Member;
   const isAdvance = receiptType === 'Advance';

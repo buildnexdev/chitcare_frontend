@@ -1,7 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group commencement service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const COMMENCEMENT_STATUSES = ['Draft', 'Pending', 'Approved', 'Commenced'] as const;
+
+/*
+ * This function is used to define the CommencementStatus type.
+*/
 export type CommencementStatus = (typeof COMMENCEMENT_STATUSES)[number];
 
 export const AUCTION_DAYS = [
@@ -14,6 +24,9 @@ export const AUCTION_DAYS = [
   'Sunday',
 ] as const;
 
+/*
+ * This function is used to define the GroupCommencementHistoryItem type.
+*/
 export type GroupCommencementHistoryItem = {
   historyId: number;
   changeType: string;
@@ -25,6 +38,9 @@ export type GroupCommencementHistoryItem = {
   changedAt: string;
 };
 
+/*
+ * This function is used to define the GroupCommencementDocument type.
+*/
 export type GroupCommencementDocument = {
   docId: number;
   commencementId: number;
@@ -34,6 +50,9 @@ export type GroupCommencementDocument = {
   uploadedAt: string;
 };
 
+/*
+ * This function is used to define the GroupCommencementVerification type.
+*/
 export type GroupCommencementVerification = {
   verificationId: number | null;
   psoVerified: boolean;
@@ -46,6 +65,9 @@ export type GroupCommencementVerification = {
   verificationDate: string | null;
 };
 
+/*
+ * This function is used to define the GroupSnapshot type.
+*/
 export type GroupSnapshot = {
   groupId: number;
   groupCode: string;
@@ -72,6 +94,9 @@ export type GroupSnapshot = {
   fdrVerificationStatus: string | null;
 };
 
+/*
+ * This function is used to define the GroupCommencementRecord type.
+*/
 export type GroupCommencementRecord = {
   commencementId: number;
   commencementCode: string;
@@ -114,6 +139,9 @@ export type GroupCommencementRecord = {
   history?: GroupCommencementHistoryItem[];
 };
 
+/*
+ * This function is used to define the GroupCommencementFormValues type.
+*/
 export type GroupCommencementFormValues = {
   commencementCode: string;
   groupId: string;
@@ -147,15 +175,24 @@ export type GroupCommencementFormValues = {
   verificationDate: string;
 };
 
+/*
+ * This function is used to define the sliceDate type.
+*/
 const sliceDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '';
 
+/*
+ * This function is used to define the sliceTime type.
+*/
 const sliceTime = (value: string | null | undefined) => {
   if (!value) return '';
   const text = String(value);
   return text.length >= 5 ? text.slice(0, 5) : text;
 };
 
+/*
+ * This function is used to define the emptyGroupCommencementForm type.
+*/
 export const emptyGroupCommencementForm = (): GroupCommencementFormValues => ({
   commencementCode: '',
   groupId: '',
@@ -189,6 +226,9 @@ export const emptyGroupCommencementForm = (): GroupCommencementFormValues => ({
   verificationDate: '',
 });
 
+/*
+ * This function is used to define the recordToGroupCommencementForm type.
+*/
 export const recordToGroupCommencementForm = (
   record: GroupCommencementRecord
 ): GroupCommencementFormValues => ({
@@ -227,6 +267,9 @@ export const recordToGroupCommencementForm = (
   verificationDate: sliceDate(record.verification?.verificationDate),
 });
 
+/*
+ * This function is used to define the applyGroupSnapshotToForm type.
+*/
 export const applyGroupSnapshotToForm = async (
   snapshot: GroupSnapshot,
   setFieldValue: (field: string, value: unknown) => unknown
@@ -266,6 +309,9 @@ export const applyGroupSnapshotToForm = async (
   }
 };
 
+/*
+ * This function is used to define the buildGroupCommencementFormData type.
+*/
 export const buildGroupCommencementFormData = (values: GroupCommencementFormValues) => {
   const formData = new FormData();
   formData.append('commencementCode', values.commencementCode.trim());
@@ -289,6 +335,9 @@ export const buildGroupCommencementFormData = (values: GroupCommencementFormValu
   return formData;
 };
 
+/*
+ * This function is used to define the buildVerificationPayload type.
+*/
 export const buildVerificationPayload = (values: GroupCommencementFormValues) => ({
   psoVerified: values.psoVerified,
   fdrVerified: values.fdrVerified,
@@ -312,6 +361,9 @@ export const resolveUploadUrl = (filePath: string | null | undefined) => {
   return `${origin}${path}`;
 };
 
+/*
+ * This function is used to define the GroupCommencementListParams type.
+*/
 export type GroupCommencementListParams = {
   page?: number;
   pageSize?: number;

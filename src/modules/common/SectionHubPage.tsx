@@ -1,4 +1,10 @@
-﻿import {
+﻿/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the section hub page for the common.
+ */
+import {
   useEffect,
   useMemo,
   useState,
@@ -51,6 +57,10 @@ import {
 import DashboardPage, {
   type DashboardVariant,
 } from '../dashboard/DashboardPage';
+
+/*
+ * This function is used to define the IconComp type.
+*/
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
 
 const hubIconColors = [
@@ -66,6 +76,9 @@ const hubIconColors = [
   '#0369a1',
 ];
 
+/*
+ * This function is used to define the labelIcon type.
+*/
 const labelIcon = (label: string): IconComp => {
   const key = label.toLowerCase();
   if (key.includes('member') || key.includes('enrol') || key.includes('subscriber')) return Users;
@@ -98,12 +111,21 @@ const labelIcon = (label: string): IconComp => {
   return Database;
 };
 
+/*
+ * This function is used to define the HubItem type.
+*/
 type HubItem =
   | { kind: 'leaf'; leaf: AppMenuLeaf; description?: string }
   | { kind: 'group'; group: AppMenuNode; href: string; count: number };
 
+/*
+ * This function is used to define the isPendingLeaf type.
+*/
 const isPendingLeaf = (leaf: AppMenuLeaf) => !leaf.page || leaf.page === 'module';
 
+/*
+ * This function is used to define the leafSubtitle type.
+*/
 const leafSubtitle = (leaf: AppMenuLeaf) => {
   if (isPendingLeaf(leaf)) {
     return 'Workflow under development';
@@ -152,6 +174,9 @@ const leafKind = (label: string): { tag: string; Icon: IconComp } => {
   return { tag, Icon };
 };
 
+/*
+ * This function is used to define the pickLeaf type.
+*/
 const pickLeaf = (
   leaves: AppMenuLeaf[],
   matcher: (leaf: AppMenuLeaf) => boolean,
@@ -233,6 +258,9 @@ const buildMembersHubItems = (group: AppMenuNode): HubItem[] => {
     }));
 };
 
+/*
+ * This function is used to define the listTileLabel type.
+*/
 const listTileLabel = (label: string) =>
   label
     .replace(/\s+Entry List$/i, '')
@@ -265,6 +293,9 @@ const collapseEntryListPairs = (children: AppMenuNode['children']) => {
     );
 };
 
+/*
+ * This function is used to define the buildGroupHubItems type.
+*/
 const buildGroupHubItems = (
   group: AppMenuNode,
   groupSlug: string,
@@ -290,6 +321,9 @@ const SECTION_LANDING: Record<string, string> = {
   utilities: '/organization/branch-management',
 };
 
+/*
+ * This function is used to define the SectionHubPage type.
+*/
 export default function SectionHubPage() {
   const { sectionId = '', groupSlug } = useParams<{
     sectionId: string;
@@ -396,6 +430,9 @@ export default function SectionHubPage() {
   );
 }
 
+/*
+ * This function is used to define the HubLayout type.
+*/
 function HubLayout({
   heading,
   sectionId,

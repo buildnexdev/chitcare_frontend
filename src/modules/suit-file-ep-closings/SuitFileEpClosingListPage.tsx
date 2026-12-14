@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep closing list page for the suit file ep closings.
+ */
 import { Ban, FolderCheck } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,6 +17,9 @@ import {
 
 const ENTRY_PATH = '/transactions/suite-file/ep-closing-entry';
 
+/*
+ * This function is used to define the SuitFileEpClosingListPage type.
+*/
 export default function SuitFileEpClosingListPage() {
   return (
     <TxnListPage<SuitFileEpClosingRecord>

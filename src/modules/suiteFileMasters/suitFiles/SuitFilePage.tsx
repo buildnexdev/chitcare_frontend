@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file page for the suite file masters suit files.
+ */
 import { FolderOpen } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -12,12 +18,21 @@ import {
   type SuitFileRecord,
 } from '../../../services/suitFileService';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   `₹ ${Number(value ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+/*
+ * This function is used to define the chitRef type.
+*/
 const chitRef = (row: SuitFileRecord) => {
   if (row.chitReference) return row.chitReference;
   const group = row.chitGroupCode || row.chitGroupName || '';
@@ -26,6 +41,9 @@ const chitRef = (row: SuitFileRecord) => {
   return group || chit || '—';
 };
 
+/*
+ * This function is used to define the SuitFilePage type.
+*/
 export default function SuitFilePage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);

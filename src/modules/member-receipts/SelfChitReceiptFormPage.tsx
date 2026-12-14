@@ -1,4 +1,10 @@
-﻿import { Field, Form, Formik } from 'formik';
+﻿/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the self chit receipt form page for the member receipts.
+ */
+import { Field, Form, Formik } from 'formik';
 import {
   Building2,
   IndianRupee,
@@ -45,8 +51,15 @@ import {
 
 const LIST_PATH = '/transactions/members/self-chit-receipt-entry-list';
 const RECEIPT_TYPE = 'SelfChit' as const;
+
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = () => Yup.object(receiptBaseRules(SELF_CHIT_MODES));
 
+/*
+ * This function is used to define the emptyLine type.
+*/
 const emptyLine = (): SelfChitTicketLine => ({
   groupId: null,
   groupMemberId: null,
@@ -59,6 +72,9 @@ const emptyLine = (): SelfChitTicketLine => ({
   adjMonths: null,
 });
 
+/*
+ * This function is used to define the lineError type.
+*/
 const lineError = (line: SelfChitTicketLine) => {
   if (num(line.adjAmount) < 0 || num(line.bankCharges) < 0 || num(line.penalty) < 0) {
     return 'Amounts cannot be negative';
@@ -72,6 +88,9 @@ const lineError = (line: SelfChitTicketLine) => {
   return null;
 };
 
+/*
+ * This function is used to define the SelfChitReceiptFormPage type.
+*/
 export default function SelfChitReceiptFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

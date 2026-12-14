@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccountBranchBalance type.
+*/
 export type AccountBranchBalance = {
   mappingId?: number | null;
   branchId: number;
@@ -14,6 +23,9 @@ export type AccountBranchBalance = {
   selected: boolean;
 };
 
+/*
+ * This function is used to define the AccountListRecord type.
+*/
 export type AccountListRecord = {
   accountId: number;
   accountCode: string;
@@ -43,6 +55,9 @@ export type AccountListRecord = {
   personName?: string | null;
 };
 
+/*
+ * This function is used to define the AccountDetail type.
+*/
 export type AccountDetail = AccountListRecord & {
   parentAccountId: number | null;
   parentAccountName: string | null;
@@ -91,6 +106,9 @@ export type AccountDetail = AccountListRecord & {
   branches: AccountBranchBalance[];
 };
 
+/*
+ * This function is used to define the AccountEntryBranchRow type.
+*/
 export type AccountEntryBranchRow = {
   branchId: number;
   branchName: string;
@@ -100,6 +118,9 @@ export type AccountEntryBranchRow = {
   balanceType: 'Dr' | 'Cr';
 };
 
+/*
+ * This function is used to define the AccountEntryValues type.
+*/
 export type AccountEntryValues = {
   accountName: string;
   accountGroupId: string;
@@ -131,6 +152,9 @@ export const TAX_TYPES = [
   'Exempt',
 ] as const;
 
+/*
+ * This function is used to define the emptyAccountEntry type.
+*/
 export const emptyAccountEntry = (): AccountEntryValues => ({
   accountName: '',
   accountGroupId: '',
@@ -153,6 +177,9 @@ export const emptyAccountEntry = (): AccountEntryValues => ({
   branchRows: [],
 });
 
+/*
+ * This function is used to define the detailToAccountEntry type.
+*/
 export const detailToAccountEntry = (
   detail: AccountDetail,
   allBranches: Array<{ branchID: number; branchName: string; branchCode?: string | null }>
@@ -193,6 +220,9 @@ export const detailToAccountEntry = (
   };
 };
 
+/*
+ * This function is used to define the buildAccountEntryPayload type.
+*/
 export const buildAccountEntryPayload = (values: AccountEntryValues) => {
   const selectedRows =
     values.accessMode === 'All'
@@ -234,6 +264,9 @@ export const buildAccountEntryPayload = (values: AccountEntryValues) => {
   };
 };
 
+/*
+ * This function is used to define the AccountListFilters type.
+*/
 export type AccountListFilters = {
   page?: number;
   pageSize?: number;
@@ -246,6 +279,9 @@ export type AccountListFilters = {
   status?: string;
 };
 
+/*
+ * This function is used to define the AccountTreeNode type.
+*/
 export type AccountTreeNode = {
   id: string;
   key: string;

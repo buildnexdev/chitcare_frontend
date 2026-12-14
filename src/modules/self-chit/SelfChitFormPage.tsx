@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the self chit form page.
+ */
 import {
   Building2,
   Eraser,
@@ -27,13 +33,22 @@ import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/masters/members/self-chit-entry-list';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the SelfChitFormPageProps type.
+*/
 type SelfChitFormPageProps = {
   mode: FormMode;
   selfChitId?: number;
 };
 
+/*
+ * This function is used to define the addressFromDetail type.
+*/
 const addressFromDetail = (member: MemberDetail | null) => {
   if (!member?.addresses?.length) return '';
   const preferred =
@@ -52,6 +67,9 @@ const addressFromDetail = (member: MemberDetail | null) => {
     .join(', ');
 };
 
+/*
+ * This function is used to define the toPerson type.
+*/
 const toPerson = (member: MemberListRecord, addressText = ''): SelfChitPerson => ({
   memberId: member.memberId,
   memberCode: member.memberCode,
@@ -64,6 +82,9 @@ const toPerson = (member: MemberListRecord, addressText = ''): SelfChitPerson =>
 
 const MEMBER_PAGE_SIZE = 100;
 
+/*
+ * This function is used to define the loadAllActiveMembers type.
+*/
 const loadAllActiveMembers = async () => {
   const first = await memberApi.list({ page: 1, pageSize: MEMBER_PAGE_SIZE, status: 'Active' });
   const all = [...first.data];
@@ -75,6 +96,9 @@ const loadAllActiveMembers = async () => {
   return all;
 };
 
+/*
+ * This function is used to define the SelfChitFormPage type.
+*/
 export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

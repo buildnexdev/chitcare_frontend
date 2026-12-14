@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the district page for the places districts.
+ */
 import { Building } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
 import { placeDistrictApi, type PlaceDistrictRecord } from '../../../services/placeService';
 import { idFilter, placeStatusActions, STATUS_FILTER, useCountryFilter } from '../placeListOptions';
 
+/*
+ * This function is used to define the DistrictPage type.
+*/
 export default function DistrictPage() {
   const countryFilter = useCountryFilter();
   return (

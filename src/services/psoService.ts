@@ -1,7 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pso service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const PSO_STATUSES = ['Pending', 'Approved', 'Rejected', 'Expired'] as const;
+
+/*
+ * This function is used to define the PsoStatus type.
+*/
 export type PsoStatus = (typeof PSO_STATUSES)[number];
 
 export const REGISTRAR_OFFICES = [
@@ -21,6 +31,9 @@ export const SECURITY_DEPOSIT_TYPES = [
   'Other',
 ] as const;
 
+/*
+ * This function is used to define the PsoHistoryItem type.
+*/
 export type PsoHistoryItem = {
   historyId: number;
   changeType: string;
@@ -32,6 +45,9 @@ export type PsoHistoryItem = {
   changedAt: string;
 };
 
+/*
+ * This function is used to define the PsoRecord type.
+*/
 export type PsoRecord = {
   psoId: number;
   psoNumber: string;
@@ -65,6 +81,9 @@ export type PsoRecord = {
   history?: PsoHistoryItem[];
 };
 
+/*
+ * This function is used to define the PsoFormValues type.
+*/
 export type PsoFormValues = {
   psoNumber: string;
   psoDate: string;
@@ -85,6 +104,9 @@ export type PsoFormValues = {
   psoDocument: File | null;
 };
 
+/*
+ * This function is used to define the emptyPsoForm type.
+*/
 export const emptyPsoForm = (): PsoFormValues => ({
   psoNumber: '',
   psoDate: '',
@@ -105,6 +127,9 @@ export const emptyPsoForm = (): PsoFormValues => ({
   psoDocument: null,
 });
 
+/*
+ * This function is used to define the recordToPsoForm type.
+*/
 export const recordToPsoForm = (record: PsoRecord): PsoFormValues => ({
   psoNumber: record.psoNumber ?? '',
   psoDate: record.psoDate ? String(record.psoDate).slice(0, 10) : '',
@@ -129,6 +154,9 @@ export const recordToPsoForm = (record: PsoRecord): PsoFormValues => ({
   psoDocument: null,
 });
 
+/*
+ * This function is used to define the buildPsoFormData type.
+*/
 export const buildPsoFormData = (values: PsoFormValues) => {
   const formData = new FormData();
   formData.append('psoNumber', values.psoNumber.trim());
@@ -169,6 +197,9 @@ export const resolveUploadUrl = (filePath: string | null | undefined) => {
   return `${origin}${path}`;
 };
 
+/*
+ * This function is used to define the PsoListParams type.
+*/
 export type PsoListParams = {
   page?: number;
   pageSize?: number;

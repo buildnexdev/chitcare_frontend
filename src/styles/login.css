@@ -276,8 +276,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px;
-  min-height: 42px;
+  padding: 0 14px;
+  min-height: 50px;
   border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   background: rgba(15, 28, 52, 0.7);
@@ -351,8 +351,8 @@
 }
 
 .login-captcha-canvas {
-  width: 112px;
-  height: 42px;
+  width: 120px;
+  height: 50px;
   border-radius: 9px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   background: #e0e9ff;
@@ -360,8 +360,8 @@
 }
 
 .login-captcha-refresh {
-  width: 40px;
-  height: 42px;
+  width: 48px;
+  height: 50px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 9px;
   background: rgba(15, 28, 52, 0.7);
@@ -414,7 +414,7 @@
 
 .login-submit {
   width: 100%;
-  min-height: 44px;
+  min-height: 50px;
   margin-top: 2px;
   border: 0;
   border-radius: 11px;
@@ -594,8 +594,8 @@
   .login-captcha-canvas,
   .login-captcha-refresh,
   .login-submit {
-    min-height: 38px;
-    height: 38px;
+    min-height: 46px;
+    height: 46px;
   }
 }
 
@@ -621,5 +621,44 @@
   .login-submit:hover:not(:disabled),
   .login-captcha-refresh:hover {
     transform: none;
+  }
+}
+
+/* Landscape phones / very short windows: keep the whole card reachable */
+@media (max-height: 520px) {
+  .login-auth {
+    align-items: flex-start;
+  }
+
+  .login-form-wrap {
+    width: min(360px, 100%);
+    margin-top: 34px;
+    padding: 40px 16px 12px;
+  }
+
+  .login-emblem {
+    width: 56px;
+    height: 56px;
+  }
+
+  .login-wordmark-tag,
+  .login-kicker {
+    display: none;
+  }
+
+  .login-form-head h2 {
+    font-size: 1.15rem;
+    margin-bottom: 4px;
+  }
+
+  .login-demo {
+    display: none;
+  }
+}
+
+/* Wide / large monitors: slightly roomier card */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .login-form-wrap {
+    width: min(420px, 100%);
   }
 }

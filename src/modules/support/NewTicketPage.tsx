@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the new ticket page for the support.
+ */
 import { LifeBuoy, List, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -14,6 +20,9 @@ import '../../styles/hr-modules.css';
 
 const blank: NewTicketPayload = { subject: '', category: '', priority: 'Medium', description: '' };
 
+/*
+ * This function is used to define the NewTicketPage type.
+*/
 export default function NewTicketPage() {
   const navigate = useNavigate();
   const [lookups, setLookups] = useState<SupportLookups | null>(null);

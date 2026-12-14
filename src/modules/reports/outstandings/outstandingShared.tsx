@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the outstanding shared for the reports outstandings.
+ */
 import type { MonthTotals } from '../../../services/outstandingReportService';
 import { money, ReportSegment, ReportToggle } from '../enrollments/reportShared';
 
+/*
+ * This function is used to define the emptyMonthTotals type.
+*/
 export const emptyMonthTotals = (): MonthTotals => ({
   prevDue: 0,
   month1: 0,
@@ -11,12 +20,18 @@ export const emptyMonthTotals = (): MonthTotals => ({
   penalty: 0,
 });
 
+/*
+ * This function is used to define the monthLabels type.
+*/
 export const monthLabels = (headers: string[]) => [
   headers[0] || 'M-2',
   headers[1] || 'M-1',
   headers[2] || 'M',
 ];
 
+/*
+ * This function is used to define the monthTotalCells type.
+*/
 export const monthTotalCells = (totals: MonthTotals) => [
   money(totals.prevDue),
   money(totals.month1),
@@ -26,6 +41,9 @@ export const monthTotalCells = (totals: MonthTotals) => [
   money(totals.netDue),
 ];
 
+/*
+ * This function is used to define the MemberStatusFilter type.
+*/
 export function MemberStatusFilter({
   idPrefix,
   options,
@@ -77,8 +95,14 @@ export function MemberStatusFilter({
   );
 }
 
+/*
+ * This function is used to define the PositionBreakup type.
+*/
 export type PositionBreakup = { nps: number; sb: number; ps: number; sf: number; total: number };
 
+/*
+ * This function is used to define the PositionBreakupTable type.
+*/
 export function PositionBreakupTable({ breakup }: { breakup: PositionBreakup }) {
   return (
     <div className="mt-3" style={{ maxWidth: 380 }}>

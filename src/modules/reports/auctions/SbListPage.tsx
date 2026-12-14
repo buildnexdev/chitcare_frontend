@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sb list page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SlidersHorizontal, Trophy, UserCheck } from 'lucide-react';
@@ -28,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/auctions/sb-list';
 
+/*
+ * This function is used to define the SbListPage type.
+*/
 export default function SbListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

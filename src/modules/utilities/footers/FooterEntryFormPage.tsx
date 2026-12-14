@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the footer entry form page for the utilities footers.
+ */
 import { Field, Form, Formik } from 'formik';
 import { Eye, PanelBottom, TextCursorInput } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -23,6 +29,9 @@ const LIST_PATH = '/utilities/footers/footers-entry-list';
 const COLUMN_MAX = 150;
 const COLUMNS = ['column1', 'column2', 'column3', 'column4', 'column5', 'column6'] as const;
 
+/*
+ * This function is used to define the column type.
+*/
 const column = () =>
   Yup.string().trim().max(COLUMN_MAX, `Maximum ${COLUMN_MAX} characters`);
 
@@ -38,6 +47,9 @@ const schema = Yup.object({
   column6: column(),
 });
 
+/*
+ * This function is used to define the FooterEntryFormPage type.
+*/
 export default function FooterEntryFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

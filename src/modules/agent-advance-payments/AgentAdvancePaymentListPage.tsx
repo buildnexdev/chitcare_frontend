@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent advance payment list page for the agent advance payments.
+ */
 import { Ban, HandCoins, Printer } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,9 +17,15 @@ import {
 
 const ENTRY_PATH = '/transactions/agents/agent-advance-payment-entry';
 
+/*
+ * This function is used to define the voucherNo type.
+*/
 const voucherNo = (row: AgentAdvancePaymentRecord) =>
   [row.paymentSeries, row.paymentNo].filter(Boolean).join(' ') || '—';
 
+/*
+ * This function is used to define the AgentAdvancePaymentListPage type.
+*/
 export default function AgentAdvancePaymentListPage() {
   return (
     <TxnListPage<AgentAdvancePaymentRecord>

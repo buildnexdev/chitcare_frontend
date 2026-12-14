@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the standard narration list page for the standard narrations.
+ */
 import { MessageSquareText } from 'lucide-react';
 import MasterCrudList from '../../components/masters/MasterCrudList';
 import {
@@ -5,6 +11,9 @@ import {
   type StandardNarrationRecord,
 } from '../../services/standardNarrationService';
 
+/*
+ * This function is used to define the StandardNarrationListPage type.
+*/
 export default function StandardNarrationListPage() {
   return (
     <MasterCrudList<StandardNarrationRecord>

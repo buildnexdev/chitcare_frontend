@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise recovery analysis page for the consolidation.
+ */
 import { useState } from 'react';
 import { ChartNoAxesColumnIncreasing, TrendingUp } from 'lucide-react';
 import {
@@ -22,6 +28,9 @@ import {
 
 const PAGE_PATH = '/consolidation/group-wise-recovery-analysis';
 
+/*
+ * This function is used to define the GroupWiseRecoveryAnalysisPage type.
+*/
 export default function GroupWiseRecoveryAnalysisPage() {
   const scope = useBranchScope();
   const [fromDate, setFromDate] = useState(firstOfMonthIso());

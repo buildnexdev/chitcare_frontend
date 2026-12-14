@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the enrollment list page.
+ */
 import {
   Calendar,
   ChevronFirst,
@@ -38,11 +44,20 @@ import '../../styles/list-views.css';
 const ENTRY_PATH = '/masters/members/enrolment-entry';
 const VIEW_MODE_KEY = 'enrollment-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the initials type.
+*/
 const initials = (name: string | null | undefined) =>
   (name ?? '')
     .trim()
@@ -53,25 +68,40 @@ const initials = (name: string | null | undefined) =>
     .join('')
     .toUpperCase() || '—';
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the groupRunning type.
+*/
 const groupRunning = (groups: ChitGroupListRecord[], groupId: number) => {
   const group = groups.find((item) => item.groupId === groupId);
   return group?.groupStatus === 'Active';
 };
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string) => {
   const key = status.trim().toLowerCase();
   if (key === 'active') return 'is-active';
@@ -80,6 +110,9 @@ const statusClass = (status: string) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the EnrollmentListPage type.
+*/
 export default function EnrollmentListPage() {
   const navigate = useNavigate();
 

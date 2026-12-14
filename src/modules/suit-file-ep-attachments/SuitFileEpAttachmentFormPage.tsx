@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep attachment form page for the suit file ep attachments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { FileSignature, Paperclip, Scale, Users } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
@@ -33,9 +39,15 @@ const LIST_PATH = '/transactions/suite-file/ep-attachments-entry-list';
 const EP_PAGE_SIZE = 100;
 const EP_MAX_PAGES = 10;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the epKey type.
+*/
 const epKey = (epNo: string | null | undefined, suitFileNo: string | null | undefined) =>
   `${epNo ?? ''}|${suitFileNo ?? ''}`;
 
@@ -85,6 +97,9 @@ async function loadBranchEps(branchId: number) {
   return rows;
 }
 
+/*
+ * This function is used to define the SuitFileEpAttachmentFormPage type.
+*/
 export default function SuitFileEpAttachmentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

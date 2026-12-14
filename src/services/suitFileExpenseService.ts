@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file expense service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitFileExpensePreview type.
+*/
 export type SuitFileExpensePreview = {
   suitFileId: number;
   suitFileNo: string;
@@ -11,6 +20,9 @@ export type SuitFileExpensePreview = {
   sfAmount: number;
 };
 
+/*
+ * This function is used to define the SuitFileExpenseRecord type.
+*/
 export type SuitFileExpenseRecord = {
   expenseId: number;
   branchId: number;
@@ -38,6 +50,9 @@ export type SuitFileExpenseRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileExpenseFormValues type.
+*/
 export type SuitFileExpenseFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -74,9 +89,15 @@ export const FEE_FIELD_KEYS = [
   'beta',
 ] as const;
 
+/*
+ * This function is used to define the sumSuitFileExpenseFees type.
+*/
 export const sumSuitFileExpenseFees = (values: Pick<SuitFileExpenseFormValues, (typeof FEE_FIELD_KEYS)[number]>) =>
   FEE_FIELD_KEYS.reduce((total, key) => total + Number(values[key] || 0), 0);
 
+/*
+ * This function is used to define the emptySuitFileExpenseForm type.
+*/
 export const emptySuitFileExpenseForm = (): SuitFileExpenseFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -101,6 +122,9 @@ export const emptySuitFileExpenseForm = (): SuitFileExpenseFormValues => ({
   sfAmount: '',
 });
 
+/*
+ * This function is used to define the recordToSuitFileExpenseForm type.
+*/
 export const recordToSuitFileExpenseForm = (
   record: SuitFileExpenseRecord
 ): SuitFileExpenseFormValues => ({
@@ -127,6 +151,9 @@ export const recordToSuitFileExpenseForm = (
   sfAmount: String(record.sfAmount ?? ''),
 });
 
+/*
+ * This function is used to define the buildSuitFileExpensePayload type.
+*/
 export const buildSuitFileExpensePayload = (values: SuitFileExpenseFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   suitFileId: values.suitFileId ? Number(values.suitFileId) : null,

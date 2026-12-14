@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auction entry service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AuctionEntryRecord type.
+*/
 export type AuctionEntryRecord = {
   auctionEntryId: number;
   branchId: number;
@@ -35,6 +44,9 @@ export type AuctionEntryRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the AuctionEntryPreview type.
+*/
 export type AuctionEntryPreview = {
   branchId: number;
   groupId: number;
@@ -61,6 +73,9 @@ export type AuctionEntryPreview = {
   netPayable: number;
 };
 
+/*
+ * This function is used to define the AuctionEntryFormValues type.
+*/
 export type AuctionEntryFormValues = {
   branchId: string;
   groupId: string;
@@ -92,6 +107,9 @@ export type AuctionEntryFormValues = {
   foremanCommission: string;
 };
 
+/*
+ * This function is used to define the calcAuctionDerived type.
+*/
 export const calcAuctionDerived = (input: {
   chitValue: number;
   bidAmount: number;
@@ -117,6 +135,9 @@ export const calcAuctionDerived = (input: {
   return { bidLoss, bidPayable, companyCommission, dividendPayable, dividend, netPayable };
 };
 
+/*
+ * This function is used to define the applyAuctionCalcToForm type.
+*/
 export const applyAuctionCalcToForm = (
   values: AuctionEntryFormValues,
   bidAmountOverride?: string
@@ -144,6 +165,9 @@ export const applyAuctionCalcToForm = (
   };
 };
 
+/*
+ * This function is used to define the emptyAuctionEntryForm type.
+*/
 export const emptyAuctionEntryForm = (): AuctionEntryFormValues => ({
   branchId: '',
   groupId: '',
@@ -175,6 +199,9 @@ export const emptyAuctionEntryForm = (): AuctionEntryFormValues => ({
   foremanCommission: '0',
 });
 
+/*
+ * This function is used to define the recordToAuctionForm type.
+*/
 export const recordToAuctionForm = (record: AuctionEntryRecord): AuctionEntryFormValues => ({
   branchId: record.branchId ? String(record.branchId) : '',
   groupId: record.groupId ? String(record.groupId) : '',
@@ -208,6 +235,9 @@ export const recordToAuctionForm = (record: AuctionEntryRecord): AuctionEntryFor
   foremanCommission: '0',
 });
 
+/*
+ * This function is used to define the buildAuctionPayload type.
+*/
 export const buildAuctionPayload = (values: AuctionEntryFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

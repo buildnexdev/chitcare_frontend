@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auth slice for the store slices.
+ */
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../lib/api';
 
 const TOKEN_KEY = 'chit-token';
 const USER_KEY = 'chit-user';
 
+/*
+ * This function is used to define the AuthUser type.
+*/
 export type AuthUser = {
   userId: number;
   userName: string;
@@ -13,6 +22,9 @@ export type AuthUser = {
   role: string;
 };
 
+/*
+ * This function is used to define the AuthState type.
+*/
 type AuthState = {
   user: AuthUser | null;
   token: string | null;
@@ -20,6 +32,9 @@ type AuthState = {
   error: string | null;
 };
 
+/*
+ * This function is used to define the readStoredUser type.
+*/
 const readStoredUser = (): AuthUser | null => {
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
@@ -70,6 +85,9 @@ export const logout = createAsyncThunk('auth/logout', async (_, { getState }) =>
   }
 });
 
+/*
+ * This function is used to define the clearAuthStorage type.
+*/
 const clearAuthStorage = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);

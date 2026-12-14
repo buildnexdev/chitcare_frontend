@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the auction entry form page for the auction entries.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CalendarClock, Gavel, IndianRupee, Ticket, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -84,6 +90,9 @@ const schema = Yup.object({
     .required('Participant type is required'),
 });
 
+/*
+ * This function is used to define the previewToPatch type.
+*/
 const previewToPatch = (
   preview: AuctionEntryPreview,
   current: AuctionEntryFormValues,
@@ -118,6 +127,9 @@ const previewToPatch = (
   };
 };
 
+/*
+ * This function is used to define the AuctionEntryFormPage type.
+*/
 export default function AuctionEntryFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

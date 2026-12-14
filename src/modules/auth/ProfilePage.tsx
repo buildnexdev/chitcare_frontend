@@ -1,8 +1,9 @@
-/* 
- AUTHOR : Buildnexdev Team
- DATE : 13/12/2026
- DESCRIPTION : This file is used to create the profile page for the auth modules.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the profile page for the auth modules.
+ */
 import { Eye, EyeOff, KeyRound, Save, UserRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LoadingSpinner, PageHeader, showNotification } from '../../components/ui';

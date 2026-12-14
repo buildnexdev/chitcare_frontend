@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { Store } from '@reduxjs/toolkit';
+import { installApiSecurity } from './apiSecurity/apiSecurity';
 
 const TOKEN_KEY = 'chit-token';
 const USER_KEY = 'chit-user';
@@ -11,6 +12,9 @@ const api = axios.create({
   },
 });
 
+/* Encrypted payloads (<ApiName>Token) and signed responses; must be registered before other interceptors. */
+installApiSecurity(api);
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) {
@@ -21,6 +25,9 @@ api.interceptors.request.use((config) => {
 
 let interceptorsReady = false;
 
+/*
+ * This function is used to define the setupApiInterceptors type.
+*/
 export const setupApiInterceptors = (store: Store) => {
   if (interceptorsReady) return;
   interceptorsReady = true;

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission payment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AgentCommissionPaymentRecord type.
+*/
 export type AgentCommissionPaymentRecord = {
   paymentId: number;
   branchId: number;
@@ -26,6 +35,9 @@ export type AgentCommissionPaymentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the AgentCommissionBillPreview type.
+*/
 export type AgentCommissionBillPreview = {
   billId: number;
   branchId: number;
@@ -40,6 +52,9 @@ export type AgentCommissionBillPreview = {
   status: string;
 };
 
+/*
+ * This function is used to define the AgentCommissionPaymentFormValues type.
+*/
 export type AgentCommissionPaymentFormValues = {
   branchId: string;
   paymentSeries: string;
@@ -62,6 +77,9 @@ export type AgentCommissionPaymentFormValues = {
   billGrossAmount: string;
 };
 
+/*
+ * This function is used to define the emptyAgentCommissionPaymentForm type.
+*/
 export const emptyAgentCommissionPaymentForm = (): AgentCommissionPaymentFormValues => ({
   branchId: '',
   paymentSeries: 'ACP',
@@ -84,6 +102,9 @@ export const emptyAgentCommissionPaymentForm = (): AgentCommissionPaymentFormVal
   billGrossAmount: '0',
 });
 
+/*
+ * This function is used to define the recordToAgentCommissionPaymentForm type.
+*/
 export const recordToAgentCommissionPaymentForm = (
   record: AgentCommissionPaymentRecord
 ): AgentCommissionPaymentFormValues => ({
@@ -108,6 +129,9 @@ export const recordToAgentCommissionPaymentForm = (
   billGrossAmount: String(record.billGrossAmount ?? 0),
 });
 
+/*
+ * This function is used to define the buildAgentCommissionPaymentPayload type.
+*/
 export const buildAgentCommissionPaymentPayload = (values: AgentCommissionPaymentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   paymentSeries: values.paymentSeries.trim() || 'ACP',

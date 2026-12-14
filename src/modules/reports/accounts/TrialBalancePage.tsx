@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trial balance page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Scale, SlidersHorizontal, TableProperties } from 'lucide-react';
@@ -31,6 +37,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/trial-balance';
 
+/*
+ * This function is used to define the TrialBalancePage type.
+*/
 export default function TrialBalancePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

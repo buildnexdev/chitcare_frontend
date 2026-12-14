@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee report page for the hr reports.
+ */
 import { Search, UsersRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -8,6 +14,9 @@ import HrReportShell from './HrReportShell';
 
 const STATUSES = ['Active', 'Inactive', 'On Notice', 'Resigned', 'Terminated'];
 
+/*
+ * This function is used to define the EmployeeReportPage type.
+*/
 export default function EmployeeReportPage() {
   const { branches, departments } = useAttendanceLookups();
   const [branchId, setBranchId] = useState('');

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member form page for the members.
+ */
 import { Formik, Form, Field, ErrorMessage, FieldArray } from 'formik';
 import {
   Briefcase,
@@ -70,23 +76,42 @@ const MEMBER_DOCUMENT_LABELS = [
   'Other',
 ] as const;
 
+/*
+ * This function is used to define the isValidEmail type.
+*/
 const isValidEmail = (value: string) =>
   /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim());
 
+/*
+ * This function is used to define the isValidPan type.
+*/
 const isValidPan = (value: string) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.trim().toUpperCase());
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
+
+/*
+ * This function is used to define the MemberFormPageProps type.
+*/
 type MemberFormPageProps = {
   mode: FormMode;
   memberId?: number;
 };
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
@@ -95,6 +120,9 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+/*
+ * This function is used to define the AddressBlock type.
+*/
 const AddressBlock = ({
   title,
   prefix,
@@ -256,6 +284,9 @@ const AddressBlock = ({
   );
 };
 
+/*
+ * This function is used to define the MemberFormPage type.
+*/
 export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

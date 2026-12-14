@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the hr definitions for the config.
+ */
 import type { HrResource } from '../lib/hrApi';
 
+/*
+ * This function is used to define the FieldDefinition type.
+*/
 export type FieldDefinition = {
   key: string;
   label: string;
@@ -8,6 +17,9 @@ export type FieldDefinition = {
   options?: string[];
 };
 
+/*
+ * This function is used to define the ResourceDefinition type.
+*/
 export type ResourceDefinition = {
   resource: HrResource;
   title: string;

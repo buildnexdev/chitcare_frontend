@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent position for the agent commission payments.
+ */
 import { agentAdvancePaymentApi } from '../../services/agentAdvancePaymentService';
 import { agentCommissionBillApi } from '../../services/agentCommissionBillService';
 import {
@@ -8,8 +14,14 @@ import {
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 
+/*
+ * This function is used to define the Paged type.
+*/
 type Paged<T> = { data: T[]; total: number };
 
+/*
+ * This function is used to define the fetchAll type.
+*/
 async function fetchAll<T>(load: (page: number) => Promise<Paged<T>>) {
   const rows: T[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
@@ -21,6 +33,9 @@ async function fetchAll<T>(load: (page: number) => Promise<Paged<T>>) {
   return rows;
 }
 
+/*
+ * This function is used to define the AgentPosition type.
+*/
 export type AgentPosition = {
   billed: number;
   billCount: number;

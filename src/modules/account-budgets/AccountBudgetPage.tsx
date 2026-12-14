@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account budget page for the account budgets.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   ChevronFirst,
@@ -68,10 +74,16 @@ const schema = Yup.object({
   }),
 });
 
+/*
+ * This function is used to define the PanelMode type.
+*/
 type PanelMode = 'create' | 'edit' | 'view';
 
 const LIST_PATH = '/masters/account-budgets';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '-'
@@ -81,6 +93,9 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 0,
       });
 
+/*
+ * This function is used to define the toForm type.
+*/
 const toForm = (detail: AccountBudgetDetail | AccountBudgetRecord): AccountBudgetFormValues => ({
   ...emptyAccountBudgetForm(),
   budgetCode: detail.budgetCode,
@@ -127,6 +142,9 @@ const toForm = (detail: AccountBudgetDetail | AccountBudgetRecord): AccountBudge
   remarks: detail.remarks ?? '',
 });
 
+/*
+ * This function is used to define the buildPayload type.
+*/
 const buildPayload = (values: AccountBudgetFormValues) => ({
   budgetCode: values.budgetCode.trim() || null,
   budgetName: values.budgetName.trim(),
@@ -166,6 +184,9 @@ const buildPayload = (values: AccountBudgetFormValues) => ({
   remarks: values.remarks.trim() || null,
 });
 
+/*
+ * This function is used to define the Toggle type.
+*/
 const Toggle = ({
   name,
   label,
@@ -183,6 +204,9 @@ const Toggle = ({
   </div>
 );
 
+/*
+ * This function is used to define the AccountBudgetPage type.
+*/
 export default function AccountBudgetPage() {
   const location = useLocation();
   const navigate = useNavigate();

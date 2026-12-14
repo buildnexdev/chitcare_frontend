@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the penalty list page for the penalties.
+ */
 import { Bell, Gavel, Ban } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -8,6 +14,9 @@ import { penaltyApi, type PenaltyRecord } from '../../services/penaltyService';
 
 const ENTRY_PATH = '/transactions/members/penalties-entry';
 
+/*
+ * This function is used to define the showNotice type.
+*/
 const showNotice = (row: PenaltyRecord) => {
   const lines = [
     `Penalty Notice`,
@@ -21,6 +30,9 @@ const showNotice = (row: PenaltyRecord) => {
   window.alert(lines.join('\n'));
 };
 
+/*
+ * This function is used to define the PenaltyListPage type.
+*/
 export default function PenaltyListPage() {
   return (
     <TxnListPage<PenaltyRecord>

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the first auction letter page for the reports notices.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gavel } from 'lucide-react';
@@ -14,6 +20,9 @@ import { exportLettersPdf, NoticeActions, NoticePageFrame } from './noticeShared
 
 const PAGE_PATH = '/reports/notices/first-auction-letter';
 
+/*
+ * This function is used to define the FirstAuctionLetterPage type.
+*/
 export default function FirstAuctionLetterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

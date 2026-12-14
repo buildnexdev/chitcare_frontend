@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the day to day collection register page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, SlidersHorizontal, TableProperties } from 'lucide-react';
@@ -53,6 +59,9 @@ const amountKeys = [
   ['dividend', 'Dividend'],
 ] as const;
 
+/*
+ * This function is used to define the DayToDayCollectionRegisterPage type.
+*/
 export default function DayToDayCollectionRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

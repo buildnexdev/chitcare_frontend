@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the summary card for the components ui.
+ */
 import type { ReactNode } from 'react';
 
+/*
+ * This function is used to define the SummaryCardProps type.
+*/
 type SummaryCardProps = {
   label: string;
   value: ReactNode;
@@ -8,6 +17,9 @@ type SummaryCardProps = {
   className?: string;
 };
 
+/*
+ * This function is used to define the SummaryCard type.
+*/
 export default function SummaryCard({
   label,
   value,

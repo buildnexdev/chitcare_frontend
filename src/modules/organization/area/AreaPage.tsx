@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the area page for the organization area.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
@@ -39,8 +45,14 @@ const areaSchema = Yup.object({
   status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
 });
 
+/*
+ * This function is used to define the PanelMode type.
+*/
 type PanelMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the AreaPage type.
+*/
 export default function AreaPage() {
   const location = useLocation();
   const navigate = useNavigate();

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file receipt list page for the suit file receipts.
+ */
 import { Ban, Printer, ReceiptText } from 'lucide-react';
 import TxnListPage, { txnDate, txnMoney, txnStatus } from '../../components/transactions/TxnListPage';
 import {
@@ -8,12 +14,21 @@ import {
 
 const ENTRY_PATH = '/transactions/suite-file/suite-filed-receipt-entry';
 
+/*
+ * This function is used to define the docNo type.
+*/
 const docNo = (row: SuitFileReceiptRecord) =>
   [row.receiptSeries, row.receiptNo].filter(Boolean).join(' / ') || `#${row.receiptId}`;
 
+/*
+ * This function is used to define the escapeHtml type.
+*/
 const escapeHtml = (value: unknown) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
+/*
+ * This function is used to define the printReceipt type.
+*/
 const printReceipt = (row: SuitFileReceiptRecord) => {
   const cells: Array<[string, string]> = [
     ['Receipt No', docNo(row)],
@@ -40,6 +55,9 @@ const printReceipt = (row: SuitFileReceiptRecord) => {
   win.document.close();
 };
 
+/*
+ * This function is used to define the SuitFileReceiptListPage type.
+*/
 export default function SuitFileReceiptListPage() {
   return (
     <TxnListPage<SuitFileReceiptRecord>

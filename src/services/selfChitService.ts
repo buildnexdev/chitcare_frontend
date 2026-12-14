@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the self chit service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SelfChitPerson type.
+*/
 export type SelfChitPerson = {
   memberId: number;
   memberCode: string | null;
@@ -11,6 +20,9 @@ export type SelfChitPerson = {
   addressText: string | null;
 };
 
+/*
+ * This function is used to define the SelfChitRecord type.
+*/
 export type SelfChitRecord = {
   selfChitId: number;
   branchId: number;
@@ -30,6 +42,9 @@ export type SelfChitRecord = {
   remarks?: string | null;
 };
 
+/*
+ * This function is used to define the SelfChitPayload type.
+*/
 export type SelfChitPayload = {
   branchId: number;
   primaryMemberId: number;
@@ -37,6 +52,9 @@ export type SelfChitPayload = {
   remarks?: string | null;
 };
 
+/*
+ * This function is used to define the SelfChitListParams type.
+*/
 export type SelfChitListParams = {
   page?: number;
   pageSize?: number;

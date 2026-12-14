@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account voucher form page for the account vouchers.
+ */
 import { Field, FieldArray, Form, Formik, getIn, type FormikHelpers } from 'formik';
 import { FileText, ListOrdered, Plus, Receipt, Save, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -38,6 +44,9 @@ import {
 } from '../member-receipts/receiptFormUtils';
 import { voucherIcon } from './AccountVoucherListPage';
 
+/*
+ * This function is used to define the AccountVoucherFormPageProps type.
+*/
 export type AccountVoucherFormPageProps = {
   voucherType: AccountVoucherType;
   transactionLabel: string;
@@ -71,8 +80,14 @@ const ACCOUNT_PATTERN: Partial<Record<AccountVoucherType, RegExp>> = {
   BankPayment: /bank/i,
 };
 
+/*
+ * This function is used to define the filled type.
+*/
 const filled = (value: string | null | undefined) => Boolean(value?.trim());
 
+/*
+ * This function is used to define the lineIsBlank type.
+*/
 const lineIsBlank = (line: AccountVoucherLine) =>
   !line.accountId &&
   !filled(line.amount) &&
@@ -81,15 +96,24 @@ const lineIsBlank = (line: AccountVoucherLine) =>
   !filled(line.narration) &&
   !filled(line.chequeNumber);
 
+/*
+ * This function is used to define the lineHasCheque type.
+*/
 const lineHasCheque = (line: AccountVoucherLine) =>
   Boolean(line.chequeNumber || line.chequeDate || line.chequeBank || line.chequePlace);
 
+/*
+ * This function is used to define the moneyText type.
+*/
 const moneyText = (label: string) =>
   Yup.string()
     .trim()
     .test('money', `${label} must be a valid amount`, (value) => !value || MONEY_RE.test(value))
     .test('max', `${label} is too large`, (value) => num(value) <= MAX_AMOUNT);
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isJournal: boolean) => {
   const line = Yup.object({
     accountId: Yup.string().test('account', 'Select an account', function (value) {
@@ -160,6 +184,9 @@ const buildSchema = (isJournal: boolean) => {
   });
 };
 
+/*
+ * This function is used to define the AccountVoucherFormPage type.
+*/
 export default function AccountVoucherFormPage({
   voucherType,
   transactionLabel,

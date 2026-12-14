@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the footer for the layouts admin layout.
+ */
 import { FileText, Gem, Tag } from 'lucide-react';
 import '../../styles/footer.css';
 
+/*
+ * This function is used to define the FooterProps type.
+*/
 type FooterProps = {
   pageLabel?: string;
   version?: string;
@@ -8,6 +17,9 @@ type FooterProps = {
 
 const APP_VERSION = '0.0.1';
 
+/*
+ * This function is used to define the Footer type.
+*/
 export default function Footer({ pageLabel, version = APP_VERSION }: FooterProps) {
   const year = new Date().getFullYear();
 

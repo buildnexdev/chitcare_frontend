@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group commencement page.
+ */
 import {
   Building2,
   CalendarClock,
@@ -36,14 +42,26 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/chit-group/group-commencement';
 const VIEW_MODE_KEY = 'group-commencement-list-view';
 
+/*
+ * This function is used to define the ViewMode type.
+*/
 type ViewMode = 'table' | 'grid';
 
+/*
+ * This function is used to define the readViewMode type.
+*/
 const readViewMode = (): ViewMode =>
   localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
 
+/*
+ * This function is used to define the statusClass type.
+*/
 const statusClass = (status: string) => {
   const key = status.trim().toLowerCase();
   if (key === 'commenced' || key === 'approved') return 'is-active';
@@ -52,8 +70,14 @@ const statusClass = (status: string) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the canEdit type.
+*/
 const canEdit = (status: string) => status !== 'Commenced';
 
+/*
+ * This function is used to define the GroupCommencementPage type.
+*/
 export default function GroupCommencementPage() {
   const navigate = useNavigate();
 

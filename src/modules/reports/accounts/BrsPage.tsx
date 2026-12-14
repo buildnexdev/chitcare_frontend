@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the brs page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, ListChecks, SlidersHorizontal } from 'lucide-react';
@@ -60,6 +66,9 @@ const CHEQUE_STATUS_FIELDS: Array<[string, string]> = [
   ['Dis Honored', 'disHonoredCheques'],
 ];
 
+/*
+ * This function is used to define the BrsRow type.
+*/
 type BrsRow = {
   date: string | null;
   status: string;
@@ -70,6 +79,9 @@ type BrsRow = {
   withdrawals: number;
 };
 
+/*
+ * This function is used to define the BrsPage type.
+*/
 export default function BrsPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

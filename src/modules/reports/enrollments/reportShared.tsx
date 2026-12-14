@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the report shared for the reports enrollments.
+ */
 import type { ComponentType, ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -10,17 +16,29 @@ import {
 } from 'lucide-react';
 import '../../../styles/report-shared.css';
 
+/*
+ * This function is used to define the money type.
+*/
 export const money = (value: number | null | undefined) =>
   Number(value || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 
+/*
+ * This function is used to define the formatDate type.
+*/
 export const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the todayIso type.
+*/
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 
+/*
+ * This function is used to define the ReportActionsProps type.
+*/
 type ReportActionsProps = {
   onGenerate: () => void;
   onBack: () => void;
@@ -31,6 +49,9 @@ type ReportActionsProps = {
   onExportExcel?: () => void;
 };
 
+/*
+ * This function is used to define the ReportActions type.
+*/
 export function ReportActions({
   onGenerate,
   onBack,
@@ -107,6 +128,9 @@ export function ReportActions({
   );
 }
 
+/*
+ * This function is used to define the ReportSignatures type.
+*/
 export function ReportSignatures({
   roles = ['Accountant', 'Br. Manager', 'Managing Director'],
 }: {
@@ -124,6 +148,9 @@ export function ReportSignatures({
   );
 }
 
+/*
+ * This function is used to define the ReportCard type.
+*/
 export function ReportCard({
   title,
   subtitle,
@@ -156,6 +183,9 @@ export function ReportCard({
   );
 }
 
+/*
+ * This function is used to define the ReportStat type.
+*/
 export function ReportStat({
   label,
   value,
@@ -173,6 +203,9 @@ export function ReportStat({
   );
 }
 
+/*
+ * This function is used to define the ReportToggle type.
+*/
 export function ReportToggle({
   id,
   label,
@@ -199,6 +232,9 @@ export function ReportToggle({
   );
 }
 
+/*
+ * This function is used to define the ReportSegment type.
+*/
 export function ReportSegment<T extends string>({
   options,
   value,
@@ -228,6 +264,9 @@ export function ReportSegment<T extends string>({
   );
 }
 
+/*
+ * This function is used to define the ReportTableState type.
+*/
 export function ReportTableState({
   colSpan,
   loading,
@@ -263,6 +302,9 @@ export function ReportTableState({
   return null;
 }
 
+/*
+ * This function is used to define the ReportDetails type.
+*/
 export function ReportDetails({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="rpt-details">
@@ -276,6 +318,9 @@ export function ReportDetails({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
+/*
+ * This function is used to define the ReportPlaceholder type.
+*/
 export function ReportPlaceholder({ message }: { message: string }) {
   return (
     <div className="rpt-placeholder d-print-none">

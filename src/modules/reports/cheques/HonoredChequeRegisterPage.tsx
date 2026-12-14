@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the honored cheque register page for the reports cheques.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BadgeCheck, SlidersHorizontal, Wallet } from 'lucide-react';
@@ -28,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/cheques/honored-cheque-register';
 
+/*
+ * This function is used to define the HonoredChequeRegisterPage type.
+*/
 export default function HonoredChequeRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

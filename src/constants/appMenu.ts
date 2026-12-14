@@ -587,6 +587,9 @@ const transactionGuarantorLeaves = (): AppMenuLeaf[] => [
   ),
 ];
 
+/*
+ * This function is used to define the transactionAgentLeaves type.
+*/
 const transactionAgentLeaves = (): AppMenuLeaf[] => [
   pathLeaf(
     '/transactions/agents/agent-commission-bill-entry',
@@ -620,6 +623,9 @@ const transactionAgentLeaves = (): AppMenuLeaf[] => [
   ),
 ];
 
+/*
+ * This function is used to define the transactionAccountLeaves type.
+*/
 const transactionAccountLeaves = (): AppMenuLeaf[] => [
   pathLeaf('/transactions/accounts/cash-receipts', 'Cash Receipts', 'cashReceipt'),
   pathLeaf('/transactions/accounts/cash-receipts-list', 'Cash Receipts List', 'cashReceiptList'),
@@ -661,6 +667,9 @@ const transactionAccountLeaves = (): AppMenuLeaf[] => [
   ),
 ];
 
+/*
+ * This function is used to define the transactionSuiteFileLeaves type.
+*/
 const transactionSuiteFileLeaves = (): AppMenuLeaf[] => [
   pathLeaf(
     '/transactions/suite-file/suite-file-expenses-entry',
@@ -744,11 +753,17 @@ const transactionSuiteFileLeaves = (): AppMenuLeaf[] => [
   ),
 ];
 
+/*
+ * This function is used to define the transactionPosLeaves type.
+*/
 const transactionPosLeaves = (): AppMenuLeaf[] => [
   pathLeaf('/transactions/pos/download-file', 'Download File (POS)', 'posDownload'),
   pathLeaf('/transactions/pos/upload-file', 'Upload File (POS)', 'posUpload'),
 ];
 
+/*
+ * This function is used to define the reportCategoryNodes type.
+*/
 const reportCategoryNodes = (): AppMenuNode[] => [
   {
     label: 'Enrolments',
@@ -1137,6 +1152,9 @@ const reportCategoryNodes = (): AppMenuNode[] => [
   },
 ];
 
+/*
+ * This function is used to define the consolidationLeaves type.
+*/
 const consolidationLeaves = (): AppMenuLeaf[] =>
   [
     'Group Wise Consolidation Report',
@@ -1151,6 +1169,9 @@ const consolidationLeaves = (): AppMenuLeaf[] =>
     'Newly Commenced Auction Turnover',
   ].map((label) => leaf('consolidation', label, 'consolidationReport'));
 
+/*
+ * This function is used to define the hrAttendanceLeaves type.
+*/
 const hrAttendanceLeaves = (): AppMenuLeaf[] =>
   [
     'Attendance Entry',
@@ -1158,6 +1179,9 @@ const hrAttendanceLeaves = (): AppMenuLeaf[] =>
     'Attendance Summary',
   ].map((label) => nestLeaf('hr', 'Attendance', label, 'attendance'));
 
+/*
+ * This function is used to define the hrLeaveLeaves type.
+*/
 const hrLeaveLeaves = (): AppMenuLeaf[] =>
   [
     'Leave Type Entry',
@@ -1168,6 +1192,9 @@ const hrLeaveLeaves = (): AppMenuLeaf[] =>
     'Leave Register',
   ].map((label) => nestLeaf('hr', 'Leave Management', label));
 
+/*
+ * This function is used to define the hrPayrollLeaves type.
+*/
 const hrPayrollLeaves = (): AppMenuLeaf[] =>
   [
     'Salary Structure',
@@ -1179,6 +1206,9 @@ const hrPayrollLeaves = (): AppMenuLeaf[] =>
     'Payslip',
   ].map((label) => nestLeaf('hr', 'Payroll', label));
 
+/*
+ * This function is used to define the hrReportLeaves type.
+*/
 const hrReportLeaves = (): AppMenuLeaf[] =>
   [
     'Employee Report',
@@ -1374,8 +1404,14 @@ export const appMenu: AppMenuSection[] = [
   },
 ];
 
+/*
+ * This function is used to define the isLeaf type.
+*/
 const isLeaf = (node: AppMenuLeaf | AppMenuNode): node is AppMenuLeaf => 'path' in node;
 
+/*
+ * This function is used to define the flattenMenuLeaves type.
+*/
 export const flattenMenuLeaves = (sections: AppMenuSection[] = appMenu): AppMenuLeaf[] => {
   const leaves: AppMenuLeaf[] = [];
   const seen = new Set<string>();
@@ -1403,6 +1439,9 @@ export const menuLeaves = flattenMenuLeaves();
 
 export { pathMatchesLeaf };
 
+/*
+ * This function is used to define the findMenuLeaf type.
+*/
 export const findMenuLeaf = (pathname: string): AppMenuLeaf | undefined => {
   const exact = menuLeaves.find((item) => item.path === pathname);
   if (exact) return exact;
@@ -1411,11 +1450,17 @@ export const findMenuLeaf = (pathname: string): AppMenuLeaf | undefined => {
     .sort((a, b) => b.path.length - a.path.length)[0];
 };
 
+/*
+ * This function is used to define the findMenuSection type.
+*/
 export const findMenuSection = (pathname: string): AppMenuSection | undefined =>
   appMenu.find((section) =>
     flattenMenuLeaves([section]).some((item) => pathMatchesLeaf(pathname, item.path))
   );
 
+/*
+ * This function is used to define the findMenuParentLabel type.
+*/
 export const findMenuParentLabel = (pathname: string): string | undefined => {
   for (const section of appMenu) {
     for (const child of section.children) {
@@ -1433,6 +1478,9 @@ export const findMenuParentLabel = (pathname: string): string | undefined => {
   return undefined;
 };
 
+/*
+ * This function is used to define the slugify type.
+*/
 export const slugify = (value: string): string =>
   value
     .toLowerCase()
@@ -1442,9 +1490,15 @@ export const slugify = (value: string): string =>
 
 export const isMenuLeaf = isLeaf;
 
+/*
+ * This function is used to define the getSectionById type.
+*/
 export const getSectionById = (sectionId: string): AppMenuSection | undefined =>
   appMenu.find((section) => section.id === sectionId);
 
+/*
+ * This function is used to define the findGroupInSection type.
+*/
 export const findGroupInSection = (
   section: AppMenuSection,
   groupSlug: string

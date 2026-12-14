@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the enrollment form page.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Banknote,
@@ -40,8 +46,14 @@ import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/members/enrolment-entry-list';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the EnrollmentFormPageProps type.
+*/
 type EnrollmentFormPageProps = {
   mode: FormMode;
   enrollmentId?: number;
@@ -59,12 +71,18 @@ const schema = Yup.object({
     .moreThan(0, 'Subscription amount must be greater than 0'),
 });
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
@@ -73,6 +91,9 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+/*
+ * This function is used to define the addressLines type.
+*/
 const addressLines = (address?: {
   addressLine1: string | null;
   addressLine2: string | null;
@@ -95,6 +116,9 @@ const addressLines = (address?: {
     .join(', ');
 };
 
+/*
+ * This function is used to define the EnrollmentFormPage type.
+*/
 export default function EnrollmentFormPage({ mode, enrollmentId }: EnrollmentFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

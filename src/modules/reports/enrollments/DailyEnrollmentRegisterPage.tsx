@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the daily enrollment register page for the reports enrollments.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/ui';
@@ -24,6 +30,9 @@ import {
 
 const PAGE_PATH = '/reports/enrolments/daily-enroll-report-register';
 
+/*
+ * This function is used to define the DailyEnrollmentRegisterPage type.
+*/
 export default function DailyEnrollmentRegisterPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the payslip page for the hr payroll.
+ */
 import { ChevronLeft, ChevronRight, Printer, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -11,14 +17,23 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the Option type.
+*/
 type Option = { userID: number; employeeCode: string | null; fullName: string | null; department: string | null };
 
+/*
+ * This function is used to define the shiftMonth type.
+*/
 const shiftMonth = (month: string, by: number) => {
   const [year, index] = month.split('-').map(Number);
   const date = new Date(year, index - 1 + by, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 };
 
+/*
+ * This function is used to define the PayslipPage type.
+*/
 export default function PayslipPage() {
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? (params.get('month') as string) : localToday().slice(0, 7);

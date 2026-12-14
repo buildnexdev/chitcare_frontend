@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the chit group form page for the chit groups.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   BadgeIndianRupee,
@@ -43,8 +49,14 @@ import '../../styles/employee-form.css';
 
 const LIST_PATH = '/masters/chit-group-management';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the ChitGroupFormPageProps type.
+*/
 type ChitGroupFormPageProps = {
   mode: FormMode;
   groupId?: number;
@@ -60,11 +72,17 @@ const DAYS = [
   'Saturday',
 ] as const;
 
+/*
+ * This function is used to define the toNumber type.
+*/
 const toNumber = (value: string) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : NaN;
 };
 
+/*
+ * This function is used to define the addMonths type.
+*/
 const addMonths = (dateText: string, months: number) => {
   if (!dateText || !months) return '';
   const date = new Date(`${dateText}T00:00:00`);
@@ -75,6 +93,9 @@ const addMonths = (dateText: string, months: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+/*
+ * This function is used to define the addDays type.
+*/
 const addDays = (dateText: string, days: number) => {
   if (!dateText || !days) return '';
   const date = new Date(`${dateText}T00:00:00`);
@@ -83,6 +104,9 @@ const addDays = (dateText: string, days: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+/*
+ * This function is used to define the calcEndDate type.
+*/
 const calcEndDate = (startDate: string, installments: number, chitType: string) => {
   if (!startDate || !installments || installments <= 0) return '';
   if (chitType === 'Weekly') return addDays(startDate, installments * 7);
@@ -90,6 +114,9 @@ const calcEndDate = (startDate: string, installments: number, chitType: string) 
   return addMonths(startDate, installments);
 };
 
+/*
+ * This function is used to define the calcInstallment type.
+*/
 const calcInstallment = (totalChitValue: string, numberOfMembers: string) => {
   const total = toNumber(totalChitValue);
   const members = toNumber(numberOfMembers);
@@ -99,6 +126,9 @@ const calcInstallment = (totalChitValue: string, numberOfMembers: string) => {
   return (total / members).toFixed(2);
 };
 
+/*
+ * This function is used to define the softDraftValid type.
+*/
 const softDraftValid = (values: ChitGroupFormValues) => {
   const errors: string[] = [];
   if (!values.groupName.trim()) errors.push('Group name is required');
@@ -108,6 +138,9 @@ const softDraftValid = (values: ChitGroupFormValues) => {
   return errors;
 };
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) => {
   const responseData = (
     err as { response?: { data?: { message?: string; error?: string } } }
@@ -118,6 +151,9 @@ const apiErrorMessage = (err: unknown, fallback: string) => {
   return fallback;
 };
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
@@ -126,6 +162,9 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+/*
+ * This function is used to define the ToggleRow type.
+*/
 function ToggleRow({
   label,
   checked,
@@ -156,6 +195,9 @@ function ToggleRow({
   );
 }
 
+/*
+ * This function is used to define the ChitGroupFormPage type.
+*/
 export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the salary processing page for the hr payroll.
+ */
 import { Calculator, ChevronLeft, ChevronRight, List, PlayCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,12 +26,18 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the shiftMonth type.
+*/
 const shiftMonth = (month: string, by: number) => {
   const [year, index] = month.split('-').map(Number);
   const date = new Date(year, index - 1 + by, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 };
 
+/*
+ * This function is used to define the SalaryProcessingPage type.
+*/
 export default function SalaryProcessingPage() {
   const navigate = useNavigate();
   const { branches } = useAttendanceLookups();

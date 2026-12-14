@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the employee list page for the hr employee.
+ */
 import { Building2, Briefcase, Mail, Phone, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,12 +11,18 @@ import { employeeApi, type EmployeeListItem } from '../../../services/employeeSe
 import '../../../styles/employee-form.css';
 import '../../../styles/employee-list.css';
 
+/*
+ * This function is used to define the EmployeeListPageProps type.
+*/
 type EmployeeListPageProps = {
   title?: string;
   subtitle?: string;
   entityLabel?: string;
 };
 
+/*
+ * This function is used to define the EmployeeListPage type.
+*/
 export default function EmployeeListPage({
   title = 'Employee Management',
   subtitle = 'Employee list, profile, add and edit employee',

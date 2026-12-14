@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the report footer service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the ReportFooterRecord type.
+*/
 export type ReportFooterRecord = {
   footerId: number;
   column1: string;
@@ -12,6 +21,9 @@ export type ReportFooterRecord = {
   status: 'Active' | 'Cancelled';
 };
 
+/*
+ * This function is used to define the ReportFooterFormValues type.
+*/
 export type ReportFooterFormValues = {
   column1: string;
   column2: string;
@@ -21,6 +33,9 @@ export type ReportFooterFormValues = {
   column6: string;
 };
 
+/*
+ * This function is used to define the emptyReportFooterForm type.
+*/
 export const emptyReportFooterForm = (): ReportFooterFormValues => ({
   column1: '',
   column2: '',

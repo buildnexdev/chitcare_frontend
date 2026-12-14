@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the dividend list page for the reports auctions.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BadgeIndianRupee, Coins, SlidersHorizontal } from 'lucide-react';
@@ -27,9 +33,15 @@ import {
 
 const PAGE_PATH = '/reports/auctions/dividend-list';
 
+/*
+ * This function is used to define the sum type.
+*/
 const sum = (rows: DividendListRow[], key: 'chitAmt' | 'instDvnd' | 'netAmount' | 'currentBid') =>
   rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
+/*
+ * This function is used to define the DividendListPage type.
+*/
 export default function DividendListPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

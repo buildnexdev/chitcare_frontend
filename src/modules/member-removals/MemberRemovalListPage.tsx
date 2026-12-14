@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member removal list page for the member removals.
+ */
 import { Ban, UserMinus } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,6 +17,9 @@ import {
 
 const ENTRY_PATH = '/transactions/members/member-removal-entry';
 
+/*
+ * This function is used to define the MemberRemovalListPage type.
+*/
 export default function MemberRemovalListPage() {
   return (
     <TxnListPage<MemberRemovalRecord>

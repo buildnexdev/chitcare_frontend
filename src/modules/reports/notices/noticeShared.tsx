@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the notice shared for the reports notices.
+ */
 import type { ComponentType, ReactNode } from 'react';
 import { jsPDF } from 'jspdf';
 import { FileText, Mails, SlidersHorizontal } from 'lucide-react';
@@ -12,8 +18,14 @@ import {
 } from '../enrollments/reportShared';
 import '../../../styles/notice-letters.css';
 
+/*
+ * This function is used to define the IconType type.
+*/
 type IconType = ComponentType<{ size?: number; strokeWidth?: number }>;
 
+/*
+ * This function is used to define the exportLettersPdf type.
+*/
 export function exportLettersPdf(title: string, letters: NoticeLetter[]) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const margin = 48;
@@ -41,6 +53,9 @@ export function exportLettersPdf(title: string, letters: NoticeLetter[]) {
   doc.save(`${fileName || 'notice-letters'}.pdf`);
 }
 
+/*
+ * This function is used to define the NoticeActions type.
+*/
 export function NoticeActions({
   onView,
   onBack,
@@ -68,6 +83,9 @@ export function NoticeActions({
   );
 }
 
+/*
+ * This function is used to define the LetterPreview type.
+*/
 export function LetterPreview({
   letters,
   loading,
@@ -112,6 +130,9 @@ export function LetterPreview({
   );
 }
 
+/*
+ * This function is used to define the NoticePageFrame type.
+*/
 export function NoticePageFrame({
   title,
   description,

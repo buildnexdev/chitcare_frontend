@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the leave register page for the HR modules.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the leave register page for the HR modules.
+ */
 import { ChevronLeft, ChevronRight, ClipboardList, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '../../../components/ui';
@@ -23,6 +24,9 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the LeaveRegisterPage type.
+*/
 export default function LeaveRegisterPage() {
   const { branches, departments } = useAttendanceLookups();
   const [year, setYear] = useState(new Date().getFullYear());

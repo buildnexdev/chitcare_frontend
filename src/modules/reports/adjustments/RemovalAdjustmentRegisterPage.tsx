@@ -34,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/adjustments/removal-adjustments-register';
 
+/*
+ * This function is used to define the RemovalAdjustmentRegisterPage type.
+*/
 export default function RemovalAdjustmentRegisterPage() {
 
   // Handle with Use Navigate Hook

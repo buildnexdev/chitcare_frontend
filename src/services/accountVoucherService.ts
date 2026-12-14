@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account voucher service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccountVoucherType type.
+*/
 export type AccountVoucherType =
   | 'CashReceipt'
   | 'CashPayment'
@@ -10,6 +19,9 @@ export type AccountVoucherType =
   | 'BankPayment'
   | 'Journal';
 
+/*
+ * This function is used to define the AccountVoucherLine type.
+*/
 export type AccountVoucherLine = {
   lineId?: number;
   accountId: string;
@@ -25,6 +37,9 @@ export type AccountVoucherLine = {
   sortOrder?: number;
 };
 
+/*
+ * This function is used to define the AccountVoucherRecord type.
+*/
 export type AccountVoucherRecord = {
   voucherId: number;
   voucherType: AccountVoucherType;
@@ -62,6 +77,9 @@ export type AccountVoucherRecord = {
   }>;
 };
 
+/*
+ * This function is used to define the AccountVoucherFormValues type.
+*/
 export type AccountVoucherFormValues = {
   branchId: string;
   headerAccountId: string;
@@ -75,6 +93,9 @@ export type AccountVoucherFormValues = {
   lines: AccountVoucherLine[];
 };
 
+/*
+ * This function is used to define the defaultVoucherSeries type.
+*/
 export const defaultVoucherSeries = (voucherType: AccountVoucherType) => {
   const yy = String(new Date().getFullYear()).slice(-2);
   switch (voucherType) {
@@ -97,6 +118,9 @@ export const defaultVoucherSeries = (voucherType: AccountVoucherType) => {
   }
 };
 
+/*
+ * This function is used to define the emptyVoucherLine type.
+*/
 export const emptyVoucherLine = (): AccountVoucherLine => ({
   accountId: '',
   accountName: '',
@@ -110,6 +134,9 @@ export const emptyVoucherLine = (): AccountVoucherLine => ({
   chequePlace: '',
 });
 
+/*
+ * This function is used to define the emptyAccountVoucherForm type.
+*/
 export const emptyAccountVoucherForm = (voucherType: AccountVoucherType): AccountVoucherFormValues => ({
   branchId: '',
   headerAccountId: '',
@@ -123,6 +150,9 @@ export const emptyAccountVoucherForm = (voucherType: AccountVoucherType): Accoun
   lines: [emptyVoucherLine()],
 });
 
+/*
+ * This function is used to define the recordToAccountVoucherForm type.
+*/
 export const recordToAccountVoucherForm = (record: AccountVoucherRecord): AccountVoucherFormValues => ({
   branchId: String(record.branchId || ''),
   headerAccountId: record.headerAccountId ? String(record.headerAccountId) : '',
@@ -158,18 +188,33 @@ export const recordToAccountVoucherForm = (record: AccountVoucherRecord): Accoun
       : [emptyVoucherLine()],
 });
 
+/*
+ * This function is used to define the sumVoucherLineAmounts type.
+*/
 export const sumVoucherLineAmounts = (lines: AccountVoucherLine[]) =>
   lines.reduce((total, line) => total + Number(line.amount || 0), 0);
 
+/*
+ * This function is used to define the sumVoucherLineDebits type.
+*/
 export const sumVoucherLineDebits = (lines: AccountVoucherLine[]) =>
   lines.reduce((total, line) => total + Number(line.debitAmount || 0), 0);
 
+/*
+ * This function is used to define the sumVoucherLineCredits type.
+*/
 export const sumVoucherLineCredits = (lines: AccountVoucherLine[]) =>
   lines.reduce((total, line) => total + Number(line.creditAmount || 0), 0);
 
+/*
+ * This function is used to define the journalLineHasValue type.
+*/
 const journalLineHasValue = (line: AccountVoucherLine) =>
   Number(line.debitAmount || 0) > 0 || Number(line.creditAmount || 0) > 0;
 
+/*
+ * This function is used to define the buildAccountVoucherPayload type.
+*/
 export const buildAccountVoucherPayload = (
   voucherType: AccountVoucherType,
   values: AccountVoucherFormValues

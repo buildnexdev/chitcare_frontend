@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the accounts report shared for the reports accounts.
+ */
 import type { AccountReportLookups, CompanyInfo } from '../../../services/accountReportService';
 import { money, ReportTableState } from '../enrollments/reportShared';
 
+/*
+ * This function is used to define the StatementLine type.
+*/
 export type StatementLine = { particulars: string; amount: number };
 
 /** One side of a two-sided statement (Balance Sheet / P&L) rendered as its own rpt-table. */
@@ -67,6 +76,9 @@ export const lookupBranchName = (lookups: AccountReportLookups | null, branchId:
   return match?.branchName ?? (isAll ? 'All branches' : '');
 };
 
+/*
+ * This function is used to define the fileSlug type.
+*/
 export const fileSlug = (...parts: Array<string | null | undefined>) =>
   parts
     .filter(Boolean)
@@ -75,6 +87,9 @@ export const fileSlug = (...parts: Array<string | null | undefined>) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
+/*
+ * This function is used to define the CompanyReportHeader type.
+*/
 export function CompanyReportHeader({
   company,
   title,

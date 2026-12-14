@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the advance receipt collection adjustments page for the reports new reports.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, SlidersHorizontal, WalletCards } from 'lucide-react';
@@ -27,8 +33,14 @@ import { CompanyReportHeader } from '../accounts/accountsReportShared';
 
 const PAGE_PATH = '/reports/new-reports/advance-receipt-collection-adjustments';
 
+/*
+ * This function is used to define the optionalMoney type.
+*/
 const optionalMoney = (value: number) => (value ? money(value) : '');
 
+/*
+ * This function is used to define the AdvanceReceiptCollectionAdjustmentsPage type.
+*/
 export default function AdvanceReceiptCollectionAdjustmentsPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

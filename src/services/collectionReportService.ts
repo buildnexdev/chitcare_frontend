@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the collection report service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the CollectionReportLookups type.
+*/
 export type CollectionReportLookups = {
   branches: Array<{ branchId: number; branchName: string; branchCode: string }>;
   groups: Array<{
@@ -23,6 +32,9 @@ export type CollectionReportLookups = {
   groupTypes: string[];
 };
 
+/*
+ * This function is used to define the DailyCollectionRow type.
+*/
 export type DailyCollectionRow = {
   trNo: string;
   rectNo: string;
@@ -38,6 +50,9 @@ export type DailyCollectionRow = {
   others: number;
 };
 
+/*
+ * This function is used to define the DayToDayForm2Row type.
+*/
 export type DayToDayForm2Row = {
   rectDate: string | null;
   chitCollection: number;
@@ -51,6 +66,9 @@ export type DayToDayForm2Row = {
   dividend: number;
 };
 
+/*
+ * This function is used to define the MonthlyAnalysisLine type.
+*/
 export type MonthlyAnalysisLine = {
   sno: number | null;
   particular: string;
@@ -60,6 +78,9 @@ export type MonthlyAnalysisLine = {
   isPercent?: boolean;
 };
 
+/*
+ * This function is used to define the AgentWiseCollectionRow type.
+*/
 export type AgentWiseCollectionRow = {
   receiptDate: string | null;
   receiptNo: string;
@@ -73,6 +94,9 @@ export type AgentWiseCollectionRow = {
   others: number;
 };
 
+/*
+ * This function is used to define the GroupWiseCollectionRow type.
+*/
 export type GroupWiseCollectionRow = {
   groupCode: string;
   groupId: number | null;
@@ -171,6 +195,9 @@ export const collectionReportApi = {
     }>('/collection-reports/month-wise', params),
 };
 
+/*
+ * This function is used to define the ObcCollectionRow type.
+*/
 export type ObcCollectionRow = {
   branchName: string;
   branchId: number;
@@ -187,6 +214,9 @@ export type ObcCollectionRow = {
   totalAmt: number;
 };
 
+/*
+ * This function is used to define the ObcTotals type.
+*/
 export type ObcTotals = {
   cash: number;
   cheque: number;
@@ -196,6 +226,9 @@ export type ObcTotals = {
   totalAmt: number;
 };
 
+/*
+ * This function is used to define the DcrSummaryLine type.
+*/
 export type DcrSummaryLine = {
   description: string;
   cash: number;
@@ -208,6 +241,9 @@ export type DcrSummaryLine = {
   bold?: boolean;
 };
 
+/*
+ * This function is used to define the DcrNewRow type.
+*/
 export type DcrNewRow = {
   refNo: string;
   gslNo: string;
@@ -219,6 +255,9 @@ export type DcrNewRow = {
   ticketNumber: string;
 };
 
+/*
+ * This function is used to define the CollectionMonthWiseRow type.
+*/
 export type CollectionMonthWiseRow = {
   ticketNumber: string;
   subscriberName: string;

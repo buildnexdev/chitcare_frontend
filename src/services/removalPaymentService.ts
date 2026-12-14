@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the removal payment service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the RemovalPaymentRecord type.
+*/
 export type RemovalPaymentRecord = {
   paymentId: number;
   branchId: number;
@@ -35,6 +44,9 @@ export type RemovalPaymentRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the RemovalPaymentFormValues type.
+*/
 export type RemovalPaymentFormValues = {
   branchId: string;
   groupId: string;
@@ -64,6 +76,9 @@ export type RemovalPaymentFormValues = {
   memberAddress: string;
 };
 
+/*
+ * This function is used to define the emptyRemovalPaymentForm type.
+*/
 export const emptyRemovalPaymentForm = (): RemovalPaymentFormValues => ({
   branchId: '',
   groupId: '',
@@ -93,6 +108,9 @@ export const emptyRemovalPaymentForm = (): RemovalPaymentFormValues => ({
   memberAddress: '',
 });
 
+/*
+ * This function is used to define the recordToRemovalPaymentForm type.
+*/
 export const recordToRemovalPaymentForm = (
   record: RemovalPaymentRecord
 ): RemovalPaymentFormValues => ({
@@ -124,6 +142,9 @@ export const recordToRemovalPaymentForm = (
   memberAddress: record.memberAddress ?? '',
 });
 
+/*
+ * This function is used to define the buildRemovalPaymentPayload type.
+*/
 export const buildRemovalPaymentPayload = (values: RemovalPaymentFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission payment form page for the agent commission payments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, FileText, UserRound, Wallet } from 'lucide-react';
 import {
@@ -41,8 +47,19 @@ const LIST_PATH = '/transactions/agents/agent-commission-payment-entry-list';
 const DEFAULT_BILL_SERIES = 'AGCOM';
 const CODE_RE = /^[A-Za-z0-9/-]*$/;
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = AgentCommissionPaymentFormValues;
+
+/*
+ * This function is used to define the SetValues type.
+*/
 type SetValues = (update: (current: Values) => Values) => void;
+
+/*
+ * This function is used to define the BillInfo type.
+*/
 type BillInfo = { net: number; gross: number; tds: number };
 
 const clearedBill: Partial<Values> = {
@@ -54,11 +71,20 @@ const clearedBill: Partial<Values> = {
   tdsDeduction: '0',
 };
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the toAmount type.
+*/
 const toAmount = (value: number) => (value > 0 ? value.toFixed(2) : '');
 
+/*
+ * This function is used to define the paidOnBill type.
+*/
 const paidOnBill = (position: AgentPosition | null, billId: number, excludePaymentId: number | null) =>
   (position?.payments ?? [])
     .filter(
@@ -67,6 +93,9 @@ const paidOnBill = (position: AgentPosition | null, billId: number, excludePayme
     )
     .reduce((sum, row) => sum + Number(row.amount || 0), 0);
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (isEdit: boolean, billBalance: number | null) =>
   Yup.object({
     branchId: Yup.string().required('Branch is required'),
@@ -129,6 +158,9 @@ const buildSchema = (isEdit: boolean, billBalance: number | null) =>
     ),
   });
 
+/*
+ * This function is used to define the AgentCommissionPaymentFormPage type.
+*/
 export default function AgentCommissionPaymentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

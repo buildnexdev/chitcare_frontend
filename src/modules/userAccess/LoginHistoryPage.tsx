@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the login history page for the user access.
+ */
 import {
   Eye,
   FileDown,
@@ -30,12 +36,18 @@ import {
 import { browserLabel, SecurityModal, SecurityPager, SecuritySearch } from './securityShared';
 import '../../styles/employee-list.css';
 
+/*
+ * This function is used to define the LookupState type.
+*/
 type LookupState = {
   users: Array<{ userId: number; name: string }>;
   branches: Array<{ branchId: number; branchName: string }>;
   statuses: string[];
 };
 
+/*
+ * This function is used to define the Filters type.
+*/
 type Filters = {
   userId: string;
   branchId: string;
@@ -45,6 +57,9 @@ type Filters = {
   search: string;
 };
 
+/*
+ * This function is used to define the emptyFilters type.
+*/
 const emptyFilters = (): Filters => ({
   userId: '',
   branchId: '',
@@ -54,6 +69,9 @@ const emptyFilters = (): Filters => ({
   search: '',
 });
 
+/*
+ * This function is used to define the listParams type.
+*/
 const listParams = (filters: Filters) => ({
   search: filters.search || undefined,
   userId: filters.userId || undefined,
@@ -63,12 +81,18 @@ const listParams = (filters: Filters) => ({
   dateTo: filters.dateTo || undefined,
 });
 
+/*
+ * This function is used to define the statusPill type.
+*/
 const statusPill = (status: string) => (
   <span className={`sec-pill ${status === 'Success' ? 'sec-pill--success' : 'sec-pill--danger'}`}>
     {status}
   </span>
 );
 
+/*
+ * This function is used to define the LoginHistoryPage type.
+*/
 export default function LoginHistoryPage() {
   const [records, setRecords] = useState<LoginHistoryRecord[]>([]);
   const [total, setTotal] = useState(0);

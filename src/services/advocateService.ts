@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the advocate service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AdvocateRecord type.
+*/
 export type AdvocateRecord = {
   advocateId: number;
   advocateCode: string;
@@ -27,6 +36,9 @@ export type AdvocateRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the AdvocateFormValues type.
+*/
 export type AdvocateFormValues = {
   advocateCode: string;
   advocateName: string;
@@ -47,6 +59,9 @@ export type AdvocateFormValues = {
   status: string;
 };
 
+/*
+ * This function is used to define the emptyAdvocateForm type.
+*/
 export const emptyAdvocateForm = (): AdvocateFormValues => ({
   advocateCode: '',
   advocateName: '',
@@ -67,6 +82,9 @@ export const emptyAdvocateForm = (): AdvocateFormValues => ({
   status: 'Active',
 });
 
+/*
+ * This function is used to define the AdvocateListParams type.
+*/
 export type AdvocateListParams = {
   page?: number;
   pageSize?: number;
@@ -79,6 +97,9 @@ export type AdvocateListParams = {
   dateTo?: string;
 };
 
+/*
+ * This function is used to define the joinPhones type.
+*/
 export const joinPhones = (...values: Array<string | null | undefined>) =>
   values.map((v) => (v ?? '').trim()).filter(Boolean).join(', ') || '—';
 

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the removal payment form page for the removal payments.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { CreditCard, HandCoins, ReceiptText, Ticket, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
@@ -35,6 +41,9 @@ import {
 const LIST_PATH = '/transactions/members/payments-to-member-removal-entry-list';
 const SERIES = 'CMP';
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -100,6 +109,9 @@ const clearedPosition = {
   netPayable: '0',
 };
 
+/*
+ * This function is used to define the RemovalPaymentFormPage type.
+*/
 export default function RemovalPaymentFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the trbook issue form page for the staff tr books.
+ */
 import { Formik, Form, Field } from 'formik';
 import { BookOpenCheck, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -25,13 +31,22 @@ import {
 
 const LIST_PATH = '/masters/tr-book-issues';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit';
 
+/*
+ * This function is used to define the TRBookIssueFormPageProps type.
+*/
 type TRBookIssueFormPageProps = {
   mode: FormMode;
   issueId?: number;
 };
 
+/*
+ * This function is used to define the todayIso type.
+*/
 const todayIso = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
@@ -51,6 +66,9 @@ const schema = Yup.object({
   allottedToUserId: Yup.string().required('Allotted To is required'),
 });
 
+/*
+ * This function is used to define the staffLabel type.
+*/
 const staffLabel = (item: EmployeeListItem) => {
   const name =
     item.fullName ||
@@ -61,6 +79,9 @@ const staffLabel = (item: EmployeeListItem) => {
   return `${code}${name}`;
 };
 
+/*
+ * This function is used to define the TRBookIssueFormPage type.
+*/
 export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPageProps) {
   const navigate = useNavigate();
   const isEdit = mode === 'edit';

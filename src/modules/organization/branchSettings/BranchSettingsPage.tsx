@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the branch settings page for the organization branch settings.
+ */
 import { Field, Form, Formik } from 'formik';
 import {
   Building2,
@@ -38,6 +44,9 @@ const PREFIX_PATTERN = /^[A-Za-z0-9][A-Za-z0-9\-/]*$/;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const TIMEZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'UTC'];
 
+/*
+ * This function is used to define the isValidTimezone type.
+*/
 const isValidTimezone = (value: string | undefined) => {
   if (!value) return true;
   try {
@@ -48,6 +57,9 @@ const isValidTimezone = (value: string | undefined) => {
   }
 };
 
+/*
+ * This function is used to define the prefixRule type.
+*/
 const prefixRule = (label: string) =>
   Yup.string()
     .trim()
@@ -79,6 +91,9 @@ const settingsSchema = Yup.object({
   status: Yup.string().oneOf(['Active', 'Inactive']).required('Status is required'),
 });
 
+/*
+ * This function is used to define the toFormValues type.
+*/
 const toFormValues = (record: BranchSettingsRecord | null): BranchSettingsFormValues =>
   record
     ? {
@@ -108,6 +123,9 @@ const toFormValues = (record: BranchSettingsRecord | null): BranchSettingsFormVa
       }
     : emptyBranchSettingsForm();
 
+/*
+ * This function is used to define the accountOptions type.
+*/
 const accountOptions = (items: AccountOption[]) =>
   items.map((account) => (
     <option key={account.accountId} value={account.accountId}>
@@ -115,6 +133,9 @@ const accountOptions = (items: AccountOption[]) =>
     </option>
   ));
 
+/*
+ * This function is used to define the BranchSettingsPage type.
+*/
 export default function BranchSettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [branches, setBranches] = useState<BranchSettingsRecord[]>([]);

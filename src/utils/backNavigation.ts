@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the back navigation for the utils.
+ */
 import {
   appMenu,
   findMenuLeaf,
@@ -10,6 +16,9 @@ import {
 } from '../constants/appMenu';
 import type { BreadcrumbItem } from '../components/ui/Breadcrumb';
 
+/*
+ * This function is used to define the BackNavigation type.
+*/
 export type BackNavigation = {
   backTo: string;
   backLabel: string;
@@ -21,6 +30,9 @@ const CRUD_TAIL =
 const ID_CRUD_TAIL = /\/[^/]+\/(edit|view|register)(?:\/.*)?$/i;
 const EDIT_ID_TAIL = /\/edit\/[^/]+$/i;
 
+/*
+ * This function is used to define the stripCrudSegment type.
+*/
 const stripCrudSegment = (pathname: string): string | null => {
   if (EDIT_ID_TAIL.test(pathname)) {
     return pathname.replace(EDIT_ID_TAIL, '');
@@ -34,6 +46,9 @@ const stripCrudSegment = (pathname: string): string | null => {
   return null;
 };
 
+/*
+ * This function is used to define the findLeafContext type.
+*/
 const findLeafContext = (
   pathname: string
 ): { section: AppMenuSection; group?: AppMenuNode; leaf: AppMenuLeaf } | null => {
@@ -66,6 +81,9 @@ const findLeafContext = (
   return null;
 };
 
+/*
+ * This function is used to define the hubFor type.
+*/
 const hubFor = (sectionId: string, group?: AppMenuNode) =>
   group ? `/hub/${sectionId}/${slugify(group.label)}` : `/hub/${sectionId}`;
 

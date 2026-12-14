@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the legal handover service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
 export const HANDOVER_STATUSES = ['Draft', 'Submitted', 'Accepted', 'Rejected'] as const;
 
+/*
+ * This function is used to define the InstallmentRow type.
+*/
 export type InstallmentRow = {
   installment: number;
   dueAmount: number;
@@ -11,6 +20,9 @@ export type InstallmentRow = {
   status: string;
 };
 
+/*
+ * This function is used to define the GroupMemberOption type.
+*/
 export type GroupMemberOption = {
   groupMemberId: number;
   memberId: number;
@@ -22,6 +34,9 @@ export type GroupMemberOption = {
   memberStatus: string;
 };
 
+/*
+ * This function is used to define the FinancePreview type.
+*/
 export type FinancePreview = {
   groupMemberId: number;
   groupId: number;
@@ -51,6 +66,9 @@ export type FinancePreview = {
   installmentHistory: InstallmentRow[];
 };
 
+/*
+ * This function is used to define the LegalHandoverRecord type.
+*/
 export type LegalHandoverRecord = {
   handoverId: number;
   handoverReference: string;
@@ -87,6 +105,9 @@ export type LegalHandoverRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the LegalHandoverFormValues type.
+*/
 export type LegalHandoverFormValues = {
   handoverReference: string;
   branchId: string;
@@ -112,6 +133,9 @@ export type LegalHandoverFormValues = {
   handoverStatus: string;
 };
 
+/*
+ * This function is used to define the emptyLegalHandoverForm type.
+*/
 export const emptyLegalHandoverForm = (): LegalHandoverFormValues => ({
   handoverReference: '',
   branchId: '',

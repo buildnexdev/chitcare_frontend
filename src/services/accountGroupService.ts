@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account group service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the AccountGroupRecord type.
+*/
 export type AccountGroupRecord = {
   groupId: number;
   groupCode: string;
@@ -35,6 +44,9 @@ export type AccountGroupRecord = {
   subGroupCount: number;
 };
 
+/*
+ * This function is used to define the AccountGroupFormValues type.
+*/
 export type AccountGroupFormValues = {
   groupCode: string;
   groupName: string;
@@ -61,6 +73,9 @@ export type AccountGroupFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyAccountGroupForm type.
+*/
 export const emptyAccountGroupForm = (): AccountGroupFormValues => ({
   groupCode: '',
   groupName: '',
@@ -90,9 +105,15 @@ export const emptyAccountGroupForm = (): AccountGroupFormValues => ({
 export const PRIMARY_GROUPS = ['Assets', 'Liabilities', 'Capital', 'Income', 'Expenses'] as const;
 export const GROUP_NATURES = ['Asset', 'Liability', 'Income', 'Expense'] as const;
 
+/*
+ * This function is used to define the resolveNormalBalance type.
+*/
 export const resolveNormalBalance = (nature: string) =>
   nature === 'Asset' || nature === 'Expense' ? 'Debit' : 'Credit';
 
+/*
+ * This function is used to define the AccountGroupListFilters type.
+*/
 export type AccountGroupListFilters = {
   page?: number;
   pageSize?: number;
@@ -106,18 +127,27 @@ export type AccountGroupListFilters = {
   status?: string;
 };
 
+/*
+ * This function is used to define the AccountGroupEntryValues type.
+*/
 export type AccountGroupEntryValues = {
   groupName: string;
   parentGroupId: string;
   displayOrder: string;
 };
 
+/*
+ * This function is used to define the emptyAccountGroupEntry type.
+*/
 export const emptyAccountGroupEntry = (): AccountGroupEntryValues => ({
   groupName: '',
   parentGroupId: '',
   displayOrder: '',
 });
 
+/*
+ * This function is used to define the buildAccountGroupEntryPayload type.
+*/
 export const buildAccountGroupEntryPayload = (values: AccountGroupEntryValues) => ({
   groupName: values.groupName.trim(),
   parentGroupId: values.parentGroupId ? Number(values.parentGroupId) : null,

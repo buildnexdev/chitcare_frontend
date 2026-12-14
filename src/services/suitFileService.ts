@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -11,6 +17,9 @@ export const CASE_STATUSES = [
   'Closed',
 ] as const;
 
+/*
+ * This function is used to define the SuitFileRecord type.
+*/
 export type SuitFileRecord = {
   suitFileId: number;
   suitFileCode: string;
@@ -58,6 +67,9 @@ export type SuitFileRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the SuitFileFormValues type.
+*/
 export type SuitFileFormValues = {
   suitFileCode: string;
   branchId: string;
@@ -92,6 +104,9 @@ export type SuitFileFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptySuitFileForm type.
+*/
 export const emptySuitFileForm = (): SuitFileFormValues => ({
   suitFileCode: '',
   branchId: '',

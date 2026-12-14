@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the dcr new page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileSpreadsheet, ReceiptIndianRupee, SlidersHorizontal } from 'lucide-react';
@@ -29,8 +35,14 @@ import {
 
 const PAGE_PATH = '/reports/collections/dcr-new';
 
+/*
+ * This function is used to define the DcrGroup type.
+*/
 type DcrGroup = { group: string; rows: DcrNewRow[]; total: number };
 
+/*
+ * This function is used to define the DcrNewPage type.
+*/
 export default function DcrNewPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

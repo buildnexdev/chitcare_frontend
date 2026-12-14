@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the leave application page for the hr leave.
+ */
 import { CalendarPlus, List, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -17,9 +23,15 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the daysBetween type.
+*/
 const daysBetween = (from: string, to: string) =>
   Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86400000) + 1;
 
+/*
+ * This function is used to define the blank type.
+*/
 const blank = (): ApplicationPayload => ({
   userID: '',
   leaveTypeID: '',
@@ -29,6 +41,9 @@ const blank = (): ApplicationPayload => ({
   reason: '',
 });
 
+/*
+ * This function is used to define the LeaveApplicationPage type.
+*/
 export default function LeaveApplicationPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();

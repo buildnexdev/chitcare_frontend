@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the issued cheque service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
@@ -10,6 +16,9 @@ export const ISSUED_CHEQUE_STATUSES = [
   'Returned',
 ] as const;
 
+/*
+ * This function is used to define the IssuedChequeRecord type.
+*/
 export type IssuedChequeRecord = {
   issuedChequeId: number;
   branchId: number;
@@ -34,6 +43,9 @@ export type IssuedChequeRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the IssuedChequeFormValues type.
+*/
 export type IssuedChequeFormValues = {
   branchId: string;
   bankAccountId: string;
@@ -51,6 +63,9 @@ export type IssuedChequeFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyIssuedChequeForm type.
+*/
 export const emptyIssuedChequeForm = (): IssuedChequeFormValues => ({
   branchId: '',
   bankAccountId: '',
@@ -68,6 +83,9 @@ export const emptyIssuedChequeForm = (): IssuedChequeFormValues => ({
   remarks: '',
 });
 
+/*
+ * This function is used to define the recordToIssuedChequeForm type.
+*/
 export const recordToIssuedChequeForm = (
   record: IssuedChequeRecord
 ): IssuedChequeFormValues => ({
@@ -89,6 +107,9 @@ export const recordToIssuedChequeForm = (
   remarks: record.remarks ?? '',
 });
 
+/*
+ * This function is used to define the buildIssuedChequePayload type.
+*/
 export const buildIssuedChequePayload = (values: IssuedChequeFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   bankAccountId: values.bankAccountId ? Number(values.bankAccountId) : null,

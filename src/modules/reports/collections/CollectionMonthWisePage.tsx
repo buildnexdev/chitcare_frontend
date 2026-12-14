@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the collection month wise page for the reports collections.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarRange, SlidersHorizontal, TableProperties } from 'lucide-react';
@@ -42,6 +48,9 @@ const MONTHS = [
   ['mar', 'MAR'],
 ] as const;
 
+/*
+ * This function is used to define the CollectionMonthWisePage type.
+*/
 export default function CollectionMonthWisePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,7 +1,16 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form submission service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 import type { SuretyGuarantorLine } from './suretyFormIssueService';
 
+/*
+ * This function is used to define the SuretyFormSubmissionRecord type.
+*/
 export type SuretyFormSubmissionRecord = {
   submissionId: number;
   branchId: number;
@@ -19,6 +28,9 @@ export type SuretyFormSubmissionRecord = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the SuretyFormSubmissionFormValues type.
+*/
 export type SuretyFormSubmissionFormValues = {
   branchId: string;
   groupId: string;
@@ -33,6 +45,9 @@ export type SuretyFormSubmissionFormValues = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the emptySuretyFormSubmissionForm type.
+*/
 export const emptySuretyFormSubmissionForm = (): SuretyFormSubmissionFormValues => ({
   branchId: '',
   groupId: '',
@@ -47,6 +62,9 @@ export const emptySuretyFormSubmissionForm = (): SuretyFormSubmissionFormValues 
   guarantors: [],
 });
 
+/*
+ * This function is used to define the recordToSuretyFormSubmissionForm type.
+*/
 export const recordToSuretyFormSubmissionForm = (
   record: SuretyFormSubmissionRecord
 ): SuretyFormSubmissionFormValues => ({
@@ -69,6 +87,9 @@ export const recordToSuretyFormSubmissionForm = (
   })),
 });
 
+/*
+ * This function is used to define the buildSuretyFormSubmissionPayload type.
+*/
 export const buildSuretyFormSubmissionPayload = (values: SuretyFormSubmissionFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   groupId: values.groupId ? Number(values.groupId) : null,

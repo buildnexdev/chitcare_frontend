@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the dashboard page.
+ */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Building2,
@@ -41,9 +47,15 @@ const STATUS_COLORS = [
   '#64748b',
 ];
 
+/*
+ * This function is used to define the formatNumber type.
+*/
 const formatNumber = (value: number) =>
   new Intl.NumberFormat('en-IN').format(Number.isFinite(value) ? value : 0);
 
+/*
+ * This function is used to define the formatCurrency type.
+*/
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -51,6 +63,9 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 0,
   }).format(Number.isFinite(value) ? value : 0);
 
+/*
+ * This function is used to define the formatCompactCurrency type.
+*/
 const formatCompactCurrency = (value: number) => {
   if (!Number.isFinite(value) || value === 0) return '₹0';
   return new Intl.NumberFormat('en-IN', {
@@ -61,12 +76,18 @@ const formatCompactCurrency = (value: number) => {
   }).format(value);
 };
 
+/*
+ * This function is used to define the pctChange type.
+*/
 const pctChange = (current: number, previous: number) => {
   if (!previous && !current) return 0;
   if (!previous) return 100;
   return Math.round(((current - previous) / Math.abs(previous)) * 100);
 };
 
+/*
+ * This function is used to define the DonutChart type.
+*/
 function DonutChart({
   items,
 }: {
@@ -118,6 +139,9 @@ function DonutChart({
   );
 }
 
+/*
+ * This function is used to define the DashboardVariant type.
+*/
 export type DashboardVariant =
   | 'overall'
   | 'masters'
@@ -128,6 +152,9 @@ export type DashboardVariant =
   | 'security'
   | 'hr';
 
+/*
+ * This function is used to define the DashboardPageProps type.
+*/
 type DashboardPageProps = {
   title?: string;
   description?: string;
@@ -176,6 +203,9 @@ const VARIANT_COPY: Record<
   },
 };
 
+/*
+ * This function is used to define the KpiItem type.
+*/
 type KpiItem = {
   key: string;
   label: string;
@@ -185,6 +215,9 @@ type KpiItem = {
   icon: ReactNode;
 };
 
+/*
+ * This function is used to define the buildKpis type.
+*/
 const buildKpis = (data: DashboardSummary, variant: DashboardVariant): KpiItem[] => {
   const all = {
     members: {
@@ -308,6 +341,9 @@ const buildKpis = (data: DashboardSummary, variant: DashboardVariant): KpiItem[]
   }
 };
 
+/*
+ * This function is used to define the DashboardPage type.
+*/
 export default function DashboardPage({
   title,
   description,

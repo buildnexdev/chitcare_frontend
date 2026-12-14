@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member page for the members.
+ */
 import {
   ChevronFirst,
   ChevronLast,
@@ -31,18 +37,34 @@ import '../../styles/list-views.css';
 const LIST_PATH = '/masters/member-management';
 const ENTRY_PATH = '/masters/member-management/add';
 
+/*
+ * This function is used to define the StatusFilter type.
+*/
 type StatusFilter = 'all' | 'Active' | 'Inactive';
+
+/*
+ * This function is used to define the DateRangeKey type.
+*/
 type DateRangeKey = 'current-year' | 'last-year' | 'this-month' | 'all' | 'custom';
 
+/*
+ * This function is used to define the ConfirmState type.
+*/
 type ConfirmState =
   | { type: 'activate' | 'deactivate' | 'delete'; record: MemberListRecord }
   | null;
 
+/*
+ * This function is used to define the yearRange type.
+*/
 const yearRange = (offset = 0) => {
   const year = new Date().getFullYear() + offset;
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 };
 
+/*
+ * This function is used to define the monthRange type.
+*/
 const monthRange = () => {
   const now = new Date();
   const year = now.getFullYear();
@@ -54,14 +76,23 @@ const monthRange = () => {
   };
 };
 
+/*
+ * This function is used to define the apiErrorMessage type.
+*/
 const apiErrorMessage = (err: unknown, fallback: string) =>
   ((err as { response?: { data?: { message?: string; error?: string } } })?.response?.data
     ?.message ??
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+/*
+ * This function is used to define the displayRelation type.
+*/
 const displayRelation = (record: MemberListRecord) => record.fatherHusbandName?.trim() || '—';
 
+/*
+ * This function is used to define the MemberPage type.
+*/
 export default function MemberPage() {
   const navigate = useNavigate();
 

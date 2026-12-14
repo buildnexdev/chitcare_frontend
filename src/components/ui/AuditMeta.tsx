@@ -1,5 +1,14 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the audit meta for the components ui.
+ */
 import StatusBadge from './StatusBadge';
 
+/*
+ * This function is used to define the AuditMetaProps type.
+*/
 export type AuditMetaProps = {
   id?: string | number | null;
   isActive?: boolean | number | null;
@@ -13,14 +22,23 @@ export type AuditMetaProps = {
   className?: string;
 };
 
+/*
+ * This function is used to define the flag type.
+*/
 const flag = (value: boolean | number | null | undefined) =>
   value === true || value === 1;
 
+/*
+ * This function is used to define the display type.
+*/
 const display = (value: string | number | null | undefined) => {
   if (value == null || value === '') return '—';
   return String(value);
 };
 
+/*
+ * This function is used to define the formatWhen type.
+*/
 const formatWhen = (value: string | null | undefined) => {
   if (!value) return '—';
   const date = new Date(value);
@@ -28,6 +46,9 @@ const formatWhen = (value: string | null | undefined) => {
   return date.toLocaleString();
 };
 
+/*
+ * This function is used to define the AuditMeta type.
+*/
 export default function AuditMeta({
   id,
   isActive,

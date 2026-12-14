@@ -1,8 +1,17 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the state page for the places states.
+ */
 import { Map } from 'lucide-react';
 import MasterCrudList, { MasterStack } from '../../../components/masters/MasterCrudList';
 import { placeStateApi, type PlaceStateRecord } from '../../../services/placeService';
 import { idFilter, placeStatusActions, STATUS_FILTER, useCountryFilter } from '../placeListOptions';
 
+/*
+ * This function is used to define the StatePage type.
+*/
 export default function StatePage() {
   const countryFilter = useCountryFilter();
   return (

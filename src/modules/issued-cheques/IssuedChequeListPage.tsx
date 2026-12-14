@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the issued cheque list page for the issued cheques.
+ */
 import { Banknote, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import TxnListPage, {
@@ -14,6 +20,9 @@ import {
 
 const ENTRY_PATH = '/transactions/members/issued-cheques';
 
+/*
+ * This function is used to define the IssuedChequeListPage type.
+*/
 export default function IssuedChequeListPage() {
   const [bankAccounts, setBankAccounts] = useState<AccountListRecord[]>([]);
 

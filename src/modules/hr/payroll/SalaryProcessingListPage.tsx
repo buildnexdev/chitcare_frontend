@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the salary processing list page for the hr payroll.
+ */
 import { Calculator, Eye, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,6 +26,9 @@ import '../../../styles/security.css';
 import '../../../styles/attendance.css';
 import '../../../styles/hr-modules.css';
 
+/*
+ * This function is used to define the SalaryProcessingListPage type.
+*/
 export default function SalaryProcessingListPage() {
   const navigate = useNavigate();
   const { branches } = useAttendanceLookups();

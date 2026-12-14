@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the reallotment list page for the reallotments.
+ */
 import { Repeat, Ban } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -8,6 +14,9 @@ import { reallotmentApi, type ReallotmentRecord } from '../../services/reallotme
 
 const ENTRY_PATH = '/transactions/members/re-allotment-entry';
 
+/*
+ * This function is used to define the ReallotmentListPage type.
+*/
 export default function ReallotmentListPage() {
   return (
     <TxnListPage<ReallotmentRecord>

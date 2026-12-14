@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit cause form page for the suite file masters suit causes.
+ */
 import { Formik, Form, Field } from 'formik';
 import { ClipboardList } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -26,6 +32,9 @@ const schema = Yup.object({
   description: Yup.string().trim().max(500),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
   suitCauseCode: record.suitCauseCode ?? '',
   suitCauseName: record.suitCauseName ?? '',
@@ -33,6 +42,9 @@ const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the SuitCauseFormPage type.
+*/
 export default function SuitCauseFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety form submission list page for the surety form submissions.
+ */
 import { Ban, FileCheck2 } from 'lucide-react';
 import TxnListPage, { txnDate, txnStatus } from '../../components/transactions/TxnListPage';
 import {
@@ -7,9 +13,15 @@ import {
 
 const ENTRY_PATH = '/transactions/guarantors/surety-forms-submission-entry';
 
+/*
+ * This function is used to define the guarantorNames type.
+*/
 const guarantorNames = (row: SuretyFormSubmissionRecord) =>
   (row.guarantors ?? []).map((line) => line.guarantorName).filter(Boolean).join(', ');
 
+/*
+ * This function is used to define the SuretyFormSubmissionListPage type.
+*/
 export default function SuretyFormSubmissionListPage() {
   return (
     <TxnListPage<SuretyFormSubmissionRecord>

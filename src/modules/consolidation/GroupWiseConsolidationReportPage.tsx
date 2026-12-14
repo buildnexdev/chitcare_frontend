@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise consolidation report page.
+ */
 import { useState } from 'react';
 import { Layers, LayoutGrid } from 'lucide-react';
 import {
@@ -23,6 +29,9 @@ import {
 const PAGE_PATH = '/consolidation/group-wise-consolidation-report';
 const COLS = 6 + CONSOLIDATION_POSITIONS.length + 1;
 
+/*
+ * This function is used to define the GroupWiseConsolidationReportPage type.
+*/
 export default function GroupWiseConsolidationReportPage() {
   const scope = useBranchScope();
   const [asOnDate, setAsOnDate] = useState(todayIso());

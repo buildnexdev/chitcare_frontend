@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the day book page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, NotebookText, SlidersHorizontal } from 'lucide-react';
@@ -30,6 +36,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/day-book';
 
+/*
+ * This function is used to define the DayBookRow type.
+*/
 type DayBookRow = {
   date: string | null;
   voucherNo: string;
@@ -39,6 +48,9 @@ type DayBookRow = {
   credit: number;
 };
 
+/*
+ * This function is used to define the DayBookPage type.
+*/
 export default function DayBookPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,8 +1,9 @@
-/* 
-  AUTHOR : Buildnexdev Team
-  DATE : 13/12/2026
-  DESCRIPTION : This file is used to create the admin layout for the app.
-*/
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file is used to create the admin layout for the app.
+ */
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -31,6 +32,9 @@ const isOverallDashboard = (pathname: string) =>
   pathname === '/dashboard/overview' ||
   pathname.startsWith('/dashboard/overview/');
 
+/*
+ * This function is used to define the useHubTrail type.
+*/
 function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: string } | null {
   const hubMatch = pathname.match(/^\/hub\/([^/]+)(?:\/([^/]+))?/);
   if (!hubMatch) return null;
@@ -56,6 +60,9 @@ function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: strin
   return { sectionLabel: section.label, pageLabel: section.label };
 }
 
+/*
+ * This function is used to define the AdminLayout type.
+*/
 export default function AdminLayout() {
   const { token } = useAppSelector((state) => state.auth);
   const location = useLocation();

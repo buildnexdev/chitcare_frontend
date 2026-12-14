@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account group form page for the account groups.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Layers3 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,13 +28,22 @@ import {
 
 const LIST_PATH = '/masters/account-groups';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the AccountGroupFormPageProps type.
+*/
 type AccountGroupFormPageProps = {
   mode: FormMode;
   groupId?: number;
 };
 
+/*
+ * This function is used to define the buildSchema type.
+*/
 const buildSchema = (requireParent: boolean) =>
   Yup.object({
     groupName: Yup.string()
@@ -45,6 +60,9 @@ const buildSchema = (requireParent: boolean) =>
       .nullable(),
   });
 
+/*
+ * This function is used to define the AccountGroupFormPage type.
+*/
 export default function AccountGroupFormPage({ mode, groupId }: AccountGroupFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';

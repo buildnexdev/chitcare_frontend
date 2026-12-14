@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the pso form page.
+ */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
   Building2,
@@ -48,8 +54,14 @@ import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/chit-group/pso-information';
 
+/*
+ * This function is used to define the FormMode type.
+*/
 type FormMode = 'create' | 'edit' | 'view';
 
+/*
+ * This function is used to define the PsoFormPageProps type.
+*/
 type PsoFormPageProps = {
   mode: FormMode;
   psoId?: number;
@@ -96,6 +108,9 @@ const schema = Yup.object({
   psoStatus: Yup.string().oneOf([...PSO_STATUSES]).required('Status is required'),
 });
 
+/*
+ * This function is used to define the formatDateTime type.
+*/
 const formatDateTime = (value: string | null | undefined) => {
   if (!value) return '-';
   const date = new Date(value);
@@ -103,6 +118,9 @@ const formatDateTime = (value: string | null | undefined) => {
   return date.toLocaleString('en-IN');
 };
 
+/*
+ * This function is used to define the FieldError type.
+*/
 function FieldError({ name }: { name: string }) {
   return (
     <div className="text-danger small">
@@ -111,6 +129,9 @@ function FieldError({ name }: { name: string }) {
   );
 }
 
+/*
+ * This function is used to define the PsoDocumentField type.
+*/
 function PsoDocumentField({
   readOnly,
   selectedFile,
@@ -205,6 +226,9 @@ function PsoDocumentField({
   );
 }
 
+/*
+ * This function is used to define the PsoFormPage type.
+*/
 export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
@@ -669,6 +693,9 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
   );
 }
 
+/*
+ * This function is used to define the FormPageHeader type.
+*/
 function FormPageHeader({ title }: { title: string }) {
   return (
     <header className="sc-head">
@@ -687,6 +714,9 @@ function FormPageHeader({ title }: { title: string }) {
   );
 }
 
+/*
+ * This function is used to define the FormSectionHint type.
+*/
 function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
   return (
     <div className="sc-section-title">

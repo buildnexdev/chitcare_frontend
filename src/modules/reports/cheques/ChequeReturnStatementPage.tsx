@@ -34,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/cheques/cheque-return-statement';
 
+/*
+ * This function is used to define the ChequeReturnStatementPage type.
+*/
 export default function ChequeReturnStatementPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file ep closing service for the services.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the SuitFileEpClosingPreview type.
+*/
 export type SuitFileEpClosingPreview = {
   suitFileId: number | null;
   suitFileNo: string | null;
@@ -16,6 +25,9 @@ export type SuitFileEpClosingPreview = {
   sfAmount: number;
 };
 
+/*
+ * This function is used to define the SuitFileEpClosingRecord type.
+*/
 export type SuitFileEpClosingRecord = {
   closingId: number;
   branchId: number;
@@ -38,6 +50,9 @@ export type SuitFileEpClosingRecord = {
   status: string;
 };
 
+/*
+ * This function is used to define the SuitFileEpClosingFormValues type.
+*/
 export type SuitFileEpClosingFormValues = {
   branchId: string;
   suitFileNo: string;
@@ -57,6 +72,9 @@ export type SuitFileEpClosingFormValues = {
   balance: string;
 };
 
+/*
+ * This function is used to define the emptySuitFileEpClosingForm type.
+*/
 export const emptySuitFileEpClosingForm = (): SuitFileEpClosingFormValues => ({
   branchId: '',
   suitFileNo: '',
@@ -76,6 +94,9 @@ export const emptySuitFileEpClosingForm = (): SuitFileEpClosingFormValues => ({
   balance: '0',
 });
 
+/*
+ * This function is used to define the recordToSuitFileEpClosingForm type.
+*/
 export const recordToSuitFileEpClosingForm = (
   record: SuitFileEpClosingRecord
 ): SuitFileEpClosingFormValues => ({
@@ -97,6 +118,9 @@ export const recordToSuitFileEpClosingForm = (
   balance: String(record.balance ?? 0),
 });
 
+/*
+ * This function is used to define the buildSuitFileEpClosingPayload type.
+*/
 export const buildSuitFileEpClosingPayload = (values: SuitFileEpClosingFormValues) => ({
   branchId: values.branchId ? Number(values.branchId) : null,
   suitFileId: values.suitFileId ? Number(values.suitFileId) : null,

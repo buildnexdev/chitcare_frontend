@@ -1,6 +1,15 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the service for the account budget management.
+ */
 import api from './apiClient';
 import { unwrapApiData } from './apiEnvelope';
 
+/*
+ * This function is used to define the BUDGET_PERIODS type.
+*/
 export const BUDGET_PERIODS = [
   'Monthly',
   'Quarterly',
@@ -9,6 +18,9 @@ export const BUDGET_PERIODS = [
   'Custom Period',
 ] as const;
 
+/*
+ * This function is used to define the BUDGET_TYPES type.
+*/
 export const BUDGET_TYPES = [
   'Expense Budget',
   'Income Budget',
@@ -17,15 +29,24 @@ export const BUDGET_TYPES = [
   'General Budget',
 ] as const;
 
+/*
+ * This function is used to define the ALLOCATION_METHODS type.
+*/
 export const ALLOCATION_METHODS = [
   'Equal Distribution',
   'Percentage Based',
   'Manual Allocation',
 ] as const;
 
+/*
+ * This function is used to define the BUDGET_STATUSES type.
+*/
 export const BUDGET_STATUSES = ['Draft', 'Active', 'Closed'] as const;
 export const APPROVAL_LEVELS = ['Level 1', 'Level 2', 'Level 3', 'Multi-Level'] as const;
 
+/*
+ * This function is used to define the MONTH_LABELS type.
+*/
 export const MONTH_LABELS = [
   'January',
   'February',
@@ -41,6 +62,9 @@ export const MONTH_LABELS = [
   'December',
 ] as const;
 
+/*
+ * This function is used to define the FinancialYearOption type.
+*/
 export type FinancialYearOption = {
   financialYearId: number;
   yearCode: string;
@@ -48,6 +72,9 @@ export type FinancialYearOption = {
   status: string;
 };
 
+/*
+ * This function is used to define the BudgetAllocationRow type.
+*/
 export type BudgetAllocationRow = {
   allocationId?: number;
   periodKey: string;
@@ -59,6 +86,9 @@ export type BudgetAllocationRow = {
   availableAmount?: number;
 };
 
+/*
+ * This function is used to define the AccountBudgetRecord type.
+*/
 export type AccountBudgetRecord = {
   budgetId: number;
   budgetCode: string;
@@ -109,6 +139,9 @@ export type AccountBudgetRecord = {
   updatedAt: string | null;
 };
 
+/*
+ * This function is used to define the AccountBudgetDetail type.
+*/
 export type AccountBudgetDetail = AccountBudgetRecord & {
   allocations: BudgetAllocationRow[];
   monitoring: {
@@ -130,6 +163,9 @@ export type AccountBudgetDetail = AccountBudgetRecord & {
   }>;
 };
 
+/*
+ * This function is used to define the AccountBudgetFormValues type.
+*/
 export type AccountBudgetFormValues = {
   budgetCode: string;
   budgetName: string;
@@ -170,6 +206,9 @@ export type AccountBudgetFormValues = {
   remarks: string;
 };
 
+/*
+ * This function is used to define the emptyAccountBudgetForm type.
+*/
 export const emptyAccountBudgetForm = (): AccountBudgetFormValues => ({
   budgetCode: '',
   budgetName: '',
@@ -204,6 +243,9 @@ export const emptyAccountBudgetForm = (): AccountBudgetFormValues => ({
   remarks: '',
 });
 
+/*
+ * This function is used to define the AccountBudgetSummary type.
+*/
 export type AccountBudgetSummary = {
   totalBudget: number;
   actualUtilized: number;
@@ -211,6 +253,9 @@ export type AccountBudgetSummary = {
   budgetExceeded: number;
 };
 
+/*
+ * This function is used to define the AccountBudgetListParams type.
+*/
 export type AccountBudgetListParams = {
   page?: number;
   pageSize?: number;
@@ -225,8 +270,14 @@ export type AccountBudgetListParams = {
   exceeded?: string;
 };
 
+/*
+ * This function is used to define the round2 type.
+*/
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+/*
+ * This function is used to define the buildDefaultAllocations type.
+*/
 export const buildDefaultAllocations = (budgetPeriod: string, annualAmount: number) => {
   let labels: string[] = [];
   if (budgetPeriod === 'Monthly') labels = [...MONTH_LABELS];
@@ -251,7 +302,9 @@ export const buildDefaultAllocations = (budgetPeriod: string, annualAmount: numb
   });
 };
 
-/** Indian FY month order: Apr → Mar */
+/*
+ * This function is used to define the FY_MONTH_KEYS type.
+*/
 export const FY_MONTH_KEYS = [
   'FY-M1',
   'FY-M2',
@@ -267,6 +320,9 @@ export const FY_MONTH_KEYS = [
   'FY-M12',
 ] as const;
 
+/*
+ * This function is used to define the FY_MONTH_BASE_LABELS type.
+*/
 export const FY_MONTH_BASE_LABELS = [
   'Apr',
   'May',
@@ -282,15 +338,24 @@ export const FY_MONTH_BASE_LABELS = [
   'Mar',
 ] as const;
 
+/*
+ * This function is used to define the buildFyMonthLabels type.
+*/
 export const buildFyMonthLabels = (startYear: number) =>
   FY_MONTH_BASE_LABELS.map((label, index) => {
     const year = index < 9 ? startYear : startYear + 1;
     return `${label} ${year}`;
   });
 
+/*
+ * This function is used to define the emptyFyMonthAmounts type.
+*/
 export const emptyFyMonthAmounts = (): Record<string, string> =>
   Object.fromEntries(FY_MONTH_KEYS.map((key) => [key, '0']));
 
+/*
+ * This function is used to define the AccountBudgetEntryValues type.
+*/
 export type AccountBudgetEntryValues = {
   branchId: string;
   ledgerAccountId: string;
@@ -298,6 +363,9 @@ export type AccountBudgetEntryValues = {
   months: Record<string, string>;
 };
 
+/*
+ * This function is used to define the emptyAccountBudgetEntry type.
+*/
 export const emptyAccountBudgetEntry = (): AccountBudgetEntryValues => ({
   branchId: '',
   ledgerAccountId: '',
@@ -305,6 +373,9 @@ export const emptyAccountBudgetEntry = (): AccountBudgetEntryValues => ({
   months: emptyFyMonthAmounts(),
 });
 
+/*
+ * This function is used to define the buildAccountBudgetEntryPayload type.
+*/
 export const buildAccountBudgetEntryPayload = (
   values: AccountBudgetEntryValues,
   accountName: string,
@@ -333,6 +404,9 @@ export const buildAccountBudgetEntryPayload = (
   };
 };
 
+/*
+ * This function is used to define the accountBudgetApi type.
+*/
 export const accountBudgetApi = {
   list: (params: AccountBudgetListParams = {}) =>
     api

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the petty cash book page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Coins, SlidersHorizontal, Wallet } from 'lucide-react';
@@ -30,6 +36,9 @@ import { CompanyReportHeader, fileSlug, lookupBranchName } from './accountsRepor
 
 const PAGE_PATH = '/reports/accounts/petty-cash-book';
 
+/*
+ * This function is used to define the PettyCashRow type.
+*/
 type PettyCashRow = {
   date: string | null;
   particulars: string;
@@ -40,6 +49,9 @@ type PettyCashRow = {
   closingBalance: string;
 };
 
+/*
+ * This function is used to define the PettyCashBookPage type.
+*/
 export default function PettyCashBookPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

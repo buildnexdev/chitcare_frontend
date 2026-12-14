@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the suit file form page for the suite file masters suit files.
+ */
 import { Formik, Form, Field } from 'formik';
 import { Calculator, FolderOpen, Gavel, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
@@ -40,6 +46,9 @@ const schema = Yup.object({
   claimAmount: Yup.string().required('Claim amount is required'),
 });
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -47,11 +56,17 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 2,
       });
 
+/*
+ * This function is used to define the num type.
+*/
 const num = (value: string) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 };
 
+/*
+ * This function is used to define the calcClaim type.
+*/
 const calcClaim = (values: SuitFileFormValues) =>
   (
     num(values.principalAmount) +
@@ -61,9 +76,15 @@ const calcClaim = (values: SuitFileFormValues) =>
     num(values.interestAmount)
   ).toFixed(2);
 
+/*
+ * This function is used to define the calcDue type.
+*/
 const calcDue = (values: SuitFileFormValues, claim?: string) =>
   (num(claim ?? values.claimAmount) - num(values.lessPaid) - num(values.lessAtCredit)).toFixed(2);
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
   suitFileCode: record.suitFileCode ?? '',
   branchId: String(record.branchId),
@@ -100,6 +121,9 @@ const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
   remarks: record.remarks ?? '',
 });
 
+/*
+ * This function is used to define the buildPayload type.
+*/
 const buildPayload = (values: SuitFileFormValues) => {
   const claim = calcClaim(values);
   const due = calcDue(values, claim);
@@ -138,6 +162,9 @@ const buildPayload = (values: SuitFileFormValues) => {
   };
 };
 
+/*
+ * This function is used to define the DuePanel type.
+*/
 type DuePanel = {
   memberName: string;
   memberAddress: string;
@@ -152,6 +179,9 @@ type DuePanel = {
   total: string;
 };
 
+/*
+ * This function is used to define the emptyDuePanel type.
+*/
 const emptyDuePanel = (): DuePanel => ({
   memberName: '',
   memberAddress: '',
@@ -166,6 +196,9 @@ const emptyDuePanel = (): DuePanel => ({
   total: '',
 });
 
+/*
+ * This function is used to define the panelFromPreview type.
+*/
 const panelFromPreview = (
   preview: FinancePreview,
   extras?: { previousDue?: number; claimTotal?: number }
@@ -193,6 +226,9 @@ const panelFromPreview = (
   };
 };
 
+/*
+ * This function is used to define the panelFromValues type.
+*/
 const panelFromValues = (values: SuitFileFormValues, address = ''): DuePanel => ({
   memberName: values.subscriberName || '',
   memberAddress: address,
@@ -207,6 +243,9 @@ const panelFromValues = (values: SuitFileFormValues, address = ''): DuePanel => 
   total: money(num(calcClaim(values))),
 });
 
+/*
+ * This function is used to define the DueRow type.
+*/
 function DueRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="sf-due-row">
@@ -218,6 +257,9 @@ function DueRow({ label, value }: { label: string; value: string }) {
 
 const COL = 'col-12 col-md-6 col-lg-4';
 
+/*
+ * This function is used to define the SuitFileFormPage type.
+*/
 export default function SuitFileFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

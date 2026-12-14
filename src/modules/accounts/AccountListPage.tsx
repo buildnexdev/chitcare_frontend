@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the account list page for the accounts.
+ */
 import { BookOpen } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import MasterCrudList, {
@@ -11,6 +17,9 @@ import {
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 
+/*
+ * This function is used to define the AccountListPage type.
+*/
 export default function AccountListPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<AccountGroupRecord[]>([]);

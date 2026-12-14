@@ -1,9 +1,18 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the sub ref payment list page for the sub ref payments.
+ */
 import { HandCoins, Trash2 } from 'lucide-react';
 import TxnListPage, { txnDate, txnMoney } from '../../components/transactions/TxnListPage';
 import { subRefPaymentApi, type SubRefPaymentRecord } from '../../services/subRefPaymentService';
 
 const ENTRY_PATH = '/transactions/members/payments-to-sub-ref-entry';
 
+/*
+ * This function is used to define the SubRefPaymentListPage type.
+*/
 export default function SubRefPaymentListPage() {
   return (
     <TxnListPage<SubRefPaymentRecord>

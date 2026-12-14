@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the area wise outstanding page for the reports outstandings.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPinned, SlidersHorizontal, Wallet } from 'lucide-react';
@@ -36,8 +42,14 @@ import {
 
 const PAGE_PATH = '/reports/outstandings/area-wise-outstanding';
 
+/*
+ * This function is used to define the GroupBlock type.
+*/
 type GroupBlock = { groupCode: string; rows: AreaWiseOutstandingRow[]; subtotal: MonthTotals };
 
+/*
+ * This function is used to define the AreaWiseOutstandingPage type.
+*/
 export default function AreaWiseOutstandingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

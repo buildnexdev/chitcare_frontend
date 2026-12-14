@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the member transfer form page for the member transfers.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   ArrowLeftRight,
@@ -38,9 +44,15 @@ const LIST_PATH = '/transactions/members/member-transfer-entry-list';
 const NAME_RE = /^[A-Za-z .'-]*$/;
 const NAME_MSG = "Only letters, spaces and . ' -";
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the nameField type.
+*/
 const nameField = (max: number) =>
   Yup.string().trim().max(max, `Max ${max} characters`).matches(NAME_RE, NAME_MSG);
 
@@ -105,8 +117,14 @@ const clearedTransferor = {
   transferorAddress: '',
 };
 
+/*
+ * This function is used to define the digitsOnly type.
+*/
 const digitsOnly = (raw: string, max: number) => raw.replace(/\D/g, '').slice(0, max);
 
+/*
+ * This function is used to define the MemberTransferFormPage type.
+*/
 export default function MemberTransferFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

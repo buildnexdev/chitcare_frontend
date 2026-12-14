@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the user access control page.
+ */
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,7 +48,14 @@ import '../../styles/security.css';
 
 const LIST_PATH = '/user-access/user-access-control';
 
+/*
+ * This function is used to define the ActionColumn type.
+*/
 type ActionColumn = 'add' | 'edit' | 'cancel' | 'delete' | 'view';
+
+/*
+ * This function is used to define the Step type.
+*/
 type Step = 'filters' | 'submodules' | 'pages';
 
 const COLUMN_LABELS: Record<ActionColumn, string> = {
@@ -68,6 +81,9 @@ const HUB_ICON_COLORS = [
   '#0369a1',
 ];
 
+/*
+ * This function is used to define the mapActionColumn type.
+*/
 const mapActionColumn = (actionKey: string): ActionColumn | null => {
   const key = actionKey.trim().toLowerCase();
   if (key === 'add' || key === 'create') return 'add';
@@ -80,6 +96,9 @@ const mapActionColumn = (actionKey: string): ActionColumn | null => {
   return null;
 };
 
+/*
+ * This function is used to define the collectAllowedIds type.
+*/
 const collectAllowedIds = (tree: PermissionModule[]) => {
   const ids: number[] = [];
   for (const module of tree) {
@@ -94,6 +113,9 @@ const collectAllowedIds = (tree: PermissionModule[]) => {
   return ids;
 };
 
+/*
+ * This function is used to define the applyAllowedSet type.
+*/
 const applyAllowedSet = (tree: PermissionModule[], allowed: Set<number>): PermissionModule[] =>
   tree.map((module) => ({
     ...module,
@@ -109,18 +131,27 @@ const applyAllowedSet = (tree: PermissionModule[], allowed: Set<number>): Permis
     })),
   }));
 
+/*
+ * This function is used to define the findActionForColumn type.
+*/
 const findActionForColumn = (
   page: PermissionPage,
   column: ActionColumn
 ): PermissionAction | undefined =>
   page.actions.find((action) => mapActionColumn(action.actionKey) === column);
 
+/*
+ * This function is used to define the sameIdSet type.
+*/
 const sameIdSet = (left: number[], right: number[]) => {
   if (left.length !== right.length) return false;
   const rightSet = new Set(right);
   return left.every((id) => rightSet.has(id));
 };
 
+/*
+ * This function is used to define the labelIcon type.
+*/
 const labelIcon = (label: string): LucideIcon => {
   const key = label.toLowerCase();
   if (key.includes('member') || key.includes('enrol') || key.includes('subscriber')) return Users;
@@ -160,6 +191,9 @@ const labelIcon = (label: string): LucideIcon => {
   return Database;
 };
 
+/*
+ * This function is used to define the UserAccessControlPage type.
+*/
 export default function UserAccessControlPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(LIST_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the advocate form page for the suite file masters advocates.
+ */
 import { Formik, Form, Field } from 'formik';
 import { MapPin, Phone, Scale, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +40,9 @@ const schema = Yup.object({
   email: Yup.string().trim().email('Enter a valid email').max(150).nullable(),
 });
 
+/*
+ * This function is used to define the recordToForm type.
+*/
 const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   advocateCode: record.advocateCode ?? '',
   advocateName: record.advocateName ?? '',
@@ -54,6 +63,9 @@ const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   status: record.status ?? 'Active',
 });
 
+/*
+ * This function is used to define the TextField type.
+*/
 function TextField({
   name,
   label,
@@ -87,6 +99,9 @@ function TextField({
   );
 }
 
+/*
+ * This function is used to define the AdvocateFormPage type.
+*/
 export default function AdvocateFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();

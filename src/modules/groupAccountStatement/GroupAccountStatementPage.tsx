@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group account statement page.
+ */
 import {
   Award,
   BadgePercent,
@@ -27,9 +33,19 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/group-account-statement.css';
 
+/*
+ * This function is used to define the TabKey type.
+*/
 type TabKey = 'installments' | 'subscribers' | 'receipts';
+
+/*
+ * This function is used to define the SubscriberFilter type.
+*/
 type SubscriberFilter = 'all' | 'arrears' | 'prized' | 'nonPrized';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
     ? '—'
@@ -39,15 +55,24 @@ const money = (value: number | null | undefined) =>
         maximumFractionDigits: 2,
       });
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10) : '—';
 
+/*
+ * This function is used to define the installmentStatusClass type.
+*/
 const installmentStatusClass = (status: string) => {
   if (status === 'Auctioned') return 'is-active';
   if (status === 'Due') return 'is-pending';
   return 'is-default';
 };
 
+/*
+ * This function is used to define the memberStatusClass type.
+*/
 const memberStatusClass = (status: string | null) => {
   if (status === 'Active') return 'is-active';
   if (status === 'Withdrawn') return 'is-inactive';
@@ -55,14 +80,23 @@ const memberStatusClass = (status: string | null) => {
   return 'is-default';
 };
 
+/*
+ * This function is used to define the balanceClass type.
+*/
 const balanceClass = (value: number) =>
   value > 0.004 ? 'gas-amount-pos' : value < -0.004 ? 'gas-amount-neg' : '';
 
+/*
+ * This function is used to define the escapeCsv type.
+*/
 const escapeCsv = (value: string | number | null | undefined) => {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
+/*
+ * This function is used to define the downloadCsv type.
+*/
 const downloadCsv = (fileName: string, headers: string[], rows: (string | number | null)[][]) => {
   const lines = [headers.join(','), ...rows.map((row) => row.map(escapeCsv).join(','))];
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -74,6 +108,9 @@ const downloadCsv = (fileName: string, headers: string[], rows: (string | number
   URL.revokeObjectURL(url);
 };
 
+/*
+ * This function is used to define the Kpi type.
+*/
 function Kpi({
   icon,
   label,
@@ -108,6 +145,9 @@ function Kpi({
   );
 }
 
+/*
+ * This function is used to define the GroupAccountStatementPage type.
+*/
 export default function GroupAccountStatementPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);

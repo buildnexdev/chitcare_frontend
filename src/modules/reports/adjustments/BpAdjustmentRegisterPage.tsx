@@ -34,6 +34,9 @@ import {
 
 const PAGE_PATH = '/reports/adjustments/bp-adjustment-register';
 
+/*
+ * This function is used to define the BpAdjustmentRegisterPage type.
+*/
 export default function BpAdjustmentRegisterPage() {
 
   // Handle with Use Navigate Hook

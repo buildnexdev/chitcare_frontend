@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the agent commission bill list page for the agent commission bills.
+ */
 import { Ban, Printer, ReceiptText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import TxnListPage, {
@@ -14,9 +20,15 @@ import { branchApi } from '../../services/branchService';
 
 const ENTRY_PATH = '/transactions/agents/agent-commission-bill-entry';
 
+/*
+ * This function is used to define the voucherLabel type.
+*/
 const voucherLabel = (row: AgentCommissionBillRecord) =>
   [row.voucherSeries, row.voucherNo].filter(Boolean).join(' ') || '—';
 
+/*
+ * This function is used to define the AgentCommissionBillListPage type.
+*/
 export default function AgentCommissionBillListPage() {
   const [agents, setAgents] = useState<AgentCommissionAgentLookup[]>([]);
 

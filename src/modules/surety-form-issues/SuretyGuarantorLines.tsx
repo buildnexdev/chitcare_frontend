@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the surety guarantor lines for the surety form issues.
+ */
 import { useFormikContext } from 'formik';
 import { Pencil, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -6,6 +12,9 @@ import { guarantorApi, type GuarantorListRecord } from '../../services/guarantor
 import type { SuretyGuarantorLine } from '../../services/suretyFormIssueService';
 import { todayIso } from '../member-receipts/receiptFormUtils';
 
+/*
+ * This function is used to define the LineFields type.
+*/
 type LineFields = {
   guarantorId: string;
   guarantorName: string;
@@ -13,16 +22,28 @@ type LineFields = {
   guarantors: SuretyGuarantorLine[];
 };
 
+/*
+ * This function is used to define the LineErrors type.
+*/
 type LineErrors = { name?: string; date?: string };
 
 const NAME_MAX = 100;
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the renumber type.
+*/
 const renumber = (rows: SuretyGuarantorLine[]) =>
   rows.map((row, index) => ({ ...row, sortOrder: index + 1 }));
 
+/*
+ * This function is used to define the SuretyGuarantorLines type.
+*/
 export default function SuretyGuarantorLines({
   title = 'Guarantors',
   dateLabel = 'Verified Date',

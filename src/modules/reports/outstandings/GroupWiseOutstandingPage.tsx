@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the group wise outstanding page for the reports outstandings.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, SlidersHorizontal, UsersRound } from 'lucide-react';
@@ -30,6 +36,9 @@ import {
 
 const PAGE_PATH = '/reports/outstandings/group-wise-outstanding';
 
+/*
+ * This function is used to define the GroupBlock type.
+*/
 type GroupBlock = {
   groupId: number;
   groupCode: string;
@@ -38,11 +47,20 @@ type GroupBlock = {
   members: GroupWiseOutstandingMember[];
 };
 
+/*
+ * This function is used to define the AmountKey type.
+*/
 type AmountKey = 'prevDue' | 'currentDue' | 'netDue' | 'dcBalance';
 
+/*
+ * This function is used to define the sum type.
+*/
 const sum = (rows: GroupWiseOutstandingMember[], key: AmountKey) =>
   rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
+/*
+ * This function is used to define the GroupWiseOutstandingPage type.
+*/
 export default function GroupWiseOutstandingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bank book page for the reports accounts.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Landmark, SlidersHorizontal } from 'lucide-react';
@@ -30,6 +36,9 @@ import { branchQuery, CompanyReportHeader, fileSlug, lookupBranchName } from './
 
 const PAGE_PATH = '/reports/accounts/bank-book';
 
+/*
+ * This function is used to define the BankBookRow type.
+*/
 type BankBookRow = {
   particulars: string;
   openingBalance: string;
@@ -38,6 +47,9 @@ type BankBookRow = {
   closingBalance: string;
 };
 
+/*
+ * This function is used to define the BankBookPage type.
+*/
 export default function BankBookPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);

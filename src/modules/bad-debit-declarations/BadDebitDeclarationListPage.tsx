@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the bad debit declaration list page for the bad debit declarations.
+ */
 import { ShieldAlert, Ban } from 'lucide-react';
 import TxnListPage, {
   txnDate,
@@ -11,9 +17,15 @@ import {
 
 const ENTRY_PATH = '/transactions/members/bad-debit-declaration-entry';
 
+/*
+ * This function is used to define the chitRef type.
+*/
 const chitRef = (row: BadDebitDeclarationRecord) =>
   [row.groupCode || row.groupName, row.ticketNumber].filter(Boolean).join(' / ') || '—';
 
+/*
+ * This function is used to define the BadDebitDeclarationListPage type.
+*/
 export default function BadDebitDeclarationListPage() {
   return (
     <TxnListPage<BadDebitDeclarationRecord>

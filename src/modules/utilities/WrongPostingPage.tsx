@@ -1,3 +1,9 @@
+/**
+ * @author Buildnexdev <buildnexdev.in>
+ * @version 0.0.1
+ * @since 14/12/2026
+ * @description This file contains the wrong posting page for the utilities.
+ */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import {
   Building2,
@@ -29,23 +35,38 @@ import './utilityTools.css';
 
 const PAGE_PATH = '/utilities/wrong-postings';
 
+/*
+ * This function is used to define the money type.
+*/
 const money = (value: number) =>
   Number(value || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 
+/*
+ * This function is used to define the formatDate type.
+*/
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
+/*
+ * This function is used to define the difference type.
+*/
 const difference = (row: WrongPostingRecord) => Math.abs(row.creditAmount - row.debitAmount);
 
+/*
+ * This function is used to define the Values type.
+*/
 type Values = { branchId: string };
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
 });
 
+/*
+ * This function is used to define the WrongPostingPage type.
+*/
 export default function WrongPostingPage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(PAGE_PATH);
