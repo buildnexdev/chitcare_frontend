@@ -46,6 +46,7 @@ export const VAT_TYPES = ['Inclusive', 'Exclusive'] as const;
  * This function is used to define the TransactionTypeEntryValues type.
 */
 export type TransactionTypeEntryValues = {
+  transactionTypeCode: string;
   voucherType: string;
   transactionTypeName: string;
   shortName: string;
@@ -58,6 +59,7 @@ export type TransactionTypeEntryValues = {
  * This function is used to define the emptyTransactionTypeEntry type.
 */
 export const emptyTransactionTypeEntry = (): TransactionTypeEntryValues => ({
+  transactionTypeCode: '',
   voucherType: 'Journal Voucher',
   transactionTypeName: '',
   shortName: '',
@@ -88,6 +90,7 @@ export const buildTransactionTypeEntryPayload = (values: TransactionTypeEntryVal
 export const transactionTypeEntryFromDetail = (
   detail: TransactionTypeRecord | TransactionTypeDetail
 ): TransactionTypeEntryValues => ({
+  transactionTypeCode: detail.transactionTypeCode ?? '',
   voucherType: detail.voucherType ?? 'Journal Voucher',
   transactionTypeName: detail.transactionTypeName ?? '',
   shortName: detail.shortName ?? '',

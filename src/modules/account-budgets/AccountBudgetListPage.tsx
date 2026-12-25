@@ -408,7 +408,6 @@ export default function AccountBudgetListPage() {
                 </tr>
               ) : (
                 records.map((record, index) => {
-                  const utilization = Math.max(0, Math.min(100, record.utilizationPercent));
                   return (
                     <tr key={record.budgetId} className="cg-table-row">
                       <td className="is-center">

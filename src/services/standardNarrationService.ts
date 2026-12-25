@@ -131,6 +131,7 @@ export type NarrationPlaceholder = {
  * This function is used to define the StandardNarrationEntryValues type.
 */
 export type StandardNarrationEntryValues = {
+  narrationCode: string;
   narration: string;
   ledgerAccountId: string;
 };
@@ -139,6 +140,7 @@ export type StandardNarrationEntryValues = {
  * This function is used to define the emptyStandardNarrationEntry type.
 */
 export const emptyStandardNarrationEntry = (): StandardNarrationEntryValues => ({
+  narrationCode: '',
   narration: '',
   ledgerAccountId: '',
 });
@@ -165,6 +167,7 @@ export const buildStandardNarrationEntryPayload = (values: StandardNarrationEntr
 export const standardNarrationEntryFromDetail = (
   detail: StandardNarrationRecord | StandardNarrationDetail
 ): StandardNarrationEntryValues => ({
+  narrationCode: detail.narrationCode ?? '',
   narration: detail.narrationTemplate ?? '',
   ledgerAccountId: detail.ledgerAccountId ? String(detail.ledgerAccountId) : '',
 });

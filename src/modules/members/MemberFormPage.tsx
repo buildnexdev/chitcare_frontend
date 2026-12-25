@@ -320,10 +320,8 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
   const [otpVerified, setOtpVerified] = useState(isEdit);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
-  const [mobileStatus, setMobileStatus] = useState<'idle' | 'new' | 'exists'>('idle');
+  const [, setMobileStatus] = useState<'idle' | 'new' | 'exists'>('idle');
   const [checkingMobile, setCheckingMobile] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [imagePreview, setImagePreview] = useState<{ title: string; src: string } | null>(null);
 
   const loadBranches = useCallback(async () => {
