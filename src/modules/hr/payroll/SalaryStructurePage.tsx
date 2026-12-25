@@ -8,6 +8,7 @@ import { IndianRupee, List, Save } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { leaveApi, type LeaveEmployee } from '../../../services/leaveService';
 import { PAYMENT_MODES, payrollApi, type StructurePayload } from '../../../services/payrollService';
@@ -58,6 +59,7 @@ export default function SalaryStructurePage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const selectedEmployee = employees.find((employee) => employee.userID === userId);
 
   useEffect(() => {
     leaveApi
@@ -134,10 +136,13 @@ export default function SalaryStructurePage() {
         description="Set the monthly pay components for an employee. Salary processing uses this structure."
         icon={IndianRupee}
         actions={
-          <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(SALARY_STRUCTURE_LIST)}>
-            <List size={15} />
-            Structure List
-          </button>
+          <>
+            <EntryUniqueCode label="Staff Code" value={selectedEmployee?.employeeCode} />
+            <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(SALARY_STRUCTURE_LIST)}>
+              <List size={15} />
+              Structure List
+            </button>
+          </>
         }
       />
       <ReportCard title="Pay Components" subtitle="Amounts are per month." icon={IndianRupee}>

@@ -15,9 +15,7 @@ import {
   Plus,
   Search,
   Trash2,
-  UserCheck,
   Users,
-  UserX,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -185,8 +183,6 @@ export default function MemberPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
-  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const to = Math.min(safePage * pageSize, total);
 
   const listTitle =
     applied.status === 'Active'
@@ -284,7 +280,7 @@ export default function MemberPage() {
   };
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--members">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -293,49 +289,9 @@ export default function MemberPage() {
             </span>
             <h2 className="cg-list-title">{listTitle}</h2>
             <span className="lv-head-sep" aria-hidden="true">|</span>
-            <span className="cg-list-total">Total Members: {counts.active + counts.inactive}</span>
-            <span className="lv-count-pill is-active">
-              <UserCheck size={13} />
-              Active: {counts.active}
-            </span>
-            <span className="lv-count-pill is-inactive">
-              <UserX size={13} />
-              Inactive: {counts.inactive}
-            </span>
+            <span className="cg-list-total">Total: {counts.active + counts.inactive}</span>
           </div>
-          <div className="cg-list-header-right">
-            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
-              <button
-                type="button"
-                className="cg-list-icon-btn"
-                title="Search"
-                aria-expanded={searchOpen}
-                onClick={() => setSearchOpen((open) => !open)}
-              >
-                <Search size={16} />
-              </button>
-              {searchOpen ? (
-                <input
-                  className="cg-list-search-input"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Name / mobile"
-                  aria-label="Search members"
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') applyFilters();
-                  }}
-                  autoFocus
-                />
-              ) : null}
-            </div>
-            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
-              <Plus size={16} />
-              Add Member
-            </button>
-          </div>
-        </header>
-
-        <div className="cg-list-filters">
+          <div className="cg-list-filters">
           <label className="cg-filter-field">
             <span>Branch</span>
             <select
@@ -406,12 +362,46 @@ export default function MemberPage() {
             </button>
           </div>
         </div>
+          <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name / mobile"
+                  aria-label="Search members"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <button type="button" className="cg-list-add-btn" onClick={openCreate}>
+              <Plus size={16} />
+              Add Member
+            </button>
+          </div>
+        </header>
 
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table mm-table lv-table">
+          <table className="cg-table cg-table--legacy lv-table mm-table">
             <thead>
               <tr>
-                <th className="is-center">S.No</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">View</th>
+                <th className="is-center">Group</th>
+                <th className="is-center">Delete</th>
                 <th>Name</th>
                 <th>Member Code</th>
                 <th>S/O - D/O</th>
@@ -419,40 +409,77 @@ export default function MemberPage() {
                 <th>Phone</th>
                 <th className="is-center">Groups</th>
                 <th>Status</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">View</th>
-                <th className="is-center">Group</th>
-                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={12} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={11} className="cg-table-state">
                     <LoadingSpinner label="Loading members…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={11} className="cg-table-state">
                     No members found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row, index) => {
-                  const serial = (safePage - 1) * pageSize + index + 1;
+                records.map((row) => {
                   const active = row.status === 'Active';
                   return (
-                    <tr key={row.memberId}>
-                      <td className="is-center">{serial}</td>
-                      <td>
+                    <tr key={row.memberId} className="cg-table-row">
+                      <td className="is-center">
                         <button
                           type="button"
-                          className="mm-name-btn"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          aria-label={`Edit ${row.memberName}`}
                           onClick={() => openEdit(row)}
                         >
-                          {row.memberName}
+                          <Pencil size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-view"
+                          title="View"
+                          aria-label={`View ${row.memberName}`}
+                          onClick={() => openView(row)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-groups"
+                          title="Group"
+                          aria-label={`Groups for ${row.memberName}`}
+                          onClick={() => handleGroups(row)}
+                        >
+                          <Layers3 size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-delete"
+                          title={
+                            row.chitGroups > 0
+                              ? 'Members in groups cannot be deleted'
+                              : 'Delete'
+                          }
+                          aria-label={`Delete ${row.memberName}`}
+                          disabled={busyId === row.memberId}
+                          onClick={() => requestDelete(row)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                      <td>
+                        <span className="cg-group-name">{row.memberName}</span>
                       </td>
                       <td>{row.memberCode || '—'}</td>
                       <td>{displayRelation(row)}</td>
@@ -473,51 +500,6 @@ export default function MemberPage() {
                           <option value="Inactive">Inactive</option>
                         </select>
                       </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-view"
-                          title="View"
-                          onClick={() => openView(row)}
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-groups"
-                          title="Groups"
-                          onClick={() => handleGroups(row)}
-                        >
-                          <Layers3 size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-delete"
-                          title={
-                            row.chitGroups > 0
-                              ? 'Members in groups cannot be deleted'
-                              : 'Delete'
-                          }
-                          disabled={busyId === row.memberId}
-                          onClick={() => requestDelete(row)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
                     </tr>
                   );
                 })
@@ -528,7 +510,7 @@ export default function MemberPage() {
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            Showing {from}-{to} of {total}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
 
           <div className="cg-footer-controls">

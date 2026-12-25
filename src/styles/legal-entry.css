@@ -1,0 +1,273 @@
+/* Suite file master entry pages matched to Chit Group Entry. */
+
+.legal-entry-page .cg-entry-title {
+  text-transform: uppercase;
+}
+
+.legal-entry-page .cg-entry-grid {
+  gap: 10px 28px;
+  padding: 10px 12px 14px;
+}
+
+.legal-entry-page .cg-entry-col {
+  gap: 10px;
+}
+
+.legal-entry-page .cg-entry-row {
+  grid-template-columns: 168px 10px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.legal-entry-page .cg-entry-row:has(textarea) {
+  align-items: start;
+}
+
+.legal-entry-page .cg-entry-row:has(textarea) .cg-entry-label,
+.legal-entry-page .cg-entry-row:has(textarea) .cg-entry-colon {
+  padding-top: 6px;
+}
+
+.legal-entry-page .cg-entry-control {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  max-width: none;
+}
+
+.legal-entry-page .cg-entry-control > input,
+.legal-entry-page .cg-entry-control > select,
+.legal-entry-page .cg-entry-control > textarea,
+.legal-entry-page .cg-entry-control .cg-entry-date {
+  width: 100%;
+  min-width: 0;
+}
+
+.legal-entry-page .cg-entry-form input:not([type]),
+.legal-entry-page .cg-entry-form input[type='text'],
+.legal-entry-page .cg-entry-form input[type='email'],
+.legal-entry-page .cg-entry-form input[type='number'],
+.legal-entry-page .cg-entry-form select {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  background-color: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  text-align: center;
+  box-shadow: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.legal-entry-page .cg-entry-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-left: 28px;
+  padding-right: 28px;
+  text-align-last: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+}
+
+.legal-entry-page .cg-entry-form textarea {
+  min-height: 64px;
+  padding: 6px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 1.35;
+  resize: vertical;
+  text-align: left;
+  box-shadow: none;
+  outline: none;
+}
+
+.legal-entry-page .cg-entry-form input:not([type]):hover,
+.legal-entry-page .cg-entry-form input[type='text']:hover,
+.legal-entry-page .cg-entry-form input[type='email']:hover,
+.legal-entry-page .cg-entry-form input[type='number']:hover,
+.legal-entry-page .cg-entry-form select:hover,
+.legal-entry-page .cg-entry-form textarea:hover {
+  border-color: #64748b;
+}
+
+.legal-entry-page .cg-entry-form input:not([type]):focus,
+.legal-entry-page .cg-entry-form input[type='text']:focus,
+.legal-entry-page .cg-entry-form input[type='email']:focus,
+.legal-entry-page .cg-entry-form input[type='number']:focus,
+.legal-entry-page .cg-entry-form select:focus,
+.legal-entry-page .cg-entry-form textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.legal-entry-page .cg-entry-form input:disabled,
+.legal-entry-page .cg-entry-form select:disabled,
+.legal-entry-page .cg-entry-form textarea:disabled {
+  background: #f8fafc;
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+.legal-entry-page .cg-entry-cal {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.legal-entry-page .cg-entry-date input[type='date'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.legal-entry-page .gr-field-error {
+  display: block;
+  margin: 0;
+  color: #dc2626;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.legal-entry-page .legal-due-wrap {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.6fr);
+  gap: 12px;
+  padding: 10px 12px 14px;
+}
+
+.legal-entry-page .sf-due-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.legal-entry-page .sf-due-title {
+  margin: 0 0 6px;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.legal-entry-page .sf-due-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.legal-entry-page .sf-due-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 12px;
+}
+
+.legal-entry-page .sf-due-grid .sf-due-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.legal-entry-page .sf-due-card > .sf-due-row {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.legal-entry-page .sf-due-row span {
+  min-width: 0;
+  color: #475569;
+  font-weight: 700;
+}
+
+.legal-entry-page .sf-due-grid .sf-due-row strong {
+  white-space: nowrap;
+}
+
+.legal-entry-page .sf-due-row strong {
+  min-width: 0;
+  color: #b91c1c;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.legal-entry-page .legal-entry-state {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+@media (max-width: 1180px) {
+  .legal-entry-page .sf-due-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .legal-entry-page .cg-entry-grid {
+    gap: 10px 20px;
+    padding: 10px 12px 14px;
+  }
+
+  .legal-entry-page .cg-entry-row {
+    grid-template-columns: 156px 8px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .legal-entry-page .cg-entry-grid,
+  .legal-entry-page .legal-due-wrap,
+  .legal-entry-page .sf-due-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legal-entry-page .cg-entry-grid::before {
+    display: none;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 861px) {
+  .legal-entry-page .cg-entry-form input:not([type]),
+  .legal-entry-page .cg-entry-form input[type='text'],
+  .legal-entry-page .cg-entry-form input[type='email'],
+  .legal-entry-page .cg-entry-form input[type='number'],
+  .legal-entry-page .cg-entry-form select,
+  .legal-entry-page .cg-entry-cal {
+    height: 28px;
+    line-height: 26px;
+  }
+
+  .legal-entry-page .cg-entry-cal {
+    width: 28px;
+    flex-basis: 28px;
+  }
+
+  .legal-entry-page .cg-entry-col {
+    gap: 10px;
+  }
+
+  .legal-entry-page .cg-entry-grid {
+    padding: 10px 12px 14px;
+  }
+}

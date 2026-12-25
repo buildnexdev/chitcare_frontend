@@ -35,13 +35,15 @@ const voucherNo = (row: CreditBalanceReturnRecord) =>
 export default function CreditBalanceReturnListPage() {
   return (
     <TxnListPage<CreditBalanceReturnRecord>
+      classic
       icon={<Undo2 size={18} />}
       title="Credit Balance Returns"
       entityLabel="credit balance return"
       entryPath={ENTRY_PATH}
       addLabel="New Credit Balance Return"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        creditBalanceReturnApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        creditBalanceReturnApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.returnId}
       columns={[

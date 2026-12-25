@@ -23,6 +23,7 @@ const ENTRY_PATH = '/transactions/suite-file/suite-file-expenses-entry';
 export default function SuitFileExpenseListPage() {
   return (
     <TxnListPage<SuitFileExpenseRecord>
+      classic
       defaultDateRange="all"
       icon={<Receipt size={18} />}
       title="Suit File Expenses"

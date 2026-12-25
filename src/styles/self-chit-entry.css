@@ -1,0 +1,188 @@
+/* Self Chit Entry shell matched to Chit Group Entry. */
+
+.self-chit-entry-page .cg-entry-form {
+  overflow: auto;
+}
+
+.self-chit-entry-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 28px;
+  padding: 8px 10px 0;
+}
+
+.self-chit-entry-heads .cg-entry-section-head {
+  padding: 0;
+}
+
+.self-chit-entry-page .cg-entry-grid {
+  padding-top: 6px;
+}
+
+.self-chit-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 28px;
+  justify-content: center;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.self-chit-info span {
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.35;
+}
+
+.self-chit-info.is-empty {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.self-chit-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 8px 10px 4px;
+}
+
+.self-chit-picker .cg-entry-row {
+  margin: 0;
+}
+
+.self-chit-picker-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.self-chit-picker-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 108px;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition:
+    transform 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.self-chit-picker-actions button:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #0f172a;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+}
+
+.self-chit-picker-actions .self-chit-add {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.24);
+}
+
+.self-chit-picker-actions .self-chit-add:hover {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.self-chit-table-wrap {
+  margin: 6px 10px 10px;
+  overflow: auto;
+  border: 1px solid #808080;
+  background: #ffffff;
+}
+
+.self-chit-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.self-chit-table th,
+.self-chit-table td {
+  border: 1px solid #808080;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: #111111;
+  background: #ffffff;
+  text-align: left;
+}
+
+.self-chit-table thead th {
+  background: #d4d0c8;
+  color: #111111;
+  font-weight: 700;
+  text-align: center;
+}
+
+.self-chit-table .is-center {
+  text-align: center;
+}
+
+.self-chit-table .cg-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d7e0ec;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.self-chit-table .cg-action-btn.is-delete:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.self-chit-table-empty {
+  text-align: center !important;
+  color: #64748b;
+  padding: 16px 8px !important;
+}
+
+.self-chit-entry-page .cg-entry-actions {
+  flex: 0 0 auto;
+  background: #ffffff;
+}
+
+@media (max-width: 860px) {
+  .self-chit-entry-heads,
+  .self-chit-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .self-chit-picker-actions {
+    justify-content: flex-start;
+    padding-left: 184px;
+  }
+}
+
+@media (max-width: 560px) {
+  .self-chit-picker-actions {
+    padding-left: 0;
+  }
+}

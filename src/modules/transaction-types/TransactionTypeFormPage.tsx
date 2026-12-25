@@ -123,6 +123,10 @@ export default function TransactionTypeFormPage({
 
   return (
     <MasterFormShell
+      codeEntity="transactionType"
+      codeRecordId={transactionTypeId}
+      uniqueCodeLabel="Transaction Code"
+      uniqueCode={initialValues.transactionTypeCode}
       icon={<ArrowLeftRight size={18} />}
       title={title}
       subtitle={subtitle}

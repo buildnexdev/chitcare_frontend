@@ -5,7 +5,7 @@
  * @description This file is used to create the admin layout for the app.
  */
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   findGroupInSection,
   findMenuLeaf,
@@ -13,13 +13,19 @@ import {
   findMenuSection,
   getSectionById,
 } from '../../constants/appMenu';
+import PageWatermark from '../../components/layout/PageWatermark';
 import { LoadingSpinner } from '../../components/ui';
+import { isFingerprintComplete } from '../../modules/auth/fingerprintGate';
+import { isSessionSetupComplete } from '../../modules/auth/sessionSetup';
+import { usePermissions } from '../../permissions/PermissionContext';
 import { useAppSelector } from '../../stores/hooks';
 import { resolveBackNavigation } from '../../utils/backNavigation';
+import Footer from './Footer';
 import Header from './Header';
 import ModuleTopNav from './ModuleTopNav';
 import Sidebar from './Sidebar';
 import SubHeader from './SubHeader';
+import '../../styles/security.css';
 
 const SIDEBAR_KEY = 'chitsolution-sidebar-open';
 
@@ -65,7 +71,9 @@ function useHubTrail(pathname: string): { sectionLabel: string; pageLabel: strin
 */
 export default function AdminLayout() {
   const { token } = useAppSelector((state) => state.auth);
+  const permissions = usePermissions();
   const location = useLocation();
+  const navigate = useNavigate();
   const overallDashboard = isOverallDashboard(location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined' && isOverallDashboard(window.location.pathname)) {
@@ -74,7 +82,8 @@ export default function AdminLayout() {
     const saved = localStorage.getItem(SIDEBAR_KEY);
     return saved !== null ? saved === 'true' : true;
   });
-  const [pageLoading, setPageLoading] = useState(false);
+  const [readyPath, setReadyPath] = useState(location.pathname);
+  const pageLoading = readyPath !== location.pathname;
 
   useEffect(() => {
     if (overallDashboard) return;
@@ -90,14 +99,24 @@ export default function AdminLayout() {
   }, [overallDashboard]);
 
   useEffect(() => {
-    setPageLoading(true);
-    const timer = window.setTimeout(() => setPageLoading(false), 450);
+    if (readyPath === location.pathname) return;
+    const timer = window.setTimeout(() => setReadyPath(location.pathname), 450);
     return () => window.clearTimeout(timer);
-  }, [location.pathname]);
+  }, [location.pathname, readyPath]);
 
   if (!token) {
     return <Navigate to="/login" replace />;
   }
+
+  if (!isFingerprintComplete(token)) {
+    return <Navigate to="/fingerprint" replace />;
+  }
+
+  if (!isSessionSetupComplete(token)) {
+    return <Navigate to="/session-setup" replace />;
+  }
+
+  const accessDenied = permissions.ready && !permissions.canOpen(location.pathname);
 
   const hubTrail = useHubTrail(location.pathname);
   const leaf = findMenuLeaf(location.pathname);
@@ -112,7 +131,7 @@ export default function AdminLayout() {
   const sectionLabel = hubTrail
     ? hubTrail.sectionLabel
     : location.pathname.endsWith('/new')
-      ? 'HR Management'
+      ? 'Human Resource'
       : (findMenuParentLabel(location.pathname) ?? section?.label ?? 'Dashboard');
 
   const pageLabel = hubTrail
@@ -138,6 +157,7 @@ export default function AdminLayout() {
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       )}
 
+      <div className="app-shell-body">
       <div className="app-main">
         <Header
           isSidebarOpen={overallDashboard ? false : sidebarOpen}
@@ -165,9 +185,33 @@ export default function AdminLayout() {
                 <LoadingSpinner label="Loading page…" />
               </div>
             ) : null}
-            <Outlet />
+            <div
+              key={location.pathname}
+              className={`content-panel-page${pageLoading ? ' is-waiting' : ' is-entered'}`}
+            >
+              {!permissions.ready ? (
+                <LoadingSpinner label="Loading permissions…" />
+              ) : accessDenied ? (
+                <div className="sec-perm-denied">
+                  <h3>Access denied</h3>
+                  <p>Your role does not include permission to open this page.</p>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => navigate('/dashboard/overview')}
+                  >
+                    Go to Dashboard
+                  </button>
+                </div>
+              ) : (
+                <Outlet />
+              )}
+            </div>
           </div>
+          <PageWatermark />
         </div>
+      </div>
+      <Footer />
       </div>
     </div>
   );

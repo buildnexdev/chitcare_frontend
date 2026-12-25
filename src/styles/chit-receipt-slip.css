@@ -1,0 +1,283 @@
+.chit-receipt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(8, 16, 32, 0.55);
+}
+
+.chit-receipt-modal {
+  width: min(860px, 100%);
+  max-height: calc(100vh / 0.85 - 24px);
+  display: flex;
+  flex-direction: column;
+  background: #eef2f6;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+
+.chit-receipt-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #0f2744;
+  color: #fff;
+}
+
+.chit-receipt-modal-bar div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chit-receipt-print-btn,
+.chit-receipt-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.chit-receipt-print-btn {
+  padding: 6px 12px;
+  background: #1d4ed8;
+  color: #fff;
+  font-weight: 700;
+}
+
+.chit-receipt-print-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chit-receipt-close-btn {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.chit-receipt-modal-body {
+  overflow: auto;
+  padding: 16px;
+}
+
+.chit-receipt-loading {
+  margin: 24px 0;
+  text-align: center;
+  color: #334155;
+}
+
+.chit-receipt-slip {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 18px 20px 16px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #222;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.chit-receipt-slip-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.chit-receipt-slip-head img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.chit-receipt-slip-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.chit-receipt-slip-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.chit-receipt-slip h3 {
+  margin: 10px 0 8px;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.chit-receipt-slip-meta,
+.chit-receipt-slip-party-grid,
+.chit-receipt-slip-cheque,
+.chit-receipt-slip-foot {
+  display: grid;
+  gap: 8px 16px;
+}
+
+.chit-receipt-slip-meta {
+  grid-template-columns: 1fr 1fr auto;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #222;
+}
+
+.chit-receipt-slip p {
+  margin: 0 0 3px;
+}
+
+.chit-receipt-slip span {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-copy {
+  text-align: right;
+}
+
+.chit-receipt-slip-copy strong,
+.chit-receipt-slip-copy em {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.chit-receipt-slip-party {
+  padding: 8px 0;
+  border-bottom: 1px solid #222;
+}
+
+.chit-receipt-slip-party-title {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-party-grid {
+  grid-template-columns: 1.3fr 0.9fr;
+}
+
+.chit-receipt-slip-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.chit-receipt-slip-table th,
+.chit-receipt-slip-table td {
+  border: 1px solid #222;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.chit-receipt-slip-table th {
+  text-align: center;
+  font-size: 13px;
+}
+
+.chit-receipt-slip-table td div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chit-receipt-slip-table td span {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-table td b {
+  font-weight: 400;
+  text-align: right;
+}
+
+.chit-receipt-slip-table .is-total td b {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-table .is-total td {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-words,
+.chit-receipt-slip-note,
+.chit-receipt-slip-thanks {
+  margin-top: 8px;
+}
+
+.chit-receipt-slip-note {
+  font-size: 11px;
+}
+
+.chit-receipt-slip-cheque {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+
+.chit-receipt-slip-thanks {
+  font-weight: 700;
+}
+
+.chit-receipt-slip-foot {
+  grid-template-columns: 1fr auto;
+  margin-top: 18px;
+  align-items: end;
+}
+
+.chit-receipt-slip-sign {
+  text-align: right;
+}
+
+.chit-receipt-slip-sign span {
+  display: block;
+  margin-top: 28px;
+  font-weight: 700;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .chit-receipt-backdrop,
+  .chit-receipt-backdrop * {
+    visibility: visible !important;
+  }
+
+  .chit-receipt-backdrop {
+    position: static;
+    display: block;
+    padding: 0;
+    background: #fff;
+  }
+
+  .chit-receipt-modal,
+  .chit-receipt-modal-body {
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    background: #fff;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .chit-receipt-modal-bar {
+    display: none !important;
+  }
+
+  .chit-receipt-slip {
+    width: 100%;
+    border: 0;
+  }
+}

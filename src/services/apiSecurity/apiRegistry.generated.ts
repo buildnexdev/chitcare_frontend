@@ -12,6 +12,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
  ],
  [
   "GET",
+  "/api/auth/session-setup",
+  "FetchAuthSessionSetupListToken",
+  "FetchAuthSessionSetupListKey",
+  "385f86bb47467de83edbe0eedd3b8c6c87fd0ef4ce4a7d13c0516fe8a0b2510b"
+ ],
+ [
+  "GET",
   "/api/auth/profile",
   "FetchAuthProfileListToken",
   "FetchAuthProfileListKey",
@@ -471,6 +478,55 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "DeleteEmployeeToken",
   "DeleteEmployeeKey",
   "4beb67af83f6e034d8081175a2041b2eae96790918c7ddd39b113287014f8793"
+ ],
+ [
+  "GET",
+  "/api/staff",
+  "FetchStaffListToken",
+  "FetchStaffListKey",
+  "b6a96604d3c5b97408cd97f91d4f32367f8cf89d98c57940b3210e0c7394ccc6"
+ ],
+ [
+  "GET",
+  "/api/staff/:staffId",
+  "FetchStaffToken",
+  "FetchStaffKey",
+  "7406fc1427fc14b74e15a7d20f01f0ce09b85c8e347eb7163f6aaa752dab7144"
+ ],
+ [
+  "POST",
+  "/api/staff",
+  "AddStaffToken",
+  "AddStaffKey",
+  "031022db8bdd8a6ff14416189838251fa06ed0c98b19610875756a22a2c85e58"
+ ],
+ [
+  "PUT",
+  "/api/staff/:staffId",
+  "UpdateStaffToken",
+  "UpdateStaffKey",
+  "6fafe5bd6696eb7b4fe98b5165b1ff803609e174f0d2b3a8d49bf2d5bbf4dcd1"
+ ],
+ [
+  "PATCH",
+  "/api/staff/:staffId/activate",
+  "ModifyStaffActivateToken",
+  "ModifyStaffActivateKey",
+  "87b27d4aa21c60b70c41e19b035feafb899c4cb9cd3a5a0a6a8ffe4b9e55dc48"
+ ],
+ [
+  "PATCH",
+  "/api/staff/:staffId/deactivate",
+  "ModifyStaffDeactivateToken",
+  "ModifyStaffDeactivateKey",
+  "8a6bcfcffdafa962d412cdb111303bc0b43309fe3c4ed4dc67d63f25cc2e9960"
+ ],
+ [
+  "DELETE",
+  "/api/staff/:staffId",
+  "DeleteStaffToken",
+  "DeleteStaffKey",
+  "9fd0601905a1a8eb398e5b73f4901244e7e14c323734dcc24eb3c04fd5df990c"
  ],
  [
   "GET",
@@ -3042,6 +3098,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "27bc1161477e5780e6c1b896b0577d65ab4eac90fa8f4d4b93188b6a8e8e6bc1"
  ],
  [
+  "GET",
+  "/api/access-users/:userId",
+  "FetchAccessUserToken",
+  "FetchAccessUserKey",
+  "78d534d3db43e77780119cd06d5c36c83fc499632652ec767ce38dec23ec020c"
+ ],
+ [
   "POST",
   "/api/access-users",
   "AddAccessUserToken",
@@ -3075,6 +3138,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "AddAccessUserResetPasswordToken",
   "AddAccessUserResetPasswordKey",
   "290342b487d4e789d203617ca07d60dfb595071b89dd6a461060f87291067d3d"
+ ],
+ [
+  "GET",
+  "/api/access-control/me",
+  "FetchAccessControlMeListToken",
+  "FetchAccessControlMeListKey",
+  "5f19c801ef755cf18f2e3995a16d72d55ce7f149f6cb455161207cbbd2f7480d"
  ],
  [
   "GET",
@@ -3491,6 +3561,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
  ],
  [
   "GET",
+  "/api/pso/next-code",
+  "FetchPsoNextCodeListToken",
+  "FetchPsoNextCodeListKey",
+  "bb3e7108e7b886eab01854f0b79b0f655f92044efabeac9c926245c6c3c5bef4"
+ ],
+ [
+  "GET",
   "/api/pso",
   "FetchPsoListToken",
   "FetchPsoListKey",
@@ -3530,6 +3607,20 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "ModifyPsoStatusToken",
   "ModifyPsoStatusKey",
   "abc7d77a5fa686ec21f0bc3d8117997c7089b13346e771f288a679690d4c7456"
+ ],
+ [
+  "GET",
+  "/api/unique-codes/next",
+  "FetchUniqueCodeNextListToken",
+  "FetchUniqueCodeNextListKey",
+  "48e2ea74403aa0a8c5fce407a12feeec96940360cfc590b04873616f4b743159"
+ ],
+ [
+  "GET",
+  "/api/unique-codes/record",
+  "FetchUniqueCodeRecordListToken",
+  "FetchUniqueCodeRecordListKey",
+  "671a0657c52fe099a6b9e3b6ae1d85f1cd288e4d4e1d94ae3ad4e4da966aa680"
  ],
  [
   "GET",
@@ -4433,6 +4524,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "FetchStaffTrBookIssueLookupBookListToken",
   "FetchStaffTrBookIssueLookupBookListKey",
   "f89ea420effb9a3c3a8bb2ad7f1253837fed94331dacc5cd4a03d823ab32af6f"
+ ],
+ [
+  "GET",
+  "/api/staff-tr-book-issues/lookups/staff",
+  "FetchStaffTrBookIssueLookupStaffListToken",
+  "FetchStaffTrBookIssueLookupStaffListKey",
+  "cb117b6dccc2bcffd0c567bc6ff4689a5b68257d53a796748abe92c4190567f3"
  ],
  [
   "GET",

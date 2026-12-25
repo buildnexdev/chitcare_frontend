@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -163,7 +163,7 @@ export default function PettyCashLedgerPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Petty Cash Ledger"
         description="Account-wise petty cash entries with running closing balances for a period."
@@ -231,6 +231,7 @@ export default function PettyCashLedgerPage() {
           canPrint={generated && !loading && groups.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

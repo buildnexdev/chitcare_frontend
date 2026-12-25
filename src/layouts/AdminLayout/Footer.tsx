@@ -2,68 +2,56 @@
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
- * @description This file contains the footer for the layouts admin layout.
+ * @description Default footer shown on every workspace page.
  */
-import { FileText, Gem, Tag } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Heart } from 'lucide-react';
+import { generalSettingsApi } from '../../services/generalSettingsService';
 import '../../styles/footer.css';
-
-/*
- * This function is used to define the FooterProps type.
-*/
-type FooterProps = {
-  pageLabel?: string;
-  version?: string;
-};
 
 const APP_VERSION = '0.0.1';
 
-/*
- * This function is used to define the Footer type.
-*/
-export default function Footer({ pageLabel, version = APP_VERSION }: FooterProps) {
+let companyNameCache = '';
+
+export default function Footer() {
+  const [companyName, setCompanyName] = useState(companyNameCache);
+
+  useEffect(() => {
+    let cancelled = false;
+    void generalSettingsApi
+      .get()
+      .then((settings) => {
+        if (cancelled) return;
+        const nextName = settings.company.companyName || '';
+        companyNameCache = nextName;
+        setCompanyName(nextName);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const year = new Date().getFullYear();
+  const label = companyName || '—';
 
   return (
     <footer className="app-footer" role="contentinfo">
       <div className="app-footer-inner">
-        <div className="app-footer-left">
-          <span className="app-footer-brand">
-            <span className="app-footer-brand-icon" aria-hidden="true">
-              <Gem size={12} />
-            </span>
-            Chit Solution
-          </span>
-          <span className="app-footer-copy">
-            © {year}
-            <a
-              href="https://buildnexdev.in"
-              target="_blank"
-              rel="noreferrer"
-              className="app-footer-link"
-            >
-              buildnexdev.in
-            </a>
-          </span>
-        </div>
-
-        <div className="app-footer-center">
-          <span className="app-footer-live" title="System live">
-            <span className="app-footer-live-dot" aria-hidden="true" />
-            Live
-          </span>
-        </div>
-
-        <div className="app-footer-right">
-          {pageLabel ? (
-            <span className="app-footer-chip">
-              <FileText size={12} aria-hidden="true" />
-              {pageLabel}
-            </span>
-          ) : null}
-          <span className="app-footer-chip is-version">
-            <Tag size={12} aria-hidden="true" />v{version}
-          </span>
-        </div>
+        <p className="app-footer-left">
+          {label} © {year} {label}. All rights reserved.
+        </p>
+        <p className="app-footer-right">
+          Version {APP_VERSION}
+          <span aria-hidden="true"> · </span>
+          Developed by
+          <Heart className="app-footer-heart" size={13} fill="currentColor" aria-hidden="true" />
+          Buildnexdev Software Team
+          <span aria-hidden="true"> · </span>
+          <a href="https://buildnexdev.in" target="_blank" rel="noreferrer">
+            buildnexdev.in
+          </a>
+        </p>
       </div>
     </footer>
   );

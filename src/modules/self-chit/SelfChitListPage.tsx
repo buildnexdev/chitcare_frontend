@@ -9,15 +9,10 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
-  LayoutGrid,
-  List,
   Pencil,
-  Phone,
   Plus,
   Search,
   Trash2,
-  UserRound,
-  Users,
   UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -32,35 +27,10 @@ import { branchApi, type BranchRecord } from '../../services/branchService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { selfChitApi, type SelfChitRecord } from '../../services/selfChitService';
 import '../../styles/chit-group-list.css';
-import '../../styles/enrollment-list.css';
+import '../../styles/self-chit-list.css';
 import '../../styles/list-views.css';
 
 const ENTRY_PATH = '/masters/members/self-chit-entry';
-const VIEW_MODE_KEY = 'self-chit-list-view';
-
-/*
- * This function is used to define the ViewMode type.
-*/
-type ViewMode = 'table' | 'grid';
-
-/*
- * This function is used to define the readViewMode type.
-*/
-const readViewMode = (): ViewMode =>
-  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
-
-/*
- * This function is used to define the initials type.
-*/
-const initials = (name: string | null | undefined) =>
-  (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase() || '—';
 
 /*
  * This function is used to define the personNames type.
@@ -93,12 +63,6 @@ export default function SelfChitListPage() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SelfChitRecord | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
-
-  const changeViewMode = (mode: ViewMode) => {
-    setViewMode(mode);
-    localStorage.setItem(VIEW_MODE_KEY, mode);
-  };
 
   const [filterBranchId, setFilterBranchId] = useState('');
   const [dateRange, setDateRange] = useState('current-year');
@@ -158,8 +122,6 @@ export default function SelfChitListPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
-  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
@@ -194,7 +156,7 @@ export default function SelfChitListPage() {
   };
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--self-chits">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -205,29 +167,38 @@ export default function SelfChitListPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          <div className="cg-list-header-right">
-            <div className="lv-toggle" role="group" aria-label="Change view">
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'table'}
-                title="Table view"
-                onClick={() => changeViewMode('table')}
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <span>Branch</span>
+              <select
+                value={filterBranchId}
+                onChange={(event) => setFilterBranchId(event.target.value)}
               >
-                <List size={15} />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'grid'}
-                title="Grid view"
-                onClick={() => changeViewMode('grid')}
-              >
-                <LayoutGrid size={15} />
-                <span>Grid</span>
+                <option value="">All Branches</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={branch.branchID}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Date Range</span>
+              <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+                <option value="current-year">Current Year</option>
+                <option value="last-year">Last Year</option>
+                <option value="all">All Years</option>
+              </select>
+            </label>
+
+            <div className="cg-filter-actions">
+              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                View
               </button>
             </div>
+          </div>
+          <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -259,188 +230,77 @@ export default function SelfChitListPage() {
           </div>
         </header>
 
-        <div className="cg-list-filters">
-          <label className="cg-filter-field">
-            <span>Branch</span>
-            <select
-              value={filterBranchId}
-              onChange={(event) => setFilterBranchId(event.target.value)}
-            >
-              <option value="">All Branches</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={branch.branchID}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Date Range</span>
-            <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
-              <option value="current-year">Current Year</option>
-              <option value="last-year">Last Year</option>
-              <option value="all">All Years</option>
-            </select>
-          </label>
-
-          <div className="cg-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-          </div>
-        </div>
-
-        {viewMode === 'grid' ? (
-          <div className="lv-grid-wrap">
-            {loading ? (
-              <div className="lv-grid-state">
-                <LoadingSpinner label="Loading self chits…" size="sm" />
-              </div>
-            ) : records.length === 0 ? (
-              <div className="lv-grid-state">No self chits found for the selected filters.</div>
-            ) : (
-              <div className="lv-grid">
-                {records.map((row) => (
-                  <article key={row.selfChitId} className="lv-card">
-                    <header className="lv-card-head">
-                      <div className="lv-card-avatar" aria-hidden="true">
-                        {initials(row.primaryMemberName)}
-                      </div>
-                      <div className="lv-card-title-wrap">
-                        <h3 className="lv-card-title">{row.primaryMemberName ?? '—'}</h3>
-                        <span className="lv-card-sub">{row.primaryMemberCode || '—'}</span>
-                      </div>
-                    </header>
-
-                    <div className="lv-card-amount">
-                      <span>Persons</span>
-                      <strong>{row.personCount}</strong>
-                    </div>
-
-                    <dl className="lv-card-meta">
-                      <div>
-                        <dt>
-                          <UserRound size={13} /> S/o D/o
-                        </dt>
-                        <dd>{row.fatherHusbandName ?? '—'}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <Phone size={13} /> Mobile
-                        </dt>
-                        <dd>{row.mobileNumber ?? '—'}</dd>
-                      </div>
-                      <div className="lv-card-meta-wide">
-                        <dt>
-                          <Users size={13} /> Names
-                        </dt>
-                        <dd>{personNames(row)}</dd>
-                      </div>
-                    </dl>
-
-                    <footer className="lv-card-actions">
-                      <button
-                        type="button"
-                        className="lv-card-btn is-edit"
-                        onClick={() => openEdit(row)}
-                      >
-                        <Pencil size={14} /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="lv-card-btn is-delete"
-                        title="Delete"
-                        disabled={deleteBusy}
-                        onClick={() => requestDelete(row)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </footer>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
+          <table className="cg-table cg-table--legacy lv-table">
             <thead>
               <tr>
-                <th className="is-center">S.No</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Delete</th>
                 <th>Name</th>
                 <th>S/o D/o</th>
                 <th>Mobile</th>
                 <th className="is-center">No. Of Persons</th>
                 <th>Names</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={8} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={7} className="cg-table-state">
                     <LoadingSpinner label="Loading self chits…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="cg-table-state">
+                <tr className="cg-table-msg-row">
+                  <td colSpan={7} className="cg-table-state">
                     No self chits found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row, index) => {
-                  const serial = (safePage - 1) * pageSize + index + 1;
-                  return (
-                    <tr key={row.selfChitId}>
-                      <td className="is-center">{serial}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">
-                            {row.primaryMemberName ?? '—'}
-                          </span>
-                          <span className="enr-stack-sub">{row.primaryMemberCode || '—'}</span>
-                        </div>
-                      </td>
-                      <td>{row.fatherHusbandName ?? '—'}</td>
-                      <td>{row.mobileNumber ?? '—'}</td>
-                      <td className="is-center">{row.personCount}</td>
-                      <td>{personNames(row)}</td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-delete"
-                          title="Delete"
-                          disabled={deleteBusy}
-                          onClick={() => requestDelete(row)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                records.map((row) => (
+                  <tr key={row.selfChitId} className="cg-table-row">
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-edit"
+                        title="Edit"
+                        aria-label={`Edit ${row.primaryMemberName ?? 'self chit'}`}
+                        onClick={() => openEdit(row)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-delete"
+                        title="Delete"
+                        aria-label={`Delete ${row.primaryMemberName ?? 'self chit'}`}
+                        disabled={deleteBusy}
+                        onClick={() => requestDelete(row)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                    <td>
+                      <span className="cg-group-name">{row.primaryMemberName ?? '—'}</span>
+                    </td>
+                    <td>{row.fatherHusbandName ?? '—'}</td>
+                    <td>{row.mobileNumber ?? '—'}</td>
+                    <td className="is-center">{row.personCount}</td>
+                    <td className="sch-names" title={personNames(row)}>
+                      {personNames(row)}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            Showing {from}-{to} of {total}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
 
           <div className="cg-footer-controls">

@@ -20,6 +20,7 @@ const ENTRY_PATH = '/transactions/suite-file/decree-details-entry';
 export default function SuitFileDecreeListPage() {
   return (
     <TxnListPage<SuitFileDecreeRecord>
+      classic
       icon={<Gavel size={18} />}
       title="Decree Details"
       entityLabel="decree"

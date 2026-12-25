@@ -1,0 +1,89 @@
+/* Self Chit List matched to the chit group list. */
+
+.cg-list-page--self-chits .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+}
+
+.cg-list-page--self-chits .cg-list-header-left {
+  flex: 0 0 auto;
+}
+
+.cg-list-page--self-chits .cg-list-title {
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.cg-list-page--self-chits .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cg-list-page--self-chits .cg-filter-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 148px;
+}
+
+.cg-list-page--self-chits .cg-filter-field span {
+  white-space: nowrap;
+}
+
+.cg-list-page--self-chits .cg-filter-field select,
+.cg-list-page--self-chits .cg-filter-field input {
+  min-width: 0;
+}
+
+.cg-list-page--self-chits .cg-filter-actions {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.cg-list-page--self-chits .cg-list-header-right {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.cg-list-page--self-chits .cg-view-btn {
+  width: auto;
+  min-width: 68px;
+}
+
+.cg-list-page--self-chits .cg-table-wrap {
+  background: #ffffff;
+}
+
+.sch-names {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .cg-list-page--self-chits .cg-list-header,
+  .cg-list-page--self-chits .cg-list-filters {
+    flex-wrap: nowrap;
+  }
+
+  .cg-list-page--self-chits .cg-list-filters {
+    display: flex;
+    padding: 0;
+  }
+
+  .cg-list-page--self-chits .cg-list-header-right {
+    width: auto;
+  }
+}

@@ -5,18 +5,15 @@
  * @description This file contains the credit balance return form page for the credit balance returns.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CreditCard, Ticket, Undo2, UserRound, Wallet } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { CreditCard, Undo2, UserRound, Wallet } from 'lucide-react';
+import { useRef, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import { LoadingSpinner } from '../../components/ui';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -29,7 +26,14 @@ import {
   type CreditBalanceReturnFormValues,
 } from '../../services/creditBalanceReturnService';
 import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/credit-balance-return-entry-list';
@@ -108,6 +112,8 @@ export default function CreditBalanceReturnFormPage() {
   const navigate = useNavigate();
   const returnId = id ? Number(id) : null;
   const isEdit = returnId !== null && !Number.isNaN(returnId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<CreditBalanceReturnFormValues>(
     emptyCreditBalanceReturnForm()
@@ -153,6 +159,16 @@ export default function CreditBalanceReturnFormPage() {
       if (!isEdit && branchRows.length === 1) {
         const only = String(branchRows[0].branchID);
         setInitialValues((current) => ({ ...current, branchId: current.branchId || only }));
+        void creditBalanceReturnApi
+          .nextNumber(Number(only), DEFAULT_SERIES)
+          .then((next) =>
+            setInitialValues((current) => ({
+              ...current,
+              paymentSeries: next.paymentSeries || DEFAULT_SERIES,
+              paymentNo: String(next.paymentNo),
+            }))
+          )
+          .catch(() => undefined);
       }
     });
   }, [isEdit]);
@@ -168,7 +184,11 @@ export default function CreditBalanceReturnFormPage() {
     void (async () => {
       try {
         const record = await creditBalanceReturnApi.get(returnId);
-        if (!cancelled) setInitialValues(recordToCreditBalanceReturnForm(record));
+        if (!cancelled) {
+          const form = recordToCreditBalanceReturnForm(record);
+          setInitialValues(form);
+          if (form.groupId) void loadTickets(form.groupId);
+        }
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load credit balance return.'));
       } finally {
@@ -178,13 +198,33 @@ export default function CreditBalanceReturnFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [isEdit, returnId]);
+  }, [isEdit, returnId, loadTickets]);
 
   const groupsForBranch = useCallback(
     (branchId: string) =>
       branchId ? allGroups.filter((group) => group.branchId === Number(branchId)) : allGroups,
     [allGroups]
   );
+
+  const loadNextNumber = async (
+    branchId: string,
+    series: string,
+    setValues: (patch: Partial<CreditBalanceReturnFormValues>) => void
+  ) => {
+    if (isEdit || !branchId) return;
+    try {
+      const next = await creditBalanceReturnApi.nextNumber(
+        Number(branchId),
+        series.trim() || DEFAULT_SERIES
+      );
+      setValues({
+        paymentSeries: next.paymentSeries || DEFAULT_SERIES,
+        paymentNo: String(next.paymentNo),
+      });
+    } catch {
+      setValues({ paymentSeries: series.trim() || DEFAULT_SERIES, paymentNo: '' });
+    }
+  };
 
   const loadPreview = async (
     branchId: string,
@@ -224,95 +264,157 @@ export default function CreditBalanceReturnFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: CreditBalanceReturnFormValues, helpers: FormikHelpers<CreditBalanceReturnFormValues>) => {
+    const blank = emptyCreditBalanceReturnForm();
+    const next: CreditBalanceReturnFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      paymentDate: values.paymentDate || blank.paymentDate,
+      paymentSeries: values.paymentSeries || blank.paymentSeries,
+    };
+    if (next.branchId) {
+      try {
+        const numbered = await creditBalanceReturnApi.nextNumber(Number(next.branchId), next.paymentSeries.trim() || DEFAULT_SERIES);
+        next.paymentSeries = numbered.paymentSeries || DEFAULT_SERIES;
+        next.paymentNo = String(numbered.paymentNo);
+      } catch {
+        next.paymentNo = '';
+      }
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: CreditBalanceReturnFormValues,
     helpers: FormikHelpers<CreditBalanceReturnFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildCreditBalanceReturnPayload(values);
       if (isEdit && returnId) {
         await creditBalanceReturnApi.update(returnId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Credit balance return updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Credit balance return updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await creditBalanceReturnApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Credit balance return of ₹${money(num(values.amount))} saved for ${values.paidTo}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save credit balance return.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<Undo2 size={18} />}
-      title={isEdit ? 'Edit Credit Balance Return' : 'New Credit Balance Return'}
-      subtitle="Transactions → Members → Credit Balance Return Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof CreditBalanceReturnFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<CreditBalanceReturnFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
+  const title = isEdit ? 'Edit Payment Entry' : 'Payment Entry';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Ticket size={15} />} title="Ticket">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading credit balance return…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<CreditBalanceReturnFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const loaded = Boolean(values.groupMemberId) && !loadingPreview;
+          const amountText = (value: string) => (loaded ? money(num(value)) : '—');
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Undo2 size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity="creditBalanceReturn"
+                  label="Return Code"
+                  recordId={returnId}
+                />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Wallet size={15} aria-hidden="true" />
+                      Credit Balance Return
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({
+                              branchId: event.target.value,
+                              groupId: '',
+                              ticketNumber: '',
+                              ...clearedPosition,
+                            });
+                            setTickets([]);
+                            setPreviewError(null);
+                            void loadNextNumber(event.target.value, values.paymentSeries, patch);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Group & Tkt No" required>
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({
-                                branchId: event.target.value,
-                                groupId: '',
-                                ticketNumber: '',
-                                paymentNo: '',
-                                ...clearedPosition,
-                              });
-                              setTickets([]);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={isEdit || !values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ticketNumber: '', ...clearedPosition });
@@ -325,252 +427,239 @@ export default function CreditBalanceReturnFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((group) => (
                               <option key={group.groupId} value={String(group.groupId)}>
-                                {group.groupCode} — {group.groupName}
+                                {group.groupCode}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
-                          <Field
-                            as="select"
-                            id="ticketNumber"
-                            name="ticketNumber"
-                            disabled={isEdit || !values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber') || invalid('groupMemberId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const ticketNumber = event.target.value;
-                              void setFieldValue('ticketNumber', ticketNumber);
-                              void loadPreview(
-                                values.branchId,
-                                values.groupId,
-                                ticketNumber,
-                                values.paymentSeries,
-                                patch
-                              );
-                            }}
-                          >
-                            <option value="">
-                              {!values.groupId
-                                ? 'Select group first'
-                                : loadingTickets
-                                  ? 'Loading tickets…'
-                                  : tickets.length
-                                    ? 'Select ticket'
-                                    : 'No tickets in this group'}
-                            </option>
-                            {values.ticketNumber &&
-                            !tickets.some(
-                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
-                            ) ? (
-                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
-                            ) : null}
+                          <Field name="ticketNumber">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                type="text"
+                                disabled={isEdit || !values.groupId || loadingTickets}
+                                aria-label="Ticket number"
+                                list="credit-balance-tickets"
+                                onChange={(event) => {
+                                  field.onChange(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    values.paymentSeries,
+                                    patch
+                                  );
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    values.paymentSeries,
+                                    patch
+                                  );
+                                }}
+                              />
+                            )}
+                          </Field>
+                          <datalist id="credit-balance-tickets">
                             {tickets.map((ticket) => {
                               const value = ticket.ticketNumber || ticket.chitNumber || '';
                               return value ? (
-                                <option key={ticket.groupMemberId} value={value}>
-                                  {value} — {ticket.subscriberName}
-                                </option>
+                                <option key={ticket.groupMemberId} value={value} />
                               ) : null;
                             })}
+                          </datalist>
+                        </span>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                        {values.ticketNumber ? <EntryError name="groupMemberId" /> : null}
+                      </EntryRow>
+                      <EntryRow label="Paid To">
+                        <input
+                          readOnly
+                          value={loadingPreview ? 'Loading…' : values.paidTo}
+                          aria-label="Paid To"
+                        />
+                      </EntryRow>
+                      <EntryRow label="Series & No" required>
+                        <span className="rc-series-pair">
+                          <Field name="paymentSeries" readOnly={isEdit} maxLength={40} />
+                          <Field name="paymentNo">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                readOnly={isEdit}
+                                inputMode="numeric"
+                                maxLength={9}
+                                onChange={(event) =>
+                                  void setFieldValue('paymentNo', event.target.value.replace(/\D/g, ''))
+                                }
+                              />
+                            )}
                           </Field>
-                          <MasterFieldError name="ticketNumber" />
-                          {values.ticketNumber && !previewError ? (
-                            <MasterFieldError name="groupMemberId" />
-                          ) : null}
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<Wallet size={15} />} title="Return Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="paymentSeries">Series &amp; No</ReqLabel>
-                          <div className="d-flex gap-2">
-                            <Field
-                              id="paymentSeries"
-                              name="paymentSeries"
-                              readOnly={isEdit}
-                              maxLength={40}
-                              className={`form-control${invalid('paymentSeries')}`}
-                              style={{ maxWidth: 90 }}
-                            />
-                            <Field
-                              id="paymentNo"
-                              name="paymentNo"
-                              readOnly={isEdit}
-                              inputMode="numeric"
-                              maxLength={9}
-                              placeholder="Auto"
-                              className={`form-control${invalid('paymentNo')}`}
-                              onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                                void setFieldValue('paymentNo', event.target.value.replace(/\D/g, ''))
+                        </span>
+                        <EntryError name="paymentSeries" />
+                        <EntryError name="paymentNo" />
+                      </EntryRow>
+                      <EntryRow label="Tran.Date" required>
+                        <DateField name="paymentDate" />
+                        <EntryError name="paymentDate" />
+                      </EntryRow>
+                      <EntryRow label="All Accounts" required>
+                        <Field
+                          as="select"
+                          name="accountId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const accountId = event.target.value;
+                            const account = accounts.find(
+                              (row) => String(row.accountId) === accountId
+                            );
+                            patch({ accountId, accountName: account?.accountName ?? '' });
+                          }}
+                        >
+                          <option value="">All Accounts</option>
+                          {accounts.map((account) => (
+                            <option key={account.accountId} value={String(account.accountId)}>
+                              {account.accountName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="accountId" />
+                      </EntryRow>
+                      <EntryRow label="Narration">
+                        <Field name="narration" as="textarea" rows={3} maxLength={500} />
+                        <EntryError name="narration" />
+                      </EntryRow>
+                      <EntryRow label="Amount" required>
+                        <Field name="amount">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue('amount', sanitizeMoney(event.target.value))
                               }
                             />
-                          </div>
-                          <MasterFieldError name="paymentSeries" />
-                          <MasterFieldError name="paymentNo" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="paymentDate">Transaction Date</ReqLabel>
-                          <Field
-                            id="paymentDate"
-                            name="paymentDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('paymentDate')}`}
-                          />
-                          <MasterFieldError name="paymentDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="amount">Amount (₹)</ReqLabel>
-                          <Field
-                            id="amount"
-                            name="amount"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('amount')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('amount', sanitizeMoney(event.target.value))
-                            }
-                          />
-                          <MasterFieldError name="amount" />
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel required htmlFor="accountId">Paid From Account</ReqLabel>
-                          <Field
-                            as="select"
-                            id="accountId"
-                            name="accountId"
-                            className={`form-select${invalid('accountId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const accountId = event.target.value;
-                              const account = accounts.find(
-                                (row) => String(row.accountId) === accountId
-                              );
-                              patch({ accountId, accountName: account?.accountName ?? '' });
-                            }}
-                          >
-                            <option value="">Select account</option>
-                            {accounts.map((account) => (
-                              <option key={account.accountId} value={String(account.accountId)}>
-                                {account.accountName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="accountId" />
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel htmlFor="narration">Narration</ReqLabel>
-                          <Field
-                            id="narration"
-                            name="narration"
-                            as="textarea"
-                            rows={2}
-                            maxLength={500}
-                            placeholder="Optional note for this return"
-                            className={`form-control${invalid('narration')}`}
-                          />
-                          <div className="d-flex justify-content-between">
-                            <MasterFieldError name="narration" />
-                            <small className="text-muted ms-auto">{values.narration.length}/500</small>
-                          </div>
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<CreditCard size={15} />}
-                      title="Cheque Details"
-                      hint="Leave blank for cash payments."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="chequeNumber">Cheque Number</ReqLabel>
-                          <Field
-                            id="chequeNumber"
-                            name="chequeNumber"
-                            maxLength={60}
-                            className={`form-control${invalid('chequeNumber')}`}
-                          />
-                          <MasterFieldError name="chequeNumber" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required={Boolean(values.chequeNumber.trim())} htmlFor="chequeDate">
-                            Cheque Date
-                          </ReqLabel>
-                          <Field
-                            id="chequeDate"
-                            name="chequeDate"
-                            type="date"
-                            className={`form-control${invalid('chequeDate')}`}
-                          />
-                          <MasterFieldError name="chequeDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview ? 'Loading member…' : values.paidTo || 'No ticket selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.paidTo
-                              ? `Ticket ${values.ticketNumber}`
-                              : 'Pick a group and ticket to see the credit balance'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Payable</span>
-                          <strong>₹{money(num(values.payable))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Paid</span>
-                          <strong>₹{money(num(values.paid))}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Net Payable</span>
-                        <strong>₹{money(num(values.netPayable))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>This return</dt>
-                        <dd>₹{money(num(values.amount))}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                          )}
+                        </Field>
+                        <EntryError name="amount" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
+
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <CreditCard size={15} aria-hidden="true" />
+                      Cheque / D.D. Details
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Number">
+                        <Field name="chequeNumber" maxLength={60} />
+                        <EntryError name="chequeNumber" />
+                      </EntryRow>
+                      <EntryRow label="Cheque Date" required={Boolean(values.chequeNumber.trim())}>
+                        <DateField name="chequeDate" />
+                        <EntryError name="chequeDate" />
+                      </EntryRow>
+                    </div>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Return' : 'Save Return'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <aside className="rc-entry-side">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Member Information
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Name</span>
+                        <strong>{loadingPreview ? 'Loading…' : values.paidTo || '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Address</span>
+                        <strong style={{ whiteSpace: 'pre-wrap' }}>
+                          {values.memberAddress || '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </section>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Wallet size={15} aria-hidden="true" />
+                      Status
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Payable</span>
+                        <strong>{amountText(values.payable)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Paid</span>
+                        <strong>{amountText(values.paid)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Net Payable</span>
+                        <strong>{amountText(values.netPayable)}</strong>
+                      </div>
+                    </div>
+                  </section>
+                </aside>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip('Credit Balance Return', [
+                    ['Series & No', `${values.paymentSeries} ${values.paymentNo}`.trim()],
+                    ['Date', values.paymentDate],
+                    ['Ticket', values.ticketNumber],
+                    ['Paid To', values.paidTo],
+                    ['Account', values.accountName],
+                    ['Amount', values.amount ? money(num(values.amount)) : '—'],
+                    ['Net Payable', loaded ? money(num(values.netPayable)) : '—'],
+                    ['Cheque No', values.chequeNumber],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

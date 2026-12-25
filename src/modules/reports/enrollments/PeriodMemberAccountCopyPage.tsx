@@ -16,7 +16,7 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
@@ -177,7 +177,7 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title={title}
         description={`${period} chit receipts and adjustments for a single member ticket.`}
@@ -281,6 +281,7 @@ export default function PeriodMemberAccountCopyPage({ period }: Props) {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf({ ...exportInput(), orientation: 'portrait' })}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

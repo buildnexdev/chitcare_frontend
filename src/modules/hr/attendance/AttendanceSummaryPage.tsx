@@ -2,16 +2,15 @@
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
- * @description This file contains the attendance summary page for the hr attendance.
+ * @description Attendance summary in the compact report register layout.
  */
 import {
   BarChart3,
-  CalendarDays,
   CalendarPlus,
   FileDown,
   FileSpreadsheet,
   LayoutGrid,
-  ListFilter,
+  MessageCircle,
   RotateCcw,
   Search,
   Table2,
@@ -21,7 +20,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { attendanceApi, type SummaryResult } from '../../../services/attendanceService';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from '../../reports/enrollments/reportExport';
+import { exportReportExcel, exportReportPdf, sendReportWhatsApp, type ReportExportInput } from '../../reports/enrollments/reportExport';
 import { ReportCard, ReportStat, ReportTableState } from '../../reports/enrollments/reportShared';
 import { SecuritySearch } from '../../userAccess/securityShared';
 import {
@@ -35,34 +34,20 @@ import {
 } from './attendanceShared';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
+import '../../../styles/report-page.css';
 import '../../../styles/attendance.css';
 
-/*
- * This function is used to define the Filters type.
-*/
 type Filters = { month: string; branchId: string; department: string; search: string };
-
-/*
- * This function is used to define the View type.
-*/
 type View = 'totals' | 'calendar';
 
 const VIEW_KEY = 'chitsolution-attendance-summary-view';
-
-/*
- * This function is used to define the defaultFilters type.
-*/
 const defaultFilters = (): Filters => ({ month: localToday().slice(0, 7), branchId: '', department: '', search: '' });
-
-/*
- * This function is used to define the percentTone type.
-*/
 const percentTone = (value: number | null) =>
   value === null ? 'none' : value >= 90 ? 'good' : value >= 75 ? 'fair' : 'poor';
 
-/*
- * This function is used to define the AttendanceSummaryPage type.
-*/
+/**
+ * @description Attendance summary page
+ */
 export default function AttendanceSummaryPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();
@@ -97,71 +82,80 @@ export default function AttendanceSummaryPage() {
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
     setFilters((prev) => ({ ...prev, [key]: value }));
 
+  const apply = () => setApplied({ ...filters, search: filters.search.trim() });
+  const resetFilters = () => {
+    const fresh = defaultFilters();
+    setFilters(fresh);
+    setApplied(fresh);
+  };
+
   const rows = useMemo(() => result?.data ?? [], [result]);
   const totals = result?.summary.totals;
   const period = monthLabel(applied.month);
   const todayDay = applied.month === localToday().slice(0, 7) ? Number(localToday().slice(8, 10)) : 0;
 
-  const runExport = (kind: 'pdf' | 'excel') => {
+  const buildExport = (): ReportExportInput => ({
+    title: 'Attendance Summary',
+    fileName: `attendance-summary-${applied.month}`,
+    orientation: 'landscape',
+    meta: [
+      ['Month', period],
+      ['Branch', branches.find((branch) => String(branch.branchID) === applied.branchId)?.branchName ?? 'All branches'],
+      ['Department', applied.department || 'All'],
+    ],
+    columns: [
+      { header: 'S.No', align: 'center' },
+      { header: 'Emp Code' },
+      { header: 'Employee' },
+      { header: 'Department' },
+      { header: 'Present', align: 'center' },
+      { header: 'Late', align: 'center' },
+      { header: 'Half Day', align: 'center' },
+      { header: 'Absent', align: 'center' },
+      { header: 'Leave', align: 'center' },
+      { header: 'On Duty', align: 'center' },
+      { header: 'Week Off', align: 'center' },
+      { header: 'Holiday', align: 'center' },
+      { header: 'Not Marked', align: 'center' },
+      { header: 'Payable Days', align: 'center' },
+      { header: 'Hours', align: 'center' },
+      { header: 'Attendance %', align: 'center' },
+    ],
+    rows: rows.map((row, index) => [
+      index + 1,
+      row.employeeCode ?? '—',
+      row.fullName ?? '—',
+      row.department ?? '—',
+      row.counts.Present,
+      row.counts.Late,
+      row.counts['Half Day'],
+      row.counts.Absent,
+      row.counts.Leave,
+      row.counts['On Duty'],
+      row.counts['Week Off'],
+      row.counts.Holiday,
+      row.unmarked,
+      row.payableDays,
+      row.workHours,
+      row.attendancePercent === null ? '—' : `${row.attendancePercent}%`,
+    ]),
+  });
+
+  const runExport = (kind: 'pdf' | 'excel' | 'whatsapp') => {
     if (!rows.length) {
       showNotification('Export', 'No employees to export.', 'warning');
       return;
     }
-    const input: ReportExportInput = {
-      title: 'Attendance Summary',
-      fileName: `attendance-summary-${applied.month}`,
-      orientation: 'landscape',
-      meta: [
-        ['Month', period],
-        ['Branch', branches.find((branch) => String(branch.branchID) === applied.branchId)?.branchName ?? 'All branches'],
-        ['Department', applied.department || 'All'],
-      ],
-      columns: [
-        { header: 'S.No', align: 'center' },
-        { header: 'Emp Code' },
-        { header: 'Employee' },
-        { header: 'Department' },
-        { header: 'Present', align: 'center' },
-        { header: 'Late', align: 'center' },
-        { header: 'Half Day', align: 'center' },
-        { header: 'Absent', align: 'center' },
-        { header: 'Leave', align: 'center' },
-        { header: 'On Duty', align: 'center' },
-        { header: 'Week Off', align: 'center' },
-        { header: 'Holiday', align: 'center' },
-        { header: 'Not Marked', align: 'center' },
-        { header: 'Payable Days', align: 'center' },
-        { header: 'Hours', align: 'center' },
-        { header: 'Attendance %', align: 'center' },
-      ],
-      rows: rows.map((row, index) => [
-        index + 1,
-        row.employeeCode ?? '—',
-        row.fullName ?? '—',
-        row.department ?? '—',
-        row.counts.Present,
-        row.counts.Late,
-        row.counts['Half Day'],
-        row.counts.Absent,
-        row.counts.Leave,
-        row.counts['On Duty'],
-        row.counts['Week Off'],
-        row.counts.Holiday,
-        row.unmarked,
-        row.payableDays,
-        row.workHours,
-        row.attendancePercent === null ? '—' : `${row.attendancePercent}%`,
-      ]),
-    };
-    if (kind === 'pdf') exportReportPdf(input);
+    const input = buildExport();
+    if (kind === 'whatsapp') sendReportWhatsApp(input);
+    else if (kind === 'pdf') exportReportPdf(input);
     else exportReportExcel(input);
   };
 
   return (
-    <div className="emp-list-page att-page">
+    <div className="emp-list-page rpt-page sec-log-page att-page">
       <PageHeader
         title="Attendance Summary"
-        description="Month-wise attendance totals, payable days and a day-by-day calendar for every employee."
         icon={BarChart3}
         actions={
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(ENTRY_PATH)}>
@@ -171,11 +165,10 @@ export default function AttendanceSummaryPage() {
         }
       />
 
-      <ReportCard title="Filters" icon={ListFilter}>
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3">
-          <div className="col-xl-3 col-md-4 col-sm-6">
-            <label className="form-label" htmlFor="att-month">Month</label>
+      <ReportCard className="d-print-none">
+        <div className="sec-log-filters">
+          <label>
+            <span>Month</span>
             <input
               id="att-month"
               type="month"
@@ -184,8 +177,9 @@ export default function AttendanceSummaryPage() {
               max={localToday().slice(0, 7)}
               onChange={(event) => setFilter('month', event.target.value || localToday().slice(0, 7))}
             />
-          </div>
+          </label>
           <BranchDepartmentFilters
+            compact
             branches={branches}
             departments={departments}
             branchId={filters.branchId}
@@ -193,50 +187,24 @@ export default function AttendanceSummaryPage() {
             onBranch={(value) => setFilter('branchId', value)}
             onDepartment={(value) => setFilter('department', value)}
           />
-          <div className="col-xl-3 col-md-12 d-flex align-items-end gap-2">
-            <button
-              type="button"
-              className="btn btn-light rpt-btn"
-              onClick={() => {
-                const fresh = defaultFilters();
-                setFilters(fresh);
-                setApplied(fresh);
-              }}
-            >
+          <label className="sec-log-search">
+            <span>Search</span>
+            <SecuritySearch
+              value={filters.search}
+              placeholder="Search"
+              onChange={(value) => setFilter('search', value)}
+              onSubmit={apply}
+            />
+          </label>
+        </div>
+        <div className="rpt-actions">
+          <div className="rpt-actions-nav">
+            <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
               <RotateCcw size={15} />
               Reset
             </button>
-            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary flex-grow-1" onClick={() => setApplied({ ...filters })} disabled={loading}>
-              {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
-              Generate
-            </button>
           </div>
-        </div>
-      </ReportCard>
-
-      <div className="rpt-stats">
-        <ReportStat label="Employees" value={result?.summary.employees ?? 0} tone="primary" />
-        <ReportStat
-          label="Average Attendance"
-          value={result?.summary.averageAttendance === null || !result ? '—' : `${result.summary.averageAttendance}%`}
-          tone="success"
-        />
-        <ReportStat label="Present Days (incl. late / OD)" value={totals ? totals.Present + totals.Late + totals['On Duty'] : 0} tone="success" />
-        <ReportStat label="Half Days" value={totals?.['Half Day'] ?? 0} />
-        <ReportStat label="Absent Days" value={totals?.Absent ?? 0} tone="warning" />
-        <ReportStat label="Leave Days" value={totals?.Leave ?? 0} />
-        <ReportStat label="Not Marked (to date)" value={result?.summary.unmarked ?? 0} tone="warning" />
-      </div>
-
-      <ReportCard title={`Summary · ${period}`} subtitle="Payable days = worked + leave + week off + holiday (half day counts 0.5)." icon={CalendarDays}>
-        <div className="sec-toolbar">
-          <SecuritySearch
-            value={filters.search}
-            placeholder="Search employee… then press Enter"
-            onChange={(value) => setFilter('search', value)}
-            onSubmit={() => setApplied({ ...filters })}
-          />
-          <div className="sec-toolbar-actions">
+          <div className="rpt-actions-main">
             <div className="sec-view-toggle" role="group" aria-label="View">
               <button type="button" className={view === 'totals' ? 'is-active' : ''} aria-pressed={view === 'totals'} title="Totals" onClick={() => setView('totals')}>
                 <Table2 size={15} />
@@ -253,9 +221,34 @@ export default function AttendanceSummaryPage() {
               <FileDown size={15} />
               PDF
             </button>
+            <button type="button" className="btn btn-outline-success rpt-btn" disabled={!rows.length} onClick={() => runExport('whatsapp')}>
+              <MessageCircle size={15} />
+              WhatsApp
+            </button>
+            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={apply} disabled={loading}>
+              {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
+              Generate
+            </button>
           </div>
         </div>
+      </ReportCard>
 
+      <ReportCard>
+        <div className="rpt-stats">
+          <ReportStat label="Employees" value={result?.summary.employees ?? 0} tone="primary" />
+          <ReportStat
+            label="Avg Attendance"
+            value={result?.summary.averageAttendance === null || !result ? '—' : `${result.summary.averageAttendance}%`}
+            tone="success"
+          />
+          <ReportStat label="Present Days" value={totals ? totals.Present + totals.Late + totals['On Duty'] : 0} tone="success" />
+          <ReportStat label="Half Days" value={totals?.['Half Day'] ?? 0} />
+          <ReportStat label="Absent Days" value={totals?.Absent ?? 0} tone="warning" />
+          <ReportStat label="Leave Days" value={totals?.Leave ?? 0} />
+          <ReportStat label="Not Marked" value={result?.summary.unmarked ?? 0} tone="warning" />
+        </div>
+
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
         {view === 'calendar' ? <StatusLegend /> : null}
 
         {view === 'totals' || loading || !rows.length ? (

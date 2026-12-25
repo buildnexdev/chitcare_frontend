@@ -20,13 +20,15 @@ const ENTRY_PATH = '/transactions/members/re-allotment-entry';
 export default function ReallotmentListPage() {
   return (
     <TxnListPage<ReallotmentRecord>
+      classic
       icon={<Repeat size={18} />}
       title="Re-Allotment Entries"
       entityLabel="re-allotment"
       entryPath={ENTRY_PATH}
       addLabel="New Re-Allotment"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        reallotmentApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        reallotmentApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.reallotmentId}
       columns={[

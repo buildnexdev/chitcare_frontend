@@ -16,6 +16,7 @@ const ENTRY_PATH = '/transactions/members/auction-entry';
 export default function AuctionEntryListPage() {
   return (
     <TxnListPage<AuctionEntryRecord>
+      classic
       icon={<Gavel size={18} />}
       title="Auction Entries"
       entityLabel="auction"

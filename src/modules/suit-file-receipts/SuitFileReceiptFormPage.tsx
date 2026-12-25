@@ -5,17 +5,7 @@
  * @description This file contains the suit file receipt form page for the suit file receipts.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import {
-  Building2,
-  IndianRupee,
-  Landmark,
-  NotebookPen,
-  Printer,
-  ReceiptText,
-  RotateCcw,
-  Scale,
-  UserRound,
-} from 'lucide-react';
+import { IndianRupee, Landmark, ReceiptText } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -28,14 +18,10 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromSuitFileForm } from '../../components/receipts/chitReceiptModel';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import { notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -57,8 +43,12 @@ import {
   sanitizeMoney,
   todayIso,
 } from '../member-receipts/receiptFormUtils';
-import '../../styles/chit-group-list.css';
-import '../../styles/enrollment-list.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/transactions/suite-file/suite-filed-receipt-entry-list';
 
@@ -73,11 +63,6 @@ type Values = SuitFileReceiptFormValues;
  * This function is used to define the MoneyKey type.
 */
 type MoneyKey = 'receiptAmount' | 'charge1Amount' | 'charge2Amount';
-
-/*
- * This function is used to define the SaveMode type.
-*/
-type SaveMode = 'list' | 'new' | 'print';
 
 /*
  * This function is used to define the SuitInfo type.
@@ -120,37 +105,6 @@ const chargeAmount = (typeKey: 'charge1Type' | 'charge2Type', label: string) =>
   });
 
 /*
- * This function is used to define the escapeHtml type.
-*/
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-
-/*
- * This function is used to define the printStub type.
-*/
-const printStub = (values: Values) => {
-  const rows: Array<[string, string]> = [
-    ['Receipt No', [values.receiptSeries, values.receiptNo].filter(Boolean).join(' / ') || '—'],
-    ['Date', formatDate(values.receiptDate)],
-    ['Subscriber', values.subscriberName || '—'],
-    ['Group / Ticket', `${values.chitGroupCode || '—'} / ${values.ticketNumber || '—'}`],
-    ['Mode', values.mode],
-    ['Amount', `₹${money(num(values.receiptAmount))}`],
-    ['On Account', `₹${money(num(values.onAccount))}`],
-    ['Total Charges', `₹${money(num(values.totalCharges))}`],
-  ];
-  const html = `<!doctype html><html><head><title>Suit Filed Receipt</title>
-    <style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #ddd}</style>
-    </head><body><h1>Suit Filed Receipt</h1><table>
-    ${rows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}
-    </table><script>window.onload=()=>window.print()</script></body></html>`;
-  const win = window.open('', '_blank', 'width=720,height=640');
-  if (!win) return;
-  win.document.write(html);
-  win.document.close();
-};
-
-/*
  * This function is used to define the SuitFileReceiptFormPage type.
 */
 export default function SuitFileReceiptFormPage() {
@@ -158,8 +112,22 @@ export default function SuitFileReceiptFormPage() {
   const navigate = useNavigate();
   const receiptId = id ? Number(id) : null;
   const isEdit = receiptId !== null && !Number.isNaN(receiptId);
-  const saveMode = useRef<SaveMode>('list');
+  const saveMode = useTxnSaveMode();
+  const [printFlash, setPrintFlash] = useState<string | null>(null);
+  const receiptModal = useChitReceiptModal(() => {
+    if (!printFlash) return;
+    const flash = printFlash;
+    setPrintFlash(null);
+    navigate(LIST_PATH, { state: { flash } });
+  });
   const previewSeq = useRef(0);
+
+  const openReceiptSlip = (values: Values) => {
+    void receiptModal.showAsync(async () => {
+      const company = await loadReceiptCompany();
+      return slipFromSuitFileForm(withTotals(values), company, values.chitGroupCode);
+    });
+  };
 
   const [initialValues, setInitialValues] = useState<Values>(emptySuitFileReceiptForm);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -340,18 +308,25 @@ export default function SuitFileReceiptFormPage() {
 
   const handleSubmit = async (values: Values, helpers: FormikHelpers<Values>) => {
     helpers.setStatus(null);
-    const mode = saveMode.current;
-    saveMode.current = 'list';
+    const mode = saveMode.take();
     const payload = buildSuitFileReceiptPayload(withTotals(values));
     try {
       if (isEdit && receiptId) {
         await suitFileReceiptApi.update(receiptId, payload);
-        if (mode === 'print') printStub(values);
+        if (mode === 'print') {
+          setPrintFlash('Suit filed receipt updated successfully.');
+          openReceiptSlip(values);
+          return;
+        }
         navigate(LIST_PATH, { state: { flash: 'Suit filed receipt updated successfully.' } });
         return;
       }
       await suitFileReceiptApi.create(payload);
-      if (mode === 'print') printStub(values);
+      if (mode === 'print') {
+        setPrintFlash('Suit filed receipt saved successfully.');
+        openReceiptSlip(values);
+        return;
+      }
       if (mode === 'new') {
         notifySuccess('Suit filed receipt saved successfully.');
         const next = emptySuitFileReceiptForm();
@@ -376,256 +351,106 @@ export default function SuitFileReceiptFormPage() {
     }
   };
 
+  const title = isEdit ? 'Edit Suit Filed Receipt' : 'Update Suit File Receipts';
+
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState
+        loading={loadingRecord}
+        error={loadError}
+        label="Loading suit filed receipt…"
+      />
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<ReceiptText size={18} />}
-      title={isEdit ? 'Edit Suit Filed Receipt' : 'New Suit Filed Receipt'}
-      subtitle="Transactions → Suite File → Suit Filed Receipts"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik initialValues={initialValues} enableReinitialize validationSchema={schema} onSubmit={handleSubmit}>
-          {({ values, errors, touched, setValues, setFieldValue, handleBlur, isSubmitting, status, submitForm }) => {
-            const showCheque = isChequeMode(values.mode);
-            const isRtgs = values.mode === 'RTGS/NEFT';
-            const groupsForBranch = values.branchId
-              ? groups.filter((group) => group.branchId === Number(values.branchId))
-              : groups;
-            const netDue = num(values.netDue);
-            const balanceAfter = Math.max(0, netDue - num(values.onAccount));
-            const invalid = (name: keyof Values) => (touched[name] && errors[name] ? ' is-invalid' : '');
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik initialValues={initialValues} enableReinitialize validationSchema={schema} onSubmit={handleSubmit}>
+        {({ values, setValues, setFieldValue, handleBlur, isSubmitting, status, submitForm }) => {
+          const showCheque = isChequeMode(values.mode);
+          const isRtgs = values.mode === 'RTGS/NEFT';
+          const groupsForBranch = values.branchId
+            ? groups.filter((group) => group.branchId === Number(values.branchId))
+            : groups;
+          const netDue = num(values.netDue);
+          const balanceAfter = Math.max(0, netDue - num(values.onAccount));
 
-            const moneyChange = (name: MoneyKey) => (event: ChangeEvent<HTMLInputElement>) => {
-              const value = sanitizeMoney(event.target.value);
-              void setValues((cur) => withTotals({ ...cur, [name]: value }));
-            };
+          const moneyChange = (name: MoneyKey) => (event: ChangeEvent<HTMLInputElement>) => {
+            const value = sanitizeMoney(event.target.value);
+            void setValues((cur) => withTotals({ ...cur, [name]: value }));
+          };
 
-            const moneyInput = (name: MoneyKey, label: string, required = false, col = 'col-6 col-md-4') => (
-              <div className={col}>
-                <ReqLabel required={required} htmlFor={name}>
-                  {label}
-                </ReqLabel>
-                <Field
-                  id={name}
-                  name={name}
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  className={`form-control text-end${invalid(name)}`}
-                  onChange={moneyChange(name)}
-                />
-                <MasterFieldError name={name} />
-              </div>
-            );
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<ReceiptText size={18} aria-hidden="true" />}
+                title={title}
+                entity="suitReceipt"
+                codeLabel="Receipt Code"
+                recordId={receiptId}
+              />
 
-            const chargeRow = (typeKey: 'charge1Type' | 'charge2Type', amountKey: MoneyKey, label: string) => (
-              <>
-                <div className="col-6 col-md-4">
-                  <ReqLabel htmlFor={typeKey}>{label}</ReqLabel>
-                  <Field
-                    as="select"
-                    id={typeKey}
-                    name={typeKey}
-                    className={`form-select${invalid(typeKey)}`}
-                    onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                      const type = event.target.value;
-                      void setValues((cur) =>
-                        withTotals({ ...cur, [typeKey]: type, ...(type ? {} : { [amountKey]: '0' }) })
-                      );
-                    }}
-                  >
-                    <option value="">None</option>
-                    {CHARGE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </Field>
-                  <MasterFieldError name={typeKey} />
-                </div>
-                {moneyInput(amountKey, 'Amount (₹)', false, 'col-6 col-md-2')}
-              </>
-            );
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
 
-            return (
-              <Form noValidate>
-                {previewError ? (
-                  <div className="sc-section pb-0">
-                    <div className="alert alert-warning py-2 mb-0">{previewError}</div>
-                  </div>
-                ) : null}
-
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Building2 size={15} />} title="Receipt Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="collectionBranchId">
-                            Collection At
-                          </ReqLabel>
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <ReceiptText size={15} aria-hidden="true" />
+                      Suit File Receipts
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Collection At" required>
+                        <Field as="select" name="collectionBranchId">
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="collectionBranchId" />
+                      </EntryRow>
+                      <EntryRow label="Date Of Receipt" required>
+                        <DateField name="receiptDate" />
+                        <EntryError name="receiptDate" />
+                      </EntryRow>
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            previewSeq.current += 1;
+                            setLoadingPreview(false);
+                            setSuit(EMPTY_SUIT);
+                            setPreviewError(null);
+                            void setValues((cur) => ({
+                              ...cur,
+                              branchId,
+                              collectionBranchId: cur.collectionBranchId || branchId,
+                              groupId: '',
+                              chitGroupCode: '',
+                              groupMemberId: '',
+                            }));
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Group&Tkt No." required>
+                        <span className="rc-group-ticket sf-group-ticket">
                           <Field
                             as="select"
-                            id="collectionBranchId"
-                            name="collectionBranchId"
-                            className={`form-select${invalid('collectionBranchId')}`}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="collectionBranchId" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="branchId">
-                            Branch
-                          </ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branchId = event.target.value;
-                              previewSeq.current += 1;
-                              setLoadingPreview(false);
-                              setSuit(EMPTY_SUIT);
-                              setPreviewError(null);
-                              void setValues((cur) => ({
-                                ...cur,
-                                branchId,
-                                collectionBranchId: cur.collectionBranchId || branchId,
-                                groupId: '',
-                                chitGroupCode: '',
-                                groupMemberId: '',
-                              }));
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="mode">
-                            Mode
-                          </ReqLabel>
-                          <Field
-                            as="select"
-                            id="mode"
-                            name="mode"
-                            className={`form-select${invalid('mode')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const mode = event.target.value;
-                              void setValues((cur) => ({
-                                ...cur,
-                                mode,
-                                ...(isChequeMode(mode)
-                                  ? {}
-                                  : {
-                                      chequeNumber: '',
-                                      chequeDate: '',
-                                      chequeBank: '',
-                                      chequePlace: '',
-                                      nonLocal: false,
-                                      sameCheque: false,
-                                    }),
-                              }));
-                            }}
-                          >
-                            {SUIT_FILE_RECEIPT_MODES.map((mode) => (
-                              <option key={mode} value={mode}>
-                                {mode}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="mode" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="receiptDate">
-                            Date Of Receipt
-                          </ReqLabel>
-                          <Field
-                            id="receiptDate"
-                            name="receiptDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('receiptDate')}`}
-                          />
-                          <MasterFieldError name="receiptDate" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="receiptSeries">Receipt Series</ReqLabel>
-                          <Field
-                            id="receiptSeries"
-                            name="receiptSeries"
-                            maxLength={10}
-                            className={`form-control${invalid('receiptSeries')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('receiptSeries', event.target.value.toUpperCase())
-                            }
-                          />
-                          <MasterFieldError name="receiptSeries" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="receiptNo">Receipt No</ReqLabel>
-                          <Field
-                            id="receiptNo"
-                            name="receiptNo"
-                            inputMode="numeric"
-                            maxLength={10}
-                            placeholder="Digits only"
-                            className={`form-control${invalid('receiptNo')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('receiptNo', event.target.value.replace(/\D/g, ''))
-                            }
-                          />
-                          <MasterFieldError name="receiptNo" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="trNo">TR No</ReqLabel>
-                          <Field id="trNo" name="trNo" maxLength={20} className={`form-control${invalid('trNo')}`} />
-                          <MasterFieldError name="trNo" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel required={Boolean(values.trNo?.trim())} htmlFor="trDate">
-                            TR Date
-                          </ReqLabel>
-                          <Field
-                            id="trDate"
-                            name="trDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('trDate')}`}
-                          />
-                          <MasterFieldError name="trDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<UserRound size={15} />}
-                      title="Subscriber"
-                      hint="Pick the group and enter the ticket number — subscriber and dues load automatically."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="groupId">
-                            Group
-                          </ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={!values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               const group = groups.find((row) => String(row.groupId) === groupId);
@@ -648,22 +473,16 @@ export default function SuitFileReceiptFormPage() {
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-6 col-md-2">
-                          <ReqLabel required htmlFor="ticketNumber">
-                            Tkt No
-                          </ReqLabel>
                           <Field
-                            id="ticketNumber"
                             name="ticketNumber"
                             maxLength={30}
                             disabled={!values.groupId}
-                            className={`form-control${invalid('ticketNumber')}`}
                             onChange={(event: ChangeEvent<HTMLInputElement>) => {
                               const ticketNumber = event.target.value.replace(/\s/g, '');
                               void setValues((cur) =>
-                                ticketNumber === cur.ticketNumber ? cur : { ...cur, ticketNumber, groupMemberId: '' }
+                                ticketNumber === cur.ticketNumber
+                                  ? cur
+                                  : { ...cur, ticketNumber, groupMemberId: '' }
                               );
                             }}
                             onBlur={(event: FocusEvent<HTMLInputElement>) => {
@@ -679,89 +498,191 @@ export default function SuitFileReceiptFormPage() {
                               }
                             }}
                           />
-                          <MasterFieldError name="ticketNumber" />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel htmlFor="subscriberName">Subscriber</ReqLabel>
+                        </span>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                      </EntryRow>
+                      <EntryRow label="Mode" required>
+                        <Field
+                          as="select"
+                          name="mode"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const mode = event.target.value;
+                            void setValues((cur) => ({
+                              ...cur,
+                              mode,
+                              ...(isChequeMode(mode)
+                                ? {}
+                                : {
+                                    chequeNumber: '',
+                                    chequeDate: '',
+                                    chequeBank: '',
+                                    chequePlace: '',
+                                    nonLocal: false,
+                                    sameCheque: false,
+                                  }),
+                            }));
+                          }}
+                        >
+                          {SUIT_FILE_RECEIPT_MODES.map((mode) => (
+                            <option key={mode} value={mode}>
+                              {mode}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="mode" />
+                      </EntryRow>
+                      <EntryRow label="Receipt No">
+                        <span className="rc-series-pair">
                           <Field
-                            id="subscriberName"
-                            name="subscriberName"
-                            maxLength={150}
-                            placeholder={loadingPreview ? 'Loading…' : 'Auto-filled from ticket'}
-                            className={`form-control${invalid('subscriberName')}`}
+                            name="receiptSeries"
+                            maxLength={10}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('receiptSeries', event.target.value.toUpperCase())
+                            }
                           />
-                          <MasterFieldError name="subscriberName" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="debitTo">Debit To</ReqLabel>
                           <Field
-                            id="debitTo"
-                            name="debitTo"
-                            maxLength={200}
-                            className={`form-control${invalid('debitTo')}`}
+                            name="receiptNo"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="Digits only"
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue('receiptNo', event.target.value.replace(/\D/g, ''))
+                            }
                           />
-                          <MasterFieldError name="debitTo" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="adjustedFrom">Adjusted From</ReqLabel>
-                          <Field
-                            id="adjustedFrom"
-                            name="adjustedFrom"
-                            maxLength={120}
-                            placeholder="Branch-Group-Ticket"
-                            className={`form-control${invalid('adjustedFrom')}`}
-                          />
-                          <MasterFieldError name="adjustedFrom" />
-                        </div>
-                      </div>
-                    </MasterSection>
+                        </span>
+                        <EntryError name="receiptSeries" />
+                        <EntryError name="receiptNo" />
+                      </EntryRow>
+                      <EntryRow label="TR. No.">
+                        <Field name="trNo" maxLength={20} />
+                        <EntryError name="trNo" />
+                      </EntryRow>
+                      <EntryRow label="TR Date" required={Boolean(values.trNo?.trim())}>
+                        <DateField name="trDate" />
+                        <EntryError name="trDate" />
+                      </EntryRow>
+                      <EntryRow label="Subscriber">
+                        <Field
+                          name="subscriberName"
+                          maxLength={150}
+                          placeholder={loadingPreview ? 'Loading…' : 'Auto-filled from ticket'}
+                        />
+                        <EntryError name="subscriberName" />
+                      </EntryRow>
+                      <EntryRow label="Debit To">
+                        <Field name="debitTo" maxLength={200} />
+                        <EntryError name="debitTo" />
+                      </EntryRow>
+                      <EntryRow label="Adjusted From">
+                        <Field name="adjustedFrom" maxLength={120} placeholder="Branch-Group-Ticket" />
+                        <EntryError name="adjustedFrom" />
+                      </EntryRow>
+                    </div>
 
-                    <MasterSection
-                      icon={<IndianRupee size={15} />}
-                      title="Amount & Charges"
-                      hint="On Account = Receipt Amount − Total Charges (Charge 1 + Charge 2 + Penalty)."
-                    >
-                      <div className="row g-2 g-md-3">
-                        {moneyInput('receiptAmount', 'Receipt Amount (₹)', true)}
-                        <div className="col-6 col-md-4">
-                          <ReqLabel htmlFor="onAccount">On Account (₹)</ReqLabel>
-                          <input
-                            id="onAccount"
-                            className="form-control text-end"
-                            value={money(num(values.onAccount))}
-                            readOnly
+                    <h3 className="cg-entry-section-head">
+                      <IndianRupee size={15} aria-hidden="true" />
+                      Receipt Amount, Installments & Charges
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Receipt Amount" required>
+                        <Field
+                          name="receiptAmount"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          className="is-amount"
+                          onChange={moneyChange('receiptAmount')}
+                        />
+                        <EntryError name="receiptAmount" />
+                      </EntryRow>
+                      <EntryRow label="On Account">
+                        <input readOnly className="is-amount" value={money(num(values.onAccount))} />
+                      </EntryRow>
+                      <EntryRow label="Total Charges">
+                        <input readOnly className="is-amount" value={money(num(values.totalCharges))} />
+                      </EntryRow>
+                      <EntryRow label="Charge 1">
+                        <span className="rc-cheque-pair">
+                          <Field
+                            as="select"
+                            name="charge1Type"
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const type = event.target.value;
+                              void setValues((cur) =>
+                                withTotals({ ...cur, charge1Type: type, ...(type ? {} : { charge1Amount: '0' }) })
+                              );
+                            }}
+                          >
+                            <option value="">None</option>
+                            {CHARGE_TYPES.map((type) => (
+                              <option key={type} value={type}>
+                                {type}
+                              </option>
+                            ))}
+                          </Field>
+                          <Field
+                            name="charge1Amount"
+                            inputMode="decimal"
+                            className="is-amount"
+                            onChange={moneyChange('charge1Amount')}
                           />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel htmlFor="totalCharges">Total Charges (₹)</ReqLabel>
-                          <input
-                            id="totalCharges"
-                            className="form-control text-end"
-                            value={money(num(values.totalCharges))}
-                            readOnly
+                        </span>
+                        <EntryError name="charge1Type" />
+                        <EntryError name="charge1Amount" />
+                      </EntryRow>
+                      <EntryRow label="Charge 2">
+                        <span className="rc-cheque-pair">
+                          <Field
+                            as="select"
+                            name="charge2Type"
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const type = event.target.value;
+                              void setValues((cur) =>
+                                withTotals({ ...cur, charge2Type: type, ...(type ? {} : { charge2Amount: '0' }) })
+                              );
+                            }}
+                          >
+                            <option value="">None</option>
+                            {CHARGE_TYPES.map((type) => (
+                              <option key={type} value={type}>
+                                {type}
+                              </option>
+                            ))}
+                          </Field>
+                          <Field
+                            name="charge2Amount"
+                            inputMode="decimal"
+                            className="is-amount"
+                            onChange={moneyChange('charge2Amount')}
                           />
-                        </div>
-                        {chargeRow('charge1Type', 'charge1Amount', 'Charge 1')}
-                        {chargeRow('charge2Type', 'charge2Amount', 'Charge 2')}
-                      </div>
-                    </MasterSection>
+                        </span>
+                        <EntryError name="charge2Type" />
+                        <EntryError name="charge2Amount" />
+                      </EntryRow>
+                      <EntryRow label="Reasons">
+                        <Field
+                          as="textarea"
+                          name="reasons"
+                          rows={2}
+                          maxLength={500}
+                          placeholder="Reason / remarks (optional)"
+                        />
+                        <EntryError name="reasons" />
+                      </EntryRow>
+                    </div>
 
                     {showCheque ? (
-                      <MasterSection
-                        icon={<Landmark size={15} />}
-                        title={isRtgs ? 'RTGS / NEFT Details' : 'Cheque / DD Details'}
-                      >
-                        <div className="row g-2 g-md-3">
-                          <div className="col-12 col-md-6 col-lg-3">
-                            <ReqLabel required htmlFor="chequeNumber">
-                              {isRtgs ? 'UTR / Reference No' : 'Cheque / DD No'}
-                            </ReqLabel>
+                      <>
+                        <h3 className="cg-entry-section-head">
+                          <Landmark size={15} aria-hidden="true" />
+                          {isRtgs ? 'RTGS / NEFT Details' : 'Cheque / DD Details'}
+                        </h3>
+                        <div className="cg-entry-col rc-refund-form">
+                          <EntryRow label={isRtgs ? 'UTR / Ref No' : 'Number'} required>
                             <Field
-                              id="chequeNumber"
                               name="chequeNumber"
                               maxLength={isRtgs ? 22 : 6}
                               inputMode={isRtgs ? 'text' : 'numeric'}
-                              className={`form-control${invalid('chequeNumber')}`}
                               onChange={(event: ChangeEvent<HTMLInputElement>) =>
                                 void setFieldValue(
                                   'chequeNumber',
@@ -771,182 +692,78 @@ export default function SuitFileReceiptFormPage() {
                                 )
                               }
                             />
-                            <MasterFieldError name="chequeNumber" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-3">
-                            <ReqLabel required htmlFor="chequeDate">
-                              {isRtgs ? 'Transfer Date' : 'Cheque / DD Date'}
-                            </ReqLabel>
-                            <Field
-                              id="chequeDate"
-                              name="chequeDate"
-                              type="date"
-                              min={isRtgs ? undefined : shiftIso(values.receiptDate || todayIso(), -3)}
-                              max={isRtgs ? values.receiptDate || todayIso() : undefined}
-                              className={`form-control${invalid('chequeDate')}`}
-                            />
-                            <MasterFieldError name="chequeDate" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-3">
-                            <ReqLabel required htmlFor="chequeBank">
-                              Bank
-                            </ReqLabel>
-                            <Field
-                              id="chequeBank"
-                              name="chequeBank"
-                              maxLength={120}
-                              className={`form-control${invalid('chequeBank')}`}
-                            />
-                            <MasterFieldError name="chequeBank" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-3">
-                            <ReqLabel htmlFor="chequePlace">Place</ReqLabel>
-                            <Field
-                              id="chequePlace"
-                              name="chequePlace"
-                              maxLength={120}
-                              className={`form-control${invalid('chequePlace')}`}
-                            />
-                            <MasterFieldError name="chequePlace" />
-                          </div>
+                            <EntryError name="chequeNumber" />
+                          </EntryRow>
+                          <EntryRow label={isRtgs ? 'Transfer Date' : 'Date'} required>
+                            <DateField name="chequeDate" />
+                            <EntryError name="chequeDate" />
+                          </EntryRow>
+                          <EntryRow label="Bank" required>
+                            <Field name="chequeBank" maxLength={120} />
+                            <EntryError name="chequeBank" />
+                          </EntryRow>
+                          <EntryRow label="Place">
+                            <Field name="chequePlace" maxLength={120} />
+                            <EntryError name="chequePlace" />
+                          </EntryRow>
                           {!isRtgs ? (
-                            <div className="col-12">
-                              <div className="mc-choice-group">
-                                <label className="mc-choice">
+                            <EntryRow label="Type">
+                              <span className="sf-choice-row">
+                                <label>
                                   <Field type="checkbox" name="nonLocal" />
                                   <span>Non Local</span>
                                 </label>
-                                <label className="mc-choice">
+                                <label>
                                   <Field type="checkbox" name="sameCheque" />
                                   <span>Same Cheque</span>
                                 </label>
-                              </div>
-                            </div>
+                              </span>
+                            </EntryRow>
                           ) : null}
                         </div>
-                      </MasterSection>
+                      </>
                     ) : null}
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Reasons">
-                      <Field
-                        id="reasons"
-                        name="reasons"
-                        as="textarea"
-                        rows={2}
-                        maxLength={500}
-                        placeholder="Reason / remarks (optional)"
-                        className={`form-control${invalid('reasons')}`}
-                      />
-                      <MasterFieldError name="reasons" />
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Scale size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview ? 'Loading…' : values.subscriberName || 'No subscriber selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.groupMemberId || values.ticketNumber
-                              ? `${values.chitGroupCode || 'Group'} · Ticket ${values.ticketNumber || '—'}`
-                              : 'Pick a group and ticket to see suit dues'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-red">
-                          <span>Payable / Claim</span>
-                          <strong>₹{money(num(values.payable))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Received</span>
-                          <strong>₹{money(num(values.paid))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Net Due</span>
-                          <strong>₹{money(netDue)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-blue">
-                          <span>Late At Cr</span>
-                          <strong>₹{money(num(values.lateAtCr))}</strong>
-                        </div>
-                      </div>
-                      <div className={`rc-side-stat rc-side-stat--wide ${balanceAfter > 0 ? 'is-amber' : 'is-green'}`}>
-                        <span>Balance after this receipt</span>
-                        <strong>₹{money(balanceAfter)}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Suit file</dt>
-                        <dd>{suit.suitFileId ? `SF #${suit.suitFileId}` : '—'}</dd>
-                        <dt>Settlement</dt>
-                        <dd>{suit.settlementAmount ? `₹${money(suit.settlementAmount)}` : '—'}</dd>
-                        <dt>Paid up to</dt>
-                        <dd>{values.paidUpto || '—'}</dd>
-                        <dt>L.P. Date</dt>
-                        <dd>{formatDate(values.lpDate)}</dd>
-                        <dt>Penalty</dt>
-                        <dd>₹{money(num(values.penalty))}</dd>
-                        <dt>D.F.D</dt>
-                        <dd>₹{money(num(values.dfd))}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
-                    </div>
-                  </aside>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Receipt' : 'Save Receipt'}
-                  onCancel={() => navigate(LIST_PATH)}
-                  extra={
-                    <>
-                      {!isEdit ? (
-                        <button
-                          type="button"
-                          className="sc-btn sc-btn--ghost me-auto"
-                          disabled={isSubmitting}
-                          onClick={() => {
-                            saveMode.current = 'new';
-                            void submitForm().finally(() => {
-                              saveMode.current = 'list';
-                            });
-                          }}
-                        >
-                          <RotateCcw size={15} />
-                          Save &amp; New
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={`sc-btn sc-btn--ghost${isEdit ? ' me-auto' : ''}`}
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          saveMode.current = 'print';
-                          void submitForm().finally(() => {
-                            saveMode.current = 'list';
-                          });
-                        }}
-                      >
-                        <Printer size={15} />
-                        {isEdit ? 'Update & Print' : 'Save & Print'}
-                      </button>
-                    </>
-                  }
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Subscriber Information',
+                      lines: [
+                        ['Payable', money(num(values.payable))],
+                        ['Paid', money(num(values.paid))],
+                        ['Paidupto', values.paidUpto],
+                        ['L.P.Date', formatDate(values.lpDate)],
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Address', values.memberAddress],
+                        ['Less AtCr', money(num(values.lateAtCr))],
+                        ['NetDue', money(netDue)],
+                        ['Penalty', money(num(values.penalty))],
+                        ['D.F.D', money(num(values.dfd))],
+                        ['Suit File', suit.suitFileId ? `SF #${suit.suitFileId}` : '—'],
+                        ['Settlement', suit.settlementAmount ? money(suit.settlementAmount) : '—'],
+                        ['Balance', money(balanceAfter)],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => openReceiptSlip(values)}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+      {receiptModal.modal}
+    </div>
   );
 }

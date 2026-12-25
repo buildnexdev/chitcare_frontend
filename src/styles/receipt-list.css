@@ -1,0 +1,86 @@
+/* Member receipt list keeps the Chit Group single-row header. */
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-header-left {
+  flex: 0 0 auto;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-width: max-content;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field select,
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field input {
+  flex: 0 0 auto;
+  width: 128px;
+  min-width: 128px;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field input[type='date'] {
+  width: 138px;
+  min-width: 138px;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field input:not([type='date']) {
+  min-width: 96px;
+  width: 96px;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters .cg-filter-field input[aria-label='Search'] {
+  width: 196px;
+  min-width: 196px;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-header-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: auto;
+  background: #fff;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-list-add-btn {
+  white-space: nowrap;
+}
+
+.cg-list-page--receipt.cg-list-page--master-chit .cg-table td.is-num,
+.cg-list-page--receipt.cg-list-page--master-chit .cg-table th.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-list-page--cancel-receipts.cg-list-page--receipt.cg-list-page--master-chit .cg-list-header,
+.cg-list-page--cancel-receipts.cg-list-page--receipt.cg-list-page--master-chit .cg-list-filters {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.cg-list-page--cancel-receipts .cg-list-filters .cg-filter-field input[aria-label='Rect. Series'],
+.cg-list-page--cancel-receipts .cg-list-filters .cg-filter-field input[aria-label='Rect. No From'],
+.cg-list-page--cancel-receipts .cg-list-filters .cg-filter-field input[aria-label='Rect. No To'] {
+  width: 72px;
+  min-width: 72px;
+}

@@ -1,23 +1,20 @@
 /**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
- * @since 14/12/2026
- * @description This file contains the court page for the suite file masters courts.
+ * @since 23/12/2026
+ * @description Courts list matched to the Chit Group Entry List.
  */
 import { Gavel } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import MasterCrudList, {
-  MasterStack,
-  type MasterFilter,
-} from '../../../components/masters/MasterCrudList';
+import { useCallback, useEffect, useState } from 'react';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { courtApi, type CourtRecord } from '../../../services/courtService';
+import SuiteFileList, { StackCell } from '../SuiteFileList';
 
-/*
- * This function is used to define the CourtPage type.
-*/
 export default function CourtPage() {
   const [branches, setBranches] = useState<BranchRecord[]>([]);
+  const [branchId, setBranchId] = useState('');
+  const [status, setStatus] = useState('');
+  const [applied, setApplied] = useState({ branchId: '', status: '' });
 
   useEffect(() => {
     void branchApi
@@ -26,44 +23,57 @@ export default function CourtPage() {
       .catch(() => setBranches([]));
   }, []);
 
-  const filters = useMemo<MasterFilter[]>(
-    () => [
-      {
-        key: 'branchId',
-        label: 'Branch',
-        type: 'select',
-        allLabel: 'All Branches',
-        options: branches.map((branch) => ({
-          value: String(branch.branchID),
-          label: branch.branchName,
-        })),
-      },
-      { key: 'search', label: 'Search', type: 'text', placeholder: 'Court, short name or city' },
-    ],
-    [branches]
+  const load = useCallback(
+    ({ page, pageSize, search }: { page: number; pageSize: number; search: string }) =>
+      courtApi.list({
+        page,
+        pageSize,
+        branchId: applied.branchId ? Number(applied.branchId) : undefined,
+        status: applied.status || undefined,
+        search: search || undefined,
+      }),
+    [applied]
   );
 
   return (
-    <MasterCrudList<CourtRecord>
+    <SuiteFileList<CourtRecord>
       icon={<Gavel size={18} />}
       title="Courts"
       entityLabel="court"
       basePath="/suite-file-masters/courts"
       addLabel="Add Court"
-      hasView
-      filters={filters}
-      load={({ page, pageSize, filters: applied }) =>
-        courtApi.list({
-          page,
-          pageSize,
-          branchId: applied.branchId ? Number(applied.branchId) : undefined,
-          search: applied.search || undefined,
-        })
+      searchPlaceholder="Court, short name or city"
+      emptyText="No courts found for the selected filters."
+      reloadKey={`${applied.branchId}|${applied.status}`}
+      onApplyFilters={() => setApplied({ branchId, status })}
+      filters={
+        <>
+          <label className="cg-filter-field">
+            <span>Branch</span>
+            <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+              <option value="">All Branches</option>
+              {branches.map((branch) => (
+                <option key={branch.branchID} value={branch.branchID}>
+                  {branch.branchName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cg-filter-field">
+            <span>Status</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </label>
+        </>
       }
+      load={load}
       columns={[
         {
           header: 'Court',
-          render: (row) => <MasterStack title={row.courtName} sub={row.courtCode} />,
+          render: (row) => <StackCell title={row.courtName} sub={row.courtCode} />,
         },
         { header: 'Short Name', render: (row) => row.courtShort || '—' },
         { header: 'City', render: (row) => row.cityName || '—' },

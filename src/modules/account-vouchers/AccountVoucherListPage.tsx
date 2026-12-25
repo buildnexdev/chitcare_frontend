@@ -5,6 +5,8 @@
  * @description This file contains the account voucher list page for the account vouchers.
  */
 import { Ban, BookOpen, Landmark, Printer, Wallet } from 'lucide-react';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromVoucher } from '../../components/receipts/chitReceiptModel';
 import TxnListPage, { txnDate, txnMoney } from '../../components/transactions/TxnListPage';
 import {
   accountVoucherApi,
@@ -57,9 +59,19 @@ export default function AccountVoucherListPage({
   entryPath,
 }: AccountVoucherListPageProps) {
   const isJournal = voucherType === 'Journal';
+  const isReceiptVoucher = voucherType === 'CashReceipt' || voucherType === 'PettyCashReceipt';
+  const receiptModal = useChitReceiptModal();
+  const printReceipt = (row: AccountVoucherRecord) => {
+    void receiptModal.showAsync(async () => {
+      const record = row.lines?.length ? row : await accountVoucherApi.get(row.voucherId);
+      return slipFromVoucher(record, await loadReceiptCompany());
+    });
+  };
 
   return (
+    <>
     <TxnListPage<AccountVoucherRecord>
+      classic
       icon={voucherIcon(voucherType)}
       title={transactionLabel}
       entityLabel="voucher"
@@ -125,7 +137,7 @@ export default function AccountVoucherListPage({
           title: 'Print',
           icon: <Printer size={14} />,
           tone: 'view',
-          onClick: () => window.print(),
+          onClick: isReceiptVoucher ? printReceipt : () => window.print(),
         },
         {
           key: 'cancel',
@@ -150,5 +162,7 @@ export default function AccountVoucherListPage({
         </>
       )}
     />
+    {receiptModal.modal}
+    </>
   );
 }

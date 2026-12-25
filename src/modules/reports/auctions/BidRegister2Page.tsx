@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -146,7 +146,7 @@ export default function BidRegister2Page() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Bid Register 2"
         description="Successful bids with auction number, bid amount and payable amount."
@@ -202,6 +202,7 @@ export default function BidRegister2Page() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

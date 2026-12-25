@@ -3,21 +3,19 @@
  * @version 0.0.1
  * @since 14/12/2026
  * @description This file contains the suit file form page for the suite file masters suit files.
- */
+*/
 import { Formik, Form, Field } from 'formik';
 import { Calculator, FolderOpen, Gavel, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../../components/ui';
 import { advocateApi, type AdvocateRecord } from '../../../services/advocateService';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/legal-entry.css';
+import '../../../styles/master-crud.css';
+import { DateField, EntryError, EntryRow, LegalEntryActions } from '../legalEntry';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
@@ -38,6 +36,7 @@ import {
 
 const LIST_PATH = '/suite-file-masters/suit-files';
 
+/* Suit file schema */
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
   chitGroupId: Yup.string().required('Group & chit no is required'),
@@ -47,7 +46,7 @@ const schema = Yup.object({
 });
 
 /*
- * This function is used to define the money type.
+ * This function is used to define the money.
 */
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
@@ -57,7 +56,7 @@ const money = (value: number | null | undefined) =>
       });
 
 /*
- * This function is used to define the num type.
+ * This function is used to define the num.
 */
 const num = (value: string) => {
   const n = Number(value);
@@ -77,13 +76,13 @@ const calcClaim = (values: SuitFileFormValues) =>
   ).toFixed(2);
 
 /*
- * This function is used to define the calcDue type.
+ * This function is used to define the calcDue.
 */
 const calcDue = (values: SuitFileFormValues, claim?: string) =>
   (num(claim ?? values.claimAmount) - num(values.lessPaid) - num(values.lessAtCredit)).toFixed(2);
 
 /*
- * This function is used to define the recordToForm type.
+ * This function is used to define the recordToForm.
 */
 const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
   suitFileCode: record.suitFileCode ?? '',
@@ -122,7 +121,7 @@ const recordToForm = (record: SuitFileRecord): SuitFileFormValues => ({
 });
 
 /*
- * This function is used to define the buildPayload type.
+ * This function is used to define the buildPayload.
 */
 const buildPayload = (values: SuitFileFormValues) => {
   const claim = calcClaim(values);
@@ -163,7 +162,7 @@ const buildPayload = (values: SuitFileFormValues) => {
 };
 
 /*
- * This function is used to define the DuePanel type.
+ * This function is used to define the DuePanel.
 */
 type DuePanel = {
   memberName: string;
@@ -180,7 +179,7 @@ type DuePanel = {
 };
 
 /*
- * This function is used to define the emptyDuePanel type.
+ * This function is used to define the emptyDuePanel.
 */
 const emptyDuePanel = (): DuePanel => ({
   memberName: '',
@@ -197,7 +196,7 @@ const emptyDuePanel = (): DuePanel => ({
 });
 
 /*
- * This function is used to define the panelFromPreview type.
+ * This function is used to define the panelFromPreview.
 */
 const panelFromPreview = (
   preview: FinancePreview,
@@ -227,7 +226,7 @@ const panelFromPreview = (
 };
 
 /*
- * This function is used to define the panelFromValues type.
+ * This function is used to define the panelFromValues.
 */
 const panelFromValues = (values: SuitFileFormValues, address = ''): DuePanel => ({
   memberName: values.subscriberName || '',
@@ -244,7 +243,7 @@ const panelFromValues = (values: SuitFileFormValues, address = ''): DuePanel => 
 });
 
 /*
- * This function is used to define the DueRow type.
+ * This function is used to define the DueRow.
 */
 function DueRow({ label, value }: { label: string; value: string }) {
   return (
@@ -255,12 +254,12 @@ function DueRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const COL = 'col-12 col-md-6 col-lg-4';
-
 /*
- * This function is used to define the SuitFileFormPage type.
+  * This function is used to define the SuitFileFormPage.
 */
 export default function SuitFileFormPage() {
+
+  /* Use params */
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -429,89 +428,112 @@ export default function SuitFileFormPage() {
     }
   };
 
+  if (isEdit && loadingRecord) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="legal-entry-state">
+          <LoadingSpinner label="Loading suit file…" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<FolderOpen size={18} />}
-      title={title}
-      subtitle="Suit filed against a prized subscriber, with valuation and due preview."
-      listPath={LIST_PATH}
-      listLabel="Suit Files"
-    >
-      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
-      {!(isEdit && loadingRecord) && !loadError ? (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            helpers.setStatus(null);
-            try {
-              const payload = buildPayload(values);
-              if (isEdit && suitFileId) {
-                await suitFileApi.update(suitFileId, payload);
-              } else {
-                await suitFileApi.create(payload);
-              }
-              navigate(LIST_PATH, {
-                state: {
-                  flash: `Suit file for ${values.subscriberName || 'subscriber'} ${
-                    isEdit ? 'updated' : 'created'
-                  } successfully.`,
-                },
-              });
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save suit file.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page legal-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          helpers.setStatus(null);
+          try {
+            const payload = buildPayload(values);
+            if (isEdit && suitFileId) {
+              await suitFileApi.update(suitFileId, payload);
+            } else {
+              await suitFileApi.create(payload);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => {
-            const onFinanceChange =
-              (field: keyof SuitFileFormValues) => (event: ChangeEvent<HTMLInputElement>) => {
-                const next = { ...values, [field]: event.target.value };
-                void setFieldValue(field, event.target.value);
-                syncClaim(next, (f, v) => void setFieldValue(f, v));
-                setDuePanel(
-                  panelFromValues({ ...next, claimAmount: calcClaim(next) }, duePanel.memberAddress)
-                );
-              };
+            navigate(LIST_PATH, {
+              state: {
+                flash: `Suit file for ${values.subscriberName || 'subscriber'} ${
+                  isEdit ? 'updated' : 'created'
+                } successfully.`,
+              },
+            });
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save suit file.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status }) => {
+          const onFinanceChange =
+            (field: keyof SuitFileFormValues) => (event: ChangeEvent<HTMLInputElement>) => {
+              const next = { ...values, [field]: event.target.value };
+              void setFieldValue(field, event.target.value);
+              syncClaim(next, (f, v) => void setFieldValue(f, v));
+              setDuePanel(
+                panelFromValues({ ...next, claimAmount: calcClaim(next) }, duePanel.memberAddress)
+              );
+            };
 
-            const amountField = (
-              field: keyof SuitFileFormValues,
-              label: string,
-              required = false
-            ) => (
-              <div className={COL}>
-                <ReqLabel required={required} htmlFor={field}>
-                  {label}
-                </ReqLabel>
-                <Field
-                  id={field}
-                  name={field}
-                  inputMode="decimal"
-                  className="form-control"
-                  disabled={readOnly}
-                  onChange={onFinanceChange(field)}
+          const amountField = (
+            field: keyof SuitFileFormValues,
+            label: string,
+            required = false
+          ) => (
+            <EntryRow label={label} required={required}>
+              <Field
+                name={field}
+                type="text"
+                inputMode="decimal"
+                disabled={readOnly}
+                onChange={onFinanceChange(field)}
+              />
+              <EntryError name={field} />
+            </EntryRow>
+          );
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <FolderOpen size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity="suitFile"
+                  label="Suit File Code"
+                  value={record?.suitFileCode}
+                  recordId={suitFileId}
                 />
-                <MasterFieldError name={field} />
               </div>
-            );
 
-            return (
-              <Form noValidate>
-                <MasterSection icon={<UserRound size={15} />} title="Subscriber & Chit">
-                  <div className="row g-2 g-md-3">
-                    <div className={COL}>
-                      <ReqLabel required htmlFor="branchId">
-                        Branch
-                      </ReqLabel>
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <UserRound size={15} aria-hidden="true" />
+                  Subscriber & Chit
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Branch" required>
                       <Field
                         as="select"
-                        id="branchId"
                         name="branchId"
-                        className="form-select"
                         disabled={readOnly}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void setFieldValue('branchId', event.target.value);
@@ -532,17 +554,12 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                      <MasterFieldError name="branchId" />
-                    </div>
-                    <div className="col-8 col-md-4 col-lg-3">
-                      <ReqLabel required htmlFor="chitGroupId">
-                        Chit Group
-                      </ReqLabel>
+                      <EntryError name="branchId" />
+                    </EntryRow>
+                    <EntryRow label="Chit Group" required>
                       <Field
                         as="select"
-                        id="chitGroupId"
                         name="chitGroupId"
-                        className="form-select"
                         disabled={readOnly || !values.branchId}
                         onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
                           const groupId = event.target.value;
@@ -568,21 +585,14 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                      <MasterFieldError name="chitGroupId" />
-                    </div>
-                    <div className="col-4 col-md-2 col-lg-1">
-                      <ReqLabel htmlFor="chitNumber">Chit No</ReqLabel>
-                      <Field id="chitNumber" name="chitNumber" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-lg-4">
-                      <ReqLabel required htmlFor="groupMemberId">
-                        Subscriber
-                      </ReqLabel>
+                      <EntryError name="chitGroupId" />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Subscriber" required>
                       <Field
                         as="select"
-                        id="groupMemberId"
                         name="groupMemberId"
-                        className="form-select"
                         disabled={readOnly || !values.chitGroupId}
                         onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
                           const memberId = event.target.value;
@@ -610,22 +620,24 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                      <MasterFieldError name="groupMemberId" />
-                    </div>
+                      <EntryError name="groupMemberId" />
+                    </EntryRow>
+                    <EntryRow label="Chit No">
+                      <Field name="chitNumber" type="text" disabled />
+                    </EntryRow>
                   </div>
-                </MasterSection>
+                </div>
+              </section>
 
-                <MasterSection icon={<Gavel size={15} />} title="Suit Details">
-                  <div className="row g-2 g-md-3">
-                    <div className={COL}>
-                      <ReqLabel htmlFor="courtId">Court</ReqLabel>
-                      <Field
-                        as="select"
-                        id="courtId"
-                        name="courtId"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Gavel size={15} aria-hidden="true" />
+                  Suit Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Court">
+                      <Field as="select" name="courtId" disabled={readOnly}>
                         <option value="">Select court</option>
                         {courtsForBranch(values.branchId).map((court) => (
                           <option key={court.courtId} value={String(court.courtId)}>
@@ -633,16 +645,9 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="advocateId">Advocate</ReqLabel>
-                      <Field
-                        as="select"
-                        id="advocateId"
-                        name="advocateId"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Advocate">
+                      <Field as="select" name="advocateId" disabled={readOnly}>
                         <option value="">Select advocate</option>
                         {advocatesForBranch(values.branchId).map((advocate) => (
                           <option key={advocate.advocateId} value={String(advocate.advocateId)}>
@@ -650,16 +655,9 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="suitCauseId">Suit Cause</ReqLabel>
-                      <Field
-                        as="select"
-                        id="suitCauseId"
-                        name="suitCauseId"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Suit Cause">
+                      <Field as="select" name="suitCauseId" disabled={readOnly}>
                         <option value="">Select cause</option>
                         {suitCauses.map((cause) => (
                           <option key={cause.suitCauseId} value={String(cause.suitCauseId)}>
@@ -667,155 +665,92 @@ export default function SuitFileFormPage() {
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="suitNumber">Suit No.</ReqLabel>
-                      <Field
-                        id="suitNumber"
-                        name="suitNumber"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="suitFileDate">Suit File Date</ReqLabel>
-                      <Field
-                        id="suitFileDate"
-                        name="suitFileDate"
-                        type="date"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="legalNoticeDate">Legal Notice Date</ReqLabel>
-                      <Field
-                        id="legalNoticeDate"
-                        name="legalNoticeDate"
-                        type="date"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
-                    <div className={COL}>
-                      <ReqLabel htmlFor="caseStatus">Case Status</ReqLabel>
-                      <Field
-                        as="select"
-                        id="caseStatus"
-                        name="caseStatus"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Remarks">
+                      <Field name="remarks" type="text" disabled={readOnly} />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Suit No.">
+                      <Field name="suitNumber" type="text" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Suit File Date">
+                      <DateField name="suitFileDate" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Legal Notice Date">
+                      <DateField name="legalNoticeDate" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Case Status">
+                      <Field as="select" name="caseStatus" disabled={readOnly}>
                         {CASE_STATUSES.map((item) => (
                           <option key={item} value={item}>
                             {item}
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className="col-12 col-lg-8">
-                      <ReqLabel htmlFor="remarks">Remarks</ReqLabel>
-                      <Field
-                        id="remarks"
-                        name="remarks"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </div>
+                    </EntryRow>
                   </div>
-                </MasterSection>
+                </div>
+              </section>
 
-                <MasterSection icon={<Calculator size={15} />} title="Suit Valuation">
-                  <div className="row g-2 g-md-3">
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Calculator size={15} aria-hidden="true" />
+                  Suit Valuation
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
                     {amountField('principalAmount', 'Principal Amount', true)}
                     {amountField('legalCostAmount', 'Legal Cost')}
                     {amountField('incCharges', 'Incidental Charges')}
+                  </div>
+                  <div className="cg-entry-col">
                     {amountField('miscellaneous', 'Miscellaneous')}
                     {amountField('interestAmount', 'Interest Amount')}
-                    <div className={COL}>
-                      <ReqLabel required htmlFor="claimAmount">
-                        Claim Amount
-                      </ReqLabel>
-                      <Field
-                        id="claimAmount"
-                        name="claimAmount"
-                        className="form-control fw-semibold"
-                        disabled
+                    <EntryRow label="Claim Amount" required>
+                      <Field name="claimAmount" type="text" disabled />
+                      <EntryError name="claimAmount" />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Wallet size={15} aria-hidden="true" />
+                  Member & Due Information
+                </h3>
+                <div className="legal-due-wrap">
+                  <div className="sf-due-card">
+                    <h6 className="sf-due-title">Member</h6>
+                    <DueRow label="Name" value={duePanel.memberName || values.subscriberName} />
+                    <DueRow label="Address" value={duePanel.memberAddress} />
+                  </div>
+                  <div className="sf-due-card">
+                    <h6 className="sf-due-title">Dues</h6>
+                    <div className="sf-due-grid">
+                      <DueRow label="Due Date" value={duePanel.dueDate} />
+                      <DueRow label="Paid Up To" value={duePanel.paidUpTo || values.paidUpTo} />
+                      <DueRow label="Chit Amount" value={duePanel.chitAmount || money(num(values.chitAmount))} />
+                      <DueRow label="Less Paid" value={duePanel.lessPaid || money(num(values.lessPaid))} />
+                      <DueRow label="Less At Credit" value={duePanel.lessAtCr || money(num(values.lessAtCredit))} />
+                      <DueRow label="Previous Due" value={duePanel.prevDue || money(num(values.previousDue))} />
+                      <DueRow
+                        label="Principal Amount"
+                        value={duePanel.principalAmount || money(num(values.principalAmount))}
                       />
-                      <MasterFieldError name="claimAmount" />
+                      <DueRow label="Add Interest" value={duePanel.addInterest || money(num(values.interestAmount))} />
+                      <DueRow label="Total" value={duePanel.total || money(num(values.claimAmount))} />
                     </div>
                   </div>
-                </MasterSection>
+                </div>
+              </section>
 
-                <MasterSection icon={<Wallet size={15} />} title="Member & Due Information">
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-lg-5">
-                      <div className="sf-due-card">
-                        <h6 className="sf-due-title">Member</h6>
-                        <DueRow
-                          label="Name"
-                          value={duePanel.memberName || values.subscriberName}
-                        />
-                        <DueRow label="Address" value={duePanel.memberAddress} />
-                      </div>
-                    </div>
-                    <div className="col-12 col-lg-7">
-                      <div className="sf-due-card">
-                        <h6 className="sf-due-title">Dues</h6>
-                        <div className="sf-due-grid">
-                          <DueRow label="Due Date" value={duePanel.dueDate} />
-                          <DueRow
-                            label="Paid Up To"
-                            value={duePanel.paidUpTo || values.paidUpTo}
-                          />
-                          <DueRow
-                            label="Chit Amount"
-                            value={duePanel.chitAmount || money(num(values.chitAmount))}
-                          />
-                          <DueRow
-                            label="Less Paid"
-                            value={duePanel.lessPaid || money(num(values.lessPaid))}
-                          />
-                          <DueRow
-                            label="Less At Credit"
-                            value={duePanel.lessAtCr || money(num(values.lessAtCredit))}
-                          />
-                          <DueRow
-                            label="Previous Due"
-                            value={duePanel.prevDue || money(num(values.previousDue))}
-                          />
-                          <DueRow
-                            label="Principal Amount"
-                            value={
-                              duePanel.principalAmount || money(num(values.principalAmount))
-                            }
-                          />
-                          <DueRow
-                            label="Add Interest"
-                            value={duePanel.addInterest || money(num(values.interestAmount))}
-                          />
-                          <DueRow
-                            label="Total"
-                            value={duePanel.total || money(num(values.claimAmount))}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </MasterSection>
-
-                <MasterFormActions
-                  readOnly={readOnly}
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Suit File' : 'Save Suit File'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      ) : null}
-    </MasterFormShell>
+              <LegalEntryActions readOnly={readOnly} submitting={isSubmitting} listPath={LIST_PATH} />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

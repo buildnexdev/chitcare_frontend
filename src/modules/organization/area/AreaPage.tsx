@@ -30,6 +30,8 @@ import {
   type AreaRouteOption,
 } from '../../../services/areaService';
 import { branchApi, type BranchManager, type BranchRecord } from '../../../services/branchService';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../../components/layout/EntryUniqueCode';
+import { StatusBadge } from '../../../components/ui';
 import '../../../styles/employee-form.css';
 import '../../../styles/employee-list.css';
 
@@ -171,6 +173,11 @@ export default function AreaPage() {
     }
   };
 
+  const uniqueCode = useEntryUniqueCode(
+    panelOpen && panelMode === 'create' ? 'orgArea' : undefined,
+    editing?.areaCode
+  );
+
   const initialValues: AreaFormValues = editing
     ? {
         areaCode: editing.areaCode ?? '',
@@ -186,7 +193,7 @@ export default function AreaPage() {
         routeId: editing.routeId ? String(editing.routeId) : '',
         status: editing.status ?? 'Active',
       }
-    : emptyAreaForm();
+    : { ...emptyAreaForm(), areaCode: uniqueCode.code };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const panelTitle =
@@ -294,13 +301,7 @@ export default function AreaPage() {
                     <td>{record.routeName || '-'}</td>
                     <td>{record.memberCount}</td>
                     <td>
-                      <span
-                        className={`badge ${
-                          record.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'
-                        }`}
-                      >
-                        {record.status}
-                      </span>
+                      <StatusBadge>{record.status}</StatusBadge>
                     </td>
                     <td>
                       <div className="d-flex justify-content-end gap-2">
@@ -392,6 +393,7 @@ export default function AreaPage() {
               </p>
             </div>
           </div>
+          <EntryUniqueCode label="Area Code" value={editing?.areaCode || uniqueCode.code} />
           <button
             type="button"
             className="btn btn-sm btn-light branch-offcanvas-close"

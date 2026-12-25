@@ -25,9 +25,9 @@ import {
   UserPen,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PageHeader, showNotification } from '../../../components/ui';
+import { FileUploadField, PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { departmentApi, type DepartmentRecord } from '../../../services/departmentService';
@@ -387,8 +387,6 @@ export default function EmployeeHrProfilePage() {
   const [upload, setUpload] = useState({ documentType: DOCUMENT_TYPES[0], documentNumber: '', expiryDate: '', remarks: '' });
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement | null>(null);
-
   const applyProfile = useCallback((next: HrProfile) => {
     const nextForms = toForms(next);
     setProfile(next);
@@ -653,7 +651,6 @@ export default function EmployeeHrProfilePage() {
       setProfile(next);
       setUpload({ documentType: DOCUMENT_TYPES[0], documentNumber: '', expiryDate: '', remarks: '' });
       setUploadFile(null);
-      if (fileInput.current) fileInput.current.value = '';
       showNotification('Uploaded', 'Document uploaded.', 'success');
     } catch (err: unknown) {
       showNotification('Upload failed', getApiMessage(err, 'Unable to upload the document.'), 'danger');
@@ -1358,13 +1355,12 @@ export default function EmployeeHrProfilePage() {
                   />
                 </Field>
                 <Field label="File (PDF / image, max 8 MB)" htmlFor="hrp-doc-file" required>
-                  <input
+                  <FileUploadField
                     id="hrp-doc-file"
-                    ref={fileInput}
-                    type="file"
-                    className="form-control"
                     accept=".pdf,.jpg,.jpeg,.png,.webp"
-                    onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
+                    file={uploadFile}
+                    emptyLabel="No file chosen"
+                    onFileChange={setUploadFile}
                   />
                 </Field>
                 <Field label="Remarks" htmlFor="hrp-doc-remarks" col="col-xl-9 col-md-8">

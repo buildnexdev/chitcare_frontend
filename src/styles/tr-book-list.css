@@ -1,0 +1,39 @@
+/* TR Book Register and TR Book Allotment lists match Staff Management. */
+
+.cg-list-page--trbook .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.cg-list-page--trbook .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cg-list-page--trbook .cg-list-filters .cg-filter-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cg-list-page--trbook .cg-list-filters .cg-filter-field span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.cg-list-page--trbook .cg-list-filters .cg-filter-field select,
+.cg-list-page--trbook .cg-list-filters .cg-filter-field input {
+  min-width: 120px;
+}
+
+.cg-list-page--trbook .cg-list-header-right {
+  flex: 0 0 auto;
+  margin-left: 0;
+}

@@ -5,7 +5,7 @@
  * @description This file is used to create the hr report shell for the HR modules.
  */
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { PageHeader } from '../../../components/ui';
+import { PageHeader, StatusBadge } from '../../../components/ui';
 import { ReportCard, ReportStat, ReportTableState } from '../../reports/enrollments/reportShared';
 import type { ReportExportInput } from '../../reports/enrollments/reportExport';
 import { SecurityPager } from '../../userAccess/securityShared';
@@ -129,7 +129,11 @@ export default function HrReportShell({
                       <td>{(page - 1) * pageSize + index + 1}</td>
                       {row.map((cell, cellIndex) => (
                         <td key={cellIndex} className={alignClass(columns[cellIndex]?.align)}>
-                          {cell === '' ? '—' : cell}
+                          {cell === ''
+                            ? '—'
+                            : /status/i.test(columns[cellIndex]?.header ?? '') && typeof cell === 'string'
+                              ? <StatusBadge>{cell}</StatusBadge>
+                              : cell}
                         </td>
                       ))}
                     </tr>

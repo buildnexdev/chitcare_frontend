@@ -9,15 +9,13 @@ import { ClipboardCheck, FileText, UserRound, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/legal-entry.css';
+import '../../../styles/master-crud.css';
+import { DateField, EntryError, EntryRow, LegalEntryActions } from '../legalEntry';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
 import {
@@ -347,58 +345,85 @@ export default function LegalHandoverFormPage() {
     }
   };
 
+  if (isEdit && loadingRecord) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="legal-entry-state">
+          <LoadingSpinner label="Loading legal handover…" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<FileText size={18} />}
-      title={title}
-      subtitle="Subscriber dues and penalty details handed over for suit preparation."
-      listPath={LIST_PATH}
-      listLabel="Legal Handovers"
-    >
-      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
-      {!(isEdit && loadingRecord) && !loadError ? (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            helpers.setStatus(null);
-            try {
-              const payload = buildPayload(
-                { ...values, totalClaimAmount: recalcClaim(values) },
-                installmentHistory
-              );
-              if (isEdit && handoverId) {
-                await legalHandoverApi.update(handoverId, payload);
-              } else {
-                await legalHandoverApi.create(payload);
-              }
-              navigate(LIST_PATH, {
-                state: {
-                  flash: `Legal handover ${isEdit ? 'updated' : 'created'} successfully.`,
-                },
-              });
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save handover.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page legal-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          helpers.setStatus(null);
+          try {
+            const payload = buildPayload(
+              { ...values, totalClaimAmount: recalcClaim(values) },
+              installmentHistory
+            );
+            if (isEdit && handoverId) {
+              await legalHandoverApi.update(handoverId, payload);
+            } else {
+              await legalHandoverApi.create(payload);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => (
-            <Form noValidate>
-              <MasterSection icon={<UserRound size={15} />} title="Subscriber & Chit">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="branchId">
-                      Branch
-                    </ReqLabel>
+            navigate(LIST_PATH, {
+              state: {
+                flash: `Legal handover ${isEdit ? 'updated' : 'created'} successfully.`,
+              },
+            });
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save handover.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status }) => (
+          <Form className="cg-entry-form" noValidate>
+            <div className="entry-titlebar">
+              <h2 className="cg-entry-title">
+                <span className="cg-entry-title-line" aria-hidden="true" />
+                <FileText size={18} aria-hidden="true" />
+                <span>{title}</span>
+                <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+              </h2>
+              <EntryUniqueCode
+                entity="legalHandover"
+                label="Handover Code"
+                value={record?.handoverReference}
+                recordId={handoverId}
+              />
+            </div>
+
+            {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <UserRound size={15} aria-hidden="true" />
+                Subscriber & Chit
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Branch" required>
                     <Field
                       as="select"
-                      id="branchId"
                       name="branchId"
-                      className="form-select"
                       disabled={readOnly}
                       onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                         void setFieldValue('branchId', event.target.value);
@@ -418,17 +443,12 @@ export default function LegalHandoverFormPage() {
                         </option>
                       ))}
                     </Field>
-                    <MasterFieldError name="branchId" />
-                  </div>
-                  <div className="col-8 col-md-4 col-lg-3">
-                    <ReqLabel required htmlFor="chitGroupId">
-                      Chit Group
-                    </ReqLabel>
+                    <EntryError name="branchId" />
+                  </EntryRow>
+                  <EntryRow label="Chit Group" required>
                     <Field
                       as="select"
-                      id="chitGroupId"
                       name="chitGroupId"
-                      className="form-select"
                       disabled={readOnly || !values.branchId}
                       onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
                         const groupId = event.target.value;
@@ -453,21 +473,12 @@ export default function LegalHandoverFormPage() {
                         </option>
                       ))}
                     </Field>
-                    <MasterFieldError name="chitGroupId" />
-                  </div>
-                  <div className="col-4 col-md-2 col-lg-1">
-                    <ReqLabel htmlFor="chitNumber">Chit No</ReqLabel>
-                    <Field id="chitNumber" name="chitNumber" className="form-control" disabled />
-                  </div>
-                  <div className="col-12 col-lg-4">
-                    <ReqLabel required htmlFor="groupMemberId">
-                      Subscriber
-                    </ReqLabel>
+                    <EntryError name="chitGroupId" />
+                  </EntryRow>
+                  <EntryRow label="Subscriber" required>
                     <Field
                       as="select"
-                      id="groupMemberId"
                       name="groupMemberId"
-                      className="form-select"
                       disabled={readOnly || !values.chitGroupId}
                       onChange={async (event: ChangeEvent<HTMLSelectElement>) => {
                         const memberId = event.target.value;
@@ -496,37 +507,24 @@ export default function LegalHandoverFormPage() {
                         </option>
                       ))}
                     </Field>
-                    <MasterFieldError name="groupMemberId" />
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <ReqLabel htmlFor="chitAgreementDate">Chit Agreement Date</ReqLabel>
+                    <EntryError name="groupMemberId" />
+                  </EntryRow>
+                  <EntryRow label="Chit No">
+                    <Field name="chitNumber" type="text" disabled />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Agreement Date">
+                    <DateField name="chitAgreementDate" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="Declaration Date">
+                    <DateField name="declarationDate" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="Rate of Interest" required>
                     <Field
-                      id="chitAgreementDate"
-                      name="chitAgreementDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <ReqLabel htmlFor="declarationDate">Declaration Date</ReqLabel>
-                    <Field
-                      id="declarationDate"
-                      name="declarationDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <ReqLabel required htmlFor="rateOfInterest">
-                      Rate of Interest (%)
-                    </ReqLabel>
-                    <Field
-                      id="rateOfInterest"
                       name="rateOfInterest"
+                      type="text"
                       inputMode="decimal"
-                      className="form-control"
                       disabled={readOnly}
                       onChange={(event: ChangeEvent<HTMLInputElement>) => {
                         void setFieldValue('rateOfInterest', event.target.value);
@@ -538,114 +536,78 @@ export default function LegalHandoverFormPage() {
                         );
                       }}
                     />
-                    <MasterFieldError name="rateOfInterest" />
-                  </div>
+                    <EntryError name="rateOfInterest" />
+                  </EntryRow>
                 </div>
-              </MasterSection>
+              </div>
+            </section>
 
-              <MasterSection icon={<ClipboardCheck size={15} />} title="Handover Details">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel htmlFor="handoverDate">Handover Date</ReqLabel>
-                    <Field
-                      id="handoverDate"
-                      name="handoverDate"
-                      type="date"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel htmlFor="handoverStatus">Status</ReqLabel>
-                    <Field
-                      as="select"
-                      id="handoverStatus"
-                      name="handoverStatus"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
+            <section>
+              <h3 className="cg-entry-section-head">
+                <ClipboardCheck size={15} aria-hidden="true" />
+                Handover Details
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Handover Date">
+                    <DateField name="handoverDate" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="Status">
+                    <Field as="select" name="handoverStatus" disabled={readOnly}>
                       {HANDOVER_STATUSES.map((item) => (
                         <option key={item} value={item}>
                           {item}
                         </option>
                       ))}
                     </Field>
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel htmlFor="otherCharges">Other Charges</ReqLabel>
-                    <Field
-                      id="otherCharges"
-                      name="otherCharges"
-                      inputMode="decimal"
-                      className="form-control"
-                      disabled={readOnly}
-                    />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel htmlFor="totalClaim">Total Claim Amount</ReqLabel>
-                    <input
-                      id="totalClaim"
-                      className="form-control fw-semibold"
-                      value={money(Number(recalcClaim(values)))}
-                      disabled
-                    />
-                  </div>
-                  <div className="col-12">
-                    <ReqLabel htmlFor="handoverRemarks">Remarks</ReqLabel>
-                    <Field
-                      as="textarea"
-                      id="handoverRemarks"
-                      name="handoverRemarks"
-                      rows={2}
-                      className="form-control"
-                      disabled={readOnly}
-                    />
+                  </EntryRow>
+                  <EntryRow label="Remarks">
+                    <Field as="textarea" name="handoverRemarks" rows={2} disabled={readOnly} />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Other Charges">
+                    <Field name="otherCharges" type="text" inputMode="decimal" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="Total Claim">
+                    <input type="text" value={money(Number(recalcClaim(values)))} disabled readOnly />
+                  </EntryRow>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Wallet size={15} aria-hidden="true" />
+                Member & Due Information
+              </h3>
+              <div className="legal-due-wrap">
+                <div className="sf-due-card">
+                  <h6 className="sf-due-title">Member</h6>
+                  <DueRow label="Name" value={duePanel.memberName || values.subscriberName} />
+                  <DueRow label="Address" value={duePanel.memberAddress} />
+                </div>
+                <div className="sf-due-card">
+                  <h6 className="sf-due-title">Dues</h6>
+                  <div className="sf-due-grid">
+                    <DueRow label="Running Instalment" value={duePanel.runningInstallment} />
+                    <DueRow label="Paid Up To" value={duePanel.paidUpTo} />
+                    <DueRow label="Payable" value={duePanel.payable} />
+                    <DueRow label="Paid" value={duePanel.paid} />
+                    <DueRow label="Balance" value={duePanel.balance} />
+                    <DueRow label="F.L. Amount" value={duePanel.flAmount} />
+                    <DueRow label="Principal Amount" value={duePanel.principalAmount} />
+                    <DueRow label="Due From" value={duePanel.dueFrom} />
+                    <DueRow label="Due Days" value={duePanel.dueDays} />
                   </div>
                 </div>
-              </MasterSection>
+              </div>
+            </section>
 
-              <MasterSection icon={<Wallet size={15} />} title="Member & Due Information">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-lg-5">
-                    <div className="sf-due-card">
-                      <h6 className="sf-due-title">Member</h6>
-                      <DueRow
-                        label="Name"
-                        value={duePanel.memberName || values.subscriberName}
-                      />
-                      <DueRow label="Address" value={duePanel.memberAddress} />
-                    </div>
-                  </div>
-                  <div className="col-12 col-lg-7">
-                    <div className="sf-due-card">
-                      <h6 className="sf-due-title">Dues</h6>
-                      <div className="sf-due-grid">
-                        <DueRow label="Running Instalment" value={duePanel.runningInstallment} />
-                        <DueRow label="Paid Up To" value={duePanel.paidUpTo} />
-                        <DueRow label="Payable" value={duePanel.payable} />
-                        <DueRow label="Paid" value={duePanel.paid} />
-                        <DueRow label="Balance" value={duePanel.balance} />
-                        <DueRow label="F.L. Amount" value={duePanel.flAmount} />
-                        <DueRow label="Principal Amount" value={duePanel.principalAmount} />
-                        <DueRow label="Due From" value={duePanel.dueFrom} />
-                        <DueRow label="Due Days" value={duePanel.dueDays} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </MasterSection>
-
-              <MasterFormActions
-                readOnly={readOnly}
-                submitting={isSubmitting}
-                status={status}
-                saveLabel={isEdit ? 'Update Handover' : 'Save Handover'}
-                onCancel={() => navigate(LIST_PATH)}
-              />
-            </Form>
-          )}
-        </Formik>
-      ) : null}
-    </MasterFormShell>
+            <LegalEntryActions readOnly={readOnly} submitting={isSubmitting} listPath={LIST_PATH} />
+          </Form>
+        )}
+      </Formik>
+    </div>
   );
 }

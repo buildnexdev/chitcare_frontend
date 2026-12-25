@@ -204,6 +204,7 @@ export default function SpecimenLetterPage({ kind }: { kind: Kind }) {
         </div>
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf(cfg.formTitle, letters)}

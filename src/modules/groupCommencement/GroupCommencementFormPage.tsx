@@ -4,27 +4,20 @@
  * @since 14/12/2026
  * @description This file contains the group commencement form page.
  */
-import { Formik, Form, Field, ErrorMessage } from 'formik';
+import { Formik, Form, Field } from 'formik';
 import {
-  Building2,
   Calendar,
   CheckCircle2,
-  Clock,
-  ExternalLink,
-  Eye,
-  EyeOff,
   FileText,
   Flag,
-  Hash,
   History,
   Layers3,
   List,
-  MapPin,
+  Loader2,
   PlayCircle,
   Printer,
   Save,
   ShieldCheck,
-  User,
   Users,
   X,
 } from 'lucide-react';
@@ -32,6 +25,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -53,10 +47,10 @@ import {
   type GroupCommencementFormValues,
   type GroupCommencementRecord,
 } from '../../services/groupCommencementService';
-import { IconField } from '../../components/ui';
-import '../../styles/employee-form.css';
-import '../../styles/list-views.css';
-import '../../styles/self-chit-form.css';
+import { FileUploadField, StatusValue, notifyError, notifySuccess } from '../../components/ui';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import '../../styles/chit-group-entry.css';
+import '../../styles/commencement-entry.css';
 
 const LIST_PATH = '/chit-group/group-commencement';
 
@@ -73,22 +67,113 @@ type GroupCommencementFormPageProps = {
   commencementId?: number;
 };
 
-/*
- * This function is used to define the isImageFile type.
-*/
-function isImageFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
-  if (file?.type?.startsWith('image/')) return true;
-  const name = (file?.name || fileName || url || '').toLowerCase();
-  return /\.(png|jpe?g|jfif|webp|gif|bmp)$/i.test(name);
+const toDisplayDate = (iso: string) => {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const fromDisplayDate = (text: string) => {
+  const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return '';
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return '';
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
+const validationMessage = (errors: Record<string, unknown>) =>
+  Object.values(errors)
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .join('. ');
+
+function DateBox({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  disabled?: boolean;
+  onChange: (iso: string) => void;
+}) {
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(toDisplayDate(value));
+
+  useEffect(() => {
+    setText(toDisplayDate(value));
+  }, [value]);
+
+  const commit = (next: string) => {
+    setText(next);
+    const iso = fromDisplayDate(next);
+    if (iso || next.trim() === '') onChange(iso);
+  };
+
+  return (
+    <span className="cg-entry-date">
+      <input
+        type="text"
+        value={text}
+        placeholder="DD/MM/YYYY"
+        disabled={disabled}
+        onChange={(event) => commit(event.target.value)}
+      />
+      <button
+        type="button"
+        className="cg-entry-cal"
+        disabled={disabled}
+        aria-label="Choose date"
+        onClick={() => pickerRef.current?.showPicker?.()}
+      >
+        <Calendar size={14} />
+      </button>
+      <input
+        ref={pickerRef}
+        type="date"
+        value={value}
+        disabled={disabled}
+        tabIndex={-1}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
 }
 
-/*
- * This function is used to define the isPdfFile type.
-*/
-function isPdfFile(file: File | null | undefined, fileName?: string | null, url?: string | null) {
-  if (file?.type === 'application/pdf') return true;
-  const name = (file?.name || fileName || url || '').toLowerCase();
-  return name.includes('.pdf');
+function EntryRow({
+  label,
+  required,
+  check,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  check?: boolean;
+  children: ReactNode;
+}) {
+  const row = (
+    <>
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className={`cg-entry-control${check ? ' is-check' : ''}`}>{children}</span>
+    </>
+  );
+
+  if (check) {
+    return <div className="cg-entry-row">{row}</div>;
+  }
+
+  return <label className="cg-entry-row">{row}</label>;
 }
 
 /*
@@ -99,107 +184,30 @@ function CommencementDocumentField({
   selectedFile,
   existingFileName,
   existingDocumentUrl,
+  existingRemoved,
   onFileChange,
+  onRemoveExisting,
 }: {
   readOnly: boolean;
   selectedFile: File | null;
   existingFileName?: string | null;
   existingDocumentUrl: string | null;
+  existingRemoved: boolean;
   onFileChange: (file: File | null) => void;
+  onRemoveExisting: () => void;
 }) {
-  const [previewOpen, setPreviewOpen] = useState(false);
-
-  const selectedPreviewUrl = useMemo(() => {
-    if (!selectedFile) return null;
-    return URL.createObjectURL(selectedFile);
-  }, [selectedFile]);
-
-  useEffect(() => {
-    return () => {
-      if (selectedPreviewUrl) URL.revokeObjectURL(selectedPreviewUrl);
-    };
-  }, [selectedPreviewUrl]);
-
-  useEffect(() => {
-    setPreviewOpen(false);
-  }, [selectedFile, existingDocumentUrl]);
-
-  const previewUrl = selectedPreviewUrl || existingDocumentUrl;
-  const previewLabel = selectedFile?.name || existingFileName || 'Commencement document';
-  const showAsImage = isImageFile(selectedFile, existingFileName, previewUrl);
-  const showAsPdf = !showAsImage && isPdfFile(selectedFile, existingFileName, previewUrl);
-
   return (
-    <div>
-      <label className="form-label branch-form-label">Commencement Document</label>
-      {!readOnly ? (
-        <input
-          type="file"
-          className="form-control"
-          accept=".pdf,image/*,.png,.jpg,.jpeg,.jfif,.webp"
-          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-            const file = event.target.files?.[0] ?? null;
-            onFileChange(file);
-          }}
-        />
-      ) : null}
-
-      {selectedFile ? (
-        <small className="text-muted d-block mt-1">Selected: {selectedFile.name}</small>
-      ) : null}
-
-      {existingFileName || existingDocumentUrl ? (
-        <small className="text-muted d-block mt-1">
-          Current: {existingFileName || 'Uploaded document'}
-        </small>
-      ) : null}
-
-      {previewUrl ? (
-        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-            onClick={() => setPreviewOpen((open) => !open)}
-          >
-            {previewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
-            {previewOpen ? 'Hide preview' : 'Preview'}
-          </button>
-          <a
-            href={previewUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
-          >
-            <ExternalLink size={14} />
-            Open
-          </a>
-        </div>
-      ) : null}
-
-      {previewOpen && previewUrl ? (
-        <div className="member-doc-preview mt-3">
-          <div className="small text-muted mb-2">{previewLabel}</div>
-          {showAsImage ? (
-            <img
-              src={previewUrl}
-              alt={previewLabel}
-              className="member-doc-preview-image"
-            />
-          ) : (
-            <iframe
-              title={`Preview ${previewLabel}`}
-              src={previewUrl}
-              className="member-doc-preview-frame"
-            />
-          )}
-          {!showAsImage && !showAsPdf ? (
-            <small className="text-muted d-block mt-2">
-              Preview may be limited for this file type. Use Open to view it.
-            </small>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    <FileUploadField
+      accept=".pdf,image/*,.png,.jpg,.jpeg,.jfif,.webp"
+      readOnly={readOnly}
+      file={selectedFile}
+      existingFileName={existingFileName}
+      existingUrl={existingDocumentUrl}
+      existingRemoved={existingRemoved}
+      emptyLabel="No document chosen"
+      onFileChange={onFileChange}
+      onRemoveExisting={onRemoveExisting}
+    />
   );
 }
 
@@ -250,17 +258,6 @@ const employeeLabel = (employee: EmployeeListItem) =>
   `Employee #${employee.userID}`;
 
 /*
- * This function is used to define the FieldError type.
-*/
-function FieldError({ name }: { name: string }) {
-  return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
-  );
-}
-
-/*
  * This function is used to define the GroupCommencementFormPage type.
 */
 export default function GroupCommencementFormPage({
@@ -282,10 +279,14 @@ export default function GroupCommencementFormPage({
 
   const title =
     mode === 'view'
-      ? 'View Group Commencement'
+      ? 'VIEW GROUP COMMENCEMENT'
       : mode === 'edit'
-        ? 'Edit Group Commencement'
-        : 'Add Group Commencement';
+        ? 'EDIT GROUP COMMENCEMENT'
+        : 'ADD GROUP COMMENCEMENT';
+  const uniqueCode = useEntryUniqueCode(
+    mode === 'create' ? 'commencement' : undefined,
+    record?.commencementCode
+  );
 
   const locked = record?.status === 'Commenced';
   const fieldsDisabled = readOnly || locked;
@@ -405,10 +406,12 @@ export default function GroupCommencementFormPage({
           buildVerificationPayload(values)
         );
         setActionMessage('Verification checklist saved.');
+        notifySuccess('Verification checklist saved.');
       } else if (action === 'approve') {
         if (!window.confirm('Approve this group commencement?')) return;
         await groupCommencementApi.approve(commencementId);
         setActionMessage('Group commencement approved.');
+        notifySuccess('Group commencement approved.');
       } else {
         if (
           !window.confirm(
@@ -419,10 +422,13 @@ export default function GroupCommencementFormPage({
         }
         await groupCommencementApi.commence(commencementId);
         setActionMessage('Group commenced successfully.');
+        notifySuccess('Group commenced successfully.');
       }
       await reloadRecord(commencementId);
     } catch (err: unknown) {
-      setStatus(apiErrorMessage(err, `Unable to ${action} group commencement.`));
+      const message = apiErrorMessage(err, `Unable to ${action} group commencement.`);
+      setStatus(message);
+      notifyError('Action failed', message);
     } finally {
       setActionBusy(null);
     }
@@ -430,20 +436,17 @@ export default function GroupCommencementFormPage({
 
   if (isEdit && loadingRecord) {
     return (
-      <div className="emp-page">
-        <p className="text-muted">Loading group commencement...</p>
+      <div className="cg-entry-page commencement-entry-page">
+        <p className="mb-0">Loading group commencement...</p>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="emp-page">
-        <FormPageHeader title={title} />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
+      <div className="cg-entry-page commencement-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
       </div>
     );
   }
@@ -460,68 +463,75 @@ export default function GroupCommencementFormPage({
   const canCommence = Boolean(commencementId) && record?.status === 'Approved';
 
   return (
-    <div className="sc-page">
-      <section className="sc-card">
-        <FormPageHeader title={title} />
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly || locked) return;
-            try {
-              const formData = buildGroupCommencementFormData(values);
-              if (mode === 'edit' && commencementId) {
-                await groupCommencementApi.update(commencementId, formData);
-              } else {
-                await groupCommencementApi.create(formData);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(
-                apiErrorMessage(err, 'Unable to save group commencement.')
-              );
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page commencement-entry-page">
+      <Formik
+        initialValues={initialValues}
+        validationSchema={schema}
+        enableReinitialize
+        validateOnBlur={false}
+        validateOnChange={false}
+        onSubmit={async (values, helpers) => {
+          if (readOnly || locked) return;
+          try {
+            const formData = buildGroupCommencementFormData({
+              ...values,
+              commencementCode: values.commencementCode || uniqueCode.code,
+            });
+            if (mode === 'edit' && commencementId) {
+              await groupCommencementApi.update(commencementId, formData);
+            } else {
+              await groupCommencementApi.create(formData);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status, setStatus }) => (
-            <Form>
-              {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
-              {actionMessage && (
-                <div className="alert alert-success py-2 mx-3 mt-3 mb-0">{actionMessage}</div>
-              )}
-              {locked && (
-                <div className="alert alert-warning py-2 mx-3 mt-3 mb-0">
-                  This group has been commenced. Critical schedule and financial links are
-                  locked.
-                </div>
-              )}
-
-              <section className="sc-section">
-                <h6 className="sc-section-title">A. Group Snapshot</h6>
-                <FormSectionHint
-                  icon={<Layers3 size={13} />}
-                  subtitle="Select chit group to auto-fill PSO, FDR, and group details"
+            notifySuccess('Group commencement saved successfully.');
+            navigate(LIST_PATH);
+          } catch (err: unknown) {
+            const message = apiErrorMessage(err, 'Unable to save group commencement.');
+            helpers.setStatus(message);
+            notifyError('Save failed', message);
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status, errors, submitCount, setStatus }) => {
+          const formError = submitCount > 0 ? validationMessage(errors) : '';
+          const alertMessage = formError || status;
+          return (
+            <Form className="cg-entry-form">
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Flag size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  label="Commencement Code"
+                  value={record?.commencementCode || values.commencementCode || uniqueCode.code}
                 />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Hash} label="Commencement Code">
-                      <Field
-                        name="commencementCode"
-                        className="form-control"
-                        placeholder="Auto CGM-YYYY-####"
-                        disabled
-                      />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-lg-8">
-                    <IconField icon={Layers3} label="Chit Group" required>
+              </div>
+
+              {alertMessage ? <div className="cg-entry-alert">{alertMessage}</div> : null}
+              {actionMessage ? (
+                <div className="cg-entry-alert cg-entry-alert--ok">{actionMessage}</div>
+              ) : null}
+              {locked ? (
+                <div className="cg-entry-alert cg-entry-alert--warn">
+                  This group has been commenced. Critical schedule and financial links are locked.
+                </div>
+              ) : null}
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Layers3 size={15} aria-hidden="true" />
+                  Group Snapshot
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Chit Group" required>
                       <Field
                         as="select"
                         name="groupId"
-                        className="form-select"
                         disabled={fieldsDisabled || mode === 'edit'}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void handleGroupChange(event.target.value, setFieldValue);
@@ -530,97 +540,74 @@ export default function GroupCommencementFormPage({
                         <option value="">Select chit group</option>
                         {groups.map((group) => (
                           <option key={group.groupId} value={String(group.groupId)}>
-                            {group.groupName} ({group.groupCode})
+                            {group.groupCode ? `${group.groupCode} — ` : ''}
+                            {group.groupName}
                           </option>
                         ))}
                       </Field>
-                    </IconField>
-                    <FieldError name="groupId" />
+                    </EntryRow>
+                    <EntryRow label="Group Code">
+                      <Field type="text" name="groupCode" disabled />
+                    </EntryRow>
+                    <EntryRow label="Branch">
+                      <Field type="text" name="branchName" disabled />
+                    </EntryRow>
+                    <EntryRow label="Chit Value">
+                      <Field type="text" name="chitValue" className="is-amount" disabled />
+                    </EntryRow>
+                    <EntryRow label="Total Members">
+                      <Field type="text" name="totalMembers" disabled />
+                    </EntryRow>
                   </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Hash} label="Group Code">
-                      <Field name="groupCode" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Building2} label="Branch">
-                      <Field name="branchName" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={FileText} label="Chit Value">
-                      <Field name="chitValue" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Users} label="Total Members">
-                      <Field name="totalMembers" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="Group Duration (months)">
-                      <Field name="groupDurationMonths" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Users} label="Enrolled Members">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Group Duration">
+                      <Field type="text" name="groupDurationMonths" disabled />
+                    </EntryRow>
+                    <EntryRow label="Enrolled Members">
                       <input
-                        className="form-control"
+                        type="text"
                         value={record?.enrolledMembersCount ?? '-'}
                         disabled
+                        readOnly
                       />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={FileText} label="PSO Number">
-                      <Field name="psoNumber" className="form-control" disabled />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Hash} label="FDR Number">
-                      <Field name="fdrNumber" className="form-control" disabled />
-                    </IconField>
+                    </EntryRow>
+                    <EntryRow label="PSO Number">
+                      <Field type="text" name="psoNumber" disabled />
+                    </EntryRow>
+                    <EntryRow label="FDR Number">
+                      <Field type="text" name="fdrNumber" disabled />
+                    </EntryRow>
                   </div>
                 </div>
               </section>
 
-              <section className="sc-section">
-                <h6 className="sc-section-title">B. Commencement Schedule</h6>
-                <FormSectionHint
-                  icon={<Calendar size={13} />}
-                  subtitle="Commencement and first auction schedule"
-                />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="Commencement Date">
-                      <Field
-                        type="date"
-                        name="commencementDate"
-                        className="form-control"
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Calendar size={15} aria-hidden="true" />
+                  Commencement Schedule
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Commencement Date">
+                      <DateBox
+                        value={values.commencementDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('commencementDate', iso);
+                        }}
                       />
-                    </IconField>
-                    <FieldError name="commencementDate" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="First Auction Date">
-                      <Field
-                        type="date"
-                        name="firstAuctionDate"
-                        className="form-control"
+                    </EntryRow>
+                    <EntryRow label="First Auction Date">
+                      <DateBox
+                        value={values.firstAuctionDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('firstAuctionDate', iso);
+                        }}
                       />
-                    </IconField>
-                    <FieldError name="firstAuctionDate" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="Auction Day">
-                      <Field
-                        as="select"
-                        name="auctionDay"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Auction Day">
+                      <Field as="select" name="auctionDay" disabled={fieldsDisabled}>
                         <option value="">Select day</option>
                         {AUCTION_DAYS.map((day) => (
                           <option key={day} value={day}>
@@ -628,65 +615,51 @@ export default function GroupCommencementFormPage({
                           </option>
                         ))}
                       </Field>
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Clock} label="Auction Time">
+                    </EntryRow>
+                    <EntryRow label="Auction Time">
                       <Field
-                        type="time"
+                        type="text"
                         name="auctionTime"
-                        className="form-control"
+                        placeholder="HH:MM"
                         disabled={fieldsDisabled}
                       />
-                    </IconField>
+                    </EntryRow>
                   </div>
-                  <div className="col-12 col-lg-8">
-                    <IconField icon={MapPin} label="Commencement Venue">
-                      <Field
-                        name="commencementVenue"
-                        className="form-control"
+                  <div className="cg-entry-col">
+                    <EntryRow label="Commencement Venue">
+                      <Field type="text" name="commencementVenue" disabled={fieldsDisabled} />
+                    </EntryRow>
+                    <EntryRow label="First Installment Due">
+                      <DateBox
+                        value={values.firstInstallmentDueDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('firstInstallmentDueDate', iso);
+                        }}
                       />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="First Installment Due Date">
-                      <Field
-                        type="date"
-                        name="firstInstallmentDueDate"
-                        className="form-control"
+                    </EntryRow>
+                    <EntryRow label="Collection Start Date">
+                      <DateBox
+                        value={values.collectionStartDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('collectionStartDate', iso);
+                        }}
                       />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="Collection Start Date">
-                      <Field
-                        type="date"
-                        name="collectionStartDate"
-                        className="form-control"
-                        disabled={fieldsDisabled}
-                      />
-                    </IconField>
+                    </EntryRow>
                   </div>
                 </div>
               </section>
 
-              <section className="sc-section">
-                <h6 className="sc-section-title">C. Assignment & Documents</h6>
-                <FormSectionHint
-                  icon={<Users size={13} />}
-                  subtitle="Manager, agent, remarks and supporting document"
-                />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6">
-                    <IconField icon={User} label="Group Manager">
-                      <Field
-                        as="select"
-                        name="groupManagerId"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Users size={15} aria-hidden="true" />
+                  Assignment And Documents
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Group Manager">
+                      <Field as="select" name="groupManagerId" disabled={fieldsDisabled}>
                         <option value="">Select employee</option>
                         {employees.map((employee) => (
                           <option key={employee.userID} value={String(employee.userID)}>
@@ -694,16 +667,9 @@ export default function GroupCommencementFormPage({
                           </option>
                         ))}
                       </Field>
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <IconField icon={Users} label="Assigned Agent">
-                      <Field
-                        as="select"
-                        name="assignedAgentId"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Assigned Agent">
+                      <Field as="select" name="assignedAgentId" disabled={fieldsDisabled}>
                         <option value="">Select agent</option>
                         {agents.map((agent) => (
                           <option key={agent.agentId} value={String(agent.agentId)}>
@@ -711,70 +677,65 @@ export default function GroupCommencementFormPage({
                           </option>
                         ))}
                       </Field>
-                    </IconField>
+                    </EntryRow>
+                    <EntryRow label="Document">
+                      <CommencementDocumentField
+                        readOnly={fieldsDisabled}
+                        selectedFile={values.commencementDocument}
+                        existingFileName={record?.documentFileName}
+                        existingDocumentUrl={existingDocumentUrl}
+                        existingRemoved={values.removeDocument}
+                        onFileChange={(file) => {
+                          void setFieldValue('commencementDocument', file);
+                          if (file) void setFieldValue('removeDocument', false);
+                        }}
+                        onRemoveExisting={() => {
+                          void setFieldValue('commencementDocument', null);
+                          void setFieldValue('removeDocument', true);
+                        }}
+                      />
+                    </EntryRow>
                   </div>
-                  <div className="col-12 col-md-6">
-                    <CommencementDocumentField
-                      readOnly={fieldsDisabled}
-                      selectedFile={values.commencementDocument}
-                      existingFileName={record?.documentFileName}
-                      existingDocumentUrl={existingDocumentUrl}
-                      onFileChange={(file) => {
-                        void setFieldValue('commencementDocument', file);
-                      }}
-                    />
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label branch-form-label">Remarks</label>
-                    <Field
-                      as="textarea"
-                      name="commencementRemarks"
-                      className="form-control"
-                      rows={3}
-                      disabled={fieldsDisabled}
-                    />
+                  <div className="cg-entry-col">
+                    <EntryRow label="Remarks">
+                      <Field
+                        as="textarea"
+                        name="commencementRemarks"
+                        rows={3}
+                        disabled={fieldsDisabled}
+                      />
+                    </EntryRow>
                   </div>
                 </div>
               </section>
 
-              <section className="sc-section">
-                <h6 className="sc-section-title">D. Verification Checklist</h6>
-                <FormSectionHint
-                  icon={<ShieldCheck size={13} />}
-                  subtitle="Confirm PSO, FDR, enrollment and documents before approve/commence"
-                />
-                <div className="row g-2 g-md-3">
-                  {(
-                    [
-                      ['psoVerified', 'PSO Verified'],
-                      ['fdrVerified', 'FDR Verified'],
-                      ['subscriberEnrollmentVerified', 'Subscriber Enrollment Verified'],
-                      ['requiredDocumentsVerified', 'Required Documents Verified'],
-                    ] as const
-                  ).map(([name, label]) => (
-                    <div className="col-12 col-md-6" key={name}>
-                      <div className="form-check">
-                        <Field
-                          type="checkbox"
-                          name={name}
-                          className="form-check-input"
-                          id={name}
-                          disabled={fieldsDisabled}
-                        />
-                        <label className="form-check-label" htmlFor={name}>
-                          {label}
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  Verification Checklist
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    {(
+                      [
+                        ['psoVerified', 'PSO Verified'],
+                        ['fdrVerified', 'FDR Verified'],
+                        ['subscriberEnrollmentVerified', 'Enrollment Verified'],
+                        ['requiredDocumentsVerified', 'Documents Verified'],
+                      ] as const
+                    ).map(([name, label]) => (
+                      <EntryRow key={name} label={label} check>
+                        <label className="cg-entry-check">
+                          <Field type="checkbox" name={name} disabled={fieldsDisabled} />
+                          <span className="cg-entry-switch" aria-hidden="true" />
+                          <span className="cg-entry-check-text">{values[name] ? 'Yes' : 'No'}</span>
                         </label>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="col-12 col-md-6">
-                    <IconField icon={User} label="Verified By">
-                      <Field
-                        as="select"
-                        name="verifiedBy"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+                      </EntryRow>
+                    ))}
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Verified By">
+                      <Field as="select" name="verifiedBy" disabled={fieldsDisabled}>
                         <option value="">Select user</option>
                         {employees.map((employee) => (
                           <option key={employee.userID} value={String(employee.userID)}>
@@ -782,46 +743,41 @@ export default function GroupCommencementFormPage({
                           </option>
                         ))}
                       </Field>
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <IconField icon={Calendar} label="Verification Date">
+                    </EntryRow>
+                    <EntryRow label="Verification Date">
+                      <DateBox
+                        value={values.verificationDate}
+                        disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('verificationDate', iso);
+                        }}
+                      />
+                    </EntryRow>
+                    <EntryRow label="Verification Remarks">
                       <Field
-                        type="date"
-                        name="verificationDate"
-                        className="form-control"
+                        as="textarea"
+                        name="verificationRemarks"
+                        rows={2}
                         disabled={fieldsDisabled}
                       />
-                    </IconField>
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label branch-form-label">
-                      Verification Remarks
-                    </label>
-                    <Field
-                      as="textarea"
-                      name="verificationRemarks"
-                      className="form-control"
-                      rows={2}
-                      disabled={fieldsDisabled}
-                    />
+                    </EntryRow>
                   </div>
                 </div>
               </section>
 
-              {documents.length > 0 && (
-                <section className="sc-section">
-                  <h6 className="sc-section-title">
-                    <FileText size={14} />
-                    Supporting documents
-                  </h6>
-                  <div className="sc-table-wrap">
-                    <table className="sc-table">
+              {documents.length > 0 ? (
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <FileText size={15} aria-hidden="true" />
+                    Supporting Documents
+                  </h3>
+                  <div className="commencement-entry-history">
+                    <table>
                       <thead>
                         <tr>
                           <th>File</th>
                           <th>Uploaded At</th>
-                          <th />
+                          <th>Open</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -829,9 +785,9 @@ export default function GroupCommencementFormPage({
                           const url = resolveUploadUrl(doc.filePath);
                           return (
                             <tr key={doc.docId}>
-                              <td data-label="File">{doc.fileName}</td>
-                              <td data-label="Uploaded At">{formatDateTime(doc.uploadedAt)}</td>
-                              <td className="text-end" data-label="Open">
+                              <td>{doc.fileName}</td>
+                              <td>{formatDateTime(doc.uploadedAt)}</td>
+                              <td>
                                 {url ? (
                                   <a href={url} target="_blank" rel="noreferrer">
                                     Open
@@ -847,16 +803,16 @@ export default function GroupCommencementFormPage({
                     </table>
                   </div>
                 </section>
-              )}
+              ) : null}
 
-              {history.length > 0 && (
-                <section className="sc-section">
-                  <h6 className="sc-section-title">
-                    <History size={14} />
-                    Change history
-                  </h6>
-                  <div className="sc-table-wrap">
-                    <table className="sc-table">
+              {history.length > 0 ? (
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <History size={15} aria-hidden="true" />
+                    Change History
+                  </h3>
+                  <div className="commencement-entry-history">
+                    <table>
                       <thead>
                         <tr>
                           <th>When</th>
@@ -869,115 +825,80 @@ export default function GroupCommencementFormPage({
                       <tbody>
                         {history.map((item) => (
                           <tr key={item.historyId}>
-                            <td data-label="When">{formatDateTime(item.changedAt)}</td>
-                            <td data-label="Change">{item.changeType}</td>
-                            <td data-label="From">{item.fromStatus || '-'}</td>
-                            <td data-label="To">{item.toStatus || '-'}</td>
-                            <td data-label="Remarks">{item.remarks || '-'}</td>
+                            <td>{formatDateTime(item.changedAt)}</td>
+                            <td>{item.changeType}</td>
+                            <td><StatusValue value={item.fromStatus} /></td>
+                            <td><StatusValue value={item.toStatus} /></td>
+                            <td>{item.remarks || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 </section>
-              )}
+              ) : null}
 
-              <footer className="sc-actions sc-actions--wrap">
-                <button
-                  type="button"
-                  className="sc-btn sc-btn--ghost"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  <X size={15} />
-                  {readOnly ? 'Back' : 'Cancel'}
-                </button>
-                {readOnly && (
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--ghost"
-                    onClick={() => window.print()}
-                  >
-                    <Printer size={15} />
-                    Print
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  {!readOnly && !locked ? (
+                    <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
+                      {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
+                      {isSubmitting ? 'Saving' : 'Save'}
+                    </button>
+                  ) : null}
+                  {canVerify ? (
+                    <button
+                      type="button"
+                      className="cg-entry-action"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => void runAction('verify', values, setStatus)}
+                    >
+                      <ShieldCheck size={14} />
+                      {actionBusy === 'verify' ? 'Verifying' : 'Verify'}
+                    </button>
+                  ) : null}
+                  {canApprove ? (
+                    <button
+                      type="button"
+                      className="cg-entry-action"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => void runAction('approve', values, setStatus)}
+                    >
+                      <CheckCircle2 size={14} />
+                      {actionBusy === 'approve' ? 'Approving' : 'Approve'}
+                    </button>
+                  ) : null}
+                  {canCommence ? (
+                    <button
+                      type="button"
+                      className="cg-entry-save"
+                      disabled={Boolean(actionBusy)}
+                      onClick={() => void runAction('commence', values, setStatus)}
+                    >
+                      <PlayCircle size={14} />
+                      {actionBusy === 'commence' ? 'Commencing' : 'Commence'}
+                    </button>
+                  ) : null}
+                  {readOnly ? (
+                    <button type="button" className="cg-entry-action" onClick={() => window.print()}>
+                      <Printer size={14} />
+                      Print
+                    </button>
+                  ) : null}
+                  <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+                    <X size={14} />
+                    {readOnly ? 'Close' : 'Cancel'}
                   </button>
-                )}
-                {canVerify && (
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--soft-primary"
-                    disabled={Boolean(actionBusy)}
-                    onClick={() => void runAction('verify', values, setStatus)}
-                  >
-                    <ShieldCheck size={15} />
-                    {actionBusy === 'verify' ? 'Verifying...' : 'Verify Documents'}
+                  <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+                    <List size={14} />
+                    Go To List
                   </button>
-                )}
-                {canApprove && (
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--soft-success"
-                    disabled={Boolean(actionBusy)}
-                    onClick={() => void runAction('approve', values, setStatus)}
-                  >
-                    <CheckCircle2 size={15} />
-                    {actionBusy === 'approve' ? 'Approving...' : 'Approve'}
-                  </button>
-                )}
-                {canCommence && (
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--success"
-                    disabled={Boolean(actionBusy)}
-                    onClick={() => void runAction('commence', values, setStatus)}
-                  >
-                    <PlayCircle size={15} />
-                    {actionBusy === 'commence' ? 'Commencing...' : 'Commence Group'}
-                  </button>
-                )}
-                {!readOnly && !locked && (
-                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
-                    <Save size={15} />
-                    {isSubmitting ? 'Saving...' : 'Save'}
-                  </button>
-                )}
-              </footer>
+                </div>
+              </div>
             </Form>
-          )}
-        </Formik>
-      </section>
+          );
+        }}
+      </Formik>
     </div>
-  );
-}
-
-/*
- * This function is used to define the FormPageHeader type.
-*/
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <header className="sc-head">
-      <span className="lv-head-icon" aria-hidden="true">
-        <Flag size={18} />
-      </span>
-      <div className="sc-head-text">
-        <h1 className="sc-title">{title}</h1>
-        <p className="sc-subtitle">Group snapshot, commencement schedule, assignments and verification.</p>
-      </div>
-      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
-        <List size={15} />
-        <span>Go To List</span>
-      </Link>
-    </header>
-  );
-}
-
-/*
- * This function is used to define the FormSectionHint type.
-*/
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <p className="sc-section-hint">
-      {icon}
-      {subtitle}
-    </p>
   );
 }

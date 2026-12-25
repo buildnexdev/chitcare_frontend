@@ -19,6 +19,7 @@ import {
   type TrBookRegister,
   type TrBookTransaction,
 } from '../../services/trBookService';
+import { StatusBadge } from '../../components/ui';
 import '../../styles/employee-list.css';
 
 /*
@@ -302,13 +303,7 @@ export default function TRBookRegisterPage() {
                     <td className="text-end">{money(row.balance)}</td>
                     <td>{row.transactionType}</td>
                     <td>
-                      <span
-                        className={`badge ${
-                          row.status === 'Posted' ? 'bg-success' : 'bg-secondary'
-                        }`}
-                      >
-                        {row.status}
-                      </span>
+                      <StatusBadge>{row.status}</StatusBadge>
                     </td>
                     <td className="text-end">
                       <button

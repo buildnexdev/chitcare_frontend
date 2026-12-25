@@ -5,18 +5,13 @@
  * @description This file contains the suit file decree form page for the suit file decrees.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { FileText, Gavel, Receipt, Scale } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { FileText, Gavel, Receipt } from 'lucide-react';
+import { useRef, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -28,8 +23,13 @@ import {
   suitFileDecreeApi,
   type SuitFileDecreeFormValues,
 } from '../../services/suitFileDecreeService';
-import '../../styles/member-receipt.css';
 import { moneyField, money, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 import { suitFileOptionLabel, useBranchSuitFiles } from './useBranchSuitFiles';
 
 const LIST_PATH = '/transactions/suite-file/decree-details-entry-list';
@@ -42,16 +42,6 @@ const AWARD_FEE_LABELS: Record<(typeof AWARD_FEE_FIELD_KEYS)[number], string> = 
   stampsMisc: 'Stamps & Misc',
   advertisement: 'Advertisement',
 };
-
-/*
- * This function is used to define the MoneyKey type.
-*/
-type MoneyKey =
-  | 'principalAmount'
-  | 'decreeAmount'
-  | 'interestBefore'
-  | 'interestAfter'
-  | (typeof AWARD_FEE_FIELD_KEYS)[number];
 
 /*
  * This function is used to define the formatDate type.
@@ -109,6 +99,8 @@ export default function SuitFileDecreeFormPage() {
   const navigate = useNavigate();
   const decreeId = id ? Number(id) : null;
   const isEdit = decreeId !== null && !Number.isNaN(decreeId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<SuitFileDecreeFormValues>(() => ({
     ...emptySuitFileDecreeForm(),
@@ -192,268 +184,306 @@ export default function SuitFileDecreeFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: SuitFileDecreeFormValues, helpers: FormikHelpers<SuitFileDecreeFormValues>) => {
+    const blank = { ...emptySuitFileDecreeForm(), decreeDate: todayIso() };
+    const next: SuitFileDecreeFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      decreeDate: values.decreeDate || blank.decreeDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setBranchId(values.branchId);
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: SuitFileDecreeFormValues,
     helpers: FormikHelpers<SuitFileDecreeFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildSuitFileDecreePayload(values);
       if (isEdit && decreeId) {
         await suitFileDecreeApi.update(decreeId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Decree details updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Decree details updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await suitFileDecreeApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `Decree saved for suit file ${values.suitFileNo.trim()}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `Decree saved for suit file ${values.suitFileNo.trim()}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save decree details.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? 'Edit Decree Details' : 'SF Decree Entry';
+
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState loading={loadingRecord} error={loadError} label="Loading decree entry…" />
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<Gavel size={18} />}
-      title={isEdit ? 'Edit Decree Details' : 'New Decree Details'}
-      subtitle="Transactions → Suite File → Decree Details Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={isEdit ? editSchema : createSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof SuitFileDecreeFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<SuitFileDecreeFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const summary = computeDecreeSummary(values);
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={isEdit ? editSchema : createSchema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<SuitFileDecreeFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const summary = computeDecreeSummary(values);
+          const currentListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
 
-            const moneyInput = (name: MoneyKey, label: string, required = false) => (
-              <>
-                <ReqLabel required={required} htmlFor={name}>
-                  {label}
-                </ReqLabel>
-                <Field
-                  id={name}
-                  name={name}
-                  inputMode="decimal"
-                  maxLength={13}
-                  className={`form-control text-end${invalid(name)}`}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    void setFieldValue(name, sanitizeMoney(event.target.value))
-                  }
-                />
-                <MasterFieldError name={name} />
-              </>
-            );
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<Gavel size={18} aria-hidden="true" />}
+                title={title}
+                entity="suitDecree"
+                codeLabel="Decree Code"
+                recordId={decreeId}
+              />
 
-            const currentListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<FileText size={15} />} title="Suit File">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-5">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({ branchId: event.target.value, suitFileNo: '', ...clearedSuitFile });
-                              setBranchId(event.target.value);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-7">
-                          <ReqLabel required htmlFor="suitFileNo">Suit File</ReqLabel>
-                          <Field
-                            as="select"
-                            id="suitFileNo"
-                            name="suitFileNo"
-                            disabled={!values.branchId || loadingSuitFiles}
-                            className={`form-select${invalid('suitFileNo') || invalid('suitFileId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const suitFileNo = event.target.value;
-                              patch({ suitFileNo, ...clearedSuitFile });
-                              void loadPreview(values.branchId, suitFileNo, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.branchId
-                                ? 'Select branch first'
-                                : loadingSuitFiles
-                                  ? 'Loading suit files…'
-                                  : suitFiles.length
-                                    ? 'Select suit file'
-                                    : 'No suit files in this branch'}
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileText size={15} aria-hidden="true" />
+                      Suit File Decree
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({ branchId: event.target.value, suitFileNo: '', ...clearedSuitFile });
+                            setBranchId(event.target.value);
+                            setPreviewError(null);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
                             </option>
-                            {values.suitFileNo && !currentListed ? (
-                              <option value={values.suitFileNo}>{values.suitFileNo}</option>
-                            ) : null}
-                            {suitFiles.map((file) => (
-                              <option key={file.suitFileId} value={file.suitFileCode}>
-                                {suitFileOptionLabel(file)}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="suitFileNo" />
-                          {values.suitFileNo ? <MasterFieldError name="suitFileId" /> : null}
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<Scale size={15} />} title="Decree">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="decreeDate">Decree Date</ReqLabel>
-                          <Field
-                            id="decreeDate"
-                            name="decreeDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.sfDate || undefined}
-                            className={`form-control${invalid('decreeDate')}`}
-                          />
-                          <MasterFieldError name="decreeDate" />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          {moneyInput('principalAmount', 'Principal Amount', true)}
-                        </div>
-                        <div className="col-6 col-md-4">
-                          {moneyInput('decreeAmount', 'Decree Amount', true)}
-                        </div>
-                        <div className="col-6 col-md-4">
-                          {moneyInput('interestBefore', 'Interest Before Decree')}
-                        </div>
-                        <div className="col-6 col-md-4">
-                          {moneyInput('interestAfter', 'Interest After Decree')}
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<Receipt size={15} />}
-                      title="Award of Decree Cost"
-                      hint="Decree cost is the total of the fees below and is added to the claim amount."
-                    >
-                      <div className="row g-2 g-md-3">
-                        {AWARD_FEE_FIELD_KEYS.map((key) => (
-                          <div key={key} className="col-6 col-md-4">
-                            {moneyInput(key, AWARD_FEE_LABELS[key])}
-                          </div>
-                        ))}
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="decreeCostTotal">Decree Cost</ReqLabel>
-                          <input
-                            id="decreeCostTotal"
-                            className="form-control text-end fw-bold"
-                            value={money(summary.decreeCost)}
-                            readOnly
-                            tabIndex={-1}
-                          />
-                        </div>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Scale size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading suit file…'
-                              : values.subscriberName || 'No suit file selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.suitFileNo
-                              ? `SF ${values.suitFileNo}${values.chitReference ? ` · ${values.chitReference}` : ''}`
-                              : 'Pick a branch and suit file to see its details'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Decree Amount</span>
-                          <strong>₹{money(summary.decreeAmount)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Decree Cost</span>
-                          <strong>₹{money(summary.decreeCost)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Interest</span>
-                          <strong>₹{money(summary.interestAmount)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-blue">
-                          <span>Days to Decree</span>
-                          <strong>{summary.noOfDays}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Claim Amount</span>
-                        <strong>₹{money(summary.claimAmount)}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Suit filed on</dt>
-                        <dd>{formatDate(values.sfDate)}</dd>
-                        <dt>Suit amount</dt>
-                        <dd>{values.sfAmount ? `₹${money(num(values.sfAmount))}` : '—'}</dd>
-                        <dt>Decree date</dt>
-                        <dd>{formatDate(values.decreeDate)}</dd>
-                        <dt>Principal</dt>
-                        <dd>₹{money(num(values.principalAmount))}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Suit File No" required>
+                        <Field
+                          as="select"
+                          name="suitFileNo"
+                          disabled={!values.branchId || loadingSuitFiles}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const suitFileNo = event.target.value;
+                            patch({ suitFileNo, ...clearedSuitFile });
+                            void loadPreview(values.branchId, suitFileNo, patch);
+                          }}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingSuitFiles
+                                ? 'Loading suit files…'
+                                : suitFiles.length
+                                  ? 'Select suit file'
+                                  : 'No suit files in this branch'}
+                          </option>
+                          {values.suitFileNo && !currentListed ? (
+                            <option value={values.suitFileNo}>{values.suitFileNo}</option>
+                          ) : null}
+                          {suitFiles.map((file) => (
+                            <option key={file.suitFileId} value={file.suitFileCode}>
+                              {suitFileOptionLabel(file)}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="suitFileNo" />
+                        {values.suitFileNo ? <EntryError name="suitFileId" /> : null}
+                      </EntryRow>
+                      <EntryRow label="Principal Amt" required>
+                        <Field
+                          name="principalAmount"
+                          inputMode="decimal"
+                          maxLength={13}
+                          className="is-amount"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            void setFieldValue('principalAmount', sanitizeMoney(event.target.value))
+                          }
+                        />
+                        <EntryError name="principalAmount" />
+                      </EntryRow>
+                      <EntryRow label="Decree Amt" required>
+                        <Field
+                          name="decreeAmount"
+                          inputMode="decimal"
+                          maxLength={13}
+                          className="is-amount"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            void setFieldValue('decreeAmount', sanitizeMoney(event.target.value))
+                          }
+                        />
+                        <EntryError name="decreeAmount" />
+                      </EntryRow>
+                      <EntryRow label="Int. Bfr Decree">
+                        <Field
+                          name="interestBefore"
+                          inputMode="decimal"
+                          maxLength={13}
+                          className="is-amount"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            void setFieldValue('interestBefore', sanitizeMoney(event.target.value))
+                          }
+                        />
+                        <EntryError name="interestBefore" />
+                      </EntryRow>
+                      <EntryRow label="Int. Aft Decree">
+                        <Field
+                          name="interestAfter"
+                          inputMode="decimal"
+                          maxLength={13}
+                          className="is-amount"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            void setFieldValue('interestAfter', sanitizeMoney(event.target.value))
+                          }
+                        />
+                        <EntryError name="interestAfter" />
+                      </EntryRow>
+                      <EntryRow label="Decree Date" required>
+                        <DateField name="decreeDate" />
+                        <EntryError name="decreeDate" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                    <h3 className="cg-entry-section-head">
+                      <Receipt size={15} aria-hidden="true" />
+                      Award of Decree Cost
+                    </h3>
+                    <table className="rc-charge-table">
+                      <thead>
+                        <tr>
+                          <th>Charge</th>
+                          <th className="is-num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {AWARD_FEE_FIELD_KEYS.map((key) => (
+                          <tr key={key}>
+                            <td>{AWARD_FEE_LABELS[key]}</td>
+                            <td className="is-num">
+                              <Field
+                                name={key}
+                                inputMode="decimal"
+                                maxLength={13}
+                                aria-label={AWARD_FEE_LABELS[key]}
+                                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                                  void setFieldValue(key, sanitizeMoney(event.target.value))
+                                }
+                              />
+                              <EntryError name={key} />
+                            </td>
+                          </tr>
+                        ))}
+                        <tr>
+                          <td>
+                            <strong>Decree Cost</strong>
+                          </td>
+                          <td className="is-num">
+                            <strong>{money(summary.decreeCost)}</strong>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Decree' : 'Save Decree'}
-                  onCancel={() => navigate(LIST_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Member Information',
+                      lines: [
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Address', values.memberAddress],
+                      ],
+                    },
+                    {
+                      title: 'Suit File Information',
+                      lines: [
+                        ['Chit Reference', values.chitReference],
+                        ['Suit File No.', values.suitFileNo],
+                        ['Suit File Date', formatDate(values.sfDate)],
+                        ['Suit File Amount', values.sfAmount ? money(num(values.sfAmount)) : '—'],
+                      ],
+                    },
+                    {
+                      title: 'Decree Information',
+                      lines: [
+                        ['No of Days', String(summary.noOfDays)],
+                        ['Decree Amount', money(summary.decreeAmount)],
+                        ['Interest Amount', money(summary.interestAmount)],
+                        ['Cost of Decree', money(summary.decreeCost)],
+                        ['Claim Amount', money(summary.claimAmount)],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip(title, [
+                    ['Suit File', values.suitFileNo],
+                    ['Member', values.subscriberName],
+                    ['Decree Date', formatDate(values.decreeDate)],
+                    ['Principal', money(num(values.principalAmount))],
+                    ['Decree Amount', money(summary.decreeAmount)],
+                    ['Interest', money(summary.interestAmount)],
+                    ['Decree Cost', money(summary.decreeCost)],
+                    ['Claim Amount', money(summary.claimAmount)],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

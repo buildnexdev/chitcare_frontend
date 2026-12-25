@@ -5,16 +5,21 @@
  * @description This file contains the report shared for the reports enrollments.
  */
 import type { ComponentType, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
+import { matchCatalogPath } from '../../../permissions/routeAccess';
 import {
   ArrowLeft,
   FileBarChart2,
   FileDown,
   FileSpreadsheet,
   Home,
+  MessageCircle,
   Play,
   Printer,
 } from 'lucide-react';
 import '../../../styles/report-shared.css';
+import '../../../styles/report-page.css';
 
 /*
  * This function is used to define the money type.
@@ -47,6 +52,7 @@ type ReportActionsProps = {
   canPrint?: boolean;
   onExportPdf?: () => void;
   onExportExcel?: () => void;
+  onSendWhatsApp?: () => void;
 };
 
 /*
@@ -60,7 +66,14 @@ export function ReportActions({
   canPrint = true,
   onExportPdf,
   onExportExcel,
+  onSendWhatsApp,
 }: ReportActionsProps) {
+  const location = useLocation();
+  const { can } = usePermissions();
+  const pagePath = matchCatalogPath(location.pathname) ?? location.pathname;
+  const allowExport = can(pagePath, 'export');
+  const allowPrint = can(pagePath, 'print');
+
   return (
     <div className="rpt-actions d-print-none">
       <div className="rpt-actions-nav">
@@ -74,7 +87,7 @@ export function ReportActions({
         </button>
       </div>
       <div className="rpt-actions-main">
-        {onExportExcel ? (
+        {onExportExcel && allowExport ? (
           <button
             type="button"
             className="btn btn-outline-success rpt-btn"
@@ -85,7 +98,7 @@ export function ReportActions({
             Excel
           </button>
         ) : null}
-        {onExportPdf ? (
+        {onExportPdf && allowExport ? (
           <button
             type="button"
             className="btn btn-outline-danger rpt-btn"
@@ -96,15 +109,29 @@ export function ReportActions({
             PDF
           </button>
         ) : null}
-        <button
-          type="button"
-          className="btn btn-outline-secondary rpt-btn"
-          onClick={() => window.print()}
-          disabled={!canPrint}
-        >
-          <Printer size={15} />
-          Print
-        </button>
+        {allowPrint ? (
+          <button
+            type="button"
+            className="btn btn-outline-secondary rpt-btn"
+            onClick={() => window.print()}
+            disabled={!canPrint}
+          >
+            <Printer size={15} />
+            Print
+          </button>
+        ) : null}
+        {onSendWhatsApp && allowPrint ? (
+          <button
+            type="button"
+            className="btn btn-outline-success rpt-btn rpt-btn--whatsapp"
+            onClick={onSendWhatsApp}
+            disabled={!canPrint}
+            aria-label="Send to WhatsApp"
+          >
+            <MessageCircle size={15} />
+            WhatsApp
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-primary rpt-btn rpt-btn--primary"
@@ -159,7 +186,7 @@ export function ReportCard({
   className,
   children,
 }: {
-  title: string;
+  title?: string;
   subtitle?: ReactNode;
   icon?: ComponentType<{ size?: number; strokeWidth?: number }>;
   actions?: ReactNode;
@@ -168,16 +195,18 @@ export function ReportCard({
 }) {
   return (
     <section className={`rpt-card${className ? ` ${className}` : ''}`}>
-      <header className="rpt-card-head">
-        <span className="rpt-card-icon">
-          <Icon size={18} strokeWidth={1.9} />
-        </span>
-        <div className="rpt-card-heading">
-          <h3>{title}</h3>
-          {subtitle ? <p>{subtitle}</p> : null}
-        </div>
-        {actions ? <div className="rpt-card-head-actions">{actions}</div> : null}
-      </header>
+      {title ? (
+        <header className="rpt-card-head">
+          <span className="rpt-card-icon">
+            <Icon size={18} strokeWidth={1.9} />
+          </span>
+          <div className="rpt-card-heading">
+            <h3>{title}</h3>
+            {subtitle ? <p>{subtitle}</p> : null}
+          </div>
+          {actions ? <div className="rpt-card-head-actions">{actions}</div> : null}
+        </header>
+      ) : null}
       <div className="rpt-card-body">{children}</div>
     </section>
   );

@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -129,7 +129,7 @@ export default function DcrNewPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="D.C.R (New)"
         description="Group-wise daily collection report with group totals."
@@ -171,6 +171,7 @@ export default function DcrNewPage() {
           canPrint={generated && !loading && groups.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

@@ -83,7 +83,9 @@ export const login = createAsyncThunk(
       const { data } = await api.post('/auth/login', credentials);
       return unwrapApiData<LoginPayload>(data);
     } catch (error: unknown) {
-      return rejectWithValue(getApiMessage(error, 'Login failed. Please try again.'));
+      const message = getApiMessage(error, '');
+      const unreachable = !(error as { response?: unknown })?.response;
+      return rejectWithValue(message || (unreachable ? 'Cannot reach the server. Please try again.' : 'Login failed. Please try again.'));
     }
   }
 );
@@ -108,6 +110,8 @@ const clearAuthStorage = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem('chit-session-ready');
+  sessionStorage.removeItem('chit-fingerprint-ok');
 };
 
 const authSlice = createSlice({
@@ -124,6 +128,18 @@ const authSlice = createSlice({
       state.error = null;
       state.loading = false;
       clearAuthStorage();
+    },
+    applySession(state, action: { payload: LoginPayload }) {
+      state.loading = false;
+      state.error = null;
+      state.token = action.payload.token;
+      state.refreshToken = action.payload.refreshToken ?? null;
+      state.user = action.payload.user;
+      localStorage.setItem(TOKEN_KEY, action.payload.token);
+      if (action.payload.refreshToken) {
+        localStorage.setItem(REFRESH_KEY, action.payload.refreshToken);
+      }
+      localStorage.setItem(USER_KEY, JSON.stringify(action.payload.user));
     },
   },
   extraReducers: (builder) => {
@@ -164,5 +180,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, clearSession } = authSlice.actions;
+export const { clearError, clearSession, applySession } = authSlice.actions;
 export default authSlice.reducer;

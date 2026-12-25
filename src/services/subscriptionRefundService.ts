@@ -38,6 +38,7 @@ export type SubscriptionRefundPreview = {
   branchId: number;
   ticketNumber: string | null;
   subscriberName: string;
+  fatherHusbandName: string | null;
   enrollmentDate: string | null;
   paidUpTo: string | null;
   subscriptionAmount: number;
@@ -57,6 +58,7 @@ export type SubscriptionRefundFormValues = {
   ticketNumber: string;
   groupMemberId: string;
   subscriberName: string;
+  fatherHusbandName: string;
   refundDate: string;
   makePayment: boolean;
   authorizedBy: string;
@@ -78,6 +80,7 @@ export const emptySubscriptionRefundForm = (): SubscriptionRefundFormValues => (
   ticketNumber: '',
   groupMemberId: '',
   subscriberName: '',
+  fatherHusbandName: '',
   refundDate: new Date().toISOString().slice(0, 10),
   makePayment: true,
   authorizedBy: '',
@@ -101,6 +104,7 @@ export const recordToRefundForm = (
   ticketNumber: record.ticketNumber ?? '',
   groupMemberId: record.groupMemberId ? String(record.groupMemberId) : '',
   subscriberName: record.subscriberName ?? '',
+  fatherHusbandName: '',
   refundDate: record.refundDate ? String(record.refundDate).slice(0, 10) : '',
   makePayment: Boolean(record.makePayment),
   authorizedBy: record.authorizedBy ?? '',

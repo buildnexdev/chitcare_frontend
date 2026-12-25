@@ -2,15 +2,13 @@
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
- * @description This file contains the attendance entry page for the hr attendance.
+ * @description Attendance entry in the compact report register layout.
  */
 import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Clock,
-  ListFilter,
   RotateCcw,
   Save,
   Search,
@@ -43,16 +41,14 @@ import {
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/hr-register.css';
+import '../../../styles/report-page.css';
 import '../../../styles/attendance.css';
 
-/*
- * This function is used to define the Draft type.
-*/
 type Draft = Record<number, DailyEntry>;
 
-/*
- * This function is used to define the entryFromSheet type.
-*/
+/**
+ * @description Entry from sheet
+ */
 const entryFromSheet = (sheet: DailySheet): Draft =>
   Object.fromEntries(
     sheet.data.map((row) => [
@@ -67,15 +63,15 @@ const entryFromSheet = (sheet: DailySheet): Draft =>
     ])
   );
 
-/*
- * This function is used to define the sameEntry type.
-*/
+/**
+ * @description Same entry
+ */
 const sameEntry = (a: DailyEntry | undefined, b: DailyEntry | undefined) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/*
- * This function is used to define the AttendanceEntryPage type.
-*/
+/**
+ * @description Attendance entry page
+ */
 export default function AttendanceEntryPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();
@@ -93,11 +89,17 @@ export default function AttendanceEntryPage() {
   const [defaultIn, setDefaultIn] = useState('09:30');
   const [defaultOut, setDefaultOut] = useState('18:30');
 
+  /**
+   * @description Changed IDs
+   */
   const changedIds = useMemo(
     () => Object.keys(draft).map(Number).filter((id) => !sameEntry(draft[id], baseline[id])),
     [draft, baseline]
   );
 
+  /**
+   * @description Load attendance sheet
+   */
   const load = useCallback(
     async (targetDate: string) => {
       setLoading(true);
@@ -118,6 +120,9 @@ export default function AttendanceEntryPage() {
     [branchId, department]
   );
 
+  /**
+   * @description Effect
+   */
   useEffect(() => {
     void load(date);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,10 +232,9 @@ export default function AttendanceEntryPage() {
   const isToday = date === localToday();
 
   return (
-    <div className="emp-list-page att-page">
+    <div className="emp-list-page rpt-page sec-log-page att-page">
       <PageHeader
         title="Attendance Entry"
-        description="Mark daily attendance for every employee — status, in/out time and remarks."
         icon={CalendarCheck}
         actions={
           <button type="button" className="btn btn-outline-primary rpt-btn" onClick={() => navigate(LIST_PATH)}>
@@ -240,15 +244,15 @@ export default function AttendanceEntryPage() {
         }
       />
 
-      <ReportCard title="Date & Filters" icon={ListFilter}>
+      <ReportCard className="d-print-none">
         {error ? (
           <AlertBanner tone="danger" title="Unable to load attendance">
             {error}
           </AlertBanner>
         ) : null}
-        <div className="row g-3 align-items-end">
-          <div className="col-xl-4 col-md-6">
-            <label className="form-label" htmlFor="att-date">Attendance Date</label>
+        <div className="sec-log-filters">
+          <label className="att-date-field">
+            <span>Attendance Date</span>
             <div className="att-date-nav">
               <button type="button" className="btn btn-light sec-icon-btn" title="Previous day" aria-label="Previous day" onClick={() => goTo(shiftDate(date, -1))}>
                 <ChevronLeft size={16} />
@@ -277,40 +281,63 @@ export default function AttendanceEntryPage() {
                 </button>
               ) : null}
             </div>
-          </div>
+          </label>
           <BranchDepartmentFilters
+            compact
             branches={branches}
             departments={departments}
             branchId={branchId}
             department={department}
             onBranch={setBranchId}
             onDepartment={setDepartment}
-            col="col-xl-3 col-md-6 col-sm-6"
           />
-          <div className="col-xl-2 col-md-6">
-            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary w-100" onClick={applyFilters} disabled={loading}>
+          <label className="sec-log-search">
+            <span>Search</span>
+            <input
+              type="search"
+              className="form-control"
+              placeholder="Search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Find employee"
+            />
+          </label>
+        </div>
+        <div className="rpt-actions">
+          <div className="rpt-actions-nav">
+            <span className={changedIds.length ? 'text-warning fw-semibold' : 'text-muted'}>
+              {sheet ? longDate(sheet.date) : 'Attendance'}
+              {changedIds.length ? ` · ${changedIds.length} unsaved` : ''}
+            </span>
+          </div>
+          <div className="rpt-actions-main">
+            <button type="button" className="btn btn-light rpt-btn" disabled={!changedIds.length || saving} onClick={() => setDraft(baseline)}>
+              <RotateCcw size={15} />
+              Discard
+            </button>
+            <button type="button" className="btn btn-primary rpt-btn" onClick={applyFilters} disabled={loading}>
               {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
               Load
+            </button>
+            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={!changedIds.length || saving} onClick={save}>
+              {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
+              Save Attendance
             </button>
           </div>
         </div>
       </ReportCard>
 
-      <div className="rpt-stats">
-        <ReportStat label="Employees" value={sheet?.summary.employees ?? 0} tone="primary" />
-        <ReportStat label="Present (incl. late / OD)" value={counts.Present + counts.Late + counts['On Duty']} tone="success" />
-        <ReportStat label="Half Day" value={counts['Half Day']} />
-        <ReportStat label="Absent" value={counts.Absent} tone="warning" />
-        <ReportStat label="Leave" value={counts.Leave} />
-        <ReportStat label="Week Off / Holiday" value={counts['Week Off'] + counts.Holiday} />
-        <ReportStat label="Not Marked" value={counts.unmarked} tone="warning" />
-      </div>
+      <ReportCard>
+        <div className="rpt-stats">
+          <ReportStat label="Employees" value={sheet?.summary.employees ?? 0} tone="primary" />
+          <ReportStat label="Present" value={counts.Present + counts.Late + counts['On Duty']} tone="success" />
+          <ReportStat label="Half Day" value={counts['Half Day']} />
+          <ReportStat label="Absent" value={counts.Absent} tone="warning" />
+          <ReportStat label="Leave" value={counts.Leave} />
+          <ReportStat label="Week Off" value={counts['Week Off'] + counts.Holiday} />
+          <ReportStat label="Not Marked" value={counts.unmarked} tone="warning" />
+        </div>
 
-      <ReportCard
-        title={sheet ? longDate(sheet.date) : 'Attendance'}
-        subtitle="Click a status for each employee. In/out times fill automatically and can be changed."
-        icon={Clock}
-      >
         <div className="att-bulk">
           <div className="att-bulk-group">
             <label htmlFor="att-bulk-status">Mark all not-marked as</label>
@@ -331,14 +358,6 @@ export default function AttendanceEntryPage() {
             <input id="att-default-in" type="time" className="form-control form-control-sm" value={defaultIn} onChange={(event) => setDefaultIn(event.target.value)} />
             <input aria-label="Default out time" type="time" className="form-control form-control-sm" value={defaultOut} onChange={(event) => setDefaultOut(event.target.value)} />
           </div>
-          <input
-            type="search"
-            className="form-control form-control-sm att-bulk-search"
-            placeholder="Find employee…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            aria-label="Find employee"
-          />
         </div>
 
         <div className="rpt-table-wrap">
@@ -362,7 +381,7 @@ export default function AttendanceEntryPage() {
                 emptyText={
                   sheet?.data.length
                     ? 'No employee matches the search.'
-                    : 'No active employees for this date. Register employees under HR Management → Employee Management.'
+                    : 'No active employees for this date. Register employees under Human Resource → Employee Management.'
                 }
               />
               {!loading
@@ -438,22 +457,6 @@ export default function AttendanceEntryPage() {
                 : null}
             </tbody>
           </table>
-        </div>
-
-        <div className="att-savebar">
-          <span className={changedIds.length ? 'text-warning fw-semibold' : 'text-muted'}>
-            {changedIds.length ? `${changedIds.length} unsaved change${changedIds.length > 1 ? 's' : ''}` : 'All changes saved'}
-          </span>
-          <div className="d-flex gap-2">
-            <button type="button" className="btn btn-light rpt-btn" disabled={!changedIds.length || saving} onClick={() => setDraft(baseline)}>
-              <RotateCcw size={15} />
-              Discard
-            </button>
-            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={!changedIds.length || saving} onClick={save}>
-              {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
-              Save Attendance
-            </button>
-          </div>
         </div>
       </ReportCard>
     </div>

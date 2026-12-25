@@ -19,6 +19,7 @@ const ENTRY_PATH = '/transactions/guarantors/surety-forms-approval-entry';
 export default function SuretyFormApprovalListPage() {
   return (
     <TxnListPage<SuretyFormApprovalRecord>
+      classic
       icon={<ShieldCheck size={18} />}
       title="Surety Form Approvals"
       entityLabel="surety form approval"

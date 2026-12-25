@@ -5,6 +5,8 @@
  * @description This file contains the suit file receipt list page for the suit file receipts.
  */
 import { Ban, Printer, ReceiptText } from 'lucide-react';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromSuitFile } from '../../components/receipts/chitReceiptModel';
 import TxnListPage, { txnDate, txnMoney, txnStatus } from '../../components/transactions/TxnListPage';
 import {
   SUIT_FILE_RECEIPT_MODES,
@@ -21,46 +23,18 @@ const docNo = (row: SuitFileReceiptRecord) =>
   [row.receiptSeries, row.receiptNo].filter(Boolean).join(' / ') || `#${row.receiptId}`;
 
 /*
- * This function is used to define the escapeHtml type.
-*/
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-
-/*
- * This function is used to define the printReceipt type.
-*/
-const printReceipt = (row: SuitFileReceiptRecord) => {
-  const cells: Array<[string, string]> = [
-    ['Receipt No', docNo(row)],
-    ['Date', txnDate(row.receiptDate)],
-    ['Branch', row.branchName || '—'],
-    ['Subscriber', row.subscriberName || '—'],
-    ['Group / Ticket', `${row.groupCode || '—'} / ${row.ticketNumber || '—'}`],
-    ['Mode', row.mode || '—'],
-    ...(row.chequeNumber
-      ? ([['Instrument', `${row.chequeNumber} · ${txnDate(row.chequeDate)} · ${row.chequeBank || ''}`]] as Array<[string, string]>)
-      : []),
-    ['Amount', `₹${txnMoney(row.receiptAmount)}`],
-    ['On Account', `₹${txnMoney(row.onAccount)}`],
-    ['Total Charges', `₹${txnMoney(row.totalCharges)}`],
-  ];
-  const html = `<!doctype html><html><head><title>Suit Filed Receipt</title>
-    <style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #ddd}</style>
-    </head><body><h1>Suit Filed Receipt</h1><table>
-    ${cells.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}
-    </table><script>window.onload=()=>window.print()</script></body></html>`;
-  const win = window.open('', '_blank', 'width=720,height=640');
-  if (!win) return;
-  win.document.write(html);
-  win.document.close();
-};
-
-/*
  * This function is used to define the SuitFileReceiptListPage type.
 */
 export default function SuitFileReceiptListPage() {
+  const receiptModal = useChitReceiptModal();
+  const printReceipt = (row: SuitFileReceiptRecord) => {
+    void receiptModal.showAsync(async () => slipFromSuitFile(row, await loadReceiptCompany()));
+  };
+
   return (
+    <>
     <TxnListPage<SuitFileReceiptRecord>
+      classic
       icon={<ReceiptText size={18} />}
       title="Suit Filed Receipts"
       entityLabel="suit filed receipt"
@@ -168,5 +142,7 @@ export default function SuitFileReceiptListPage() {
         </>
       )}
     />
+    {receiptModal.modal}
+    </>
   );
 }

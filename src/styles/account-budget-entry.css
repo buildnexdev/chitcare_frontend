@@ -1,0 +1,173 @@
+/* Account Budget entry matched to the month-wise budget screen and Chit Group Entry. */
+
+.account-budget-entry-page .budget-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 10px 4px;
+}
+
+.account-budget-entry-page .budget-lookup-row .cg-entry-row {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.account-budget-entry-page .budget-lookup-row .cg-entry-control {
+  width: min(240px, 100%);
+  max-width: 240px;
+}
+
+.account-budget-entry-page .budget-get-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #1d4ed8;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-budget-entry-page .budget-get-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-budget-entry-page .budget-lookup-note {
+  margin: 0;
+  padding: 0 10px 6px;
+  color: #334155;
+  font-weight: 700;
+}
+
+.account-budget-entry-page,
+.account-budget-entry-page .cg-entry-form {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.account-budget-entry-page .budget-month-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 36px;
+  width: 100%;
+  max-width: 860px;
+  padding: 12px 10px 8px;
+}
+
+.account-budget-entry-page .budget-month-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.account-budget-entry-page .budget-month {
+  display: grid;
+  grid-template-columns: 92px 10px minmax(0, 140px);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.account-budget-entry-page .budget-month-label {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.account-budget-entry-page .budget-month-label em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.account-budget-entry-page .cg-entry-form input:not([type]),
+.account-budget-entry-page .cg-entry-form input[type='text'],
+.account-budget-entry-page .budget-month input {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  box-shadow: none;
+  outline: none;
+  opacity: 1;
+}
+
+.account-budget-entry-page .budget-month input {
+  width: 140px;
+  max-width: 100%;
+  text-align: right;
+}
+
+.account-budget-entry-page .cg-entry-form input:not([type]):hover,
+.account-budget-entry-page .cg-entry-form input[type='text']:hover,
+.account-budget-entry-page .budget-month input:hover:not(:disabled) {
+  border-color: #64748b;
+}
+
+.account-budget-entry-page .cg-entry-form input:not([type]):focus,
+.account-budget-entry-page .cg-entry-form input[type='text']:focus,
+.account-budget-entry-page .budget-month input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.account-budget-entry-page .cg-entry-form input:not([type]):disabled,
+.account-budget-entry-page .cg-entry-form input[type='text']:disabled,
+.account-budget-entry-page .budget-month input:disabled {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.account-budget-entry-page .budget-lookup-row select {
+  box-sizing: border-box;
+  height: 28px;
+  width: 100%;
+  padding: 0 28px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+}
+
+.account-budget-entry-page .budget-month .gr-field-error {
+  grid-column: 3;
+}
+
+.account-budget-entry-page .budget-annual-total {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 16px 10px;
+  font-weight: 800;
+}
+
+.account-budget-entry-page .gr-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .account-budget-entry-page .budget-month-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

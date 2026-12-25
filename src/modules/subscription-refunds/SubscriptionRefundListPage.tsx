@@ -13,11 +13,13 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
   Undo2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -30,6 +32,10 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
+import '../../styles/master-chit-list.css';
+import '../../styles/legal-list.css';
+import '../../styles/receipt-list.css';
+import '../../styles/member-receipt.css';
 
 const ENTRY_PATH = '/transactions/members/subscription-refund-entry';
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -37,9 +43,10 @@ const PAGE_SIZES = [10, 25, 50, 100];
 /*
  * This function is used to define the DateRangeKey type.
 */
-type DateRangeKey = 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
+type DateRangeKey = 'today' | 'this-month' | 'current-year' | 'previous-year' | 'custom' | 'all';
 
 const DATE_RANGES: Array<{ id: DateRangeKey; label: string }> = [
+  { id: 'today', label: 'Today' },
   { id: 'this-month', label: 'This Month' },
   { id: 'current-year', label: 'Current Year' },
   { id: 'previous-year', label: 'Previous Year' },
@@ -60,6 +67,8 @@ const resolveDates = (range: DateRangeKey, from: string, to: string) => {
   const today = new Date();
   const year = today.getFullYear();
   switch (range) {
+    case 'today':
+      return { from: iso(today), to: iso(today) };
     case 'this-month':
       return { from: iso(new Date(year, today.getMonth(), 1)), to: iso(today) };
     case 'current-year':
@@ -128,6 +137,9 @@ export default function SubscriptionRefundListPage() {
   const [filterError, setFilterError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction>(null);
   const [busy, setBusy] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [flash, setFlash] = useState<string | null>(
     (location.state as { flash?: string } | null)?.flash ?? null
   );
@@ -180,6 +192,7 @@ export default function SubscriptionRefundListPage() {
         groupId: applied.groupId ? Number(applied.groupId) : undefined,
         dateFrom: dates.from,
         dateTo: dates.to,
+        search: appliedSearch || undefined,
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
@@ -190,7 +203,7 @@ export default function SubscriptionRefundListPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, applied]);
+  }, [page, pageSize, applied, appliedSearch]);
 
   useEffect(() => {
     void loadRecords();
@@ -216,6 +229,7 @@ export default function SubscriptionRefundListPage() {
     }
     setFilterError(null);
     setPage(1);
+    setAppliedSearch(search.trim());
     setApplied(draft);
   };
 
@@ -223,6 +237,8 @@ export default function SubscriptionRefundListPage() {
     const reset = { ...EMPTY_FILTERS, branchId: draft.branchId };
     setDraft(reset);
     setApplied(reset);
+    setSearch('');
+    setAppliedSearch('');
     setFilterError(null);
     setPage(1);
   };
@@ -258,11 +274,10 @@ export default function SubscriptionRefundListPage() {
     .filter((row) => row.status !== 'Cancelled')
     .reduce((sum, row) => sum + Number(row.netPayable || 0), 0);
   const columnCount = 12;
-  const hasFilters =
-    applied.groupId || applied.dateRange !== 'current-year';
+  const hasFilters = Boolean(applied.groupId) || applied.dateRange !== 'current-year';
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups cg-list-page--master-chit cg-list-page--legal cg-list-page--receipt">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -273,95 +288,115 @@ export default function SubscriptionRefundListPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <select
+                aria-label="Branch"
+                value={draft.branchId}
+                onChange={(event) =>
+                  setDraft((current) => ({ ...current, branchId: event.target.value, groupId: '' }))
+                }
+              >
+                <option value="">Select branch</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={String(branch.branchID)}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cg-filter-field">
+              <select
+                aria-label="Chit Group"
+                value={draft.groupId}
+                disabled={!draft.branchId}
+                onChange={(event) => setField('groupId', event.target.value)}
+              >
+                <option value="">All Groups</option>
+                {draftGroups.map((group) => (
+                  <option key={group.groupId} value={String(group.groupId)}>
+                    {group.groupCode}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cg-filter-field">
+              <select
+                aria-label="Date Range"
+                value={draft.dateRange}
+                onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
+              >
+                {DATE_RANGES.map((range) => (
+                  <option key={range.id} value={range.id}>
+                    {range.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.dateRange === 'custom' ? (
+              <>
+                <label className="cg-filter-field">
+                  <input
+                    type="date"
+                    aria-label="From date"
+                    value={draft.customFrom}
+                    max={draft.customTo || undefined}
+                    onChange={(event) => setField('customFrom', event.target.value)}
+                  />
+                </label>
+                <label className="cg-filter-field">
+                  <input
+                    type="date"
+                    aria-label="To date"
+                    value={draft.customTo}
+                    min={draft.customFrom || undefined}
+                    onChange={(event) => setField('customTo', event.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
+          </div>
           <div className="cg-list-header-right">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
+              View
+            </button>
+            {hasFilters || appliedSearch ? (
+              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+                <RotateCcw size={14} />
+                Clear
+              </button>
+            ) : null}
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Subscriber, ticket or authorizer"
+                  aria-label="Search Subscription Refunds"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <TxnWhatsAppButton kind="list" />
             <button type="button" className="cg-list-add-btn" onClick={() => navigate(ENTRY_PATH)}>
               <Plus size={16} />
               New Refund
             </button>
           </div>
         </header>
-
-        <div className="rc-filter-bar">
-          <label className="rc-filter">
-            <span>
-              Branch <em className="req">*</em>
-            </span>
-            <select
-              value={draft.branchId}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, branchId: event.target.value, groupId: '' }))
-              }
-            >
-              <option value="">Select branch</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="rc-filter">
-            <span>Chit Group</span>
-            <select
-              value={draft.groupId}
-              disabled={!draft.branchId}
-              onChange={(event) => setField('groupId', event.target.value)}
-            >
-              <option value="">All Groups</option>
-              {draftGroups.map((group) => (
-                <option key={group.groupId} value={String(group.groupId)}>
-                  {group.groupCode} — {group.groupName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="rc-filter">
-            <span>Date Range</span>
-            <select
-              value={draft.dateRange}
-              onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
-            >
-              {DATE_RANGES.map((range) => (
-                <option key={range.id} value={range.id}>
-                  {range.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft.dateRange === 'custom' ? (
-            <>
-              <label className="rc-filter">
-                <span>From</span>
-                <input
-                  type="date"
-                  value={draft.customFrom}
-                  max={draft.customTo || undefined}
-                  onChange={(event) => setField('customFrom', event.target.value)}
-                />
-              </label>
-              <label className="rc-filter">
-                <span>To</span>
-                <input
-                  type="date"
-                  value={draft.customTo}
-                  min={draft.customFrom || undefined}
-                  onChange={(event) => setField('customTo', event.target.value)}
-                />
-              </label>
-            </>
-          ) : null}
-          <div className="rc-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-            {hasFilters ? (
-              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
-                <RotateCcw size={14} />
-                Clear
-              </button>
-            ) : null}
-          </div>
-        </div>
 
         {filterError ? (
           <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{filterError}</div>
@@ -373,9 +408,12 @@ export default function SubscriptionRefundListPage() {
         ) : null}
 
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
+          <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Cancel</th>
+                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
                 <th>Group</th>
                 <th>Ticket</th>
@@ -385,9 +423,6 @@ export default function SubscriptionRefundListPage() {
                 <th className="is-num">Net Payable</th>
                 <th>Payment</th>
                 <th>Status</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Cancel</th>
-                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
@@ -413,29 +448,7 @@ export default function SubscriptionRefundListPage() {
                 records.map((row, index) => {
                   const cancelled = row.status === 'Cancelled';
                   return (
-                    <tr key={row.refundId} className={cancelled ? 'rc-row-cancelled' : undefined}>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">{row.groupCode || '—'}</span>
-                          {row.groupName ? <span className="enr-stack-sub">{row.groupName}</span> : null}
-                        </div>
-                      </td>
-                      <td className="fw-semibold">{row.ticketNumber || '—'}</td>
-                      <td>{row.subscriberName}</td>
-                      <td>{formatDate(row.refundDate)}</td>
-                      <td className="is-num">{money(row.subscriptionAmount)}</td>
-                      <td className="is-num fw-semibold">{money(row.netPayable)}</td>
-                      <td>
-                        <span className={`mc-badge ${row.makePayment ? 'is-success' : 'is-muted'}`}>
-                          {row.makePayment ? 'Pay now' : 'Later'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
-                          {cancelled ? 'Cancelled' : 'Refunded'}
-                        </span>
-                      </td>
+                    <tr key={row.refundId} className={`cg-table-row${cancelled ? ' rc-row-cancelled' : ''}`}>
                       <td className="is-center">
                         <button
                           type="button"
@@ -468,6 +481,19 @@ export default function SubscriptionRefundListPage() {
                         >
                           <Trash2 size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      <td>{row.groupCode || row.groupName || '—'}</td>
+                      <td className="fw-semibold">{row.ticketNumber || '—'}</td>
+                      <td>{row.subscriberName}</td>
+                      <td>{formatDate(row.refundDate)}</td>
+                      <td className="is-num">{money(row.subscriptionAmount)}</td>
+                      <td className="is-num fw-semibold">{money(row.netPayable)}</td>
+                      <td>{row.makePayment ? 'Pay now' : 'Later'}</td>
+                      <td>
+                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
+                          {cancelled ? 'Cancelled' : 'Refunded'}
+                        </span>
                       </td>
                     </tr>
                   );

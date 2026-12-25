@@ -9,7 +9,13 @@ import type { ReactNode } from 'react';
 /*
  * This function is used to define the StatusBadgeTone type.
 */
-export type StatusBadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type StatusBadgeTone =
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'draft'
+  | 'neutral';
 
 /*
  * This function is used to define the StatusBadgeProps type.
@@ -23,15 +29,100 @@ type StatusBadgeProps = {
 /*
  * This function is used to define the toneFromStatus type.
 */
-const toneFromStatus = (value: string): StatusBadgeTone => {
+export const toneFromStatus = (value: string): StatusBadgeTone => {
   const key = value.trim().toLowerCase();
-  if (['active', 'approved', 'success', 'verified', 'commenced'].includes(key)) return 'success';
-  if (['pending', 'draft', 'warning'].includes(key)) return 'warning';
-  if (['rejected', 'cancelled', 'closed', 'failed', 'inactive', 'expired'].includes(key)) {
+  if (
+    [
+      'active',
+      'approved',
+      'success',
+      'verified',
+      'commenced',
+      'posted',
+      'paid',
+      'auctioned',
+      'present',
+      'configured',
+      'accepted',
+      'settled',
+      'open',
+      'completed',
+      'honored',
+      'honoured',
+      'cleared',
+      'resolved',
+    ].includes(key)
+  ) {
+    return 'success';
+  }
+  if (key === 'draft') return 'draft';
+  if (
+    [
+      'pending',
+      'warning',
+      'due',
+      'matured',
+      'submitted',
+      'filed',
+      'hearing',
+      'half day',
+      'late',
+      'pending approval',
+      'deposited',
+      'issued',
+      'in transit',
+      'to be deposited',
+      'to be cleared',
+      'post dated',
+      'in progress',
+      'on notice',
+      'not configured',
+      'judgment',
+    ].includes(key)
+  ) {
+    return 'warning';
+  }
+  if (
+    [
+      'rejected',
+      'cancelled',
+      'canceled',
+      'closed',
+      'failed',
+      'inactive',
+      'expired',
+      'withdrawn',
+      'absent',
+      'unpaid',
+      'blacklisted',
+      'returned',
+      'stopped',
+      'bounced',
+      'removed',
+      'terminated',
+      'resigned',
+    ].includes(key)
+  ) {
     return 'danger';
   }
-  if (['info', 'processing'].includes(key)) return 'info';
+  if (['renewed', 'running', 'info', 'processing', 'week off', 'leave', 'nps'].includes(key)) {
+    return 'info';
+  }
+  if (key === 'ps') return 'success';
   return 'neutral';
+};
+
+/*
+ * This function is used to define the statusClass type.
+*/
+export const statusClass = (value: string | null | undefined) => {
+  const tone = toneFromStatus(String(value ?? ''));
+  if (tone === 'success') return 'is-active';
+  if (tone === 'draft') return 'is-draft';
+  if (tone === 'warning') return 'is-pending';
+  if (tone === 'danger') return 'is-inactive';
+  if (tone === 'info') return 'is-info';
+  return 'is-default';
 };
 
 /*
@@ -48,4 +139,13 @@ export default function StatusBadge({
   return (
     <span className={`ui-status-badge is-${resolved} ${className}`.trim()}>{children}</span>
   );
+}
+
+/*
+ * This function is used to define the StatusValue type.
+*/
+export function StatusValue({ value }: { value?: string | null }) {
+  const text = String(value ?? '').trim();
+  if (!text || text === '-') return <>-</>;
+  return <StatusBadge>{text}</StatusBadge>;
 }

@@ -6,17 +6,13 @@
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import { Banknote, NotebookPen, ShieldCheck, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useRef, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../components/ui';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -30,26 +26,17 @@ import {
   type IssuedChequeFormValues,
 } from '../../services/issuedChequeService';
 import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/issued-cheques-list';
-
-/*
- * This function is used to define the formatDate type.
-*/
-const formatDate = (value: string | null | undefined) =>
-  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
-
-/*
- * This function is used to define the statusTone type.
-*/
-const statusTone = (status: string) => {
-  if (status === 'Cleared') return 'is-active';
-  if (status === 'Returned') return 'is-inactive';
-  return 'is-pending';
-};
 
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
@@ -95,6 +82,8 @@ export default function IssuedChequeFormPage() {
   const navigate = useNavigate();
   const chequeId = id ? Number(id) : null;
   const isEdit = chequeId !== null && !Number.isNaN(chequeId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<IssuedChequeFormValues>(
     emptyIssuedChequeForm()
@@ -172,190 +161,232 @@ export default function IssuedChequeFormPage() {
     [allGroups]
   );
 
+
+  const resetForNew = async (values: IssuedChequeFormValues, helpers: FormikHelpers<IssuedChequeFormValues>) => {
+    const blank = emptyIssuedChequeForm();
+    const next: IssuedChequeFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      chequeDate: values.chequeDate || blank.chequeDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+  };
+
   const handleSubmit = async (
     values: IssuedChequeFormValues,
     helpers: FormikHelpers<IssuedChequeFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildIssuedChequePayload(values);
       if (isEdit && chequeId) {
         await issuedChequeApi.update(chequeId, payload);
-        navigate(LIST_PATH, {
-          state: { flash: `Cheque ${values.chequeNumber} updated successfully.` },
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: `Cheque ${values.chequeNumber} updated successfully.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
         });
         return;
       }
       await issuedChequeApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Cheque ${values.chequeNumber} of ₹${money(num(values.amount))} issued to ${values.subscriberName}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save issued cheque.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading issued cheque…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<Banknote size={18} />}
-      title={isEdit ? 'Edit Issued Cheque' : 'Issue Cheque'}
-      subtitle="Transactions → Members → Issued Cheques"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof IssuedChequeFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<IssuedChequeFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const bankAccount = bankAccounts.find(
-              (account) => String(account.accountId) === values.bankAccountId
-            );
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<IssuedChequeFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Banknote size={15} />} title="Cheque Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({ branchId: event.target.value, groupId: '', ticketNumber: '' });
-                              setTickets([]);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel required htmlFor="bankAccountId">Bank A/C</ReqLabel>
-                          <Field
-                            as="select"
-                            id="bankAccountId"
-                            name="bankAccountId"
-                            className={`form-select${invalid('bankAccountId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const accountId = event.target.value;
-                              const account = bankAccounts.find(
-                                (row) => String(row.accountId) === accountId
-                              );
-                              patch({
-                                bankAccountId: accountId,
-                                bankAccountName: account?.accountName ?? '',
-                                ...(account?.accountName && !values.bankName
-                                  ? { bankName: account.accountName }
-                                  : {}),
-                              });
-                            }}
-                          >
-                            <option value="">
-                              {bankAccounts.length ? 'Select bank account' : 'No bank accounts found'}
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Banknote size={18} aria-hidden="true" />
+                  <span>{isEdit ? 'Issued Cheque' : 'Issue Cheque'}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="issuedCheque" label="Cheque Code" recordId={chequeId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Banknote size={15} aria-hidden="true" />
+                      Cheque Details
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({ branchId: event.target.value, groupId: '', ticketNumber: '' });
+                            setTickets([]);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
                             </option>
-                            {bankAccounts.map((account) => (
-                              <option key={account.accountId} value={String(account.accountId)}>
-                                {account.accountName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="bankAccountId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="chequeNumber">Cheque Number</ReqLabel>
-                          <Field
-                            id="chequeNumber"
-                            name="chequeNumber"
-                            disabled={isEdit}
-                            maxLength={20}
-                            placeholder="e.g. 004512"
-                            className={`form-control${invalid('chequeNumber')}`}
-                          />
-                          <MasterFieldError name="chequeNumber" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="chequeDate">Cheque Date</ReqLabel>
-                          <Field
-                            id="chequeDate"
-                            name="chequeDate"
-                            type="date"
-                            className={`form-control${invalid('chequeDate')}`}
-                          />
-                          <MasterFieldError name="chequeDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="amount">Amount (₹)</ReqLabel>
-                          <Field
-                            id="amount"
-                            name="amount"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('amount')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('amount', event.target.value.replace(/[^\d.]/g, ''))
-                            }
-                          />
-                          <MasterFieldError name="amount" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="bankName">Bank Name</ReqLabel>
-                          <Field
-                            id="bankName"
-                            name="bankName"
-                            maxLength={100}
-                            className={`form-control${invalid('bankName')}`}
-                          />
-                          <MasterFieldError name="bankName" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="placeName">Place</ReqLabel>
-                          <Field
-                            id="placeName"
-                            name="placeName"
-                            maxLength={60}
-                            className={`form-control${invalid('placeName')}`}
-                          />
-                          <MasterFieldError name="placeName" />
-                        </div>
-                      </div>
-                    </MasterSection>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Bank A/C" required>
+                        <Field
+                          as="select"
+                          name="bankAccountId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const accountId = event.target.value;
+                            const account = bankAccounts.find(
+                              (row) => String(row.accountId) === accountId
+                            );
+                            patch({
+                              bankAccountId: accountId,
+                              bankAccountName: account?.accountName ?? '',
+                              ...(account?.accountName && !values.bankName
+                                ? { bankName: account.accountName }
+                                : {}),
+                            });
+                          }}
+                        >
+                          <option value="">
+                            {bankAccounts.length ? 'Select bank account' : 'No bank accounts found'}
+                          </option>
+                          {bankAccounts.map((account) => (
+                            <option key={account.accountId} value={String(account.accountId)}>
+                              {account.accountName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="bankAccountId" />
+                      </EntryRow>
+                      <EntryRow label="Cheque No" required>
+                        <Field name="chequeNumber">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              disabled={isEdit}
+                              maxLength={20}
+                              onChange={(event) =>
+                                void setFieldValue(
+                                  'chequeNumber',
+                                  event.target.value.replace(/[^A-Za-z0-9/-]/g, '')
+                                )
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="chequeNumber" />
+                      </EntryRow>
+                      <EntryRow label="Cheque Date" required>
+                        <DateField name="chequeDate" />
+                        <EntryError name="chequeDate" />
+                      </EntryRow>
+                      <EntryRow label="Amount" required>
+                        <Field name="amount">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue(
+                                  'amount',
+                                  event.target.value.replace(/[^\d.]/g, '')
+                                )
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="amount" />
+                      </EntryRow>
+                      <EntryRow label="Bank Name">
+                        <Field name="bankName" maxLength={100} />
+                        <EntryError name="bankName" />
+                      </EntryRow>
+                      <EntryRow label="Place">
+                        <Field name="placeName" maxLength={60} />
+                        <EntryError name="placeName" />
+                      </EntryRow>
+                    </div>
+                  </section>
 
-                    <MasterSection
-                      icon={<UserRound size={15} />}
-                      title="Payee"
-                      hint="Pick a group and ticket to fill the subscriber, or type the payee name."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="groupId">Chit Group</ReqLabel>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Payee
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Group & Tkt No">
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={!values.branchId}
-                            className="form-select"
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ticketNumber: '' });
@@ -367,23 +398,18 @@ export default function IssuedChequeFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((group) => (
                               <option key={group.groupId} value={String(group.groupId)}>
-                                {group.groupCode} — {group.groupName}
+                                {group.groupCode}
                               </option>
                             ))}
                           </Field>
-                        </div>
-                        <div className="col-12 col-md-3">
-                          <ReqLabel htmlFor="ticketNumber">Ticket</ReqLabel>
                           <Field
                             as="select"
-                            id="ticketNumber"
                             name="ticketNumber"
                             disabled={!values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const ticketNumber = event.target.value;
                               const ticket = tickets.find(
-                                (t) => (t.ticketNumber || t.chitNumber) === ticketNumber
+                                (item) => (item.ticketNumber || item.chitNumber) === ticketNumber
                               );
                               patch({
                                 ticketNumber,
@@ -402,7 +428,7 @@ export default function IssuedChequeFormPage() {
                             </option>
                             {values.ticketNumber &&
                             !tickets.some(
-                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
+                              (item) => (item.ticketNumber || item.chitNumber) === values.ticketNumber
                             ) ? (
                               <option value={values.ticketNumber}>{values.ticketNumber}</option>
                             ) : null}
@@ -415,125 +441,100 @@ export default function IssuedChequeFormPage() {
                               ) : null;
                             })}
                           </Field>
-                          <MasterFieldError name="ticketNumber" />
-                        </div>
-                        <div className="col-12 col-md-5">
-                          <ReqLabel required htmlFor="subscriberName">Payee / Subscriber</ReqLabel>
-                          <Field
-                            id="subscriberName"
-                            name="subscriberName"
-                            maxLength={100}
-                            placeholder="Name on the cheque"
-                            className={`form-control${invalid('subscriberName')}`}
-                          />
-                          <MasterFieldError name="subscriberName" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<ShieldCheck size={15} />} title="Status">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="chequeStatus">Cheque Status</ReqLabel>
-                          <Field
-                            as="select"
-                            id="chequeStatus"
-                            name="chequeStatus"
-                            className={`form-select${invalid('chequeStatus')}`}
-                          >
-                            {ISSUED_CHEQUE_STATUSES.map((item) => (
-                              <option key={item} value={item}>
-                                {item}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="chequeStatus" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="statusDate">Status Date</ReqLabel>
-                          <Field
-                            id="statusDate"
-                            name="statusDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('statusDate')}`}
-                          />
-                          <MasterFieldError name="statusDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
-                      <Field
-                        id="remarks"
-                        name="remarks"
-                        as="textarea"
-                        rows={2}
-                        maxLength={250}
-                        placeholder="Optional note about this cheque"
-                        className={`form-control${invalid('remarks')}`}
-                      />
-                      <div className="d-flex justify-content-between">
-                        <MasterFieldError name="remarks" />
-                        <small className="text-muted ms-auto">{values.remarks.length}/250</small>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Banknote size={16} />
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {values.chequeNumber ? `Cheque ${values.chequeNumber}` : 'New cheque'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.subscriberName
-                              ? `Pay to ${values.subscriberName}`
-                              : 'Enter the payee to see the summary'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stat is-blue rc-side-stat--wide">
-                        <span>Amount</span>
-                        <strong>₹{money(num(values.amount))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Status</dt>
-                        <dd>
-                          <span className={`enr-status ${statusTone(values.chequeStatus)}`}>
-                            {values.chequeStatus}
-                          </span>
-                        </dd>
-                        <dt>Bank A/C</dt>
-                        <dd>{bankAccount?.accountName || values.bankAccountName || '—'}</dd>
-                        <dt>Cheque date</dt>
-                        <dd>{formatDate(values.chequeDate)}</dd>
-                        <dt>Status date</dt>
-                        <dd>{formatDate(values.statusDate)}</dd>
-                        <dt>Ticket</dt>
-                        <dd>{values.ticketNumber || '—'}</dd>
-                      </dl>
+                        <EntryError name="ticketNumber" />
+                      </EntryRow>
+                      <EntryRow label="Payee" required>
+                        <Field name="subscriberName" maxLength={100} />
+                        <EntryError name="subscriberName" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
+
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      Cheque Status
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Status" required>
+                        <Field as="select" name="chequeStatus">
+                          {ISSUED_CHEQUE_STATUSES.map((item) => (
+                            <option key={item} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="chequeStatus" />
+                      </EntryRow>
+                      <EntryRow label="Date" required>
+                        <DateField name="statusDate" />
+                        <EntryError name="statusDate" />
+                      </EntryRow>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <NotebookPen size={15} aria-hidden="true" />
+                      Remarks
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Remarks">
+                        <Field name="remarks" as="textarea" rows={3} maxLength={250} />
+                        <EntryError name="remarks" />
+                      </EntryRow>
+                    </div>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Cheque' : 'Issue Cheque'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <aside className="rc-entry-side">
+                  <div className="rc-side-card">
+                    <h3 className="cg-entry-section-head">
+                      <Banknote size={15} aria-hidden="true" />
+                      Cheque Position
+                    </h3>
+                    <div className="rc-refund-line">
+                      <span>Cheque No</span>
+                      <strong>{values.chequeNumber || '—'}</strong>
+                    </div>
+                    <div className="rc-refund-line">
+                      <span>Payee</span>
+                      <strong>{values.subscriberName || '—'}</strong>
+                    </div>
+                    <div className="rc-refund-line">
+                      <span>Amount</span>
+                      <strong>{values.amount ? money(num(values.amount)) : '—'}</strong>
+                    </div>
+                    <div className="rc-refund-line">
+                      <span>Status</span>
+                      <strong>{values.chequeStatus || '—'}</strong>
+                    </div>
+                    <div className="rc-refund-line">
+                      <span>Ticket</span>
+                      <strong>{values.ticketNumber || '—'}</strong>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+
+              {(() => {
+              printEntry.current = () => window.print();
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

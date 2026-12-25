@@ -13,7 +13,7 @@ import { newReportApi, type NewReportLookups } from '../../../services/newReport
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -110,7 +110,7 @@ export default function PersonsReportPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Persons Report"
         description="Directory of members, agents, guarantors and staff with address and phone."
@@ -167,6 +167,7 @@ export default function PersonsReportPage() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

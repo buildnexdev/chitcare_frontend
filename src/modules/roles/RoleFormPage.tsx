@@ -4,17 +4,26 @@
  * @since 14/12/2026
  * @description This file contains the role form page for the roles.
  */
-import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { ListChecks, Save, Shield, ShieldPlus, X } from 'lucide-react';
+import { Field, Form, Formik } from 'formik';
+import { Shield } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { PageHeader, showNotification } from '../../components/ui';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { emptyRoleForm, roleApi, type RoleFormValues } from '../../services/roleService';
-import { ReportCard } from '../reports/enrollments/reportShared';
-import '../../styles/employee-list.css';
-import '../../styles/security.css';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
+import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import { SuitFileEntryState } from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/user-access/role-management';
 
@@ -37,7 +46,14 @@ export default function RoleFormPage() {
   const navigate = useNavigate();
   const roleId = id ? Number(id) : null;
   const isEdit = roleId !== null && !Number.isNaN(roleId);
-  const submitModeRef = useRef<'save' | 'add-new'>('save');
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
+
+  const [initialValues, setInitialValues] = useState<RoleFormValues>(emptyRoleForm());
+  const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [existingCode, setExistingCode] = useState('');
+  const uniqueCode = useEntryUniqueCode(isEdit ? undefined : 'role', existingCode);
 
   const schema = useMemo(
     () =>
@@ -47,11 +63,6 @@ export default function RoleFormPage() {
       }),
     []
   );
-
-  const [initialValues, setInitialValues] = useState<RoleFormValues>(emptyRoleForm());
-  const [loading, setLoading] = useState(isEdit);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [existingCode, setExistingCode] = useState('');
 
   useEffect(() => {
     if (!isEdit || roleId === null) {
@@ -85,53 +96,24 @@ export default function RoleFormPage() {
     };
   }, [isEdit, roleId]);
 
-  const title = isEdit ? 'Edit Role' : 'New Role';
-  const description = isEdit
-    ? 'Update the role name and description. The role code stays the same.'
-    : 'Create a role, then assign its page permissions from Role Permission Entry.';
-
-  const header = (
-    <PageHeader
-      title={title}
-      description={description}
-      icon={isEdit ? Shield : ShieldPlus}
-      actions={
-        <Link to={LIST_PATH} className="btn btn-light rpt-btn">
-          <ListChecks size={15} />
-          Roles List
-        </Link>
-      }
-    />
-  );
-
   if (loading || loadError) {
-    return (
-      <div className="emp-list-page">
-        {header}
-        <ReportCard title="Role Details" icon={Shield}>
-          {loadError ? (
-            <div className="alert alert-danger py-2 mb-0">{loadError}</div>
-          ) : (
-            <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading">
-              <span className="ui-loading-spinner-ring" aria-hidden="true" />
-              <span>Loading…</span>
-            </div>
-          )}
-        </ReportCard>
-      </div>
-    );
+    return <SuitFileEntryState loading={loading} error={loadError} label="Loading role…" />;
   }
 
-  return (
-    <div className="emp-list-page">
-      {header}
+  const title = isEdit ? 'Edit Role' : 'New Role';
 
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
       <Formik
         initialValues={initialValues}
         enableReinitialize
         validationSchema={schema}
         onSubmit={async (values, helpers) => {
-          const roleCode = isEdit ? existingCode || slugCode(values.roleName) : slugCode(values.roleName);
+          helpers.setStatus(null);
+          const mode = saveMode.take();
+          const roleCode = isEdit
+            ? existingCode || slugCode(values.roleName)
+            : uniqueCode.code || slugCode(values.roleName);
           const payload = {
             roleCode,
             roleName: values.roleName.trim(),
@@ -141,121 +123,107 @@ export default function RoleFormPage() {
           try {
             if (isEdit && roleId) {
               await roleApi.update(roleId, payload);
-              showNotification('Role updated', 'Role details saved successfully.', 'success');
-              helpers.setSubmitting(false);
-              navigate(LIST_PATH);
+              await finishTxnSave({
+                mode,
+                isEdit: true,
+                flash: 'Role updated successfully.',
+                listPath: LIST_PATH,
+                navigate,
+                print: () => printEntry.current(),
+              });
               return;
             }
             await roleApi.create(payload);
-            showNotification('Role saved', 'New role created successfully.', 'success');
-            if (submitModeRef.current === 'add-new') {
-              helpers.resetForm({ values: emptyRoleForm() });
-            } else {
-              navigate(LIST_PATH);
-            }
-            submitModeRef.current = 'save';
-            helpers.setSubmitting(false);
+            await finishTxnSave({
+              mode,
+              isEdit: false,
+              flash: 'Role saved successfully.',
+              listPath: LIST_PATH,
+              navigate,
+              print: () => printEntry.current(),
+              resetForNew: () => {
+                helpers.resetForm({ values: emptyRoleForm() });
+              },
+            });
           } catch (err: unknown) {
-            const message = getApiMessage(err, 'Unable to save role.');
-            helpers.setStatus(message);
-            showNotification('Save failed', message, 'danger');
+            helpers.setStatus(getApiMessage(err, 'Unable to save role.'));
+          } finally {
             helpers.setSubmitting(false);
           }
         }}
       >
-        {({ isSubmitting, status, values, submitForm, setStatus }) => (
-          <Form className="sec-form">
-            <ReportCard
-              title="Role Details"
-              subtitle="Fields marked * are required."
-              icon={Shield}
-            >
-              {typeof status === 'string' && status ? (
-                <div className="alert alert-danger py-2">{status}</div>
-              ) : null}
+        {({ values, isSubmitting, status, submitForm }) => {
+          const roleCode = isEdit
+            ? existingCode
+            : uniqueCode.code || (values.roleName.trim() ? slugCode(values.roleName) : '');
+          printEntry.current = () =>
+            printTransactionSlip(title, [
+              ['Role Name', values.roleName],
+              ['Role Code', roleCode],
+              ['Description', values.description],
+              ['Status', values.isActive ? 'Active' : 'Inactive'],
+            ]);
 
-              <div className="row g-3">
-                <div className="col-md-7">
-                  <label className="form-label" htmlFor="roleName">
-                    <span className="text-danger">*</span> Role Name
-                  </label>
-                  <Field id="roleName" name="roleName" className="form-control" placeholder="e.g. Branch Manager" />
-                  <ErrorMessage name="roleName" component="div" className="text-danger small mt-1" />
-                </div>
-                <div className="col-md-5">
-                  <label className="form-label" htmlFor="roleCode">
-                    Role Code
-                  </label>
-                  <input
-                    id="roleCode"
-                    className="form-control sec-code"
-                    value={isEdit ? existingCode : values.roleName.trim() ? slugCode(values.roleName) : ''}
-                    placeholder="Generated from the name"
-                    readOnly
-                    disabled
-                  />
-                </div>
-                <div className="col-12">
-                  <label className="form-label" htmlFor="description">
-                    <span className="text-danger">*</span> Description
-                  </label>
-                  <Field
-                    id="description"
-                    as="textarea"
-                    name="description"
-                    className="form-control"
-                    rows={5}
-                    placeholder="What this role is responsible for…"
-                  />
-                  <ErrorMessage name="description" component="div" className="text-danger small mt-1" />
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Shield size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity="role"
+                  label="Role Code"
+                  value={isEdit ? existingCode : uniqueCode.code}
+                  recordId={roleId}
+                />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Shield size={15} aria-hidden="true" />
+                      Role Details
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Role Name" required>
+                        <Field name="roleName" maxLength={150} placeholder="e.g. Branch Manager" />
+                        <EntryError name="roleName" />
+                      </EntryRow>
+                      <EntryRow label="Role Code">
+                        <input value={roleCode} placeholder="Generated from the name" readOnly disabled />
+                      </EntryRow>
+                      <EntryRow label="Description" required>
+                        <Field
+                          as="textarea"
+                          name="description"
+                          rows={4}
+                          placeholder="What this role is responsible for"
+                        />
+                        <EntryError name="description" />
+                      </EntryRow>
+                    </div>
+                  </section>
                 </div>
               </div>
 
-              <div className="sec-form-actions">
-                <button
-                  type="button"
-                  className="btn btn-light rpt-btn"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  <X size={15} />
-                  Cancel
-                </button>
-                {!isEdit ? (
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary rpt-btn"
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      submitModeRef.current = 'add-new';
-                      setStatus(undefined);
-                      void submitForm();
-                    }}
-                  >
-                    <Save size={15} />
-                    Save &amp; Add New
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="btn btn-primary rpt-btn rpt-btn--primary"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    submitModeRef.current = 'save';
-                    setStatus(undefined);
-                    void submitForm();
-                  }}
-                >
-                  {isSubmitting ? (
-                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-                  ) : (
-                    <Save size={15} />
-                  )}
-                  {isEdit ? 'Update' : 'Save'}
-                </button>
-              </div>
-            </ReportCard>
-          </Form>
-        )}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
       </Formik>
     </div>
   );

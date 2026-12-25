@@ -16,13 +16,15 @@ const ENTRY_PATH = '/transactions/members/bid-payment-entry';
 export default function BidPaymentListPage() {
   return (
     <TxnListPage<BidPaymentRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Bid Payments"
       entityLabel="bid payment"
       entryPath={ENTRY_PATH}
       addLabel="New Bid Payment"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        bidPaymentApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        bidPaymentApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.paymentId}
       columns={[

@@ -5,27 +5,20 @@
  * @description This file contains the group commencement page.
  */
 import {
-  Building2,
-  CalendarClock,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
   Eye,
-  FileBadge,
   FileText,
   Flag,
-  LayoutGrid,
-  List,
   Pencil,
-  PiggyBank,
   Plus,
   Search,
-  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LoadingSpinner, notifyError } from '../../components/ui';
+import { LoadingSpinner, notifyError, statusClass } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -38,36 +31,19 @@ import {
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
+import '../../styles/commencement-list.css';
 
 const LIST_PATH = '/chit-group/group-commencement';
-const VIEW_MODE_KEY = 'group-commencement-list-view';
-
-/*
- * This function is used to define the ViewMode type.
-*/
-type ViewMode = 'table' | 'grid';
-
-/*
- * This function is used to define the readViewMode type.
-*/
-const readViewMode = (): ViewMode =>
-  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
 
 /*
  * This function is used to define the formatDate type.
 */
-const formatDate = (value: string | null | undefined) =>
-  value ? String(value).slice(0, 10) : '—';
-
-/*
- * This function is used to define the statusClass type.
-*/
-const statusClass = (status: string) => {
-  const key = status.trim().toLowerCase();
-  if (key === 'commenced' || key === 'approved') return 'is-active';
-  if (key === 'pending') return 'is-pending';
-  if (key === 'draft') return 'is-default';
-  return 'is-default';
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return '—';
+  const iso = String(value).slice(0, 10);
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-GB');
 };
 
 /*
@@ -89,12 +65,6 @@ export default function GroupCommencementPage() {
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
-
-  const changeViewMode = (mode: ViewMode) => {
-    setViewMode(mode);
-    localStorage.setItem(VIEW_MODE_KEY, mode);
-  };
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroupId, setFilterGroupId] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -155,8 +125,6 @@ export default function GroupCommencementPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
-  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
@@ -182,7 +150,7 @@ export default function GroupCommencementPage() {
     : groups;
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups cg-list-page--commencement">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -193,29 +161,63 @@ export default function GroupCommencementPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          <div className="cg-list-header-right">
-            <div className="lv-toggle" role="group" aria-label="Change view">
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'table'}
-                title="Table view"
-                onClick={() => changeViewMode('table')}
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <span>Branch</span>
+              <select
+                value={filterBranchId}
+                onChange={(event) => {
+                  setFilterBranchId(event.target.value);
+                  setFilterGroupId('');
+                }}
               >
-                <List size={15} />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'grid'}
-                title="Grid view"
-                onClick={() => changeViewMode('grid')}
+                <option value="">All Branches</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={String(branch.branchID)}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Chit Group</span>
+              <select
+                value={filterGroupId}
+                onChange={(event) => setFilterGroupId(event.target.value)}
               >
-                <LayoutGrid size={15} />
-                <span>Grid</span>
+                <option value="">All Groups</option>
+                {filteredGroups.map((group) => (
+                  <option key={group.groupId} value={String(group.groupId)}>
+                    {group.groupCode ? `${group.groupCode} — ` : ''}
+                    {group.groupName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Status</span>
+              <select
+                value={filterStatus}
+                onChange={(event) => setFilterStatus(event.target.value)}
+              >
+                <option value="">All Status</option>
+                {COMMENCEMENT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="cg-filter-actions">
+              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                View
               </button>
             </div>
+          </div>
+          <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -251,289 +253,102 @@ export default function GroupCommencementPage() {
           </div>
         </header>
 
-        <div className="cg-list-filters">
-          <label className="cg-filter-field">
-            <span>Branch</span>
-            <select
-              value={filterBranchId}
-              onChange={(event) => {
-                setFilterBranchId(event.target.value);
-                setFilterGroupId('');
-              }}
-            >
-              <option value="">All Branches</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Chit Group</span>
-            <select
-              value={filterGroupId}
-              onChange={(event) => setFilterGroupId(event.target.value)}
-            >
-              <option value="">All Groups</option>
-              {filteredGroups.map((group) => (
-                <option key={group.groupId} value={String(group.groupId)}>
-                  {group.groupCode ? `${group.groupCode} — ` : ''}
-                  {group.groupName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Status</span>
-            <select
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value)}
-            >
-              <option value="">All Status</option>
-              {COMMENCEMENT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="cg-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-          </div>
-        </div>
-
-        {viewMode === 'grid' ? (
-          <div className="lv-grid-wrap">
-            {loading ? (
-              <div className="lv-grid-state">
-                <LoadingSpinner label="Loading commencement records…" size="sm" />
-              </div>
-            ) : records.length === 0 ? (
-              <div className="lv-grid-state">
-                No commencement records found for the selected filters.
-              </div>
-            ) : (
-              <div className="lv-grid">
-                {records.map((record) => (
-                  <article key={record.commencementId} className="lv-card">
-                    <header className="lv-card-head">
-                      <div className="lv-card-avatar" aria-hidden="true">
-                        <Flag size={18} />
-                      </div>
-                      <div className="lv-card-title-wrap">
-                        <h3 className="lv-card-title">{record.commencementCode}</h3>
-                        <span className="lv-card-sub">
-                          {record.groupName || '—'}
-                          {record.groupCode ? ` · ${record.groupCode}` : ''}
-                        </span>
-                      </div>
-                      <span className={`enr-status ${statusClass(record.status)}`}>
-                        {record.status}
-                      </span>
-                    </header>
-
-                    <div className="lv-card-amount">
-                      <span>Commencement</span>
-                      <strong>{formatDate(record.commencementDate)}</strong>
-                    </div>
-
-                    <dl className="lv-card-meta">
-                      <div>
-                        <dt>
-                          <CalendarClock size={13} /> First Auction
-                        </dt>
-                        <dd>{formatDate(record.firstAuctionDate)}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <Users size={13} /> Enrolled
-                        </dt>
-                        <dd>{record.enrolledMembersCount}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <FileBadge size={13} /> PSO
-                        </dt>
-                        <dd>{record.psoNumber || '—'}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <PiggyBank size={13} /> FDR
-                        </dt>
-                        <dd>{record.fdrNumber || '—'}</dd>
-                      </div>
-                      <div className="lv-card-meta-wide">
-                        <dt>
-                          <Building2 size={13} /> Branch
-                        </dt>
-                        <dd>{record.branchName || '—'}</dd>
-                      </div>
-                    </dl>
-
-                    <footer className="lv-card-actions">
+        <div className="cg-table-wrap lv-table-wrap">
+          <table className="cg-table cg-table--legacy lv-table enr-table">
+            <thead>
+              <tr>
+                <th className="is-center">View</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Doc</th>
+                <th>Code</th>
+                <th>Chit Group</th>
+                <th>Branch</th>
+                <th>PSO</th>
+                <th>FDR</th>
+                <th>Commencement</th>
+                <th>First Auction</th>
+                <th className="is-center">Enrolled</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr className="cg-table-msg-row">
+                  <td colSpan={12} className="cg-table-state">
+                    <LoadingSpinner label="Loading commencement records…" size="sm" />
+                  </td>
+                </tr>
+              ) : records.length === 0 ? (
+                <tr className="cg-table-msg-row">
+                  <td colSpan={12} className="cg-table-state">
+                    No commencement records found for the selected filters.
+                  </td>
+                </tr>
+              ) : (
+                records.map((record) => (
+                  <tr key={record.commencementId} className="cg-table-row">
+                    <td className="is-center">
                       <button
                         type="button"
-                        className="lv-card-btn is-edit"
-                        disabled={!canEdit(record.status)}
-                        onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/edit`)}
-                      >
-                        <Pencil size={14} /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="lv-card-btn"
+                        className="cg-action-btn is-view"
                         title="View"
+                        aria-label={`View ${record.commencementCode}`}
                         onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/view`)}
                       >
                         <Eye size={14} />
                       </button>
+                    </td>
+                    <td className="is-center">
                       <button
                         type="button"
-                        className="lv-card-btn"
+                        className="cg-action-btn is-edit"
+                        title="Edit"
+                        aria-label={`Edit ${record.commencementCode}`}
+                        disabled={!canEdit(record.status)}
+                        onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/edit`)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-doc"
                         title={record.documentFilePath ? 'Preview document' : 'No document'}
                         disabled={!record.documentFilePath}
                         onClick={() => handlePreviewDocument(record)}
                       >
                         <FileText size={14} />
                       </button>
-                    </footer>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-        <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
-            <thead>
-              <tr>
-                <th className="is-center">S.No</th>
-                <th>Code</th>
-                <th>Chit Group</th>
-                <th>Branch</th>
-                <th>PSO / FDR</th>
-                <th>Commencement</th>
-                <th>First Auction</th>
-                <th className="is-center">Enrolled</th>
-                <th>Status</th>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Doc</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={12} className="cg-table-state">
-                    <LoadingSpinner label="Loading commencement records…" size="sm" />
-                  </td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="cg-table-state">
-                    No commencement records found for the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                records.map((record, index) => {
-                  const serial = (safePage - 1) * pageSize + index + 1;
-                  return (
-                    <tr key={record.commencementId}>
-                      <td className="is-center">{serial}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">
-                            {record.commencementCode}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">
-                            {record.groupName || '—'}
-                          </span>
-                          <span className="enr-stack-sub">
-                            {record.groupCode || '—'}
-                          </span>
-                        </div>
-                      </td>
-                      <td>{record.branchName || '—'}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">
-                            {record.psoNumber || '—'}
-                          </span>
-                          <span className="enr-stack-sub">
-                            {record.fdrNumber || '—'}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="is-nowrap">{formatDate(record.commencementDate)}</td>
-                      <td className="is-nowrap">{formatDate(record.firstAuctionDate)}</td>
-                      <td className="is-center">{record.enrolledMembersCount}</td>
-                      <td>
-                        <span className={`enr-status ${statusClass(record.status)}`}>
-                          {record.status}
-                        </span>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-view"
-                          title="View"
-                          onClick={() =>
-                            navigate(`${LIST_PATH}/${record.commencementId}/view`)
-                          }
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          disabled={!canEdit(record.status)}
-                          onClick={() =>
-                            navigate(`${LIST_PATH}/${record.commencementId}/edit`)
-                          }
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-doc"
-                          title={
-                            record.documentFilePath
-                              ? 'Preview document'
-                              : 'No document'
-                          }
-                          disabled={!record.documentFilePath}
-                          onClick={() => handlePreviewDocument(record)}
-                        >
-                          <FileText size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
+                    </td>
+                    <td>{record.commencementCode}</td>
+                    <td>
+                      <div className="enr-stack">
+                        <span className="enr-stack-title">{record.groupName || '—'}</span>
+                        <span className="enr-stack-sub">{record.groupCode || '—'}</span>
+                      </div>
+                    </td>
+                    <td>{record.branchName || '—'}</td>
+                    <td>{record.psoNumber || '—'}</td>
+                    <td>{record.fdrNumber || '—'}</td>
+                    <td className="is-nowrap">{formatDate(record.commencementDate)}</td>
+                    <td className="is-nowrap">{formatDate(record.firstAuctionDate)}</td>
+                    <td className="is-center">{record.enrolledMembersCount}</td>
+                    <td>
+                      <span className={`enr-status ${statusClass(record.status)}`}>
+                        {record.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            Showing {from}-{to} of {total}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
 
           <div className="cg-footer-controls">
@@ -547,7 +362,7 @@ export default function GroupCommencementPage() {
                 }}
                 aria-label="Rows per page"
               >
-                {[15, 25, 50, 100].map((size) => (
+                {[10, 25, 50, 100].map((size) => (
                   <option key={size} value={size}>
                     {size}
                   </option>

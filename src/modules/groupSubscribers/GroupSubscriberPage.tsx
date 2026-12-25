@@ -7,6 +7,8 @@
 import {
   Calendar,
   CheckCircle2,
+  ChevronFirst,
+  ChevronLast,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -27,7 +29,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LoadingSpinner } from '../../components/ui';
+import { LoadingSpinner, statusClass } from '../../components/ui';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -42,6 +44,7 @@ import {
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
+import '../../styles/subscriber-list.css';
 
 const LIST_PATH = '/chit-group/group-subscribers';
 const VIEW_MODE_KEY = 'group-subscriber-list-view';
@@ -60,39 +63,25 @@ const readViewMode = (): ViewMode =>
 /*
  * This function is used to define the formatDate type.
 */
-const formatDate = (value: string | null | undefined) =>
-  value ? String(value).slice(0, 10) : '-';
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return '—';
+  const iso = String(value).slice(0, 10);
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-GB');
+};
 
 /*
  * This function is used to define the money type.
 */
 const money = (value: number | null | undefined) =>
   value === null || value === undefined
-    ? '-'
+    ? '—'
     : value.toLocaleString('en-IN', {
         style: 'currency',
         currency: 'INR',
         maximumFractionDigits: 0,
       });
-
-/*
- * This function is used to define the statusClass type.
-*/
-const statusClass = (status: string) => {
-  switch (status) {
-    case 'Active':
-    case 'Approved':
-    case 'Verified':
-      return 'is-active';
-    case 'Withdrawn':
-    case 'Rejected':
-      return 'is-inactive';
-    case 'Pending':
-      return 'is-pending';
-    default:
-      return 'is-default';
-  }
-};
 
 /*
  * This function is used to define the initials type.
@@ -155,7 +144,9 @@ export default function GroupSubscriberPage() {
   const [records, setRecords] = useState<GroupSubscriberRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterAgentId, setFilterAgentId] = useState('');
@@ -176,7 +167,6 @@ export default function GroupSubscriberPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<number | null>(null);
-  const pageSize = 20;
 
   const loadLookups = useCallback(async () => {
     try {
@@ -242,7 +232,7 @@ export default function GroupSubscriberPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedGroupId, page, query, applied]);
+  }, [selectedGroupId, page, pageSize, query, applied]);
 
   useEffect(() => {
     void loadLookups();
@@ -427,21 +417,20 @@ export default function GroupSubscriberPage() {
     URL.revokeObjectURL(url);
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
+  const safePage = Math.min(Math.max(page, 1), totalPages);
   const canLoad = Boolean(selectedGroupId);
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
 
   const summaryCards = useMemo(() => {
     if (!groupSummary) return [];
     return [
-      { label: 'Group Code', value: groupSummary.groupCode || '-' },
-      { label: 'Branch', value: groupSummary.branchName || '-' },
+      { label: 'Group Code', value: groupSummary.groupCode || '—' },
+      { label: 'Branch', value: groupSummary.branchName || '—' },
       { label: 'Chit Value', value: money(groupSummary.chitValue) },
       { label: 'Total Tickets', value: String(groupSummary.totalTickets ?? 0) },
       { label: 'Enrolled', value: String(groupSummary.enrolledTickets ?? 0) },
       { label: 'Available', value: String(groupSummary.availableTickets ?? 0) },
-      { label: 'Group Status', value: groupSummary.groupStatus || '-' },
+      { label: 'Group Status', value: groupSummary.groupStatus || '—', status: true },
     ];
   }, [groupSummary]);
 
@@ -547,7 +536,7 @@ export default function GroupSubscriberPage() {
   };
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups cg-list-page--subscribers">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -558,7 +547,76 @@ export default function GroupSubscriberPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <span>
+                Chit Group <span className="text-danger">*</span>
+              </span>
+              <select
+                value={selectedGroupId}
+                onChange={(event) => handleGroupSelect(event.target.value)}
+              >
+                <option value="">Select chit group</option>
+                {groups.map((group) => (
+                  <option key={group.groupId} value={String(group.groupId)}>
+                    {group.groupCode ? `${group.groupCode} — ` : ''}
+                    {group.groupName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cg-filter-field">
+              <span>Member Status</span>
+              <select
+                value={filterMemberStatus}
+                disabled={!canLoad}
+                onChange={(event) => setFilterMemberStatus(event.target.value)}
+              >
+                <option value="">All Status</option>
+                {MEMBER_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cg-filter-actions">
+              <button
+                type="button"
+                className="cg-view-btn"
+                onClick={applyFilters}
+                disabled={!canLoad}
+              >
+                View
+              </button>
+            </div>
+          </div>
           <div className="cg-list-header-right">
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  disabled={!canLoad}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name, code, ticket, mobile"
+                  aria-label="Search subscribers"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
             <div className="lv-toggle" role="group" aria-label="Change view">
               <button
                 type="button"
@@ -606,24 +664,7 @@ export default function GroupSubscriberPage() {
           </div>
         </header>
 
-        <div className="lv-group-bar">
-          <label className="cg-filter-field">
-            <span>
-              Chit Group <span className="text-danger">*</span>
-            </span>
-            <select
-              value={selectedGroupId}
-              onChange={(event) => handleGroupSelect(event.target.value)}
-            >
-              <option value="">Select chit group</option>
-              {groups.map((group) => (
-                <option key={group.groupId} value={String(group.groupId)}>
-                  {group.groupCode ? `${group.groupCode} — ` : ''}
-                  {group.groupName}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="subscriber-list-summary">
           {summaryLoading ? (
             <span className="lv-summary-hint">Loading group summary…</span>
           ) : groupSummary ? (
@@ -631,7 +672,13 @@ export default function GroupSubscriberPage() {
               {summaryCards.map((card) => (
                 <div key={card.label}>
                   <dt>{card.label}</dt>
-                  <dd title={card.value}>{card.value}</dd>
+                  <dd title={card.value}>
+                    {card.status && card.value !== '—' ? (
+                      <span className={`enr-status ${statusClass(card.value)}`}>{card.value}</span>
+                    ) : (
+                      card.value
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -642,19 +689,7 @@ export default function GroupSubscriberPage() {
           )}
         </div>
 
-        <div className="cg-list-filters lv-filters-auto">
-          <label className="cg-filter-field">
-            <span>Search</span>
-            <input
-              placeholder="Name, code, ticket, mobile…"
-              value={search}
-              disabled={!canLoad}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') applyFilters();
-              }}
-            />
-          </label>
+        <div className="subscriber-list-filters">
           <label className="cg-filter-field">
             <span>Branch</span>
             <select
@@ -681,21 +716,6 @@ export default function GroupSubscriberPage() {
               {agents.map((agent) => (
                 <option key={agent.agentId} value={String(agent.agentId)}>
                   {agent.agentName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="cg-filter-field">
-            <span>Member Status</span>
-            <select
-              value={filterMemberStatus}
-              disabled={!canLoad}
-              onChange={(event) => setFilterMemberStatus(event.target.value)}
-            >
-              <option value="">All</option>
-              {MEMBER_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status}
                 </option>
               ))}
             </select>
@@ -748,17 +768,6 @@ export default function GroupSubscriberPage() {
               onChange={(event) => setFilterDateTo(event.target.value)}
             />
           </label>
-          <div className="cg-filter-actions">
-            <button
-              type="button"
-              className="cg-view-btn"
-              onClick={applyFilters}
-              disabled={!canLoad}
-            >
-              <Search size={14} />
-              View
-            </button>
-          </div>
         </div>
 
         {error && <div className="alert alert-danger py-2 mx-2 my-2">{error}</div>}
@@ -780,14 +789,14 @@ export default function GroupSubscriberPage() {
                         {initials(record.memberName)}
                       </div>
                       <div className="lv-card-title-wrap">
-                        <h3 className="lv-card-title">{record.memberName || '-'}</h3>
+                        <h3 className="lv-card-title">{record.memberName || '—'}</h3>
                         <span className="lv-card-sub">
-                          {record.memberCode || '-'}
+                          {record.memberCode || '—'}
                           {record.ticketNumber ? ` · Ticket ${record.ticketNumber}` : ''}
                         </span>
                       </div>
                       <span className={`enr-status ${statusClass(String(record.memberStatus))}`}>
-                        {record.memberStatus || '-'}
+                        {record.memberStatus || '—'}
                       </span>
                     </header>
 
@@ -801,7 +810,7 @@ export default function GroupSubscriberPage() {
                         <dt>
                           <Phone size={13} /> Mobile
                         </dt>
-                        <dd>{record.mobileNumber || '-'}</dd>
+                        <dd>{record.mobileNumber || '—'}</dd>
                       </div>
                       <div>
                         <dt>
@@ -813,7 +822,11 @@ export default function GroupSubscriberPage() {
                         <dt>
                           <ShieldCheck size={13} /> KYC
                         </dt>
-                        <dd>{record.kycStatus || '-'}</dd>
+                        <dd>
+                          <span className={`enr-status ${statusClass(String(record.kycStatus))}`}>
+                            {record.kycStatus || '—'}
+                          </span>
+                        </dd>
                       </div>
                       <div>
                         <dt>
@@ -831,13 +844,13 @@ export default function GroupSubscriberPage() {
                         <dt>
                           <UserCog size={13} /> Agent
                         </dt>
-                        <dd>{record.agentName || '-'}</dd>
+                        <dd>{record.agentName || '—'}</dd>
                       </div>
                       <div className="lv-card-meta-wide">
                         <dt>
                           <Users size={13} /> Guarantor
                         </dt>
-                        <dd>{record.guarantorName || '-'}</dd>
+                        <dd>{record.guarantorName || '—'}</dd>
                       </div>
                     </dl>
 
@@ -849,9 +862,17 @@ export default function GroupSubscriberPage() {
           </div>
         ) : (
           <div className="cg-table-wrap lv-table-wrap">
-            <table className="cg-table enr-table lv-table">
+            <table className="cg-table cg-table--legacy lv-table enr-table">
               <thead>
                 <tr>
+                  <th className="is-center">View</th>
+                  <th className="is-center">Edit</th>
+                  <th className="is-center">Ticket</th>
+                  <th className="is-center">Agent</th>
+                  <th className="is-center">Guarantor</th>
+                  <th className="is-center">KYC</th>
+                  <th className="is-center">Approve</th>
+                  <th className="is-center">Withdraw</th>
                   <th className="is-center">S.No</th>
                   <th>Ticket</th>
                   <th>Subscriber</th>
@@ -864,59 +885,151 @@ export default function GroupSubscriberPage() {
                   <th className="is-center">Paid Inst.</th>
                   <th className="is-end">Due</th>
                   <th>Status</th>
-                  <th className="is-center">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={13} className="cg-table-state">
+                  <tr className="cg-table-msg-row">
+                    <td colSpan={20} className="cg-table-state">
                       <LoadingSpinner label="Loading subscribers…" size="sm" />
                     </td>
                   </tr>
                 ) : !canLoad || records.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="cg-table-state">
+                  <tr className="cg-table-msg-row">
+                    <td colSpan={20} className="cg-table-state">
                       {emptyMessage}
                     </td>
                   </tr>
                 ) : (
-                  records.map((record, index) => (
-                    <tr key={record.groupMemberId}>
-                      <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
-                      <td className="fw-semibold">{record.ticketNumber || '-'}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">{record.memberName || '-'}</span>
-                          <span className="enr-stack-sub">{record.memberCode || '-'}</span>
-                        </div>
-                      </td>
-                      <td className="is-nowrap">{record.mobileNumber || '-'}</td>
-                      <td className="is-end cg-amount">{money(record.subscriptionAmount)}</td>
-                      <td className="is-nowrap">{formatDate(record.enrollmentDate)}</td>
-                      <td>{record.agentName || '-'}</td>
-                      <td>{record.guarantorName || '-'}</td>
-                      <td>
-                        <span className={`enr-status ${statusClass(String(record.kycStatus))}`}>
-                          {record.kycStatus || '-'}
-                        </span>
-                      </td>
-                      <td className="is-center">{record.paidInstallments ?? 0}</td>
-                      <td className="is-end cg-amount">{money(record.dueAmount)}</td>
-                      <td>
-                        <span
-                          className={`enr-status ${statusClass(String(record.memberStatus))}`}
-                        >
-                          {record.memberStatus || '-'}
-                        </span>
-                      </td>
-                      <td className="is-center">
-                        <div className="d-flex justify-content-center flex-wrap gap-1">
-                          {actionButtons(record, 'table')}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  records.map((record, index) => {
+                    const busy = actionBusy === record.groupMemberId;
+                    const withdrawn = record.memberStatus === 'Withdrawn';
+                    const approveDisabled =
+                      busy ||
+                      withdrawn ||
+                      record.approvalStatus === 'Approved' ||
+                      record.memberStatus === 'Active';
+                    return (
+                      <tr key={record.groupMemberId} className="cg-table-row">
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-view"
+                            title="View"
+                            aria-label={`View ${record.memberName || record.memberCode || 'subscriber'}`}
+                            onClick={() => navigate(`${LIST_PATH}/${record.groupMemberId}/view`)}
+                          >
+                            <Eye size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Edit"
+                            aria-label={`Edit ${record.memberName || record.memberCode || 'subscriber'}`}
+                            disabled={withdrawn}
+                            onClick={() => navigate(`${LIST_PATH}/${record.groupMemberId}/edit`)}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Assign Ticket"
+                            disabled={busy || withdrawn}
+                            onClick={() => void runRowAction(record, 'assignTicket')}
+                          >
+                            <Ticket size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Change Agent"
+                            disabled={busy || withdrawn}
+                            onClick={() => void runRowAction(record, 'changeAgent')}
+                          >
+                            <UserCog size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Update Guarantor"
+                            disabled={busy || withdrawn}
+                            onClick={() => void runRowAction(record, 'updateGuarantor')}
+                          >
+                            <Users size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Verify KYC"
+                            disabled={busy || withdrawn}
+                            onClick={() => void runRowAction(record, 'verifyKyc')}
+                          >
+                            <ShieldCheck size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Approve Enrollment"
+                            disabled={approveDisabled}
+                            onClick={() => void runRowAction(record, 'approve')}
+                          >
+                            <CheckCircle2 size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-close"
+                            title="Withdraw"
+                            disabled={busy || withdrawn}
+                            onClick={() => void runRowAction(record, 'withdraw')}
+                          >
+                            <UserMinus size={14} />
+                          </button>
+                        </td>
+                        <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
+                        <td className="fw-semibold">{record.ticketNumber || '—'}</td>
+                        <td>
+                          <div className="enr-stack">
+                            <span className="enr-stack-title">{record.memberName || '—'}</span>
+                            <span className="enr-stack-sub">{record.memberCode || '—'}</span>
+                          </div>
+                        </td>
+                        <td className="is-nowrap">{record.mobileNumber || '—'}</td>
+                        <td className="is-end cg-amount">{money(record.subscriptionAmount)}</td>
+                        <td className="is-nowrap">{formatDate(record.enrollmentDate)}</td>
+                        <td>{record.agentName || '—'}</td>
+                        <td>{record.guarantorName || '—'}</td>
+                        <td>
+                          <span className={`enr-status ${statusClass(String(record.kycStatus))}`}>
+                            {record.kycStatus || '—'}
+                          </span>
+                        </td>
+                        <td className="is-center">{record.paidInstallments ?? 0}</td>
+                        <td className="is-end cg-amount">{money(record.dueAmount)}</td>
+                        <td>
+                          <span
+                            className={`enr-status ${statusClass(String(record.memberStatus))}`}
+                          >
+                            {record.memberStatus || '—'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -925,30 +1038,67 @@ export default function GroupSubscriberPage() {
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            {canLoad ? `Showing ${from}-${to} of ${total}` : 'Select a group to begin'}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
+
           <div className="cg-footer-controls">
+            <label className="cg-per-page">
+              <span>Per page</span>
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                aria-label="Rows per page"
+              >
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <div className="cg-pager">
               <button
                 type="button"
                 className="cg-pager-btn"
-                disabled={!canLoad || page <= 1 || loading}
+                disabled={safePage <= 1 || loading}
+                onClick={() => setPage(1)}
+                title="First page"
+              >
+                <ChevronFirst size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage <= 1 || loading}
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 title="Previous page"
               >
                 <ChevronLeft size={15} />
               </button>
               <span className="cg-pager-status">
-                Page {page} / {totalPages}
+                Page {safePage} / {totalPages}
               </span>
               <button
                 type="button"
                 className="cg-pager-btn"
-                disabled={!canLoad || page >= totalPages || loading}
+                disabled={safePage >= totalPages || loading}
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 title="Next page"
               >
                 <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="cg-pager-btn"
+                disabled={safePage >= totalPages || loading}
+                onClick={() => setPage(totalPages)}
+                title="Last page"
+              >
+                <ChevronLast size={15} />
               </button>
             </div>
           </div>

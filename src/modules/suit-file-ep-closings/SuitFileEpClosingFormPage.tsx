@@ -5,18 +5,13 @@
  * @description This file contains the suit file ep closing form page for the suit file ep closings.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { Building2, CalendarCheck, FolderCheck, NotebookPen, UserRound } from 'lucide-react';
+import { FolderCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -30,8 +25,13 @@ import {
   suitFileEpDeclarationApi,
   type SuitFileEpDeclarationRecord,
 } from '../../services/suitFileEpDeclarationService';
-import '../../styles/member-receipt.css';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/transactions/suite-file/ep-closing-entry-list';
 const REMARKS_MAX = 500;
@@ -72,6 +72,8 @@ export default function SuitFileEpClosingFormPage() {
   const navigate = useNavigate();
   const closingId = id ? Number(id) : null;
   const isEdit = closingId !== null && !Number.isNaN(closingId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<SuitFileEpClosingFormValues>(newForm);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -230,238 +232,232 @@ export default function SuitFileEpClosingFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: SuitFileEpClosingFormValues, helpers: FormikHelpers<SuitFileEpClosingFormValues>) => {
+    const blank = newForm();
+    const next: SuitFileEpClosingFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      closingDate: values.closingDate || blank.closingDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: SuitFileEpClosingFormValues,
     helpers: FormikHelpers<SuitFileEpClosingFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildSuitFileEpClosingPayload(values);
       if (isEdit && closingId) {
         await suitFileEpClosingApi.update(closingId, payload);
-        navigate(LIST_PATH, { state: { flash: 'EP closing updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'EP closing updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await suitFileEpClosingApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `EP closing saved for EP ${values.epNo.trim()}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `EP closing saved for EP ${values.epNo.trim()}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save EP closing.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? 'Edit E.P Closing' : 'SF EP Closing Entry';
+
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState loading={loadingRecord} error={loadError} label="Loading EP closing…" />
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<FolderCheck size={18} />}
-      title={isEdit ? 'Edit E.P Closing' : 'New E.P Closing'}
-      subtitle="Transactions → Suite Files → E.P Closings"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof SuitFileEpClosingFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<SuitFileEpClosingFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const closingMin = [values.epDate, values.sfDate].filter(Boolean).sort().pop();
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<SuitFileEpClosingFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Building2 size={15} />} title="Execution Petition">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-5">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branchId = event.target.value;
-                              previewSeq.current += 1;
-                              verifiedEp.current = '';
-                              setLoadingPreview(false);
-                              setPreviewError(null);
-                              patch({ branchId, epNo: '', ...clearedEp });
-                              void loadEps(branchId);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-7">
-                          <ReqLabel required htmlFor="epNo">SF EP No</ReqLabel>
-                          <Field
-                            as="select"
-                            id="epNo"
-                            name="epNo"
-                            disabled={!values.branchId || loadingEps}
-                            className={`form-select${invalid('epNo')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              void loadPreview(values.branchId, event.target.value, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.branchId
-                                ? 'Select branch first'
-                                : loadingEps
-                                  ? 'Loading EPs…'
-                                  : eps.length
-                                    ? 'Select EP'
-                                    : 'No EPs declared in this branch'}
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<FolderCheck size={18} aria-hidden="true" />}
+                title={title}
+                entity="suitEpClosing"
+                codeLabel="EP Code"
+                recordId={closingId}
+              />
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">Suit File EP Closing</h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            previewSeq.current += 1;
+                            verifiedEp.current = '';
+                            setLoadingPreview(false);
+                            setPreviewError(null);
+                            patch({ branchId, epNo: '', ...clearedEp });
+                            void loadEps(branchId);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
                             </option>
-                            {values.epNo && !eps.some((ep) => ep.epNo === values.epNo) ? (
-                              <option value={values.epNo}>{values.epNo}</option>
-                            ) : null}
-                            {eps.map((ep) =>
-                              ep.epNo ? (
-                                <option key={ep.epId} value={ep.epNo}>
-                                  {ep.epNo}
-                                  {ep.suitFileNo ? ` · SF ${ep.suitFileNo}` : ''}
-                                  {ep.subscriberName ? ` — ${ep.subscriberName}` : ''}
-                                </option>
-                              ) : null
-                            )}
-                          </Field>
-                          <MasterFieldError name="epNo" />
-                          {loadingPreview ? (
-                            <small className="text-muted">Loading EP details…</small>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="S F EP No" required>
+                        <Field
+                          as="select"
+                          name="epNo"
+                          disabled={!values.branchId || loadingEps}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            void loadPreview(values.branchId, event.target.value, patch);
+                          }}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingEps
+                                ? 'Loading EPs…'
+                                : eps.length
+                                  ? 'Select EP'
+                                  : 'No EPs declared in this branch'}
+                          </option>
+                          {values.epNo && !eps.some((ep) => ep.epNo === values.epNo) ? (
+                            <option value={values.epNo}>{values.epNo}</option>
                           ) : null}
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<CalendarCheck size={15} />} title="Closing Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="closingDate">Closing Date</ReqLabel>
-                          <Field
-                            id="closingDate"
-                            name="closingDate"
-                            type="date"
-                            max={todayIso()}
-                            min={closingMin || undefined}
-                            className={`form-control${invalid('closingDate')}`}
-                          />
-                          <MasterFieldError name="closingDate" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="subSeqFilingDate">Sub. Seq. Filing Date</ReqLabel>
-                          <Field
-                            id="subSeqFilingDate"
-                            name="subSeqFilingDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.closingDate || undefined}
-                            className={`form-control${invalid('subSeqFilingDate')}`}
-                          />
-                          <MasterFieldError name="subSeqFilingDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
-                      <Field
-                        id="remarks"
-                        name="remarks"
-                        as="textarea"
-                        rows={3}
-                        maxLength={REMARKS_MAX}
-                        placeholder="Reason for closing, court order reference, notes…"
-                        className={`form-control${invalid('remarks')}`}
-                      />
-                      <div className="d-flex justify-content-between">
-                        <MasterFieldError name="remarks" />
-                        <small className="text-muted ms-auto">
-                          {values.remarks.length}/{REMARKS_MAX}
-                        </small>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview ? 'Loading EP…' : values.subscriberName || 'No EP selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.epNo
-                              ? `EP ${values.epNo} · Filed ${formatDate(values.epDate)}`
-                              : 'Pick a branch and EP to see its position'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>EP Claim</span>
-                          <strong>₹{money(num(values.epClaimAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Paid</span>
-                          <strong>₹{money(num(values.paidAmount))}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-red rc-side-stat--wide">
-                        <span>Balance</span>
-                        <strong>₹{money(num(values.balance))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Suit File No</dt>
-                        <dd>{values.suitFileNo || '—'}</dd>
-                        <dt>SF Date</dt>
-                        <dd>{formatDate(values.sfDate)}</dd>
-                        <dt>SF Amount</dt>
-                        <dd>₹{money(num(values.sfAmount))}</dd>
-                        <dt>Chit Ref</dt>
-                        <dd>{values.chitReference || '—'}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                          {eps.map((ep) =>
+                            ep.epNo ? (
+                              <option key={ep.epId} value={ep.epNo}>
+                                {ep.epNo}
+                                {ep.suitFileNo ? ` · SF ${ep.suitFileNo}` : ''}
+                                {ep.subscriberName ? ` — ${ep.subscriberName}` : ''}
+                              </option>
+                            ) : null
+                          )}
+                        </Field>
+                        <EntryError name="epNo" />
+                      </EntryRow>
+                      <EntryRow label="Closing Date" required>
+                        <DateField name="closingDate" />
+                        <EntryError name="closingDate" />
+                      </EntryRow>
+                      <EntryRow label="Sub.Seq.Filing">
+                        <DateField name="subSeqFilingDate" />
+                        <EntryError name="subSeqFilingDate" />
+                      </EntryRow>
+                      <EntryRow label="Remarks">
+                        <Field
+                          as="textarea"
+                          name="remarks"
+                          rows={3}
+                          maxLength={REMARKS_MAX}
+                          placeholder="Reason for closing, court order reference, notes…"
+                        />
+                        <EntryError name="remarks" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Closing' : 'Save Closing'}
-                  onCancel={() => navigate(LIST_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Member Information',
+                      lines: [
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Address', values.memberAddress],
+                      ],
+                    },
+                    {
+                      title: 'Suit File Information',
+                      lines: [
+                        ['Chit Refference', values.chitReference],
+                        ['Suit File No.', values.suitFileNo],
+                        ['Suit File Date', formatDate(values.sfDate)],
+                        ['Suit File Amount', money(num(values.sfAmount))],
+                      ],
+                    },
+                    {
+                      title: 'E.P. Information',
+                      lines: [
+                        ['EP Date', formatDate(values.epDate)],
+                        ['EP No', values.epNo],
+                        ['EPClaim Amount', money(num(values.epClaimAmount))],
+                        ['Paid Amount', money(num(values.paidAmount))],
+                        ['Balance', money(num(values.balance))],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip(title, [
+                    ['EP No', values.epNo],
+                    ['Suit File', values.suitFileNo],
+                    ['Member', values.subscriberName],
+                    ['Closing Date', formatDate(values.closingDate)],
+                    ['Sub. Seq. Filing', formatDate(values.subSeqFilingDate)],
+                    ['EP Claim', money(num(values.epClaimAmount))],
+                    ['Paid', money(num(values.paidAmount))],
+                    ['Balance', money(num(values.balance))],
+                    ['Remarks', values.remarks],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

@@ -129,6 +129,10 @@ export default function CostCenterFormPage({ mode, costCenterId }: CostCenterFor
 
   return (
     <MasterFormShell
+      codeEntity="costCenter"
+      codeRecordId={costCenterId}
+      uniqueCodeLabel="Cost Center Code"
+      uniqueCode={detail?.costCenterCode}
       icon={<Target size={18} />}
       title={title}
       subtitle={subtitle}

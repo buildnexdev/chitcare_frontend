@@ -38,6 +38,7 @@ export default function ReceivedChequeListPage() {
 
   return (
     <TxnListPage<ReceivedChequeListItem>
+      classic
       icon={<Landmark size={18} />}
       title="Received Cheques"
       entityLabel="received cheque"

@@ -1,0 +1,190 @@
+/* Shared report register layout, matching Daily Enroll Report Register. */
+.app-content:has(.rpt-page) {
+  padding: 4px 6px 4px;
+  overflow: hidden;
+}
+
+.content-panel:has(.rpt-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.rpt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.rpt-page .ui-page-header {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.rpt-page .ui-page-header-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.rpt-page .ui-page-header-title {
+  font-size: 1.02rem;
+}
+
+.rpt-page .ui-page-header-desc {
+  margin-top: 0;
+  font-size: 0.76rem;
+}
+
+.rpt-page .rpt-card {
+  margin-bottom: 0;
+}
+
+.rpt-page .rpt-card.d-print-none {
+  flex: 0 0 auto;
+}
+
+.rpt-page .rpt-card-head {
+  display: none;
+}
+
+.rpt-page .rpt-card-body {
+  padding: 8px 8px 0;
+}
+
+.rpt-page .rpt-card .form-label {
+  margin-bottom: 2px;
+  font-size: 0.72rem;
+}
+
+.rpt-page .rpt-card .form-select,
+.rpt-page .rpt-card .form-control,
+.rpt-page .rpt-toggle {
+  height: 30px;
+}
+
+.rpt-page .row {
+  --bs-gutter-x: 8px;
+  --bs-gutter-y: 4px;
+}
+
+.rpt-page .rpt-actions {
+  margin: 6px -8px 0;
+  padding: 5px 8px;
+  gap: 6px;
+}
+
+.rpt-page .rpt-btn {
+  height: 28px;
+  padding: 0 10px;
+}
+
+.rpt-page > .rpt-card:not(.d-print-none),
+.rpt-page > .rpt-placeholder {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rpt-page > .rpt-card:not(.d-print-none) > .rpt-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 8px;
+  overflow: auto;
+}
+
+.rpt-page .rpt-stats {
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.rpt-page .rpt-stat {
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.rpt-page .rpt-stat-value {
+  font-size: 0.95rem;
+}
+
+.rpt-page .rpt-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+
+.rpt-page .rpt-table thead th,
+.rpt-page .rpt-table tbody td,
+.rpt-page .rpt-table tfoot td {
+  padding: 5px 8px;
+}
+
+.rpt-page .rpt-table .rpt-empty {
+  padding: 10px 8px;
+}
+
+.rpt-page .rpt-signatures {
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 0;
+}
+
+.rpt-page .rpt-signature-line {
+  margin-top: 8px;
+}
+
+.rpt-page .rpt-placeholder {
+  justify-content: center;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.rpt-page .rpt-placeholder-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 0;
+  border-radius: 10px;
+}
+
+@media (max-width: 767.98px) {
+  .rpt-page {
+    overflow: auto;
+  }
+
+  .rpt-page > .rpt-card:not(.d-print-none),
+  .rpt-page .rpt-table-wrap {
+    flex: 0 0 auto;
+    min-height: 180px;
+  }
+}
+
+@media print {
+  .app-content:has(.rpt-page),
+  .content-panel:has(.rpt-page),
+  .rpt-page,
+  .rpt-page > .rpt-card:not(.d-print-none),
+  .rpt-page > .rpt-card:not(.d-print-none) > .rpt-card-body,
+  .rpt-page .rpt-table-wrap {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .rpt-page .rpt-table-wrap {
+    flex: none;
+  }
+}

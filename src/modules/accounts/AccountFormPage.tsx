@@ -4,19 +4,12 @@
  * @since 14/12/2026
  * @description This file contains the account form page for the accounts.
  */
-import { Formik, Form, Field } from 'formik';
-import { Building2, FileText, MapPin, WalletCards } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Formik, Form, Field, getIn, useFormikContext, type FieldProps } from 'formik';
+import { List, MapPin, Save, WalletCards, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   accountGroupApi,
@@ -33,6 +26,9 @@ import {
   type AccountEntryValues,
 } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/account-entry.css';
+import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/accounts';
 
@@ -99,6 +95,46 @@ const toBranchRows = (branches: BranchRecord[]): AccountEntryBranchRow[] =>
 const YES_NO = ['Yes', 'No'] as const;
 
 /*
+ * This function is used to define the EntryRow type.
+*/
+function EntryRow({
+  label,
+  required,
+  wide,
+  asDiv,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  asDiv?: boolean;
+  children: ReactNode;
+}) {
+  const content = (
+    <>
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className={`cg-entry-control${wide ? ' is-wide' : ''}`}>{children}</span>
+    </>
+  );
+  if (asDiv) return <div className="cg-entry-row">{content}</div>;
+  return <label className="cg-entry-row">{content}</label>;
+}
+
+/*
+ * This function is used to define the FieldError type.
+*/
+function FieldError({ name }: { name: string }) {
+  const { errors, touched } = useFormikContext<AccountEntryValues>();
+  const error = getIn(errors, name);
+  if (!error || !getIn(touched, name)) return null;
+  return <div className="gr-field-error">{String(error)}</div>;
+}
+
+/*
  * This function is used to define the AccountFormPage type.
 */
 export default function AccountFormPage({ mode, accountId }: AccountFormPageProps) {
@@ -109,11 +145,12 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
   const [groups, setGroups] = useState<AccountGroupRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [detail, setDetail] = useState<AccountDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [lookupsReady, setLookupsReady] = useState(false);
+  const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const title =
-    mode === 'view' ? 'View Account' : mode === 'edit' ? 'Edit Account' : 'Account Creation';
+    mode === 'view' ? 'VIEW ACCOUNT' : mode === 'edit' ? 'EDIT ACCOUNT' : 'ACCOUNT CREATION';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -126,6 +163,8 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
     } catch {
       setGroups([]);
       setBranches([]);
+    } finally {
+      setLookupsReady(true);
     }
   }, []);
 
@@ -166,33 +205,66 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
     };
   }, [detail, branches]);
 
-  const waiting = loading || (isEdit && !detail && !loadError);
+  if (loading || !lookupsReady || (isEdit && !detail && !loadError)) {
+    return (
+      <div className="cg-entry-page account-entry-page">
+        <p className="mb-0">Loading account...</p>
+      </div>
+    );
+  }
 
-  const textField = (name: keyof AccountEntryValues, label: string, props: Record<string, unknown> = {}) => (
-    <>
-      <ReqLabel htmlFor={name}>{label}</ReqLabel>
-      <Field id={name} name={name} className="form-control" disabled={readOnly} {...props} />
-      <MasterFieldError name={name} />
-    </>
-  );
+  if (loadError) {
+    return (
+      <div className="cg-entry-page account-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
+      </div>
+    );
+  }
 
   return (
-    <MasterFormShell
-      icon={<WalletCards size={18} />}
-      title={title}
-      subtitle="Account name under an account group with branch access and contact details."
-      listPath={LIST_PATH}
-    >
-      {waiting || loadError ? (
-        <MasterFormState loading={waiting} error={loadError} />
-      ) : (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
+    <div className="cg-entry-page account-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        validateOnBlur
+        validateOnChange={false}
+        onSubmit={() => undefined}
+      >
+        {({
+          values,
+          setFieldValue,
+          validateForm,
+          setTouched,
+          setStatus,
+          setSubmitting,
+          isSubmitting,
+          status,
+          dirty,
+        }) => {
+          const saveAccount = async () => {
             if (readOnly) return;
-            helpers.setStatus(null);
+            setStatus(null);
+            const formErrors = await validateForm();
+            const errorFields = Object.keys(formErrors);
+            if (errorFields.length > 0) {
+              await setTouched(
+                Object.fromEntries(errorFields.map((field) => [field, true])),
+                false
+              );
+              setStatus(
+                `Please fix ${errorFields.length} highlighted field${errorFields.length > 1 ? 's' : ''} before saving.`
+              );
+              window.setTimeout(() => {
+                document
+                  .querySelector('.gr-field-error')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 0);
+              return;
+            }
+
+            setSubmitting(true);
             try {
               const payload = buildAccountEntryPayload(values);
               if (mode === 'edit' && accountId) {
@@ -207,106 +279,114 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                 });
               }
             } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save account.'));
-              helpers.setSubmitting(false);
+              setStatus(getApiMessage(err, 'Unable to save account.'));
+              setSubmitting(false);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status, dirty, errors, touched }) => (
-            <Form noValidate>
-              <MasterSection icon={<WalletCards size={14} />} title="Account Details">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="accountName">
-                      Account Name
-                    </ReqLabel>
-                    <Field
-                      id="accountName"
-                      name="accountName"
-                      className="form-control"
-                      placeholder="Enter account name"
-                      maxLength={100}
-                      disabled={readOnly}
-                    />
-                    <MasterFieldError name="accountName" />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="accountGroupId">
-                      Account Group
-                    </ReqLabel>
-                    <Field
-                      as="select"
-                      id="accountGroupId"
-                      name="accountGroupId"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      <option value="">Select account group</option>
-                      {groups.map((group) => (
-                        <option key={group.groupId} value={group.groupId}>
-                          {group.groupName}
-                        </option>
-                      ))}
-                    </Field>
-                    <MasterFieldError name="accountGroupId" />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel htmlFor="taxType">Tax Type</ReqLabel>
-                    <Field
-                      as="select"
-                      id="taxType"
-                      name="taxType"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
-                      {TAX_TYPES.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                </div>
-              </MasterSection>
+          };
 
-              <MasterSection icon={<Building2 size={14} />} title="Branch Access">
-                <div className="mc-choice-group mb-2">
-                  {(
-                    [
-                      ['All', 'Accessible To All Branches'],
-                      ['Limited', 'Limited Access'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label key={value} className="mc-choice">
-                      <input
-                        type="radio"
-                        name="accessMode"
-                        checked={values.accessMode === value}
+          const leaveForm = () => {
+            if (!readOnly && dirty && !window.confirm('Discard unsaved changes?')) return;
+            navigate(LIST_PATH);
+          };
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <WalletCards size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity={mode === 'create' ? 'account' : undefined}
+                  label="Account Code"
+                  value={detail?.accountCode}
+                  recordId={accountId}
+                />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <WalletCards size={15} aria-hidden="true" />
+                  Account Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Account Name" required>
+                      <Field
+                        id="accountName"
+                        name="accountName"
+                        placeholder="Enter account name"
+                        maxLength={100}
                         disabled={readOnly}
-                        onChange={() => void setFieldValue('accessMode', value)}
                       />
-                      {label}
-                    </label>
-                  ))}
+                      <FieldError name="accountName" />
+                    </EntryRow>
+                    <EntryRow label="Account Group" required>
+                      <Field as="select" id="accountGroupId" name="accountGroupId" disabled={readOnly}>
+                        <option value="">Select account group</option>
+                        {groups.map((group) => (
+                          <option key={group.groupId} value={String(group.groupId)}>
+                            {group.groupName}
+                          </option>
+                        ))}
+                      </Field>
+                      <FieldError name="accountGroupId" />
+                    </EntryRow>
+                    <EntryRow label="Tax Type">
+                      <Field as="select" id="taxType" name="taxType" disabled={readOnly}>
+                        {TAX_TYPES.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Field>
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Permissions" asDiv wide>
+                      <span className="account-entry-radios">
+                        {(
+                          [
+                            ['All', 'Accessible To All Branches'],
+                            ['Limited', 'Limited Access'],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <label key={value}>
+                            <input
+                              type="radio"
+                              name="accessMode"
+                              checked={values.accessMode === value}
+                              disabled={readOnly}
+                              onChange={() => void setFieldValue('accessMode', value)}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </span>
+                      <FieldError name="accessMode" />
+                    </EntryRow>
+                  </div>
                 </div>
 
                 {values.accessMode === 'Limited' ? (
-                  <div className="sc-table-wrap">
-                    <table className="sc-table">
+                  <div className="account-branch-wrap">
+                    <table className="account-branch-table">
                       <thead>
                         <tr>
-                          <th className="is-center" style={{ width: 52 }}>
-                            Select
-                          </th>
+                          <th className="is-center">Select</th>
                           <th>Branch</th>
-                          <th style={{ width: 200 }}>Opening Balance</th>
-                          <th style={{ width: 120 }}>Dr / Cr</th>
+                          <th className="is-end">Opening Balance</th>
+                          <th className="is-center">Dr / Cr</th>
                         </tr>
                       </thead>
                       <tbody>
                         {values.branchRows.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="sc-table-empty">
+                            <td colSpan={4} className="account-branch-empty">
                               No branches available.
                             </td>
                           </tr>
@@ -316,7 +396,6 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                               <td className="is-center">
                                 <input
                                   type="checkbox"
-                                  className="form-check-input"
                                   checked={row.selected}
                                   disabled={readOnly}
                                   aria-label={`Select ${row.branchName}`}
@@ -329,8 +408,10 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                                 />
                               </td>
                               <td>
-                                <div className="fw-semibold">{row.branchName}</div>
-                                <div className="text-muted small">{row.branchCode}</div>
+                                <div className="account-branch-name">{row.branchName}</div>
+                                {row.branchCode ? (
+                                  <div className="account-branch-code">{row.branchCode}</div>
+                                ) : null}
                               </td>
                               <td>
                                 <Field
@@ -338,7 +419,6 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                                   type="number"
                                   min="0"
                                   step="0.01"
-                                  className="form-control form-control-sm text-end"
                                   disabled={readOnly || !row.selected}
                                 />
                               </td>
@@ -346,7 +426,6 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                                 <Field
                                   as="select"
                                   name={`branchRows[${index}].balanceType`}
-                                  className="form-select form-select-sm"
                                   disabled={readOnly || !row.selected}
                                 >
                                   <option value="Dr">Dr</option>
@@ -358,116 +437,159 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                         )}
                       </tbody>
                     </table>
-                    {touched.branchRows && typeof errors.branchRows === 'string' ? (
-                      <div className="gr-field-error">{errors.branchRows}</div>
-                    ) : null}
+                    <FieldError name="branchRows" />
                   </div>
                 ) : null}
-              </MasterSection>
+              </section>
 
-              <MasterSection icon={<MapPin size={14} />} title="Address & Contact">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('personName', 'Contact Person', { placeholder: 'Person name' })}
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <MapPin size={15} aria-hidden="true" />
+                  Account Address Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Person Name">
+                      <Field name="personName" placeholder="Person name" disabled={readOnly} />
+                      <FieldError name="personName" />
+                    </EntryRow>
+                    <EntryRow label="Address 1">
+                      <Field name="address1" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Address 2">
+                      <Field name="address2" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Address 3">
+                      <Field name="address3" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Pin/Zip Code">
+                      <Field
+                        name="pincode"
+                        placeholder="6-digit pin code"
+                        inputMode="numeric"
+                        maxLength={6}
+                        disabled={readOnly}
+                      />
+                      <FieldError name="pincode" />
+                    </EntryRow>
+                    <EntryRow label="Email ID">
+                      <Field
+                        name="email"
+                        type="email"
+                        placeholder="name@example.com"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="email" />
+                    </EntryRow>
+                    <EntryRow label="TIN No">
+                      <Field name="tinNo" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="Service Tax No">
+                      <Field name="serviceTaxNo" disabled={readOnly} />
+                    </EntryRow>
                   </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('phone', 'Phone', {
-                      placeholder: '10-digit number',
-                      inputMode: 'numeric',
-                      maxLength: 12,
-                    })}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('email', 'Email ID', { type: 'email', placeholder: 'name@example.com' })}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('address1', 'Address Line 1')}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('address2', 'Address Line 2')}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('address3', 'Address Line 3')}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    {textField('pincode', 'Pin Code', {
-                      placeholder: '6-digit pin code',
-                      inputMode: 'numeric',
-                      maxLength: 6,
-                    })}
+                  <div className="cg-entry-col">
+                    <EntryRow label="Phone">
+                      <Field
+                        name="phone"
+                        placeholder="10-digit number"
+                        inputMode="numeric"
+                        maxLength={12}
+                        disabled={readOnly}
+                      />
+                      <FieldError name="phone" />
+                    </EntryRow>
+                    <EntryRow label="CST No">
+                      <Field name="cstNo" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="MFL No">
+                      <Field name="mflNo" disabled={readOnly} />
+                    </EntryRow>
+                    <EntryRow label="PAN No">
+                      <Field name="panNo">
+                        {({ field }: FieldProps) => (
+                          <input
+                            {...field}
+                            id="panNo"
+                            maxLength={10}
+                            placeholder="ABCDE1234F"
+                            disabled={readOnly}
+                            onChange={(event) =>
+                              void setFieldValue(
+                                'panNo',
+                                event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                              )
+                            }
+                          />
+                        )}
+                      </Field>
+                      <FieldError name="panNo" />
+                    </EntryRow>
+                    <EntryRow label="Bill To Bill Adjustment" asDiv wide>
+                      <span className="account-entry-radios">
+                        {YES_NO.map((option) => (
+                          <label key={option}>
+                            <input
+                              type="radio"
+                              name="billToBillAdjustment"
+                              checked={values.billToBillAdjustment === option}
+                              disabled={readOnly}
+                              onChange={() => void setFieldValue('billToBillAdjustment', option)}
+                            />
+                            {option}
+                          </label>
+                        ))}
+                      </span>
+                    </EntryRow>
+                    <EntryRow label="Cost Cen. Analysis" asDiv wide>
+                      <span className="account-entry-radios">
+                        {YES_NO.map((option) => (
+                          <label key={option}>
+                            <input
+                              type="radio"
+                              name="costCenterAnalysis"
+                              checked={values.costCenterAnalysis === option}
+                              disabled={readOnly}
+                              onChange={() => void setFieldValue('costCenterAnalysis', option)}
+                            />
+                            {option}
+                          </label>
+                        ))}
+                      </span>
+                    </EntryRow>
                   </div>
                 </div>
-              </MasterSection>
+              </section>
 
-              <MasterSection icon={<FileText size={14} />} title="Tax & Analysis">
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6 col-lg-3">
-                    {textField('panNo', 'PAN No', {
-                      placeholder: 'ABCDE1234F',
-                      maxLength: 10,
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                        void setFieldValue(
-                          'panNo',
-                          event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
-                        ),
-                    })}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">{textField('tinNo', 'TIN No')}</div>
-                  <div className="col-12 col-md-6 col-lg-3">{textField('cstNo', 'CST No')}</div>
-                  <div className="col-12 col-md-6 col-lg-3">{textField('mflNo', 'MFL No')}</div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    {textField('serviceTaxNo', 'Service Tax No')}
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel>Bill To Bill Adjustment</ReqLabel>
-                    <div className="mc-choice-group">
-                      {YES_NO.map((option) => (
-                        <label key={option} className="mc-choice">
-                          <input
-                            type="radio"
-                            name="billToBillAdjustment"
-                            checked={values.billToBillAdjustment === option}
-                            disabled={readOnly}
-                            onChange={() => void setFieldValue('billToBillAdjustment', option)}
-                          />
-                          {option}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-3">
-                    <ReqLabel>Cost Centre Analysis</ReqLabel>
-                    <div className="mc-choice-group">
-                      {YES_NO.map((option) => (
-                        <label key={option} className="mc-choice">
-                          <input
-                            type="radio"
-                            name="costCenterAnalysis"
-                            checked={values.costCenterAnalysis === option}
-                            disabled={readOnly}
-                            onChange={() => void setFieldValue('costCenterAnalysis', option)}
-                          />
-                          {option}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      className="cg-entry-save"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        void saveAccount();
+                      }}
+                    >
+                      <Save size={14} />
+                      {isSubmitting ? 'Saving' : 'Save'}
+                    </button>
+                  ) : null}
+                  <button type="button" className="cg-entry-cancel" onClick={leaveForm}>
+                    <X size={14} />
+                    {readOnly ? 'Close' : 'Cancel'}
+                  </button>
+                  <button type="button" className="cg-entry-list" onClick={leaveForm}>
+                    <List size={14} />
+                    Go To List
+                  </button>
                 </div>
-              </MasterSection>
-
-              <MasterFormActions
-                readOnly={readOnly}
-                submitting={isSubmitting}
-                status={status as string | null}
-                onCancel={() => {
-                  if (!readOnly && dirty && !window.confirm('Discard unsaved changes?')) return;
-                  navigate(LIST_PATH);
-                }}
-              />
+              </div>
             </Form>
-          )}
-        </Formik>
-      )}
-    </MasterFormShell>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

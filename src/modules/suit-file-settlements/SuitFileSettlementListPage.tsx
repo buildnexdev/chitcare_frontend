@@ -24,6 +24,7 @@ const ENTRY_PATH = '/transactions/suite-file/suite-file-settlement-entry';
 export default function SuitFileSettlementListPage() {
   return (
     <TxnListPage<SuitFileSettlementRecord>
+      classic
       defaultDateRange="all"
       icon={<Handshake size={18} />}
       title="Suit File Settlements"

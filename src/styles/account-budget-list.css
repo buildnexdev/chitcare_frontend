@@ -1,0 +1,27 @@
+/* Account Budgets List matched to Chit Group Entry List. */
+
+.cg-list-page--account-budgets .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.cg-list-page--account-budgets .account-budget-filters {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5eaf2;
+  background: #fff;
+}
+
+.cg-list-page--account-budgets .account-budget-filters .cg-filter-field {
+  flex: 1 1 180px;
+  min-width: 180px;
+}
+
+.cg-list-page--account-budgets .account-budget-filters .cg-filter-field input,
+.cg-list-page--account-budgets .account-budget-filters .cg-filter-field select {
+  min-width: 120px;
+}

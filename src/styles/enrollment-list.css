@@ -1,112 +1,115 @@
-/* Enrollment list extras on chit-group-list.css */
+/* Enrollment list matched to the chit group list. */
 
-.enr-table.cg-table th,
-.enr-table.cg-table td {
+.cg-list-page--enrollments .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+}
+
+.cg-list-page--enrollments .cg-list-header-left {
+  flex: 0 0 auto;
+}
+
+.cg-list-page--enrollments .cg-list-title {
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.cg-list-page--enrollments .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
   border: 0;
-  border-bottom: 1px solid #eef2f7;
+  background: transparent;
 }
 
-.enr-table.cg-table thead th {
-  border-bottom: 0;
+.cg-list-page--enrollments .cg-filter-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 148px;
 }
 
-.enr-table.cg-table tbody tr:last-child td {
-  border-bottom: 0;
+.cg-list-page--enrollments .cg-filter-field span {
+  white-space: nowrap;
+}
+
+.cg-list-page--enrollments .cg-filter-field select,
+.cg-list-page--enrollments .cg-filter-field input {
+  min-width: 0;
+}
+
+.cg-list-page--enrollments .cg-filter-actions {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.cg-list-page--enrollments .cg-list-header-right {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.cg-list-page--enrollments .cg-view-btn {
+  width: auto;
+  min-width: 68px;
+}
+
+.cg-list-page--enrollments .cg-table-wrap {
+  background: #ffffff;
+}
+
+@media (max-width: 767.98px) {
+  .cg-list-page--enrollments .cg-list-header,
+  .cg-list-page--enrollments .cg-list-filters {
+    flex-wrap: nowrap;
+  }
+
+  .cg-list-page--enrollments .cg-list-filters {
+    display: flex;
+    padding: 0;
+  }
+
+  .cg-list-page--enrollments .cg-list-header-right {
+    width: auto;
+  }
 }
 
 .enr-stack {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .enr-stack-title {
   font-weight: 700;
-  color: #0b1d37;
+  color: #111111;
 }
 
 .enr-stack-sub {
-  color: #94a3b8;
-  font-size: 0.74rem;
-}
-
-.enr-status {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.enr-status.is-active {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.enr-status.is-inactive,
-.enr-status.is-withdrawn {
-  background: #ffedd5;
-  color: #c2410c;
-}
-
-.enr-status.is-pending {
-  background: #e0e7ff;
-  color: #4338ca;
-}
-
-.enr-status.is-default {
-  background: #f1f5f9;
   color: #475569;
+  font-size: 11px;
 }
 
 .enr-table .cg-action-btn {
-  min-width: 30px;
+  min-width: 28px;
   font-size: 0.68rem;
   font-weight: 700;
 }
 
-.enr-table .cg-action-btn.is-edit {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+.lv-table .cg-action-btn.is-adj:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
 }
 
-.enr-table .cg-action-btn.is-edit:hover:not(:disabled) {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
-  color: #fff;
-}
-
-.enr-table .cg-action-btn.is-delete {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #fff;
-}
-
-.enr-table .cg-action-btn.is-delete:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  color: #fff;
-}
-
-.enr-table .cg-action-btn.is-adj:hover:not(:disabled),
-.enr-table .cg-action-btn.is-form:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #93c5fd;
-  color: #1d4ed8;
-}
-
-.enr-table .cg-action-btn.is-doc:hover:not(:disabled) {
-  background: #ecfeff;
-  border-color: #67e8f9;
-  color: #0e7490;
-}
-
-.enr-table .cg-action-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.lv-table .cg-action-btn.is-form:not(:disabled) {
+  background: #ecfdf5;
+  color: #0f766e;
 }

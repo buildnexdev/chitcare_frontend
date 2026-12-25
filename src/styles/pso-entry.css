@@ -1,0 +1,171 @@
+/* Add PSO shell matched to Chit Group Entry. */
+
+.pso-entry-page .cg-entry-form {
+  overflow: auto;
+}
+
+.pso-entry-page .cg-entry-row {
+  grid-template-columns: 196px 10px minmax(0, 1fr);
+}
+
+.pso-entry-page .cg-entry-form input[type='date'],
+.pso-entry-page .cg-entry-form input[type='file'],
+.pso-entry-page .cg-entry-form textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #0f172a;
+  font: inherit;
+  box-shadow: none;
+  outline: none;
+  opacity: 1;
+}
+
+.pso-entry-page .cg-entry-form input[type='date'] {
+  height: 28px;
+  padding: 0 8px;
+  line-height: 26px;
+  text-align: center;
+}
+
+.pso-entry-page .cg-entry-form input[type='file'] {
+  height: 28px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.pso-entry-page .cg-entry-form textarea {
+  min-height: 56px;
+  padding: 4px 8px;
+  resize: vertical;
+  text-align: left;
+}
+
+.pso-entry-page .cg-entry-form input[type='date']:hover,
+.pso-entry-page .cg-entry-form input[type='file']:hover,
+.pso-entry-page .cg-entry-form textarea:hover {
+  border-color: #64748b;
+}
+
+.pso-entry-page .cg-entry-form input[type='date']:focus,
+.pso-entry-page .cg-entry-form input[type='file']:focus,
+.pso-entry-page .cg-entry-form textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.pso-entry-page .cg-entry-form input:disabled,
+.pso-entry-page .cg-entry-form select:disabled,
+.pso-entry-page .cg-entry-form textarea:disabled {
+  background: #f8fafc !important;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+.pso-entry-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+  text-align: center;
+}
+
+.pso-entry-doc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: min(240px, 100%);
+}
+
+.pso-entry-doc small {
+  color: #475569;
+  font-size: 11px;
+  text-align: center;
+}
+
+.pso-entry-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pso-entry-doc-actions button,
+.pso-entry-doc-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #2563eb;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pso-entry-preview {
+  margin: 6px 10px 10px;
+  border: 1px solid #808080;
+  background: #ffffff;
+}
+
+.pso-entry-preview-frame {
+  display: block;
+  width: 100%;
+  height: 280px;
+  border: 0;
+}
+
+.pso-entry-table-wrap {
+  margin: 6px 10px 10px;
+  overflow: auto;
+  border: 1px solid #808080;
+  background: #ffffff;
+}
+
+.pso-entry-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.pso-entry-table th,
+.pso-entry-table td {
+  border: 1px solid #808080;
+  padding: 3px 6px;
+  font-size: 12px;
+  color: #111111;
+  background: #ffffff;
+}
+
+.pso-entry-table thead th {
+  background: #d4d0c8;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pso-entry-page .cg-entry-actions {
+  flex: 0 0 auto;
+  background: #ffffff;
+}
+
+@media (max-width: 1100px) {
+  .pso-entry-page .cg-entry-row {
+    grid-template-columns: 180px 8px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .pso-entry-page .cg-entry-row {
+    grid-template-columns: 170px 8px minmax(0, 1fr);
+  }
+}

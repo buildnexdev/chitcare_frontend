@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -123,7 +123,7 @@ export default function DayBookPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Day Book"
         description="All vouchers posted on a selected day with their debit and credit entries."
@@ -159,6 +159,7 @@ export default function DayBookPage() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

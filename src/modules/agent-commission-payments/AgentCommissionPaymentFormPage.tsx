@@ -5,7 +5,7 @@
  * @description This file contains the agent commission payment form page for the agent commission payments.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CreditCard, FileText, UserRound, Wallet } from 'lucide-react';
+import { CreditCard, UserRound, Wallet } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -16,15 +16,12 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { LoadingSpinner } from '../../components/ui';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import {
   agentCommissionBillApi,
@@ -39,7 +36,14 @@ import {
 } from '../../services/agentCommissionPaymentService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
 import { loadAgentPosition, type AgentPosition } from './agentPosition';
 
@@ -166,6 +170,8 @@ export default function AgentCommissionPaymentFormPage() {
   const navigate = useNavigate();
   const paymentId = id ? Number(id) : null;
   const isEdit = paymentId !== null && !Number.isNaN(paymentId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<Values>(emptyAgentCommissionPaymentForm());
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -335,140 +341,233 @@ export default function AgentCommissionPaymentFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: Values, helpers: FormikHelpers<Values>) => {
+    const blank = emptyAgentCommissionPaymentForm();
+    const next: Values = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      paymentDate: values.paymentDate || blank.paymentDate,
+      paymentSeries: values.paymentSeries || blank.paymentSeries,
+    };
+    if (next.branchId) {
+      const numbered = await agentCommissionPaymentApi.nextNumber(Number(next.branchId), next.paymentSeries || undefined).catch(() => null);
+      if (numbered) {
+        next.paymentSeries = numbered.paymentSeries;
+        next.paymentNo = String(numbered.paymentNo);
+      }
+      void loadBills(next.branchId);
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setBillInfo(null);
+    setPosition(null);
+    setBillPaid(0);
+  };
+
   const handleSubmit = async (values: Values, helpers: FormikHelpers<Values>) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildAgentCommissionPaymentPayload(values);
       if (isEdit && paymentId) {
         await agentCommissionPaymentApi.update(paymentId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Agent commission payment updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Agent commission payment updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await agentCommissionPaymentApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Commission payment of ₹${money(num(values.amount))} saved for ${values.agentName || 'the agent'}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save commission payment.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<Wallet size={18} />}
-      title={isEdit ? 'Edit Agent Commission Payment' : 'New Agent Commission Payment'}
-      subtitle="Transactions → Agents → Agent Commission Payment Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof Values) => (touched[name] && errors[name] ? ' is-invalid' : '');
-            const patch = (next: Partial<Values>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const applyValues: SetValues = (update) => void setValues(update, true);
-            const seriesBills = bills.filter(
-              (bill) =>
-                (bill.voucherSeries || '').toUpperCase() ===
-                (values.billSeries.trim() || DEFAULT_BILL_SERIES).toUpperCase()
-            );
-            const balanceTone = billBalance !== null && billBalance <= 0 ? 'is-red' : 'is-green';
+  const title = isEdit ? 'Edit Payments Entry' : 'Payments Entry';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection
-                      icon={<FileText size={15} />}
-                      title="Commission Bill"
-                      hint={isEdit ? undefined : 'Enter the bill number and tab out to load the agent and amounts.'}
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branchId = event.target.value;
-                              resetBill();
-                              patch({ branchId, paymentNo: '', billNo: '', ...clearedBill, amount: '' });
-                              void loadBills(branchId);
-                              if (branchId) {
-                                void agentCommissionPaymentApi
-                                  .nextNumber(Number(branchId), values.paymentSeries.trim() || undefined)
-                                  .then((next) =>
-                                    patch({
-                                      paymentSeries: next.paymentSeries,
-                                      paymentNo: String(next.paymentNo),
-                                    })
-                                  )
-                                  .catch(() => undefined);
-                              }
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading commission payment…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<Values>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const applyValues: SetValues = (update) => void setValues(update, true);
+          const seriesBills = bills.filter(
+            (bill) =>
+              (bill.voucherSeries || '').toUpperCase() ===
+              (values.billSeries.trim() || DEFAULT_BILL_SERIES).toUpperCase()
+          );
+          const loaded = Boolean(billInfo);
+          const amountText = (value: number | null | undefined) =>
+            loaded && value != null ? money(value) : '—';
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Wallet size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="commissionPayment" label="Payment Code" recordId={paymentId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {billError ? <div className="cg-entry-alert">{billError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Wallet size={15} aria-hidden="true" />
+                      Agent Commission Payment
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            resetBill();
+                            patch({ branchId, paymentNo: '', billNo: '', ...clearedBill, amount: '' });
+                            void loadBills(branchId);
+                            if (branchId) {
+                              void agentCommissionPaymentApi
+                                .nextNumber(Number(branchId), values.paymentSeries.trim() || undefined)
+                                .then((next) =>
+                                  patch({
+                                    paymentSeries: next.paymentSeries,
+                                    paymentNo: String(next.paymentNo),
+                                  })
+                                )
+                                .catch(() => undefined);
+                            }
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Series & No" required>
+                        <span className="rc-series-pair">
+                          <Field name="paymentSeries" readOnly maxLength={40} />
+                          <Field name="paymentNo" readOnly placeholder="Auto" />
+                        </span>
+                        <EntryError name="paymentSeries" />
+                        <EntryError name="paymentNo" />
+                      </EntryRow>
+                      <EntryRow label="Bill Series & No" required>
+                        <span className="rc-series-pair">
+                          <Field name="billSeries">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                readOnly={isEdit}
+                                maxLength={40}
+                                onChange={(event) => {
+                                  resetBill();
+                                  patch({
+                                    billSeries: event.target.value.toUpperCase(),
+                                    ...clearedBill,
+                                  });
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadBill(values, applyValues);
+                                }}
+                              />
+                            )}
                           </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel required htmlFor="billSeries">Bill Series</ReqLabel>
-                          <Field
-                            id="billSeries"
-                            name="billSeries"
-                            readOnly={isEdit}
-                            maxLength={40}
-                            className={`form-control${invalid('billSeries')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                              resetBill();
-                              patch({ billSeries: event.target.value.toUpperCase(), ...clearedBill });
-                            }}
-                            onBlur={() => void loadBill(values, applyValues)}
-                          />
-                          <MasterFieldError name="billSeries" />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel required htmlFor="billNo">Bill No</ReqLabel>
-                          <Field
-                            id="billNo"
-                            name="billNo"
-                            readOnly={isEdit}
-                            inputMode="numeric"
-                            maxLength={9}
-                            list={!isEdit && seriesBills.length ? 'agcom-bill-options' : undefined}
-                            placeholder={values.branchId ? 'Bill number' : 'Select branch first'}
-                            disabled={!values.branchId}
-                            className={`form-control${invalid('billNo') || invalid('billId')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                              resetBill();
-                              patch({ billNo: event.target.value.replace(/\D/g, ''), ...clearedBill });
-                            }}
-                            onBlur={() => void loadBill(values, applyValues)}
-                            onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-                              if (event.key === 'Enter') {
-                                event.preventDefault();
-                                void loadBill(values, applyValues);
-                              }
-                            }}
-                          />
+                          <Field name="billNo">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                readOnly={isEdit}
+                                inputMode="numeric"
+                                maxLength={9}
+                                list={!isEdit && seriesBills.length ? 'agcom-bill-options' : undefined}
+                                placeholder={values.branchId ? 'Bill number' : 'Select branch first'}
+                                disabled={!values.branchId}
+                                onChange={(event) => {
+                                  resetBill();
+                                  patch({
+                                    billNo: event.target.value.replace(/\D/g, ''),
+                                    ...clearedBill,
+                                  });
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadBill(values, applyValues);
+                                }}
+                                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                                  if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    void loadBill(values, applyValues);
+                                  }
+                                }}
+                              />
+                            )}
+                          </Field>
                           <datalist id="agcom-bill-options">
                             {seriesBills.map((bill) => (
                               <option key={bill.billId} value={String(bill.voucherNo)}>
@@ -476,249 +575,231 @@ export default function AgentCommissionPaymentFormPage() {
                               </option>
                             ))}
                           </datalist>
-                          <MasterFieldError name="billNo" />
-                          {values.billNo && !billError && !loadingBill ? (
-                            <MasterFieldError name="billId" />
-                          ) : null}
-                          {loadingBill ? <small className="text-muted">Loading bill…</small> : null}
-                        </div>
-                        {billError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{billError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<Wallet size={15} />} title="Payment Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="paymentSeries">Series &amp; No</ReqLabel>
-                          <div className="d-flex gap-2">
-                            <Field
-                              id="paymentSeries"
-                              name="paymentSeries"
-                              readOnly
-                              maxLength={40}
-                              className={`form-control${invalid('paymentSeries')}`}
-                              style={{ maxWidth: 90 }}
-                            />
-                            <Field
-                              id="paymentNo"
-                              name="paymentNo"
-                              readOnly
-                              placeholder="Auto"
-                              className={`form-control${invalid('paymentNo')}`}
-                            />
-                          </div>
-                          <MasterFieldError name="paymentSeries" />
-                          <MasterFieldError name="paymentNo" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="paymentDate">Transaction Date</ReqLabel>
-                          <Field
-                            id="paymentDate"
-                            name="paymentDate"
-                            type="date"
-                            min={values.billDate || undefined}
-                            max={todayIso()}
-                            className={`form-control${invalid('paymentDate')}`}
-                          />
-                          <MasterFieldError name="paymentDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="amount">Amount (₹)</ReqLabel>
-                          <Field
-                            id="amount"
-                            name="amount"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('amount')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('amount', sanitizeMoney(event.target.value))
-                            }
-                          />
-                          <MasterFieldError name="amount" />
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel required htmlFor="accountId">Bank / Other A/C</ReqLabel>
-                          <Field
-                            as="select"
-                            id="accountId"
-                            name="accountId"
-                            className={`form-select${invalid('accountId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const accountId = event.target.value;
-                              const account = accounts.find((row) => String(row.accountId) === accountId);
-                              patch({ accountId, accountName: account?.accountName ?? '' });
-                            }}
-                          >
-                            <option value="">Select account</option>
-                            {accounts.map((account) => (
-                              <option key={account.accountId} value={String(account.accountId)}>
-                                {account.accountName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="accountId" />
-                        </div>
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="tdsDeduction">TDS</ReqLabel>
-                          <Field
-                            id="tdsDeduction"
-                            name="tdsDeduction"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('tdsDeduction')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('tdsDeduction', sanitizeMoney(event.target.value))
-                            }
-                          />
-                          <MasterFieldError name="tdsDeduction" />
-                        </div>
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="receiptAdj">Receipt Adj</ReqLabel>
-                          <Field
-                            id="receiptAdj"
-                            name="receiptAdj"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('receiptAdj')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('receiptAdj', sanitizeMoney(event.target.value))
-                            }
-                          />
-                          <MasterFieldError name="receiptAdj" />
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel htmlFor="narration">Narration</ReqLabel>
-                          <Field
-                            id="narration"
-                            name="narration"
-                            as="textarea"
-                            rows={2}
-                            maxLength={500}
-                            placeholder="Optional note for this payment"
-                            className={`form-control${invalid('narration')}`}
-                          />
-                          <div className="d-flex justify-content-between">
-                            <MasterFieldError name="narration" />
-                            <small className="text-muted ms-auto">{values.narration.length}/500</small>
-                          </div>
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<CreditCard size={15} />}
-                      title="Cheque Details"
-                      hint="Leave blank for cash / transfer payments."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="chequeNumber">Cheque Number</ReqLabel>
-                          <Field
-                            id="chequeNumber"
-                            name="chequeNumber"
-                            maxLength={60}
-                            className={`form-control${invalid('chequeNumber')}`}
-                          />
-                          <MasterFieldError name="chequeNumber" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required={Boolean(values.chequeNumber.trim())} htmlFor="chequeDate">
-                            Cheque Date
-                          </ReqLabel>
-                          <Field
-                            id="chequeDate"
-                            name="chequeDate"
-                            type="date"
-                            className={`form-control${invalid('chequeDate')}`}
-                          />
-                          <MasterFieldError name="chequeDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingBill ? 'Loading bill…' : values.agentName || 'No bill selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.agentName
-                              ? `Bill ${values.billSeries} ${values.billNo} · ${formatDate(values.billDate)}`
-                              : 'Enter a commission bill to see the payable position'}
-                          </div>
-                        </div>
-                      </div>
+                        <EntryError name="billSeries" />
+                        <EntryError name="billNo" />
+                        {values.billNo && !billError && !loadingBill ? (
+                          <EntryError name="billId" />
+                        ) : null}
+                        {loadingBill ? <div className="gr-field-error">Loading bill…</div> : null}
+                      </EntryRow>
+                      <EntryRow label="Agent Name" required>
+                        <input
+                          readOnly
+                          value={loadingBill ? 'Loading…' : values.agentName}
+                          aria-label="Agent Name"
+                        />
+                      </EntryRow>
+                      <EntryRow label="Trans.Date" required>
+                        <DateField name="paymentDate" />
+                        <EntryError name="paymentDate" />
+                      </EntryRow>
+                      <EntryRow label="Bank/Other A/C" required>
+                        <Field
+                          as="select"
+                          name="accountId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const accountId = event.target.value;
+                            const account = accounts.find((row) => String(row.accountId) === accountId);
+                            patch({ accountId, accountName: account?.accountName ?? '' });
+                          }}
+                        >
+                          <option value="">Select account</option>
+                          {accounts.map((account) => (
+                            <option key={account.accountId} value={String(account.accountId)}>
+                              {account.accountName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="accountId" />
+                      </EntryRow>
+                      <EntryRow label="Narration">
+                        <Field name="narration" as="textarea" rows={2} maxLength={500} />
+                        <EntryError name="narration" />
+                      </EntryRow>
+                      <EntryRow label="TDS Deduction">
+                        <Field name="tdsDeduction">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue('tdsDeduction', sanitizeMoney(event.target.value))
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="tdsDeduction" />
+                      </EntryRow>
+                      <EntryRow label="Receipt Adj">
+                        <Field name="receiptAdj">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue('receiptAdj', sanitizeMoney(event.target.value))
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="receiptAdj" />
+                      </EntryRow>
+                      <EntryRow label="Amount" required>
+                        <Field name="amount">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue('amount', sanitizeMoney(event.target.value))
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="amount" />
+                      </EntryRow>
+                    </div>
+                  </section>
 
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Bill Gross</span>
-                          <strong>₹{money(billInfo?.gross ?? num(values.billGrossAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Bill TDS</span>
-                          <strong>₹{money(billInfo?.tds ?? 0)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-red">
-                          <span>Net Payable</span>
-                          <strong>₹{money(billInfo?.net ?? 0)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Paid on Bill</span>
-                          <strong>₹{money(billPaid)}</strong>
-                        </div>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <CreditCard size={15} aria-hidden="true" />
+                      Cheque / D.D. Details
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Number" required={Boolean(values.chequeNumber.trim())}>
+                        <Field name="chequeNumber" maxLength={60} />
+                        <EntryError name="chequeNumber" />
+                      </EntryRow>
+                      <EntryRow label="Cheque Date" required={Boolean(values.chequeNumber.trim())}>
+                        <DateField name="chequeDate" />
+                        <EntryError name="chequeDate" />
+                      </EntryRow>
+                    </div>
+                  </section>
+                </div>
+
+                <aside className="rc-entry-side">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Agent Information
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Name</span>
+                        <strong className="rc-side-name is-agent">
+                          {loadingBill ? 'Loading…' : values.agentName ? `: ${values.agentName}` : '—'}
+                        </strong>
                       </div>
-                      <div className={`rc-side-stat ${balanceTone} rc-side-stat--wide`}>
+                      <div className="rc-refund-line">
+                        <span>Bill Date</span>
+                        <strong>{loaded ? formatDate(values.billDate) : '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Bill Gross Amount</span>
+                        <strong>{amountText(billInfo?.gross)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Bill TDS</span>
+                        <strong>{amountText(billInfo?.tds)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Net Payable</span>
+                        <strong>{amountText(billInfo?.net)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Paid on Bill</span>
+                        <strong>{loaded ? money(billPaid) : '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
                         <span>Bill Balance</span>
-                        <strong>₹{money(billBalance ?? 0)}</strong>
+                        <strong>{billBalance === null ? '—' : money(billBalance)}</strong>
                       </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>This payment</dt>
-                        <dd>₹{money(num(values.amount))}</dd>
-                        <dt>Balance after</dt>
-                        <dd>{billBalance === null ? '—' : `₹${money(billBalance - num(values.amount))}`}</dd>
-                      </dl>
-
                       {position ? (
                         <>
-                          <div className="rc-side-title">Agent position (this branch)</div>
-                          <dl className="rc-side-meta">
-                            <dt>Commission billed</dt>
-                            <dd>₹{money(position.billed)} ({position.billCount})</dd>
-                            <dt>Commission paid</dt>
-                            <dd>₹{money(position.paid)} ({position.paymentCount})</dd>
-                            <dt>Advances paid</dt>
-                            <dd>₹{money(position.advances)} ({position.advanceCount})</dd>
-                            <dt>Outstanding</dt>
-                            <dd>₹{money(position.outstanding)}</dd>
-                          </dl>
+                          <div className="rc-refund-line">
+                            <span>Commission billed</span>
+                            <strong>{money(position.billed)}</strong>
+                          </div>
+                          <div className="rc-refund-line">
+                            <span>Commission paid</span>
+                            <strong>{money(position.paid)}</strong>
+                          </div>
+                          <div className="rc-refund-line">
+                            <span>Advances paid</span>
+                            <strong>{money(position.advances)}</strong>
+                          </div>
+                          <div className="rc-refund-line">
+                            <span>Outstanding</span>
+                            <strong>{money(position.outstanding)}</strong>
+                          </div>
                         </>
                       ) : null}
                     </div>
-                  </aside>
-                </div>
+                  </section>
+                </aside>
+              </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Payment' : 'Save Payment'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              {(() => {
+              printEntry.current = () => printTransactionSlip('Agent Commission Payment', [
+                    [
+                      'Branch',
+                      branches.find((row) => String(row.branchID) === values.branchId)?.branchName ||
+                        '',
+                    ],
+                    ['Series & No', `${values.paymentSeries} ${values.paymentNo}`.trim()],
+                    ['Bill', `${values.billSeries} ${values.billNo}`.trim()],
+                    ['Agent', values.agentName],
+                    ['Trans. Date', formatDate(values.paymentDate)],
+                    ['Bank/Other A/C', values.accountName],
+                    ['Amount', values.amount ? money(num(values.amount)) : ''],
+                    ['Cheque Number', values.chequeNumber],
+                    ['Cheque Date', formatDate(values.chequeDate)],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

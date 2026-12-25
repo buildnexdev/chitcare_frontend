@@ -4,17 +4,7 @@
  * @since 14/12/2026
  * @description This file contains the audit logs page for the user access.
  */
-import {
-  Eye,
-  FileDown,
-  FileSearch,
-  FileSpreadsheet,
-  ListFilter,
-  Lock,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-} from 'lucide-react';
+import { Eye, FileDown, FileSearch, FileSpreadsheet, RotateCcw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -33,6 +23,7 @@ import {
 } from '../reports/enrollments/reportShared';
 import { formatDateTime, SecurityModal, SecurityPager, SecuritySearch } from './securityShared';
 import '../../styles/employee-list.css';
+import '../../styles/report-page.css';
 
 /*
  * This function is used to define the LookupState type.
@@ -258,28 +249,14 @@ export default function AuditLogsPage() {
   const countTone = (tone: string) => records.filter((row) => actionTone(row.action) === tone).length;
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Audit Logs"
-        description="Every create, update and delete made in the system — who, what, when and where."
-        icon={FileSearch}
-        actions={
-          <span className="sec-pill sec-pill--muted">
-            <Lock size={12} />
-            Read only
-          </span>
-        }
-      />
+    <div className="emp-list-page rpt-page sec-log-page">
+      <PageHeader title="Audit Logs" icon={FileSearch} />
 
-      <ReportCard
-        title="Filters"
-        subtitle="Audit logs cannot be edited or deleted. Filter and export them for investigation."
-        icon={ListFilter}
-      >
-        <div className="row g-3">
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="al-user">User</label>
-            <select id="al-user" className="form-select" value={filters.userId} onChange={(event) => setFilter('userId', event.target.value)}>
+      <ReportCard className="d-print-none">
+        <div className="sec-log-filters">
+          <label>
+            <span>User</span>
+            <select className="form-select" value={filters.userId} onChange={(event) => setFilter('userId', event.target.value)}>
               <option value="">All users</option>
               {lookups.users.map((user) => (
                 <option key={user.userId} value={String(user.userId)}>
@@ -287,10 +264,10 @@ export default function AuditLogsPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="al-module">Module</label>
-            <select id="al-module" className="form-select" value={filters.moduleName} onChange={(event) => setFilter('moduleName', event.target.value)}>
+          </label>
+          <label>
+            <span>Module</span>
+            <select className="form-select" value={filters.moduleName} onChange={(event) => setFilter('moduleName', event.target.value)}>
               <option value="">All modules</option>
               {lookups.modules.map((moduleName) => (
                 <option key={moduleName} value={moduleName}>
@@ -298,10 +275,10 @@ export default function AuditLogsPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="al-action">Action</label>
-            <select id="al-action" className="form-select" value={filters.action} onChange={(event) => setFilter('action', event.target.value)}>
+          </label>
+          <label>
+            <span>Action</span>
+            <select className="form-select" value={filters.action} onChange={(event) => setFilter('action', event.target.value)}>
               <option value="">All actions</option>
               {lookups.actions.map((action) => (
                 <option key={action} value={action}>
@@ -309,10 +286,10 @@ export default function AuditLogsPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="al-branch">Branch</label>
-            <select id="al-branch" className="form-select" value={filters.branchId} onChange={(event) => setFilter('branchId', event.target.value)}>
+          </label>
+          <label>
+            <span>Branch</span>
+            <select className="form-select" value={filters.branchId} onChange={(event) => setFilter('branchId', event.target.value)}>
               <option value="">All branches</option>
               {lookups.branches.map((branch) => (
                 <option key={branch.branchId} value={String(branch.branchId)}>
@@ -320,48 +297,33 @@ export default function AuditLogsPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-3 col-md-6 col-6">
-            <label className="form-label" htmlFor="al-from">Date From</label>
-            <input id="al-from" type="date" className="form-control" value={filters.dateFrom} onChange={(event) => setFilter('dateFrom', event.target.value)} />
-          </div>
-          <div className="col-lg-3 col-md-6 col-6">
-            <label className="form-label" htmlFor="al-to">Date To</label>
-            <input id="al-to" type="date" className="form-control" value={filters.dateTo} onChange={(event) => setFilter('dateTo', event.target.value)} />
-          </div>
+          </label>
+          <label>
+            <span>Date From</span>
+            <input type="date" className="form-control" value={filters.dateFrom} onChange={(event) => setFilter('dateFrom', event.target.value)} />
+          </label>
+          <label>
+            <span>Date To</span>
+            <input type="date" className="form-control" value={filters.dateTo} onChange={(event) => setFilter('dateTo', event.target.value)} />
+          </label>
+          <label className="sec-log-search">
+            <span>Search</span>
+            <SecuritySearch
+              value={filters.search}
+              placeholder="Search"
+              onChange={(value) => setFilter('search', value)}
+              onSubmit={applySearch}
+            />
+          </label>
         </div>
-        <div className="sec-filter-actions">
-          <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
-            <RotateCcw size={15} />
-            Reset
-          </button>
-          <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={applySearch}>
-            <Search size={15} />
-            Search
-          </button>
-        </div>
-      </ReportCard>
-
-      <div className="rpt-stats">
-        <ReportStat label="Total Entries" value={total} tone="primary" />
-        <ReportStat label="Created (page)" value={countTone('success')} tone="success" />
-        <ReportStat label="Updated (page)" value={countTone('info')} />
-        <ReportStat label="Deleted (page)" value={countTone('danger')} tone="warning" />
-      </div>
-
-      <ReportCard
-        title="Activity Trail"
-        subtitle="Click the eye icon to compare the old and new values."
-        icon={ShieldAlert}
-      >
-        <div className="sec-toolbar">
-          <SecuritySearch
-            value={filters.search}
-            placeholder="Search user, module, page or record ID, then press Enter…"
-            onChange={(value) => setFilter('search', value)}
-            onSubmit={applySearch}
-          />
-          <div className="sec-toolbar-actions">
+        <div className="rpt-actions">
+          <div className="rpt-actions-nav">
+            <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
+              <RotateCcw size={15} />
+              Reset
+            </button>
+          </div>
+          <div className="rpt-actions-main">
             <button type="button" className="btn btn-outline-success rpt-btn" disabled={exporting !== null || total === 0} onClick={() => void runExport('excel')}>
               {exporting === 'excel' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileSpreadsheet size={15} />}
               Excel
@@ -370,7 +332,20 @@ export default function AuditLogsPage() {
               {exporting === 'pdf' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileDown size={15} />}
               PDF
             </button>
+            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={applySearch}>
+              <Search size={15} />
+              Search
+            </button>
           </div>
+        </div>
+      </ReportCard>
+
+      <ReportCard>
+        <div className="rpt-stats">
+          <ReportStat label="Total Entries" value={total} tone="primary" />
+          <ReportStat label="Created (page)" value={countTone('success')} tone="success" />
+          <ReportStat label="Updated (page)" value={countTone('info')} />
+          <ReportStat label="Deleted (page)" value={countTone('danger')} tone="warning" />
         </div>
 
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}

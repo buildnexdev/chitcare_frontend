@@ -20,7 +20,7 @@ import {
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import '../../styles/employee-list.css';
 import { CompanyReportHeader } from '../reports/accounts/accountsReportShared';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from '../reports/enrollments/reportExport';
+import { exportReportExcel, exportReportPdf, sendReportWhatsApp, type ReportExportInput } from '../reports/enrollments/reportExport';
 import {
   ReportActions,
   ReportCard,
@@ -238,7 +238,7 @@ export function ConsolidationReportFrame({
   const nav = resolveBackNavigation(path);
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title={title}
         description={description}
@@ -254,6 +254,7 @@ export function ConsolidationReportFrame({
           canPrint={generated && !loading && hasRows}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={onGenerate}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

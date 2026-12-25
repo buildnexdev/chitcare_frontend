@@ -33,6 +33,7 @@ import {
   LoadingSpinner,
   notifyError,
   notifySuccess,
+  statusClass,
 } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -40,6 +41,7 @@ import { agentApi, type AgentListRecord } from '../../services/agentService';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
+import '../../styles/agent-list.css';
 
 const LIST_PATH = '/masters/agent-management';
 const VIEW_MODE_KEY = 'agent-list-view';
@@ -87,13 +89,6 @@ const money = (value: number | null | undefined) =>
 /*
  * This function is used to define the statusClass type.
 */
-const statusClass = (status: string | null | undefined) => {
-  const key = String(status ?? '').trim().toLowerCase();
-  if (key === 'active' || key === 'verified' || key === 'approved') return 'is-active';
-  if (key === 'inactive' || key === 'rejected' || key === 'blacklisted') return 'is-inactive';
-  if (key === 'pending') return 'is-pending';
-  return 'is-default';
-};
 
 /*
  * This function is used to define the isActive type.
@@ -187,8 +182,6 @@ export default function AgentListPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
-  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const to = Math.min(safePage * pageSize, total);
 
   const applyFilters = () => {
     setPage(1);
@@ -250,7 +243,7 @@ export default function AgentListPage() {
   };
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups cg-list-page--agents">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -261,29 +254,38 @@ export default function AgentListPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          <div className="cg-list-header-right">
-            <div className="lv-toggle" role="group" aria-label="Change view">
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'table'}
-                title="Table view"
-                onClick={() => changeViewMode('table')}
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <span>Branch</span>
+              <select
+                value={filterBranchId}
+                onChange={(event) => setFilterBranchId(event.target.value)}
               >
-                <List size={15} />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'grid'}
-                title="Grid view"
-                onClick={() => changeViewMode('grid')}
-              >
-                <LayoutGrid size={15} />
-                <span>Grid</span>
+                <option value="">All Branches</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={String(branch.branchID)}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Joined</span>
+              <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+                <option value="all">All Years</option>
+                <option value="current-year">Current Year</option>
+                <option value="last-year">Last Year</option>
+              </select>
+            </label>
+
+            <div className="cg-filter-actions">
+              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                View
               </button>
             </div>
+          </div>
+          <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -308,6 +310,28 @@ export default function AgentListPage() {
                 />
               ) : null}
             </div>
+            <div className="lv-toggle" role="group" aria-label="Change view">
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'table'}
+                title="Table view"
+                onClick={() => changeViewMode('table')}
+              >
+                <List size={15} />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                onClick={() => changeViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+                <span>Grid</span>
+              </button>
+            </div>
             <button
               type="button"
               className="cg-list-add-btn"
@@ -324,50 +348,6 @@ export default function AgentListPage() {
             {flash}
           </div>
         ) : null}
-
-        <div className="cg-list-filters">
-          <label className="cg-filter-field">
-            <span>Branch</span>
-            <select
-              value={filterBranchId}
-              onChange={(event) => setFilterBranchId(event.target.value)}
-            >
-              <option value="">All Branches</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Joined</span>
-            <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
-              <option value="all">All Years</option>
-              <option value="current-year">Current Year</option>
-              <option value="last-year">Last Year</option>
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Name / Mobile</span>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search agent"
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') applyFilters();
-              }}
-            />
-          </label>
-
-          <div className="cg-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-          </div>
-        </div>
 
         {viewMode === 'grid' ? (
           <div className="lv-grid-wrap">
@@ -419,7 +399,11 @@ export default function AgentListPage() {
                         <dt>
                           <BadgeCheck size={13} /> KYC
                         </dt>
-                        <dd>{record.kycStatus || '—'}</dd>
+                        <dd>
+                          <span className={`enr-status ${statusClass(record.kycStatus)}`}>
+                            {record.kycStatus || '—'}
+                          </span>
+                        </dd>
                       </div>
                       <div>
                         <dt>
@@ -493,9 +477,14 @@ export default function AgentListPage() {
           </div>
         ) : (
           <div className="cg-table-wrap lv-table-wrap">
-            <table className="cg-table enr-table lv-table">
+            <table className="cg-table cg-table--legacy lv-table enr-table">
               <thead>
                 <tr>
+                  <th className="is-center">View</th>
+                  <th className="is-center">Edit</th>
+                  <th className="is-center">Groups</th>
+                  <th className="is-center">Active</th>
+                  <th className="is-center">Delete</th>
                   <th className="is-center">S.No</th>
                   <th>Agent</th>
                   <th>S/O · D/O</th>
@@ -506,29 +495,79 @@ export default function AgentListPage() {
                   <th className="is-center">Members</th>
                   <th className="is-end">Collection</th>
                   <th>Status</th>
-                  <th className="is-center">View</th>
-                  <th className="is-center">Edit</th>
-                  <th className="is-center">Groups</th>
-                  <th className="is-center">Active</th>
-                  <th className="is-center">Delete</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={14} className="cg-table-state">
+                  <tr className="cg-table-msg-row">
+                    <td colSpan={15} className="cg-table-state">
                       <LoadingSpinner label="Loading agents…" size="sm" />
                     </td>
                   </tr>
                 ) : records.length === 0 ? (
-                  <tr>
-                    <td colSpan={14} className="cg-table-state">
+                  <tr className="cg-table-msg-row">
+                    <td colSpan={15} className="cg-table-state">
                       No agents found for the selected filters.
                     </td>
                   </tr>
                 ) : (
                   records.map((record, index) => (
-                    <tr key={record.agentId}>
+                    <tr key={record.agentId} className="cg-table-row">
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-view"
+                          title="View"
+                          aria-label={`View ${record.agentName}`}
+                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/view`)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-edit"
+                          title="Edit"
+                          aria-label={`Edit ${record.agentName}`}
+                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/edit`)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-doc"
+                          title="Linked groups"
+                          aria-label={`Linked groups for ${record.agentName}`}
+                          onClick={() => void showGroups(record)}
+                        >
+                          <Link2 size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className={`cg-action-btn ${isActive(record) ? 'is-close' : 'is-edit'}`}
+                          title={isActive(record) ? 'Deactivate' : 'Activate'}
+                          disabled={busyId === record.agentId}
+                          onClick={() => setPendingToggle(record)}
+                        >
+                          <Power size={14} />
+                        </button>
+                      </td>
+                      <td className="is-center">
+                        <button
+                          type="button"
+                          className="cg-action-btn is-close"
+                          title="Delete"
+                          disabled={busyId === record.agentId}
+                          onClick={() => setPendingDelete(record)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
                       <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       <td>
                         <div className="enr-stack">
@@ -562,58 +601,6 @@ export default function AgentListPage() {
                           {record.agentStatus}
                         </span>
                       </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-view"
-                          title="View"
-                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/view`)}
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          onClick={() => navigate(`${LIST_PATH}/${record.agentId}/edit`)}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-doc"
-                          title="Linked groups"
-                          onClick={() => void showGroups(record)}
-                        >
-                          <Link2 size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className={`cg-action-btn ${isActive(record) ? 'is-close' : 'is-edit'}`}
-                          title={isActive(record) ? 'Deactivate' : 'Activate'}
-                          disabled={busyId === record.agentId}
-                          onClick={() => setPendingToggle(record)}
-                        >
-                          <Power size={14} />
-                        </button>
-                      </td>
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-close"
-                          title="Delete"
-                          disabled={busyId === record.agentId}
-                          onClick={() => setPendingDelete(record)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
                     </tr>
                   ))
                 )}
@@ -624,7 +611,7 @@ export default function AgentListPage() {
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            Showing {from}-{to} of {total}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
           <div className="cg-footer-controls">
             <label className="cg-per-page">
@@ -637,7 +624,7 @@ export default function AgentListPage() {
                 }}
                 aria-label="Rows per page"
               >
-                {[15, 25, 50, 100].map((size) => (
+                {[10, 25, 50, 100].map((size) => (
                   <option key={size} value={size}>
                     {size}
                   </option>

@@ -22,6 +22,12 @@ export type AccessUserRecord = {
   defaultBranchId: number | null;
   defaultBranchName: string | null;
   status: 'Active' | 'Inactive';
+  role?: string | null;
+  roleId?: number | null;
+  roleName?: string | null;
+  imagePath?: string;
+  signaturePath?: string;
+  fingerprintAuth?: boolean;
 };
 
 /*
@@ -78,8 +84,12 @@ export const accessUserApi = {
           branches: Array<{ branchId: number; branchCode: string; branchName: string }>;
           departments: Array<{ departmentId: number; departmentName: string }>;
           designations: Array<{ designationId: number; designationName: string }>;
+          roles: Array<{ roleId: number; roleCode: string; roleName: string }>;
         }>(response.data)
     ),
+
+  get: (userId: number) =>
+    api.get(`/access-users/${userId}`).then((response) => unwrapApiData<AccessUserRecord>(response.data)),
 
   create: (payload: Record<string, unknown>) =>
     api

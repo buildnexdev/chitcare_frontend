@@ -77,7 +77,7 @@ export default function ImageAttachments({ files, onChange, disabled }: Props) {
         onClick={() => input.current?.click()}
       >
         <ImagePlus size={15} />
-        Attach images
+        Upload images
       </button>
       <span className="tk-attach-hint">
         Up to {MAX_IMAGES} images, {MAX_IMAGE_MB} MB each. You can also paste a screenshot.

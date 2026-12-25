@@ -1,5 +1,89 @@
 /* Group Account Statement (used with chit-group-list.css + list-views.css) */
 
+.gas-page .cg-list-header.gas-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 10px 16px;
+}
+
+.gas-page .cg-list-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.gas-page .cg-list-title {
+  white-space: nowrap;
+}
+
+.gas-toolbar-right {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.gas-group-select {
+  margin: 0;
+  flex: 0 1 260px;
+  min-width: 160px;
+}
+
+.gas-group-select select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 28px 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+}
+
+.gas-page .gas-group-summary {
+  display: block;
+  padding: 8px 16px;
+}
+
+.gas-page .gas-group-summary .lv-summary {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.gas-page .lv-head-btn span {
+  display: inline;
+}
+
+.gas-page .cg-list-panel {
+  overflow: auto;
+}
+
+.gas-page .cg-table-wrap {
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+.gas-page .cg-table thead th {
+  position: static;
+  white-space: nowrap;
+  background: #f4f6fb;
+}
+
+.gas-page .cg-table thead th.gas-th-wide {
+  min-width: 128px;
+}
+
 .gas-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
@@ -232,7 +316,30 @@
   }
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 640px) {
+  .gas-page .cg-list-header.gas-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .gas-toolbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .gas-group-select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .gas-page .gas-group-summary {
+    overflow-x: auto;
+  }
+
+  .gas-page .gas-group-summary .lv-summary {
+    min-width: 700px;
+  }
+
   .gas-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 8px;

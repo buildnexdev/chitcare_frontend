@@ -16,7 +16,8 @@ import {
   Settings2,
   Shield,
 } from 'lucide-react';
-import { appMenu, findMenuSection } from '../../constants/appMenu';
+import { appMenu, findMenuSection, flattenMenuLeaves } from '../../constants/appMenu';
+import { usePermissions } from '../../permissions/PermissionContext';
 
 /*
  * This function is used to define the NavItem type.
@@ -82,14 +83,21 @@ type ModuleTopNavProps = {
 */
 export default function ModuleTopNav({ onNavigate }: ModuleTopNavProps) {
   const location = useLocation();
+  const { canView } = usePermissions();
   const activeSection = findMenuSection(location.pathname);
   const hubMatch = location.pathname.match(/^\/hub\/([^/]+)/);
   const hubSectionId = hubMatch?.[1];
+  const visibleItems = topItems.filter((item) => {
+    if (item.id === 'favourites') return true;
+    const section = appMenu.find((entry) => entry.id === item.id);
+    if (!section) return false;
+    return flattenMenuLeaves([section]).some((leaf) => canView(leaf.path));
+  });
 
   return (
     <nav className="module-top-nav" aria-label="Modules">
       <div className="module-top-nav-inner">
-        {topItems.map((item) => {
+        {visibleItems.map((item) => {
           const isHubActive = hubSectionId === item.id;
           const isSectionActive =
             item.id !== 'favourites' && activeSection?.id === item.id && !hubSectionId;

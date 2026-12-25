@@ -1,0 +1,1184 @@
+/* Member receipt entry matched to Chit Group Entry. */
+
+.receipt-entry-page .cg-entry-row {
+  grid-template-columns: 128px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-entry-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: 8px 12px;
+  width: 100%;
+  max-width: 100%;
+  padding: 4px 8px 10px;
+}
+
+.receipt-entry-page .rc-entry-layout--classic {
+  grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.72fr);
+}
+
+.receipt-entry-page .rc-group-ticket,
+.receipt-entry-page .rc-cheque-pair {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+}
+
+.receipt-entry-page .rc-group-ticket {
+  grid-template-columns: minmax(0, 1fr) 52px;
+}
+
+.receipt-entry-page .sf-group-ticket {
+  grid-template-columns: minmax(0, 1fr) 88px;
+}
+
+.receipt-entry-page .rc-cheque-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-cheque-pair:has(.cg-entry-check) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.receipt-entry-page .rc-balance-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-balance-field em {
+  font-style: normal;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.receipt-entry-page .rc-info-grid {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 78px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.receipt-entry-page .rc-info-grid span {
+  color: #475569;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-info-grid strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.receipt-entry-page .rc-cheque-col {
+  padding: 8px 8px 4px;
+}
+
+.receipt-entry-page .rc-entry-layout--classic .rc-side-table {
+  max-height: 220px;
+}
+
+.receipt-entry-page .rc-charge-table .cg-table th,
+.receipt-entry-page .rc-charge-table .cg-table td,
+.receipt-entry-page .rc-entry-layout--classic .rc-side-table .cg-table th,
+.receipt-entry-page .rc-entry-layout--classic .rc-side-table .cg-table td {
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.receipt-entry-page .rc-entry-main,
+.receipt-entry-page .rc-entry-side {
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-entry-side {
+  position: sticky;
+  top: 0;
+  padding: 4px 4px 8px 10px;
+  border-left: 1px solid #94a3b8;
+}
+
+.receipt-entry-page .rc-side-card {
+  padding: 8px 8px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.receipt-entry-page .rc-receipt-pair,
+.receipt-entry-page .rc-inst-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.receipt-entry-page .rc-inst-pair {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.receipt-entry-page .rc-inst-pair em {
+  font-style: normal;
+  font-weight: 700;
+  color: #334155;
+}
+
+.receipt-entry-page .cg-entry-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.receipt-entry-page .cg-entry-form input.is-amount {
+  text-align: right;
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-whatsapp {
+  border-color: #16a34a;
+  background: #ffffff;
+  color: #15803d;
+  box-shadow: none;
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-whatsapp:hover {
+  border-color: #15803d;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-print,
+.receipt-entry-page .cg-entry-buttons .cg-entry-self {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 118, 110, 0.22);
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-print:hover,
+.receipt-entry-page .cg-entry-buttons .cg-entry-self:hover {
+  border-color: #115e59;
+  background: #115e59;
+  color: #ffffff;
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-self {
+  border-color: #7c3aed;
+  background: #7c3aed;
+  box-shadow: 0 6px 14px rgba(124, 58, 237, 0.22);
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-self:hover {
+  border-color: #6d28d9;
+  background: #6d28d9;
+}
+
+.receipt-entry-page .rc-side-table {
+  max-height: 280px;
+}
+
+.receipt-entry-page .rc-daily-address {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 6px;
+  align-items: start;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.receipt-entry-page .rc-daily-address span {
+  color: #475569;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-daily-address strong {
+  font-weight: 700;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.receipt-entry-page .rc-daily-summary {
+  margin-bottom: 8px;
+}
+
+.receipt-entry-page .rc-daily-summary .cg-table {
+  min-width: 0;
+  width: 100%;
+}
+
+.receipt-entry-page .rc-daily-summary .cg-table th:last-child,
+.receipt-entry-page .rc-daily-summary .cg-table td:last-child {
+  width: 38%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.receipt-entry-page .rc-charge-table .cg-table {
+  min-width: 0;
+  width: 100%;
+}
+
+.receipt-entry-page .rc-daily-adj-summary {
+  margin-top: 10px;
+}
+
+.receipt-entry-page .rc-daily-inst-head {
+  margin: 8px 0 6px;
+}
+
+.receipt-entry-page .rc-daily-netdue {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-self-lines {
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-self-lines .cg-table {
+  min-width: 0;
+  width: 100%;
+}
+
+.receipt-entry-page .rc-self-lines .cg-table input {
+  width: 100%;
+  min-height: 28px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  padding: 2px 6px;
+  background: #ffffff;
+}
+
+.receipt-entry-page .rc-self-lines .cg-table input.is-amount {
+  text-align: right;
+}
+
+.receipt-entry-page .rc-hint {
+  margin: 0 8px 8px;
+}
+
+.receipt-entry-page .rc-lookup {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  gap: 4px;
+  width: 100%;
+}
+
+.receipt-entry-page .rc-lookup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+}
+
+.receipt-entry-page .rc-lookup-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+.receipt-entry-page .rc-lookup-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #0f172a;
+  font-size: 12px;
+  text-align: left;
+}
+
+.receipt-entry-page .rc-lookup-item:hover,
+.receipt-entry-page .rc-lookup-item:focus-visible {
+  background: #eff6ff;
+  outline: none;
+}
+
+.receipt-entry-page .rc-lookup-item span,
+.receipt-entry-page .rc-lookup-empty {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.receipt-entry-page .rc-lookup-empty {
+  padding: 6px 8px;
+}
+
+.receipt-entry-page .rc-refund-form .cg-entry-control {
+  width: min(420px, 100%);
+  max-width: 420px;
+}
+
+.receipt-entry-page .rc-refund-form textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  resize: vertical;
+}
+
+.receipt-entry-page .rc-refund-info {
+  display: grid;
+  gap: 8px;
+}
+
+.receipt-entry-page .rc-refund-line {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 12px;
+}
+
+.receipt-entry-page .rc-refund-line span {
+  color: #475569;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-refund-line strong {
+  color: #b91c1c;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.receipt-entry-page .rc-entry-layout--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-series-pair,
+.receipt-entry-page .rc-auction-range {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+}
+
+.receipt-entry-page .rc-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.receipt-entry-page .rc-choice-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.receipt-entry-page .rc-charge-table {
+  width: calc(100% - 16px);
+  margin: 8px;
+  border-collapse: collapse;
+}
+
+.receipt-entry-page .rc-charge-table th,
+.receipt-entry-page .rc-charge-table td {
+  border: 1px solid #94a3b8;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.receipt-entry-page .rc-charge-table th {
+  background: #1d4ed8;
+  color: #ffffff;
+  text-align: left;
+}
+
+.receipt-entry-page .rc-charge-table td.is-num,
+.receipt-entry-page .rc-charge-table th.is-num {
+  text-align: right;
+}
+
+.receipt-entry-page .rc-charge-table input,
+.receipt-entry-page .rc-charge-table select {
+  width: 100%;
+  height: 28px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  padding: 0 8px;
+}
+
+.receipt-entry-page .rc-charge-table input {
+  text-align: right;
+}
+
+.receipt-entry-page .sf-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.receipt-entry-page .sf-choice-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.receipt-entry-page .sf-entry-note {
+  margin: 6px 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.receipt-entry-page .rc-entry-side section + section {
+  margin-top: 10px;
+}
+
+.receipt-entry-page .rc-refund-form .pos-dropzone,
+.receipt-entry-page .rc-refund-form .pos-file-chip,
+.receipt-entry-page .rc-refund-form .pos-file-preview {
+  width: 100%;
+  max-width: 100%;
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-new {
+  border-color: #7c3aed;
+  background: #7c3aed;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(124, 58, 237, 0.22);
+}
+
+.receipt-entry-page .cg-entry-buttons .cg-entry-new:hover {
+  border-color: #6d28d9;
+  background: #6d28d9;
+  color: #ffffff;
+}
+
+.receipt-entry-page .rc-series-pair {
+  grid-template-columns: 88px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-auction-range {
+  grid-template-columns: 88px auto 88px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.receipt-entry-page .rc-bid-offer-form .cg-entry-control {
+  width: min(420px, 100%);
+  max-width: 420px;
+}
+
+.receipt-entry-page .rc-choice-row label span {
+  white-space: nowrap;
+}
+
+.receipt-entry-page .rc-auction-range em {
+  font-style: normal;
+  font-weight: 700;
+  color: #334155;
+}
+
+.receipt-entry-page .rc-auction-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
+  gap: 4px 18px;
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-auction-form .cg-entry-row {
+  grid-template-columns: 118px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-auction-form .rc-group-ticket {
+  grid-template-columns: minmax(0, 1fr) 64px;
+}
+
+.receipt-entry-page .rc-readonly-amount {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 8px;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.receipt-entry-page .rc-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.receipt-entry-page .rc-choice-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.receipt-entry-page .rc-cheque-lookup {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) minmax(160px, 240px) auto;
+  gap: 8px 12px;
+  align-items: end;
+  padding: 8px;
+}
+
+.receipt-entry-page .rc-cheque-lookup .cg-entry-row {
+  grid-template-columns: 108px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-cheque-lookup select,
+.receipt-entry-page .rc-cheque-lookup input {
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  text-align: center;
+}
+
+.receipt-entry-page .rc-cheque-lookup .cg-view-btn {
+  width: auto;
+  min-width: 78px;
+  height: 28px;
+  justify-self: start;
+  padding: 0 12px;
+}
+
+.receipt-entry-page .rc-cheque-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  padding: 8px;
+}
+
+.receipt-entry-page .rc-cheque-details .rc-refund-line strong {
+  color: #b91c1c;
+}
+
+.receipt-entry-page .rc-lines-wrap {
+  margin: 0 8px 8px;
+}
+
+.receipt-entry-page .rc-status-form {
+  display: grid;
+  gap: 6px;
+  padding: 4px 8px 8px;
+  max-width: 760px;
+}
+
+.receipt-entry-page .rc-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 16px;
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .rc-status-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .rc-auction-form,
+  .receipt-entry-page .rc-cheque-lookup,
+  .receipt-entry-page .rc-cheque-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1099.98px) {
+  .receipt-entry-page .rc-entry-layout,
+  .receipt-entry-page .rc-entry-layout--classic {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .receipt-entry-page .rc-entry-side {
+    position: static;
+    border-left: 0;
+    border-top: 1px solid #94a3b8;
+    padding: 8px 0 4px;
+  }
+}
+
+.receipt-entry-page .rc-surety-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 4px 24px;
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-surety-grid .cg-entry-row {
+  grid-template-columns: 128px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-surety-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-surety-actions button {
+  min-width: 92px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-surety-stack {
+  padding: 0 0 8px;
+}
+
+.receipt-entry-page .rc-surety-table {
+  width: calc(100% - 16px);
+  margin: 4px 8px 10px;
+  border-collapse: collapse;
+}
+
+.receipt-entry-page .rc-surety-table th,
+.receipt-entry-page .rc-surety-table td {
+  border: 1px solid #94a3b8;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.receipt-entry-page .rc-surety-table th {
+  background: #475569;
+  color: #ffffff;
+  text-align: left;
+}
+
+.receipt-entry-page .rc-surety-table td.is-num,
+.receipt-entry-page .rc-surety-table th.is-num {
+  text-align: right;
+}
+
+.receipt-entry-page .rc-surety-table .rc-line-link {
+  border: 0;
+  background: transparent;
+  color: #b91c1c;
+  font: inherit;
+  font-weight: 700;
+  padding: 0 6px 0 0;
+  cursor: pointer;
+}
+
+.receipt-entry-page .rc-surety-note {
+  margin: 0 8px 8px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-surety-search {
+  position: relative;
+}
+
+.receipt-entry-page .rc-surety-search .list-group {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .rc-surety-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.receipt-entry-page .rc-agent-bill-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 4px 24px;
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-agent-bill-grid .cg-entry-row {
+  grid-template-columns: 128px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-agent-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.receipt-entry-page .rc-agent-pick .cg-entry-check {
+  white-space: nowrap;
+}
+
+.receipt-entry-page .rc-agent-retrieve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 10px;
+}
+
+.receipt-entry-page .rc-agent-retrieve p {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-agent-retrieve button {
+  min-width: 92px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.receipt-entry-page .rc-agent-bill-table-wrap {
+  overflow-x: auto;
+  margin: 4px 8px 10px;
+}
+
+.receipt-entry-page .rc-agent-bill-table-wrap .rc-surety-table {
+  width: 100%;
+  min-width: 900px;
+  margin: 0;
+}
+
+.receipt-entry-page .rc-side-name.is-agent {
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .rc-agent-bill-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.receipt-entry-page .rc-voucher-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 4px 24px;
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-voucher-grid .cg-entry-row {
+  grid-template-columns: 132px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-voucher-lines {
+  padding: 8px 10px 12px;
+  container-type: inline-size;
+  container-name: voucher-lines;
+}
+
+.receipt-entry-page .rc-voucher-board {
+  overflow: hidden;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.receipt-entry-page .rc-voucher-head,
+.receipt-entry-page .rc-voucher-line,
+.receipt-entry-page .rc-voucher-total {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.35fr) 118px 40px minmax(240px, 0.8fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.receipt-entry-page .rc-voucher-head.is-journal,
+.receipt-entry-page .rc-voucher-line.is-journal,
+.receipt-entry-page .rc-voucher-total.is-journal {
+  grid-template-columns: 36px minmax(0, 1.2fr) 226px 40px minmax(240px, 0.8fr);
+}
+
+.receipt-entry-page .rc-voucher-head-amounts,
+.receipt-entry-page .rc-voucher-amounts,
+.receipt-entry-page .rc-voucher-total-amounts {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-voucher-head-amounts.is-journal,
+.receipt-entry-page .rc-voucher-amounts.is-journal,
+.receipt-entry-page .rc-voucher-total-amounts.is-journal {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.receipt-entry-page .rc-voucher-head {
+  padding: 8px 12px;
+  background: #f4f7fb;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.receipt-entry-page .rc-voucher-head .is-num,
+.receipt-entry-page .rc-voucher-total strong {
+  text-align: right;
+}
+
+.receipt-entry-page .rc-voucher-head .is-index,
+.receipt-entry-page .rc-voucher-head .is-actions {
+  text-align: center;
+}
+
+.receipt-entry-page .rc-voucher-line {
+  padding: 12px;
+  border-top: 1px solid #e8eef6;
+  background: #ffffff;
+}
+
+.receipt-entry-page .rc-voucher-line:focus-within {
+  background: #f8fbff;
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.receipt-entry-page .rc-voucher-line.is-error {
+  background: #fff7f7;
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.receipt-entry-page .rc-voucher-index {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 8px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.receipt-entry-page .rc-voucher-particulars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-voucher-account {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-voucher-account em {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.receipt-entry-page .rc-voucher-particulars textarea,
+.receipt-entry-page .rc-voucher-narration textarea {
+  width: 100%;
+  min-height: 56px;
+}
+
+.receipt-entry-page .rc-voucher-amount {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.receipt-entry-page .rc-voucher-amount span {
+  display: none;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.receipt-entry-page .rc-voucher-amount .is-amount,
+.receipt-entry-page .rc-voucher-line .is-amount {
+  width: 100%;
+  text-align: right;
+}
+
+.receipt-entry-page .rc-voucher-line-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 1px;
+}
+
+.receipt-entry-page .rc-voucher-add,
+.receipt-entry-page .rc-voucher-remove {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+
+.receipt-entry-page .rc-voucher-add:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.receipt-entry-page .rc-voucher-remove {
+  color: #b91c1c;
+}
+
+.receipt-entry-page .rc-voucher-remove:hover:not(:disabled) {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.receipt-entry-page .rc-voucher-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.receipt-entry-page .rc-voucher-cheque {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.receipt-entry-page .rc-voucher-cheque-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.receipt-entry-page .rc-voucher-cheque label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.receipt-entry-page .rc-voucher-cheque .cg-entry-date,
+.receipt-entry-page .rc-voucher-cheque input,
+.receipt-entry-page .rc-voucher-cheque select {
+  width: 100%;
+  min-width: 0;
+}
+
+.receipt-entry-page .rc-voucher-total {
+  padding: 10px 12px;
+  align-items: center;
+  border-top: 1px solid #dbe4f0;
+  background: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.receipt-entry-page .rc-voucher-total span {
+  grid-column: 1 / 3;
+}
+
+.receipt-entry-page .rc-voucher-total-amounts strong {
+  text-align: right;
+}
+
+.receipt-entry-page .rc-voucher-total .is-unbalanced {
+  color: #b91c1c;
+}
+
+.receipt-entry-page .rc-voucher-lines-error {
+  margin: 8px 12px 0;
+}
+
+.receipt-entry-page .rc-voucher-narration {
+  padding: 4px 8px 8px;
+}
+
+.receipt-entry-page .rc-voucher-narration .cg-entry-row {
+  grid-template-columns: 132px 8px minmax(0, 1fr);
+}
+
+@container voucher-lines (max-width: 860px) {
+  .receipt-entry-page .rc-voucher-head {
+    display: none;
+  }
+
+  .receipt-entry-page .rc-voucher-line,
+  .receipt-entry-page .rc-voucher-line.is-journal {
+    grid-template-columns: 36px minmax(0, 1fr) 40px;
+    grid-template-areas:
+      "index particulars actions"
+      "index amounts actions"
+      "index cheque cheque";
+  }
+
+  .receipt-entry-page .rc-voucher-index {
+    grid-area: index;
+  }
+
+  .receipt-entry-page .rc-voucher-particulars {
+    grid-area: particulars;
+  }
+
+  .receipt-entry-page .rc-voucher-amounts {
+    grid-area: amounts;
+  }
+
+  .receipt-entry-page .rc-voucher-line-actions {
+    grid-area: actions;
+  }
+
+  .receipt-entry-page .rc-voucher-cheque {
+    grid-area: cheque;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .receipt-entry-page .rc-voucher-amount span {
+    display: block;
+  }
+
+  .receipt-entry-page .rc-voucher-total,
+  .receipt-entry-page .rc-voucher-total.is-journal {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 0.6fr);
+  }
+
+  .receipt-entry-page .rc-voucher-total span {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .rc-voucher-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.receipt-entry-page .ut-entry-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 18px;
+  padding: 4px 4px 8px;
+}
+
+.receipt-entry-page .ut-entry-pair .cg-entry-row {
+  grid-template-columns: 112px 8px minmax(0, 1fr);
+}
+
+.receipt-entry-page .ut-entry-pair .cg-entry-control {
+  width: 100%;
+  max-width: none;
+}
+
+.receipt-entry-page .ut-entry-pair .ui-multi-select,
+.receipt-entry-page .ut-entry-pair .ui-multi-select-trigger {
+  width: 100%;
+}
+
+.receipt-entry-page .ut-entry-pair .ui-multi-select-trigger {
+  min-height: 28px;
+  border-color: #94a3b8;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.receipt-entry-page .ut-entry-pair .br-pin-status {
+  margin-top: 4px;
+}
+
+@media (max-width: 899.98px) {
+  .receipt-entry-page .ut-entry-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

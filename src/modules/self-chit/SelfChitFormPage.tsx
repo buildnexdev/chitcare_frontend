@@ -5,31 +5,27 @@
  * @description This file contains the self chit form page.
  */
 import {
-  Building2,
   Eraser,
+  Info,
   List,
-  MapPin,
+  Loader2,
   Plus,
   Save,
-  Search,
   Trash2,
   UserPlus,
-  UserRound,
   Users,
-  UsersRound,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { IconField, notifySuccess, notifyWarning } from '../../components/ui';
+import { LoadingSpinner, notifyError, notifySuccess, notifyWarning } from '../../components/ui';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberDetail, type MemberListRecord } from '../../services/memberService';
 import { selfChitApi, type SelfChitPerson } from '../../services/selfChitService';
 import { getApiMessage } from '../../services/apiEnvelope';
-import '../../styles/employee-form.css';
-import '../../styles/chit-group-list.css';
-import '../../styles/list-views.css';
-import '../../styles/self-chit-form.css';
+import '../../styles/chit-group-entry.css';
+import '../../styles/self-chit-entry.css';
 
 const LIST_PATH = '/masters/members/self-chit-entry-list';
 
@@ -45,6 +41,27 @@ type SelfChitFormPageProps = {
   mode: FormMode;
   selfChitId?: number;
 };
+
+function EntryRow({
+  label,
+  required,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="cg-entry-row">
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className="cg-entry-control">{children}</span>
+    </label>
+  );
+}
 
 /*
  * This function is used to define the addressFromDetail type.
@@ -114,9 +131,11 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selfChitCode, setSelfChitCode] = useState('');
+  const uniqueCode = useEntryUniqueCode(mode === 'create' ? 'selfChit' : undefined, selfChitCode);
 
   const title =
-    mode === 'view' ? 'View Self Chit' : mode === 'edit' ? 'Edit Self Chit Entry' : 'Self Chit Entry';
+    mode === 'view' ? 'VIEW SELF CHIT' : mode === 'edit' ? 'EDIT SELF CHIT' : 'SELF CHIT ENTRY';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -147,6 +166,7 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
       try {
         const record = await selfChitApi.get(selfChitId);
         if (cancelled) return;
+        setSelfChitCode(record.selfChitCode ?? '');
         setBranchId(String(record.branchId));
         setPrimaryMemberId(String(record.primaryMemberId));
         setPrimaryInfo({
@@ -238,15 +258,21 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   const handleSave = async () => {
     if (readOnly) return;
     if (!branchId) {
-      setError('Select a branch (taken from the self chit person when available).');
+      const message = 'Select a branch (taken from the self chit person when available).';
+      setError(message);
+      notifyError('Save failed', message);
       return;
     }
     if (!primaryMemberId) {
-      setError('Select the self chit person.');
+      const message = 'Select the self chit person.';
+      setError(message);
+      notifyError('Save failed', message);
       return;
     }
     if (!persons.length) {
-      setError('Add at least one subscriber using Add Self Chit.');
+      const message = 'Add at least one subscriber using Add Self Chit.';
+      setError(message);
+      notifyError('Save failed', message);
       return;
     }
 
@@ -264,9 +290,12 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
       } else {
         await selfChitApi.create(payload);
       }
-      navigate(LIST_PATH);
+      notifySuccess('Self chit saved', 'Self chit saved successfully.');
+      navigate(LIST_PATH, { replace: true });
     } catch (err: unknown) {
-      setError(getApiMessage(err, 'Unable to save self chit.'));
+      const message = getApiMessage(err, 'Unable to save self chit.');
+      setError(message);
+      notifyError('Save failed', message);
     } finally {
       setSaving(false);
     }
@@ -274,43 +303,57 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
 
   if (loading) {
     return (
-      <div className="emp-page">
-        <div className="role-table-wrap p-4 text-muted"><div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></div>
+      <div className="cg-entry-page self-chit-entry-page">
+        <LoadingSpinner label="Loading self chit…" size="sm" />
+      </div>
+    );
+  }
+
+  if (error && isEdit && !primaryMemberId && !persons.length) {
+    return (
+      <div className="cg-entry-page self-chit-entry-page">
+        <div className="cg-entry-alert">{error}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
       </div>
     );
   }
 
   return (
-    <div className="sc-page">
-      <section className="sc-card">
-        <header className="sc-head">
-          <span className="lv-head-icon" aria-hidden="true">
-            <UsersRound size={18} />
-          </span>
-          <div className="sc-head-text">
-            <h1 className="sc-title">{title}</h1>
-            <p className="sc-subtitle">
-              Select the self chit person, add subscribers with Add Self Chit, then Save.
-            </p>
-          </div>
-          <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
-            <List size={15} />
-            <span>Go To List</span>
-          </Link>
-        </header>
+    <div className="cg-entry-page self-chit-entry-page">
+      <form
+        className="cg-entry-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSave();
+        }}
+      >
+        <div className="entry-titlebar">
+          <h2 className="cg-entry-title">
+            <span className="cg-entry-title-line" aria-hidden="true" />
+            <Users size={18} aria-hidden="true" />
+            <span>{title}</span>
+            <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+          </h2>
+          <EntryUniqueCode label="Self Chit Code" value={selfChitCode || uniqueCode.code} />
+        </div>
 
-        {error ? <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{error}</div> : null}
+        {error ? <div className="cg-entry-alert">{error}</div> : null}
 
-        <div className="sc-section">
-          <div className="sc-section-title">
-            <UserRound size={14} />
-            Self Chit Person &amp; Member Information
+        <section>
+          <div className="self-chit-entry-heads">
+            <h3 className="cg-entry-section-head">
+              <Info size={15} aria-hidden="true" />
+              Self Chit Person
+            </h3>
+            <h3 className="cg-entry-section-head">
+              <Info size={15} aria-hidden="true" />
+              Member Information
+            </h3>
           </div>
-          <div className="row g-2 g-md-3">
-            <div className="col-12 col-md-7 col-xl-5">
-              <IconField icon={UserRound} label="Subscriber" required>
+          <div className="cg-entry-grid">
+            <div className="cg-entry-col">
+              <EntryRow label="Subscriber" required>
                 <select
-                  className="form-select"
                   value={primaryMemberId}
                   disabled={readOnly || mode === 'edit'}
                   onChange={(event) => {
@@ -320,125 +363,120 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
                     );
                   }}
                 >
-                  <option value="">Select self chit person</option>
+                  <option value="">Select</option>
                   {members.map((member) => (
                     <option key={member.memberId} value={String(member.memberId)}>
                       {member.memberCode} — {member.memberName}
                     </option>
                   ))}
                 </select>
-              </IconField>
-            </div>
-            <div className="col-12 col-md-5 col-xl-3">
-              <IconField icon={Building2} label="Branch" required>
+              </EntryRow>
+              <EntryRow label="Branch" required>
                 <select
-                  className="form-select"
                   value={branchId}
                   disabled={readOnly}
                   onChange={(event) => setBranchId(event.target.value)}
                 >
-                  <option value="">Select branch</option>
+                  <option value="">Select</option>
                   {branches.map((branch) => (
                     <option key={branch.branchID} value={String(branch.branchID)}>
                       {branch.branchName}
                     </option>
                   ))}
                 </select>
-              </IconField>
+              </EntryRow>
             </div>
-            <div className="col-12 col-xl-4">
-              <label className="form-label branch-form-label">Member Information</label>
-              <div className={`sc-info${primaryInfo ? ' has-data' : ''}`}>
-                <MapPin size={15} aria-hidden="true" />
-                {primaryInfo ? (
-                  <div className="sc-info-text">
-                    <strong>{primaryInfo.name}</strong>
-                    <span>{primaryInfo.address || 'Address not available'}</span>
-                  </div>
-                ) : (
-                  <span className="sc-info-empty">Select a subscriber to view details.</span>
-                )}
+            <div className="cg-entry-col">
+              <div className="cg-entry-row">
+                <span className="cg-entry-label">Name</span>
+                <span className="cg-entry-colon">:</span>
+                <span className="cg-entry-control">
+                  <span className={`self-chit-info${primaryInfo ? '' : ' is-empty'}`}>
+                    {primaryInfo?.name ?? 'Select a subscriber'}
+                  </span>
+                </span>
+              </div>
+              <div className="cg-entry-row">
+                <span className="cg-entry-label">Address</span>
+                <span className="cg-entry-colon">:</span>
+                <span className="cg-entry-control">
+                  <span className={`self-chit-info${primaryInfo?.address ? '' : ' is-empty'}`}>
+                    {primaryInfo
+                      ? primaryInfo.address || 'Address not available'
+                      : 'Select a subscriber'}
+                  </span>
+                </span>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {!readOnly ? (
-          <div className="sc-section">
-            <div className="sc-section-title">
-              <UserPlus size={14} />
+          <section>
+            <h3 className="cg-entry-section-head">
+              <UserPlus size={15} aria-hidden="true" />
               Person Selection
-            </div>
-            <div className="sc-picker">
-              <div className="sc-picker-field">
-                <IconField icon={Search} label="Subscriber">
-                  <select
-                    className="form-select"
-                    value={pickerMemberId}
-                    onChange={(event) => setPickerMemberId(event.target.value)}
-                  >
-                    <option value="">
-                      {availablePickerMembers.length
-                        ? 'Select subscriber'
-                        : 'No more active subscribers available'}
+            </h3>
+            <div className="self-chit-picker">
+              <EntryRow label="Subscriber">
+                <select
+                  value={pickerMemberId}
+                  onChange={(event) => setPickerMemberId(event.target.value)}
+                >
+                  <option value="">
+                    {availablePickerMembers.length
+                      ? 'Select'
+                      : 'No more active subscribers available'}
+                  </option>
+                  {availablePickerMembers.map((member) => (
+                    <option key={member.memberId} value={String(member.memberId)}>
+                      {member.memberCode} — {member.memberName}
                     </option>
-                    {availablePickerMembers.map((member) => (
-                      <option key={member.memberId} value={String(member.memberId)}>
-                        {member.memberCode} — {member.memberName}
-                      </option>
-                    ))}
-                  </select>
-                </IconField>
-              </div>
-              <div className="sc-picker-actions">
-                <button type="button" className="sc-btn sc-btn--primary" onClick={addPerson}>
-                  <Plus size={15} />
+                  ))}
+                </select>
+              </EntryRow>
+              <div className="self-chit-picker-actions">
+                <button type="button" className="self-chit-add" onClick={addPerson}>
+                  <Plus size={14} />
                   Add Self Chit
                 </button>
-                <button type="button" className="sc-btn sc-btn--ghost" onClick={clearPicker}>
-                  <Eraser size={15} />
+                <button type="button" onClick={clearPicker}>
+                  <Eraser size={14} />
                   Clear
                 </button>
               </div>
             </div>
-          </div>
+          </section>
         ) : null}
 
-        <div className="sc-section">
-          <div className="sc-section-title">
-            <Users size={14} />
+        <section>
+          <h3 className="cg-entry-section-head">
+            <Users size={15} aria-hidden="true" />
             Person Information
-            <span className="sc-count">{persons.length}</span>
-          </div>
-          <div className="sc-table-wrap">
-            <table className="sc-table">
+          </h3>
+          <div className="self-chit-table-wrap">
+            <table className="self-chit-table">
               <thead>
                 <tr>
-                  <th className="is-center">S.No</th>
+                  {!readOnly ? <th className="is-center">Operations</th> : null}
                   <th>Name</th>
-                  <th>S/D D/O</th>
+                  <th>S/O D/O</th>
                   <th>Place</th>
                   <th>Phone</th>
-                  {!readOnly ? <th className="is-center">Delete</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {persons.length === 0 ? (
                   <tr>
-                    <td colSpan={readOnly ? 5 : 6} className="sc-table-empty">
+                    <td colSpan={readOnly ? 4 : 5} className="self-chit-table-empty">
                       No subscribers added yet.
                     </td>
                   </tr>
                 ) : (
-                  persons.map((person, index) => (
+                  persons.map((person) => (
                     <tr key={person.memberId}>
-                      <td className="is-center" data-label="S.No">{index + 1}</td>
-                      <td data-label="Name">{person.memberName ?? '—'}</td>
-                      <td data-label="S/D D/O">{person.fatherHusbandName ?? '—'}</td>
-                      <td data-label="Place">{person.place ?? '—'}</td>
-                      <td data-label="Phone">{person.mobileNumber ?? '—'}</td>
                       {!readOnly ? (
-                        <td className="is-center" data-label="Delete">
+                        <td className="is-center">
                           <button
                             type="button"
                             className="cg-action-btn is-delete"
@@ -449,36 +487,37 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
                           </button>
                         </td>
                       ) : null}
+                      <td>{person.memberName ?? '—'}</td>
+                      <td>{person.fatherHusbandName ?? '—'}</td>
+                      <td>{person.place ?? '—'}</td>
+                      <td>{person.mobileNumber ?? '—'}</td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <footer className="sc-actions">
-          <button
-            type="button"
-            className="sc-btn sc-btn--ghost"
-            onClick={() => navigate(LIST_PATH)}
-          >
-            <X size={15} />
-            Cancel
-          </button>
-          {!readOnly ? (
-            <button
-              type="button"
-              className="sc-btn sc-btn--success"
-              disabled={saving}
-              onClick={() => void handleSave()}
-            >
-              <Save size={15} />
-              {saving ? 'Saving…' : 'Save'}
+        <div className="cg-entry-actions">
+          <div className="cg-entry-buttons">
+            {readOnly ? null : (
+              <button type="submit" className="cg-entry-save" disabled={saving}>
+                {saving ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
+                {saving ? 'Saving' : 'Save'}
+              </button>
+            )}
+            <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+              <X size={14} />
+              {readOnly ? 'Close' : 'Cancel'}
             </button>
-          ) : null}
-        </footer>
-      </section>
+            <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+              <List size={14} />
+              Go To List
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 }

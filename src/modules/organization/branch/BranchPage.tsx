@@ -156,8 +156,9 @@ export default function BranchPage() {
 
   return (
     <MasterCrudList<BranchRecord>
+      classic
       icon={<Building2 size={18} />}
-      title="Branches List"
+      title="Branch Entry List"
       entityLabel="branch"
       basePath={LIST_PATH}
       addLabel="Add Branch"
@@ -193,23 +194,20 @@ export default function BranchPage() {
         return result;
       }}
       summary={
-        <div className="br-list-toolbar">
-          <span>Utilities → Branch Entry List</span>
-          <button
-            type="button"
-            className="btn btn-outline-success btn-sm"
-            onClick={() => void exportExcel()}
-            disabled={exporting || total === 0}
-            title="Download the filtered branches as Excel"
-          >
-            {exporting ? (
-              <span className="spinner-border spinner-border-sm" aria-hidden="true" />
-            ) : (
-              <Download size={14} />
-            )}
-            Excel Download
-          </button>
-        </div>
+        <button
+          type="button"
+          className="cg-list-add-btn"
+          onClick={() => void exportExcel()}
+          disabled={exporting || total === 0}
+          title="Download the filtered branches as Excel"
+        >
+          {exporting ? (
+            <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+          ) : (
+            <Download size={14} />
+          )}
+          Excel
+        </button>
       }
       columns={[
         {

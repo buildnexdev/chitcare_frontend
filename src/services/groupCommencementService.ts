@@ -166,6 +166,7 @@ export type GroupCommencementFormValues = {
   assignedAgentId: string;
   commencementRemarks: string;
   commencementDocument: File | null;
+  removeDocument: boolean;
   psoVerified: boolean;
   fdrVerified: boolean;
   subscriberEnrollmentVerified: boolean;
@@ -217,6 +218,7 @@ export const emptyGroupCommencementForm = (): GroupCommencementFormValues => ({
   assignedAgentId: '',
   commencementRemarks: '',
   commencementDocument: null,
+  removeDocument: false,
   psoVerified: false,
   fdrVerified: false,
   subscriberEnrollmentVerified: false,
@@ -256,6 +258,7 @@ export const recordToGroupCommencementForm = (
   assignedAgentId: record.assignedAgentId ? String(record.assignedAgentId) : '',
   commencementRemarks: record.commencementRemarks ?? '',
   commencementDocument: null,
+  removeDocument: false,
   psoVerified: Boolean(record.verification?.psoVerified),
   fdrVerified: Boolean(record.verification?.fdrVerified),
   subscriberEnrollmentVerified: Boolean(record.verification?.subscriberEnrollmentVerified),
@@ -331,6 +334,8 @@ export const buildGroupCommencementFormData = (values: GroupCommencementFormValu
   formData.append('commencementRemarks', values.commencementRemarks.trim());
   if (values.commencementDocument) {
     formData.append('commencementDocument', values.commencementDocument);
+  } else if (values.removeDocument) {
+    formData.append('removeDocument', 'true');
   }
   return formData;
 };

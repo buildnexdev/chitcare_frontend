@@ -16,7 +16,7 @@ export default function PettyCashPaymentFormPage() {
   return (
     <AccountVoucherFormPage
       voucherType="PettyCashPayment"
-      transactionLabel="PettyCash Payments"
+      transactionLabel="PettyCash Payment"
       listPath={LIST_PATH}
       entryPath={ENTRY_PATH}
     />

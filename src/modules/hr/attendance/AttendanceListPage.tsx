@@ -2,14 +2,14 @@
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
- * @description This file contains the attendance list page for the hr attendance.
+ * @description Attendance list in the compact report register layout.
  */
 import {
   CalendarPlus,
   ClipboardList,
   FileDown,
   FileSpreadsheet,
-  ListFilter,
+  MessageCircle,
   Pencil,
   RotateCcw,
   Search,
@@ -26,8 +26,8 @@ import {
   type AttendanceStatus,
   type RecordsResult,
 } from '../../../services/attendanceService';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from '../../reports/enrollments/reportExport';
-import { formatDate, ReportCard, ReportTableState } from '../../reports/enrollments/reportShared';
+import { exportReportExcel, exportReportPdf, sendReportWhatsApp, type ReportExportInput } from '../../reports/enrollments/reportExport';
+import { formatDate, ReportCard, ReportStat, ReportTableState } from '../../reports/enrollments/reportShared';
 import { SecurityModal, SecurityPager, SecuritySearch } from '../../userAccess/securityShared';
 import {
   BranchDepartmentFilters,
@@ -43,16 +43,11 @@ import {
 } from './attendanceShared';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
+import '../../../styles/report-page.css';
 import '../../../styles/attendance.css';
 
-/*
- * This function is used to define the Filters type.
-*/
 type Filters = { from: string; to: string; branchId: string; department: string; search: string };
 
-/*
- * This function is used to define the defaultFilters type.
-*/
 const defaultFilters = (): Filters => ({
   from: `${localToday().slice(0, 7)}-01`,
   to: localToday(),
@@ -61,14 +56,11 @@ const defaultFilters = (): Filters => ({
   search: '',
 });
 
-/*
- * This function is used to define the EditState type.
-*/
 type EditState = { record: AttendanceRecord; status: AttendanceStatus; inTime: string; outTime: string; remarks: string };
 
-/*
- * This function is used to define the AttendanceListPage type.
-*/
+/**
+ * @description Attendance list page
+ */
 export default function AttendanceListPage() {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();
@@ -84,6 +76,9 @@ export default function AttendanceListPage() {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  /**
+   * @description Load attendance records
+   */
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -97,22 +92,44 @@ export default function AttendanceListPage() {
     }
   }, [applied, status, page, pageSize]);
 
+  /**
+   * @description Effect
+   */
   useEffect(() => {
     void load();
   }, [load]);
 
+  /**
+   * @description Apply filters
+   */
   const apply = (next: Filters = filters) => {
     if (next.from > next.to) {
       setError('"From" date cannot be after "To" date.');
       return;
     }
     setPage(1);
-    setApplied({ ...next });
+    setApplied({ ...next, search: next.search.trim() });
   };
 
+  /**
+   * @description Set filter
+   */
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) =>
     setFilters((prev) => ({ ...prev, [key]: value }));
 
+  /**
+   * @description Reset filters
+   */
+  const resetFilters = () => {
+    const fresh = defaultFilters();
+    setFilters(fresh);
+    setStatus('');
+    apply(fresh);
+  };
+
+  /**
+   * @description Open edit
+   */
   const openEdit = (record: AttendanceRecord) =>
     setEdit({
       record,
@@ -122,6 +139,9 @@ export default function AttendanceListPage() {
       remarks: record.remarks ?? '',
     });
 
+  /**
+   * @description Save edit
+   */
   const saveEdit = async () => {
     if (!edit) return;
     const timed = TIMED_STATUSES.includes(edit.status);
@@ -147,6 +167,9 @@ export default function AttendanceListPage() {
     }
   };
 
+  /**
+   * @description Remove attendance record
+   */
   const remove = async (record: AttendanceRecord) => {
     if (!window.confirm(`Delete attendance of ${record.fullName} on ${formatDate(record.attendanceDate)}?`)) return;
     try {
@@ -158,55 +181,72 @@ export default function AttendanceListPage() {
     }
   };
 
-  const runExport = async (kind: 'pdf' | 'excel') => {
+  /**
+   * @description Collect export rows
+   */
+  const collectExportRows = async () => {
+    const all: AttendanceRecord[] = [];
+    for (let next = 1; next <= 100; next += 1) {
+      const chunk = await attendanceApi.records({ ...applied, status, page: next, pageSize: 100 });
+      all.push(...chunk.data);
+      if (all.length >= chunk.total || !chunk.data.length) break;
+    }
+    return all;
+  };
+
+  /**
+   * @description Build export
+   */
+  const buildExport = (all: AttendanceRecord[]): ReportExportInput => ({
+    title: 'Attendance List',
+    fileName: 'attendance-list',
+    orientation: 'landscape',
+    meta: [
+      ['Period', `${formatDate(applied.from)} to ${formatDate(applied.to)}`],
+      ['Branch', branches.find((branch) => String(branch.branchID) === applied.branchId)?.branchName ?? 'All branches'],
+      ['Department', applied.department || 'All'],
+      ['Status', status || 'All'],
+    ],
+    columns: [
+      { header: 'S.No', align: 'center' },
+      { header: 'Date' },
+      { header: 'Emp Code' },
+      { header: 'Employee' },
+      { header: 'Department' },
+      { header: 'Status', align: 'center' },
+      { header: 'In', align: 'center' },
+      { header: 'Out', align: 'center' },
+      { header: 'Hours', align: 'center' },
+      { header: 'Remarks' },
+    ],
+    rows: all.map((record, index) => [
+      index + 1,
+      formatDate(record.attendanceDate),
+      record.employeeCode ?? '—',
+      record.fullName ?? '—',
+      record.department ?? '—',
+      record.status,
+      record.inTime ?? '—',
+      record.outTime ?? '—',
+      hoursLabel(record.workMinutes),
+      record.remarks ?? '',
+    ]),
+  });
+
+  /**
+   * @description Run export
+   */
+  const runExport = async (kind: 'pdf' | 'excel' | 'whatsapp') => {
     setExporting(true);
     try {
-      const all: AttendanceRecord[] = [];
-      for (let next = 1; next <= 100; next += 1) {
-        const chunk = await attendanceApi.records({ ...applied, status, page: next, pageSize: 100 });
-        all.push(...chunk.data);
-        if (all.length >= chunk.total || !chunk.data.length) break;
-      }
+      const all = await collectExportRows();
       if (!all.length) {
         showNotification('Export', 'No records to export.', 'warning');
         return;
       }
-      const input: ReportExportInput = {
-        title: 'Attendance List',
-        fileName: 'attendance-list',
-        orientation: 'landscape',
-        meta: [
-          ['Period', `${formatDate(applied.from)} to ${formatDate(applied.to)}`],
-          ['Branch', branches.find((branch) => String(branch.branchID) === applied.branchId)?.branchName ?? 'All branches'],
-          ['Department', applied.department || 'All'],
-          ['Status', status || 'All'],
-        ],
-        columns: [
-          { header: 'S.No', align: 'center' },
-          { header: 'Date' },
-          { header: 'Emp Code' },
-          { header: 'Employee' },
-          { header: 'Department' },
-          { header: 'Status', align: 'center' },
-          { header: 'In', align: 'center' },
-          { header: 'Out', align: 'center' },
-          { header: 'Hours', align: 'center' },
-          { header: 'Remarks' },
-        ],
-        rows: all.map((record, index) => [
-          index + 1,
-          formatDate(record.attendanceDate),
-          record.employeeCode ?? '—',
-          record.fullName ?? '—',
-          record.department ?? '—',
-          record.status,
-          record.inTime ?? '—',
-          record.outTime ?? '—',
-          hoursLabel(record.workMinutes),
-          record.remarks ?? '',
-        ]),
-      };
-      if (kind === 'pdf') exportReportPdf(input);
+      const input = buildExport(all);
+      if (kind === 'whatsapp') sendReportWhatsApp(input);
+      else if (kind === 'pdf') exportReportPdf(input);
       else exportReportExcel(input);
     } catch (err: unknown) {
       showNotification('Export failed', getApiMessage(err, 'Unable to export.'), 'danger');
@@ -219,10 +259,9 @@ export default function AttendanceListPage() {
   const counts = result?.counts;
 
   return (
-    <div className="emp-list-page att-page">
+    <div className="emp-list-page rpt-page sec-log-page att-page">
       <PageHeader
         title="Attendance List"
-        description="Every marked attendance record — filter, correct or remove entries."
         icon={ClipboardList}
         actions={
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(ENTRY_PATH)}>
@@ -232,18 +271,18 @@ export default function AttendanceListPage() {
         }
       />
 
-      <ReportCard title="Filters" icon={ListFilter}>
-        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
-        <div className="row g-3">
-          <div className="col-xl-3 col-md-4 col-6">
-            <label className="form-label" htmlFor="att-from">From</label>
+      <ReportCard className="d-print-none">
+        <div className="sec-log-filters">
+          <label>
+            <span>From</span>
             <input id="att-from" type="date" className="form-control" value={filters.from} max={filters.to || localToday()} onChange={(event) => setFilter('from', event.target.value)} />
-          </div>
-          <div className="col-xl-3 col-md-4 col-6">
-            <label className="form-label" htmlFor="att-to">To</label>
+          </label>
+          <label>
+            <span>To</span>
             <input id="att-to" type="date" className="form-control" value={filters.to} min={filters.from} onChange={(event) => setFilter('to', event.target.value)} />
-          </div>
+          </label>
           <BranchDepartmentFilters
+            compact
             branches={branches}
             departments={departments}
             branchId={filters.branchId}
@@ -251,33 +290,56 @@ export default function AttendanceListPage() {
             onBranch={(value) => setFilter('branchId', value)}
             onDepartment={(value) => setFilter('department', value)}
           />
+          <label className="sec-log-search">
+            <span>Search</span>
+            <SecuritySearch
+              value={filters.search}
+              placeholder="Search"
+              onChange={(value) => setFilter('search', value)}
+              onSubmit={() => apply()}
+            />
+          </label>
         </div>
-        <div className="sec-filter-actions">
-          <button
-            type="button"
-            className="btn btn-light rpt-btn"
-            onClick={() => {
-              const fresh = defaultFilters();
-              setFilters(fresh);
-              setStatus('');
-              apply(fresh);
-            }}
-          >
-            <RotateCcw size={15} />
-            Reset
-          </button>
-          <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => apply()} disabled={loading}>
-            {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
-            Search
-          </button>
+        <div className="rpt-actions">
+          <div className="rpt-actions-nav">
+            <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
+              <RotateCcw size={15} />
+              Reset
+            </button>
+          </div>
+          <div className="rpt-actions-main">
+            <button type="button" className="btn btn-outline-success rpt-btn" disabled={!rows.length || exporting} onClick={() => void runExport('excel')}>
+              <FileSpreadsheet size={15} />
+              Excel
+            </button>
+            <button type="button" className="btn btn-outline-danger rpt-btn" disabled={!rows.length || exporting} onClick={() => void runExport('pdf')}>
+              <FileDown size={15} />
+              PDF
+            </button>
+            <button type="button" className="btn btn-outline-success rpt-btn" disabled={!rows.length || exporting} onClick={() => void runExport('whatsapp')}>
+              <MessageCircle size={15} />
+              WhatsApp
+            </button>
+            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => apply()} disabled={loading}>
+              {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
+              Search
+            </button>
+          </div>
         </div>
       </ReportCard>
 
-      <ReportCard
-        title="Attendance Records"
-        subtitle={`${formatDate(applied.from)} to ${formatDate(applied.to)} · ${result?.allTotal ?? 0} records`}
-        icon={ClipboardList}
-      >
+      <ReportCard>
+        <div className="rpt-stats">
+          <ReportStat label="Records" value={result?.allTotal ?? 0} tone="primary" />
+          <ReportStat label="Present" value={counts?.Present ?? 0} tone="success" />
+          <ReportStat label="Late" value={counts?.Late ?? 0} />
+          <ReportStat label="Half Day" value={counts?.['Half Day'] ?? 0} />
+          <ReportStat label="Absent" value={counts?.Absent ?? 0} tone="warning" />
+          <ReportStat label="Leave" value={counts?.Leave ?? 0} />
+        </div>
+
+        {error ? <div className="alert alert-danger py-2">{error}</div> : null}
+
         <div className="att-chips" role="radiogroup" aria-label="Filter by status">
           <button
             type="button"
@@ -306,25 +368,6 @@ export default function AttendanceListPage() {
               {item} <strong>{counts?.[item] ?? 0}</strong>
             </button>
           ))}
-        </div>
-
-        <div className="sec-toolbar">
-          <SecuritySearch
-            value={filters.search}
-            placeholder="Search name, code or designation… then press Enter"
-            onChange={(value) => setFilter('search', value)}
-            onSubmit={() => apply()}
-          />
-          <div className="sec-toolbar-actions">
-            <button type="button" className="btn btn-outline-success rpt-btn" disabled={!rows.length || exporting} onClick={() => void runExport('excel')}>
-              <FileSpreadsheet size={15} />
-              Excel
-            </button>
-            <button type="button" className="btn btn-outline-danger rpt-btn" disabled={!rows.length || exporting} onClick={() => void runExport('pdf')}>
-              <FileDown size={15} />
-              PDF
-            </button>
-          </div>
         </div>
 
         <div className="rpt-table-wrap">

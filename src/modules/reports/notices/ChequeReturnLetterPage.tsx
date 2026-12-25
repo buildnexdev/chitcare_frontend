@@ -145,6 +145,7 @@ export default function ChequeReturnLetterPage() {
         </div>
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf('Cheque Return Letter', letters)}

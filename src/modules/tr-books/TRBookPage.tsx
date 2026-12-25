@@ -35,6 +35,8 @@ import {
   type TrBookRecord,
   type TrBookSummary,
 } from '../../services/trBookService';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { StatusBadge } from '../../components/ui';
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
@@ -430,7 +432,13 @@ export default function TRBookPage() {
     setPage(1);
   };
 
-  const initialValues = editing ? toForm(editing) : emptyTrBookForm();
+  const uniqueCode = useEntryUniqueCode(
+    panelOpen && panelMode === 'create' ? 'trBook' : undefined,
+    editing?.trBookCode
+  );
+  const initialValues = editing
+    ? toForm(editing)
+    : { ...emptyTrBookForm(), trBookCode: uniqueCode.code };
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const panelTitle =
     panelMode === 'view' ? 'View TR Book' : panelMode === 'edit' ? 'Edit TR Book' : 'Add TR Book';
@@ -660,13 +668,7 @@ export default function TRBookPage() {
                     <td>{money(record.currentBalance)}</td>
                     <td>{record.responsiblePersonName ?? '-'}</td>
                     <td>
-                      <span
-                        className={`badge ${
-                          record.status === 'Active' ? 'bg-success' : 'bg-secondary'
-                        }`}
-                      >
-                        {record.status}
-                      </span>
+                      <StatusBadge>{record.status}</StatusBadge>
                     </td>
                     <td className="text-end">
                       <div className="d-inline-flex gap-1">
@@ -743,6 +745,7 @@ export default function TRBookPage() {
           <div className="branch-offcanvas">
             <div className="branch-offcanvas-header">
               <h5 className="mb-0">{panelTitle}</h5>
+              <EntryUniqueCode label="TR Book Code" value={editing?.trBookCode || uniqueCode.code} />
               <button type="button" className="btn btn-sm btn-light" onClick={closePanel}>
                 <X size={16} />
               </button>

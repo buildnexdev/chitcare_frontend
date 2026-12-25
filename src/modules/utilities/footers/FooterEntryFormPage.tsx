@@ -93,6 +93,9 @@ export default function FooterEntryFormPage() {
 
   return (
     <MasterFormShell
+      codeEntity="footer"
+      codeRecordId={footerId}
+      uniqueCodeLabel="Footer Code"
       icon={<PanelBottom size={18} />}
       title={isEdit ? 'Edit Footer' : 'Footers Entry'}
       subtitle={isEdit ? 'Utilities → Footers → Edit Footer' : 'Utilities → Footers → Footers Entry'}

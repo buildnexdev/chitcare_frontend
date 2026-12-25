@@ -17,7 +17,7 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
@@ -155,7 +155,7 @@ export default function GroupWiseMemberRegisterPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Group Wise Member Register"
         description="Members of each chit group with group details, agent and position."
@@ -263,6 +263,7 @@ export default function GroupWiseMemberRegisterPage() {
           canPrint={generated && !loading && members.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

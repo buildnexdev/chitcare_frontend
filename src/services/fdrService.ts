@@ -132,6 +132,7 @@ export type FdrFormValues = {
   verifiedBy: string;
   verificationDate: string;
   fdrDocument: File | null;
+  removeDocument: boolean;
   /** Renew helper — new FDR number when renewing from this record */
   renewFdrNumber: string;
   /** Renew helper — new maturity date when renewing */
@@ -170,6 +171,7 @@ export const emptyFdrForm = (): FdrFormValues => ({
   verifiedBy: '',
   verificationDate: '',
   fdrDocument: null,
+  removeDocument: false,
   renewFdrNumber: '',
   renewMaturityDate: '',
 });
@@ -210,6 +212,7 @@ export const recordToFdrForm = (record: FdrRecord): FdrFormValues => ({
     ? String(record.verificationDate).slice(0, 10)
     : '',
   fdrDocument: null,
+  removeDocument: false,
   renewFdrNumber: '',
   renewMaturityDate: '',
 });
@@ -248,6 +251,8 @@ export const buildFdrFormData = (values: FdrFormValues) => {
   formData.append('verificationDate', values.verificationDate);
   if (values.fdrDocument) {
     formData.append('fdrDocument', values.fdrDocument);
+  } else if (values.removeDocument) {
+    formData.append('removeDocument', 'true');
   }
   return formData;
 };

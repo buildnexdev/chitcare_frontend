@@ -7,17 +7,14 @@
 import {
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   FileText,
   Folder,
   FolderOpen,
   FolderTree,
-  Search,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LoadingSpinner } from '../../components/ui';
-import { MasterSection, ReqLabel } from '../../components/masters/MasterForm';
+import { MasterSection } from '../../components/masters/MasterForm';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { accountApi, type AccountTreeNode } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -37,38 +34,21 @@ const countLeaves = (node: AccountTreeNode): number =>
   );
 
 /*
- * This function is used to define the filterTree type.
-*/
-const filterTree = (items: AccountTreeNode[], term: string): AccountTreeNode[] => {
-  if (!term) return items;
-  const result: AccountTreeNode[] = [];
-  for (const item of items) {
-    const children = filterTree(item.children, term);
-    if (item.label.toLowerCase().includes(term) || children.length) {
-      result.push({ ...item, children });
-    }
-  }
-  return result;
-};
-
-/*
  * This function is used to define the TreeItem type.
 */
 const TreeItem = ({
   node,
   depth = 0,
   expanded,
-  forceOpen,
   onToggle,
 }: {
   node: AccountTreeNode;
   depth?: number;
   expanded: Record<string, boolean>;
-  forceOpen: boolean;
   onToggle: (id: string) => void;
 }) => {
   const hasChildren = node.children.length > 0;
-  const isOpen = forceOpen || (expanded[node.id] ?? depth < 1);
+  const isOpen = expanded[node.id] ?? depth < 1;
   const isGroup = node.type === 'group';
   const leaves = isGroup ? countLeaves(node) : 0;
 
@@ -117,7 +97,6 @@ const TreeItem = ({
               node={child}
               depth={depth + 1}
               expanded={expanded}
-              forceOpen={forceOpen}
               onToggle={onToggle}
             />
           ))
@@ -134,7 +113,6 @@ export default function AccountTreePage() {
   const [branchId, setBranchId] = useState('');
   const [nodes, setNodes] = useState<AccountTreeNode[]>([]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [search, setSearch] = useState('');
   const [loadingBranches, setLoadingBranches] = useState(true);
   const [loadingTree, setLoadingTree] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,9 +160,6 @@ export default function AccountTreePage() {
     if (branchId) void loadTree(branchId);
   }, [branchId, loadTree]);
 
-  const term = search.trim().toLowerCase();
-  const visibleNodes = useMemo(() => filterTree(nodes, term), [nodes, term]);
-
   const stats = useMemo(() => {
     let groups = 0;
     let ledgers = 0;
@@ -203,103 +178,35 @@ export default function AccountTreePage() {
     setExpanded((current) => ({ ...current, [id]: !(current[id] ?? false) }));
   };
 
-  const expandAll = () => {
-    const map: Record<string, boolean> = {};
-    const walk = (items: AccountTreeNode[]) => {
-      for (const item of items) {
-        if (item.children.length) {
-          map[item.id] = true;
-          walk(item.children);
-        }
-      }
-    };
-    walk(nodes);
-    setExpanded(map);
-  };
-
-  const collapseAll = () => {
-    const map: Record<string, boolean> = {};
-    const walk = (items: AccountTreeNode[]) => {
-      for (const item of items) {
-        map[item.id] = false;
-        walk(item.children);
-      }
-    };
-    walk(nodes);
-    setExpanded(map);
-  };
-
   return (
-    <div className="sc-page">
+    <div className="sc-page at-page">
       <section className="sc-card">
-        <header className="sc-head">
-          <span className="lv-head-icon" aria-hidden="true">
-            <FolderTree size={18} />
-          </span>
-          <div className="sc-head-text">
+        <header className="at-toolbar">
+          <div className="at-toolbar-title">
+            <span className="lv-head-icon" aria-hidden="true">
+              <FolderTree size={18} />
+            </span>
             <h1 className="sc-title">Account Tree</h1>
-            <p className="sc-subtitle">
-              Browse the account group hierarchy and ledger accounts for a branch.
-            </p>
           </div>
+          <label className="at-branch" htmlFor="tree-branch">
+            <span className="visually-hidden">Branch Name</span>
+            <select
+              id="tree-branch"
+              className="form-select"
+              aria-label="Branch Name"
+              value={branchId}
+              disabled={loadingBranches || loadingTree}
+              onChange={(event) => setBranchId(event.target.value)}
+            >
+              <option value="">Select branch</option>
+              {branches.map((branch) => (
+                <option key={branch.branchID} value={branch.branchID}>
+                  {branch.branchName}
+                </option>
+              ))}
+            </select>
+          </label>
         </header>
-
-        <MasterSection icon={<Search size={14} />} title="Filter">
-          <div className="row g-2 g-md-3 align-items-end">
-            <div className="col-12 col-md-4">
-              <ReqLabel required htmlFor="tree-branch">
-                Branch Name
-              </ReqLabel>
-              <select
-                id="tree-branch"
-                className="form-select"
-                value={branchId}
-                disabled={loadingBranches || loadingTree}
-                onChange={(event) => setBranchId(event.target.value)}
-              >
-                <option value="">Select branch</option>
-                {branches.map((branch) => (
-                  <option key={branch.branchID} value={branch.branchID}>
-                    {branch.branchName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="col-12 col-md-4">
-              <ReqLabel htmlFor="tree-search">Search</ReqLabel>
-              <div className="mc-search-input">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  id="tree-search"
-                  className="form-control"
-                  placeholder="Group or account name"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </div>
-            </div>
-            <div className="col-12 col-md-4 d-flex gap-2 justify-content-md-end">
-              <button
-                type="button"
-                className="sc-btn sc-btn--ghost"
-                disabled={!nodes.length || Boolean(term)}
-                onClick={expandAll}
-              >
-                <ChevronsUpDown size={15} />
-                Expand All
-              </button>
-              <button
-                type="button"
-                className="sc-btn sc-btn--ghost"
-                disabled={!nodes.length || Boolean(term)}
-                onClick={collapseAll}
-              >
-                <ChevronsDownUp size={15} />
-                Collapse All
-              </button>
-            </div>
-          </div>
-        </MasterSection>
 
         <MasterSection icon={<FolderTree size={14} />} title="Hierarchy">
           {nodes.length ? (
@@ -324,19 +231,14 @@ export default function AccountTreePage() {
               </div>
             ) : !branchId ? (
               <div className="at-empty">Select a branch to view the tree.</div>
-            ) : visibleNodes.length === 0 ? (
-              <div className="at-empty">
-                {term
-                  ? `No groups or accounts match "${search.trim()}".`
-                  : 'No account groups or ledgers found for this branch.'}
-              </div>
+            ) : nodes.length === 0 ? (
+              <div className="at-empty">No account groups or ledgers found for this branch.</div>
             ) : (
-              visibleNodes.map((node) => (
+              nodes.map((node) => (
                 <TreeItem
                   key={node.id}
                   node={node}
                   expanded={expanded}
-                  forceOpen={Boolean(term)}
                   onToggle={toggle}
                 />
               ))

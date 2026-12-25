@@ -1,0 +1,45 @@
+/* Suite file master lists keep title, filters, and actions on one header row. */
+
+.cg-list-page--legal .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.cg-list-page--legal .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cg-list-page--legal .cg-list-filters .cg-filter-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cg-list-page--legal .cg-list-filters .cg-filter-field span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.cg-list-page--legal .cg-list-filters .cg-filter-field select,
+.cg-list-page--legal .cg-list-filters .cg-filter-field input {
+  min-width: 108px;
+}
+
+.cg-list-page--legal .cg-list-header-right {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.cg-list-page--legal .cg-table td.is-num,
+.cg-list-page--legal .cg-table th.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

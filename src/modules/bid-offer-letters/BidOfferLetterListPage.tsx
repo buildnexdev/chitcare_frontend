@@ -19,6 +19,7 @@ const ENTRY_PATH = '/transactions/members/bid-offer-letter-entry';
 export default function BidOfferLetterListPage() {
   return (
     <TxnListPage<BidOfferLetterRecord>
+      classic
       icon={<Mail size={18} />}
       title="Bid Offer Letters"
       entityLabel="bid offer letter"

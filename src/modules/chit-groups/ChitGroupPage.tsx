@@ -11,21 +11,15 @@
  */
 import {
   Ban,
-  Building2,
-  Calendar,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
-  Hash,
   Layers3,
-  LayoutGrid,
-  List,
   Pencil,
   Plus,
   Search,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -35,8 +29,6 @@ import {
   notifyError,
   notifySuccess,
   notifyWarning,
-  StatusBadge,
-  type StatusBadgeTone,
 } from '../../components/ui';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -50,35 +42,11 @@ import '../../styles/list-views.css';
 
 const LIST_PATH = '/masters/chit-group-management';
 const ENTRY_PATH = '/masters/chit-group-management/add';
-const VIEW_MODE_KEY = 'chit-group-list-view';
 
 /*
  * This function is used to define the GroupFilter type.
 */
 type GroupFilter = 'all' | 'running' | 'draft' | 'closed' | 'completed';
-
-/*
- * This function is used to define the ViewMode type.
-*/
-type ViewMode = 'table' | 'grid';
-
-/*
- * This function is used to define the readViewMode type.
-*/
-const readViewMode = (): ViewMode =>
-  localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'table';
-
-/*
- * This function is used to define the statusTone type.
-*/
-const statusTone = (status: string): StatusBadgeTone => {
-  const key = status.trim().toLowerCase();
-  if (key === 'running' || key === 'active') return 'success';
-  if (key === 'draft' || key === 'pending approval') return 'warning';
-  if (key === 'closed') return 'danger';
-  if (key === 'completed') return 'info';
-  return 'neutral';
-};
 
 /*
  * This function is used to define the DateRangeKey type.
@@ -107,13 +75,7 @@ type ConfirmState =
  * This function is used to define the money type.
 */
 const money = (value: number | null | undefined) =>
-  value === null || value === undefined
-    ? '—'
-    : value.toLocaleString('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 0,
-      });
+  value === null || value === undefined ? '—' : value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
 /*
  * This function is used to define the formatDate type.
@@ -257,13 +219,6 @@ export default function ChitGroupPage() {
   const [actionBusy, setActionBusy] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
-
-  const changeViewMode = (mode: ViewMode) => {
-    setViewMode(mode);
-    localStorage.setItem(VIEW_MODE_KEY, mode);
-  };
-
   const [filterBranchId, setFilterBranchId] = useState('');
   const [filterGroups, setFilterGroups] = useState<GroupFilter>('all');
   const [filterSeries, setFilterSeries] = useState('');
@@ -352,9 +307,6 @@ export default function ChitGroupPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
-  const from = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const to = Math.min(safePage * pageSize, total);
-
   const listTitle =
     applied.groups === 'running'
       ? 'Running Groups List'
@@ -447,7 +399,7 @@ export default function ChitGroupPage() {
   };
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -458,29 +410,95 @@ export default function ChitGroupPage() {
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          <div className="cg-list-header-right">
-            <div className="lv-toggle" role="group" aria-label="Change view">
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'table' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'table'}
-                title="Table view"
-                onClick={() => changeViewMode('table')}
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <span>Branch</span>
+              <select
+                value={filterBranchId}
+                onChange={(event) => setFilterBranchId(event.target.value)}
               >
-                <List size={15} />
-                <span>Table</span>
-              </button>
-              <button
-                type="button"
-                className={`lv-toggle-btn${viewMode === 'grid' ? ' is-active' : ''}`}
-                aria-pressed={viewMode === 'grid'}
-                title="Grid view"
-                onClick={() => changeViewMode('grid')}
+                <option value="">All Branches</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={branch.branchID}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Groups</span>
+              <select
+                value={filterGroups}
+                onChange={(event) => setFilterGroups(event.target.value as GroupFilter)}
               >
-                <LayoutGrid size={15} />
-                <span>Grid</span>
+                <option value="all">All Groups</option>
+                <option value="running">Running Groups</option>
+                <option value="draft">Draft</option>
+                <option value="completed">Completed</option>
+                <option value="closed">Closed</option>
+              </select>
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Chit Series</span>
+              <input
+                value={filterSeries}
+                onChange={(event) => setFilterSeries(event.target.value)}
+                placeholder="Series"
+                maxLength={40}
+              />
+            </label>
+
+            <label className="cg-filter-field">
+              <span>Date Range</span>
+              <select
+                value={dateRange}
+                onChange={(event) => setDateRange(event.target.value as DateRangeKey)}
+              >
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="this-week">This Week</option>
+                <option value="previous-week">Previous Week</option>
+                <option value="this-month">This Month</option>
+                <option value="previous-month">Previous Month</option>
+                <option value="current-year">Current Year</option>
+                <option value="last-year">Last Year</option>
+                <option value="custom">Custom Date Range</option>
+                <option value="all">All Years</option>
+              </select>
+            </label>
+
+            {dateRange === 'custom' ? (
+              <>
+                <label className="cg-filter-field">
+                  <span>From Date</span>
+                  <input
+                    type="date"
+                    value={customFrom}
+                    max={customTo || undefined}
+                    onChange={(event) => setCustomFrom(event.target.value)}
+                  />
+                </label>
+                <label className="cg-filter-field">
+                  <span>To Date</span>
+                  <input
+                    type="date"
+                    value={customTo}
+                    min={customFrom || undefined}
+                    onChange={(event) => setCustomTo(event.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
+
+            <div className="cg-filter-actions">
+              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                View
               </button>
             </div>
+          </div>
+          <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
               <button
                 type="button"
@@ -512,204 +530,21 @@ export default function ChitGroupPage() {
           </div>
         </header>
 
-        <div className="cg-list-filters">
-          <label className="cg-filter-field">
-            <span>Branch</span>
-            <select
-              value={filterBranchId}
-              onChange={(event) => setFilterBranchId(event.target.value)}
-            >
-              <option value="">All Branches</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={branch.branchID}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Groups</span>
-            <select
-              value={filterGroups}
-              onChange={(event) => setFilterGroups(event.target.value as GroupFilter)}
-            >
-              <option value="all">All Groups</option>
-              <option value="running">Running Groups</option>
-              <option value="draft">Draft</option>
-              <option value="completed">Completed</option>
-              <option value="closed">Closed</option>
-            </select>
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Chit Series</span>
-            <input
-              value={filterSeries}
-              onChange={(event) => setFilterSeries(event.target.value)}
-              placeholder="Series"
-              maxLength={40}
-            />
-          </label>
-
-          <label className="cg-filter-field">
-            <span>Date Range</span>
-            <select
-              value={dateRange}
-              onChange={(event) => setDateRange(event.target.value as DateRangeKey)}
-            >
-              <option value="today">Today</option>
-              <option value="yesterday">Yesterday</option>
-              <option value="this-week">This Week</option>
-              <option value="previous-week">Previous Week</option>
-              <option value="this-month">This Month</option>
-              <option value="previous-month">Previous Month</option>
-              <option value="current-year">Current Year</option>
-              <option value="last-year">Last Year</option>
-              <option value="custom">Custom Date Range</option>
-              <option value="all">All Years</option>
-            </select>
-          </label>
-
-          {dateRange === 'custom' ? (
-            <>
-              <label className="cg-filter-field">
-                <span>From Date</span>
-                <input
-                  type="date"
-                  value={customFrom}
-                  max={customTo || undefined}
-                  onChange={(event) => setCustomFrom(event.target.value)}
-                />
-              </label>
-              <label className="cg-filter-field">
-                <span>To Date</span>
-                <input
-                  type="date"
-                  value={customTo}
-                  min={customFrom || undefined}
-                  onChange={(event) => setCustomTo(event.target.value)}
-                />
-              </label>
-            </>
-          ) : null}
-
-          <div className="cg-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-          </div>
-        </div>
-
-        {viewMode === 'grid' ? (
-          <div className="lv-grid-wrap">
-            {loading ? (
-              <div className="lv-grid-state">
-                <LoadingSpinner label="Loading chit groups…" size="sm" />
-              </div>
-            ) : visibleRows.length === 0 ? (
-              <div className="lv-grid-state">No chit groups found for the selected filters.</div>
-            ) : (
-              <div className="lv-grid">
-                {visibleRows.map((row) => {
-                  const running = isRunning(row.groupStatus);
-                  const canDelete = !running && !row.hasTransactions;
-                  return (
-                    <article key={row.groupId} className="lv-card">
-                      <header className="lv-card-head">
-                        <div className="lv-card-avatar" aria-hidden="true">
-                          {row.groupName.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="lv-card-title-wrap">
-                          <h3 className="lv-card-title">{row.groupName}</h3>
-                          <span className="lv-card-sub">{row.groupCode || '—'}</span>
-                        </div>
-                        <StatusBadge tone={statusTone(row.groupStatus)}>
-                          {row.groupStatus}
-                        </StatusBadge>
-                      </header>
-
-                      <div className="lv-card-amount">
-                        <span>Chit Amount</span>
-                        <strong>{money(row.totalChitValue)}</strong>
-                      </div>
-
-                      <dl className="lv-card-meta">
-                        <div>
-                          <dt>
-                            <Users size={13} /> Members
-                          </dt>
-                          <dd>{row.numberOfMembers}</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            <Hash size={13} /> Series
-                          </dt>
-                          <dd>{row.series}</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            <Calendar size={13} /> Term Date
-                          </dt>
-                          <dd>{formatDate(row.groupEndDate)}</dd>
-                        </div>
-                        <div>
-                          <dt>
-                            <Building2 size={13} /> B.L. No
-                          </dt>
-                          <dd>{row.blNo}</dd>
-                        </div>
-                      </dl>
-
-                      <footer className="lv-card-actions">
-                        <button
-                          type="button"
-                          className="lv-card-btn is-edit"
-                          onClick={() => openEdit(row)}
-                        >
-                          <Pencil size={14} /> Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="lv-card-btn is-close"
-                          title="Close"
-                          disabled={row.groupStatus === 'Closed'}
-                          onClick={() => requestClose(row)}
-                        >
-                          <Ban size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="lv-card-btn is-delete"
-                          title={running ? 'Running groups cannot be deleted' : 'Delete'}
-                          disabled={!canDelete}
-                          onClick={() => requestDelete(row)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </footer>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table cg-table--responsive lv-table">
+          <table className="cg-table cg-table--legacy lv-table">
             <thead>
               <tr>
-                <th className="is-center">S.No</th>
-                <th>Group Name</th>
-                <th>Group Code</th>
+                <th className="is-center">Edit</th>
+                <th className="is-center">Close</th>
+                <th className="is-center">Delete</th>
+                <th>Group</th>
                 <th className="is-center">Members</th>
                 <th>Series</th>
+                <th>Comm Date</th>
                 <th>Term Date</th>
-                <th>B.L. No</th>
+                <th>B.L.No.</th>
                 <th>B.L. Date</th>
-                <th className="is-end">Chit Amount</th>
-                <th>Status</th>
-                <th className="is-center cg-col-actions">Actions</th>
+                <th className="is-end">Chit_Amt</th>
               </tr>
             </thead>
             <tbody>
@@ -726,76 +561,62 @@ export default function ChitGroupPage() {
                   </td>
                 </tr>
               ) : (
-                visibleRows.map((row, index) => {
-                  const running = isRunning(row.groupStatus);
-                  const canDelete = !running && !row.hasTransactions;
-                  const serial = (safePage - 1) * pageSize + index + 1;
-                  return (
-                    <tr key={row.groupId} className="cg-table-row">
-                      <td className="is-center" data-label="S.No">
-                        {serial}
-                      </td>
-                      <td data-label="Group Name">
-                        <span className="cg-group-name">{row.groupName}</span>
-                      </td>
-                      <td data-label="Group Code">{row.groupCode || '—'}</td>
-                      <td className="is-center" data-label="Members">
-                        {row.numberOfMembers}
-                      </td>
-                      <td data-label="Series">{row.series}</td>
-                      <td data-label="Term Date">{formatDate(row.groupEndDate)}</td>
-                      <td data-label="B.L. No">{row.blNo}</td>
-                      <td data-label="B.L. Date">{formatDate(row.blDate)}</td>
-                      <td className="is-end cg-amount" data-label="Chit Amount">
-                        {money(row.totalChitValue)}
-                      </td>
-                      <td data-label="Status">
-                        <StatusBadge tone={statusTone(row.groupStatus)}>
-                          {row.groupStatus}
-                        </StatusBadge>
-                      </td>
-                      <td className="is-center cg-action-cell" data-label="Actions">
-                        <div className="cg-row-actions">
-                          <button
-                            type="button"
-                            className="cg-action-btn is-edit"
-                            title="Edit"
-                            onClick={() => openEdit(row)}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="cg-action-btn is-close"
-                            title="Close"
-                            disabled={row.groupStatus === 'Closed'}
-                            onClick={() => requestClose(row)}
-                          >
-                            <Ban size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="cg-action-btn is-delete"
-                            title={running ? 'Running groups cannot be deleted' : 'Delete'}
-                            disabled={!canDelete}
-                            onClick={() => requestDelete(row)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                visibleRows.map((row) => (
+                  <tr key={row.groupId} className="cg-table-row">
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-edit"
+                        title="Edit"
+                        aria-label={`Edit ${row.groupName}`}
+                        onClick={() => openEdit(row)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-close"
+                        title="Close"
+                        aria-label={`Close ${row.groupName}`}
+                        disabled={row.groupStatus === 'Closed'}
+                        onClick={() => requestClose(row)}
+                      >
+                        <Ban size={14} />
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className="cg-action-btn is-delete"
+                        title="Delete"
+                        aria-label={`Delete ${row.groupName}`}
+                        onClick={() => requestDelete(row)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                    <td>
+                      <span className="cg-group-name">{row.groupName}</span>
+                    </td>
+                    <td className="is-center">{row.numberOfMembers}</td>
+                    <td>{row.series}</td>
+                    <td>{formatDate(row.groupStartDate)}</td>
+                    <td>{formatDate(row.groupEndDate)}</td>
+                    <td>{row.blNo}</td>
+                    <td>{formatDate(row.blDate)}</td>
+                    <td className="is-end cg-amount">{money(row.totalChitValue)}</td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
-        )}
 
         <footer className="cg-list-footer">
           <div className="cg-footer-meta">
-            Showing {from}-{to} of {total}
+            Showing Page {safePage} of {totalPages} Pages
           </div>
 
           <div className="cg-footer-controls">

@@ -23,6 +23,7 @@ const ENTRY_PATH = '/transactions/suite-file/ep-declaration-entry';
 export default function SuitFileEpDeclarationListPage() {
   return (
     <TxnListPage<SuitFileEpDeclarationRecord>
+      classic
       icon={<FileSignature size={18} />}
       title="E.P Declarations"
       entityLabel="EP declaration"

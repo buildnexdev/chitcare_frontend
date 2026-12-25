@@ -35,6 +35,7 @@ const billRef = (row: AgentCommissionPaymentRecord) =>
 export default function AgentCommissionPaymentListPage() {
   return (
     <TxnListPage<AgentCommissionPaymentRecord>
+      classic
       icon={<Wallet size={18} />}
       title="Agent Commission Payments"
       entityLabel="commission payment"

@@ -8,6 +8,7 @@ import { CalendarPlus, List, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   leaveApi,
@@ -142,10 +143,17 @@ export default function LeaveApplicationPage() {
         description="Apply leave on behalf of an employee. HR approves it from Leave Approval."
         icon={CalendarPlus}
         actions={
-          <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(LEAVE_APPLICATION_LIST)}>
-            <List size={15} />
-            Application List
-          </button>
+          <>
+            <EntryUniqueCode
+              entity="leaveApplication"
+              label="Application Code"
+              recordId={editId}
+            />
+            <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(LEAVE_APPLICATION_LIST)}>
+              <List size={15} />
+              Application List
+            </button>
+          </>
         }
       />
       <ReportCard title="Leave Details" icon={CalendarPlus}>

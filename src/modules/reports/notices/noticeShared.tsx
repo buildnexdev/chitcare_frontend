@@ -63,6 +63,8 @@ export function NoticeActions({
   loading,
   canPrint,
   onExportPdf,
+  letters,
+  whatsAppTitle = 'Notice Letters',
 }: {
   onView: () => void;
   onBack: () => void;
@@ -70,12 +72,24 @@ export function NoticeActions({
   loading?: boolean;
   canPrint?: boolean;
   onExportPdf?: () => void;
+  letters?: NoticeLetter[];
+  whatsAppTitle?: string;
 }) {
+  const sendWhatsApp = () => {
+    const text = [
+      `*${whatsAppTitle}*`,
+      ...(letters ?? []).map((letter) => String(letter.letterText ?? '').trim()).filter(Boolean),
+    ].join('\n\n');
+    const clipped = text.length > 3500 ? `${text.slice(0, 3400)}\n…` : text;
+    window.open(`https://wa.me/?text=${encodeURIComponent(clipped)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <ReportActions
       generating={loading}
       canPrint={Boolean(canPrint)}
       onExportPdf={onExportPdf}
+      onSendWhatsApp={letters ? sendWhatsApp : undefined}
       onGenerate={onView}
       onBack={onBack}
       onMainMenu={onMainMenu}
@@ -163,7 +177,7 @@ export function NoticePageFrame({
   const subscribers = new Set(letters.map((l) => l.chitReference).filter(Boolean)).size;
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title={title}
         description={description}

@@ -5,18 +5,14 @@
  * @description This file contains the bid offer letter form page for the bid offer letters.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { Mail, NotebookPen, Ticket, UserRound, UsersRound } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Mail } from 'lucide-react';
+import { useRef, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   bidOfferLetterApi,
@@ -28,7 +24,14 @@ import {
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/bid-offer-letter-entry-list';
@@ -107,6 +110,8 @@ export default function BidOfferLetterFormPage() {
   const navigate = useNavigate();
   const bidOfferId = id ? Number(id) : null;
   const isEdit = bidOfferId !== null && !Number.isNaN(bidOfferId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<BidOfferLetterFormValues>(
     emptyBidOfferLetterForm()
@@ -221,95 +226,140 @@ export default function BidOfferLetterFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: BidOfferLetterFormValues, helpers: FormikHelpers<BidOfferLetterFormValues>) => {
+    const blank = emptyBidOfferLetterForm();
+    const next: BidOfferLetterFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      receivedDate: values.receivedDate || blank.receivedDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: BidOfferLetterFormValues,
     helpers: FormikHelpers<BidOfferLetterFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildBidOfferPayload(values);
       if (isEdit && bidOfferId) {
         await bidOfferLetterApi.update(bidOfferId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Bid offer letter updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Bid offer letter updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await bidOfferLetterApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `Bid offer letter saved for ${values.subscriberName}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `Bid offer letter saved for ${values.subscriberName}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save bid offer letter.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<Mail size={18} />}
-      title={isEdit ? 'Edit Bid Offer Letter' : 'New Bid Offer Letter'}
-      subtitle="Transactions → Members → Bid Offer Letter Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof BidOfferLetterFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<BidOfferLetterFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const digitsOnly =
-              (name: keyof BidOfferLetterFormValues) => (event: ChangeEvent<HTMLInputElement>) =>
-                void setFieldValue(name, event.target.value.replace(/\D/g, '').slice(0, 3));
+  const title = isEdit ? 'Edit Bid Offer Letter Entry' : 'New Bid Offer Letter Entry';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Ticket size={15} />} title="Subscriber">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading bid offer letter…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<BidOfferLetterFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Mail size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="bidOffer" label="Offer Code" recordId={bidOfferId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--single">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Mail size={15} aria-hidden="true" />
+                      General Information
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form rc-bid-offer-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({
+                              branchId: event.target.value,
+                              groupId: '',
+                              ticketNumber: '',
+                              ...clearedSubscriber,
+                            });
+                            setSelectedGroupId('');
+                            setTickets([]);
+                            setPreviewError(null);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Chit Group,Ticket No" required>
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({
-                                branchId: event.target.value,
-                                groupId: '',
-                                ticketNumber: '',
-                                ...clearedSubscriber,
-                              });
-                              setSelectedGroupId('');
-                              setTickets([]);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="groupId">Chit Group</ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={!values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ticketNumber: '', ...clearedSubscriber });
@@ -323,261 +373,209 @@ export default function BidOfferLetterFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((group) => (
                               <option key={group.groupId} value={String(group.groupId)}>
-                                {group.groupCode} — {group.groupName}
+                                {group.groupCode}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
-                          <Field
-                            as="select"
-                            id="ticketNumber"
-                            name="ticketNumber"
-                            disabled={!values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber') || invalid('groupMemberId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const ticketNumber = event.target.value;
-                              void setFieldValue('ticketNumber', ticketNumber);
-                              void loadPreview(values.branchId, values.groupId, ticketNumber, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.groupId
-                                ? 'Select group first'
-                                : loadingTickets
-                                  ? 'Loading tickets…'
-                                  : tickets.length
-                                    ? 'Select ticket'
-                                    : 'No tickets in this group'}
-                            </option>
-                            {values.ticketNumber &&
-                            !tickets.some(
-                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
-                            ) ? (
-                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
-                            ) : null}
+                          <Field name="ticketNumber">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                type="text"
+                                disabled={!values.groupId || loadingTickets}
+                                aria-label="Ticket number"
+                                list="bid-offer-tickets"
+                                onChange={(event) => {
+                                  field.onChange(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                              />
+                            )}
+                          </Field>
+                          <datalist id="bid-offer-tickets">
                             {tickets.map((ticket) => {
                               const value = ticket.ticketNumber || ticket.chitNumber || '';
-                              return value ? (
-                                <option key={ticket.groupMemberId} value={value}>
-                                  {value} — {ticket.subscriberName}
-                                </option>
-                              ) : null;
+                              return value ? <option key={ticket.groupMemberId} value={value} /> : null;
                             })}
-                          </Field>
-                          <MasterFieldError name="ticketNumber" />
-                          {values.ticketNumber && !previewError ? (
-                            <MasterFieldError name="groupMemberId" />
-                          ) : null}
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel htmlFor="subscriberName">N.P. Subscriber</ReqLabel>
-                          <Field
-                            id="subscriberName"
-                            name="subscriberName"
-                            readOnly
-                            placeholder={loadingPreview ? 'Loading subscriber…' : 'Auto-filled from ticket'}
-                            className="form-control"
-                          />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<Mail size={15} />} title="Bid Offer">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-3">
-                          <ReqLabel required htmlFor="receivedDate">Received Date</ReqLabel>
-                          <Field
-                            id="receivedDate"
-                            name="receivedDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('receivedDate')}`}
-                          />
-                          <MasterFieldError name="receivedDate" />
-                        </div>
-                        <div className="col-12 col-md-3">
-                          <ReqLabel required htmlFor="bidOfferAmount">Bid Offer Amount (₹)</ReqLabel>
-                          <Field
-                            id="bidOfferAmount"
-                            name="bidOfferAmount"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('bidOfferAmount')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('bidOfferAmount', sanitizeMoney(event.target.value))
-                            }
-                          />
-                          <MasterFieldError name="bidOfferAmount" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel required htmlFor="auctionsFrom">Auctions From</ReqLabel>
-                          <Field
-                            id="auctionsFrom"
-                            name="auctionsFrom"
-                            inputMode="numeric"
-                            maxLength={3}
-                            className={`form-control text-end${invalid('auctionsFrom')}`}
-                            onChange={digitsOnly('auctionsFrom')}
-                          />
-                          <MasterFieldError name="auctionsFrom" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel required htmlFor="auctionsTo">Auctions To</ReqLabel>
-                          <Field
-                            id="auctionsTo"
-                            name="auctionsTo"
-                            inputMode="numeric"
-                            maxLength={3}
-                            className={`form-control text-end${invalid('auctionsTo')}`}
-                            onChange={digitsOnly('auctionsTo')}
-                          />
-                          <MasterFieldError name="auctionsTo" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<UsersRound size={15} />} title="Participant">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required>Participant Presence</ReqLabel>
-                          <div className="mc-choice-group">
-                            {(['Prized Bidder', 'Proxy'] as const).map((option) => (
-                              <label key={option} className="mc-choice">
-                                <input
-                                  type="radio"
-                                  name="participantPresence"
-                                  checked={values.participantPresence === option}
-                                  onChange={() =>
-                                    patch(
-                                      option === 'Proxy'
-                                        ? { participantPresence: option }
-                                        : { participantPresence: option, participantName: '' }
-                                    )
-                                  }
-                                />
-                                <span>{option}</span>
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required={values.participantPresence === 'Proxy'} htmlFor="participantName">
-                            Participant Name
-                          </ReqLabel>
-                          <Field
-                            id="participantName"
-                            name="participantName"
-                            maxLength={60}
-                            disabled={values.participantPresence !== 'Proxy'}
-                            placeholder={
-                              values.participantPresence === 'Proxy'
-                                ? 'Enter proxy name'
-                                : 'Required when Proxy is selected'
-                            }
-                            className={`form-control${invalid('participantName')}`}
-                          />
-                          <MasterFieldError name="participantName" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
-                      <Field
-                        id="remarks"
-                        name="remarks"
-                        as="textarea"
-                        rows={3}
-                        maxLength={250}
-                        placeholder="Optional note about this bid offer"
-                        className={`form-control${invalid('remarks')}`}
-                      />
-                      <div className="d-flex justify-content-between">
-                        <MasterFieldError name="remarks" />
-                        <small className="text-muted ms-auto">{values.remarks.length}/250</small>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
+                          </datalist>
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading subscriber…'
-                              : values.subscriberName || 'No ticket selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.groupMemberId
-                              ? `${selectedGroup?.groupCode ?? 'Group'} · Ticket ${values.ticketNumber}`
-                              : 'Pick a group and ticket to see the subscriber'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Chit Value</span>
-                          <strong>₹{money(num(selectedGroup?.totalChitValue))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Subscription</span>
-                          <strong>₹{money(num(selectedGroup?.monthlySubscriptionAmount))}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Bid Offer</span>
-                        <strong>₹{money(num(values.bidOfferAmount))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Duration</dt>
-                        <dd>
-                          {selectedGroup?.chitDurationMonths
-                            ? `${selectedGroup.chitDurationMonths} months`
-                            : '—'}
-                        </dd>
-                        <dt>Members</dt>
-                        <dd>{selectedGroup?.numberOfMembers ?? '—'}</dd>
-                        <dt>Auctions</dt>
-                        <dd>
-                          {values.auctionsFrom && values.auctionsTo
-                            ? `${values.auctionsFrom} to ${values.auctionsTo}`
-                            : '—'}
-                        </dd>
-                        <dt>Presence</dt>
-                        <dd>
-                          {values.participantPresence === 'Proxy'
-                            ? `Proxy${values.participantName ? ` — ${values.participantName}` : ''}`
-                            : 'Prized Bidder'}
-                        </dd>
-                      </dl>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                        {values.ticketNumber && !previewError ? (
+                          <EntryError name="groupMemberId" />
+                        ) : null}
+                      </EntryRow>
+                      <EntryRow label="N.P. Subscriber" required>
+                        <input
+                          type="text"
+                          value={loadingPreview ? 'Loading…' : values.subscriberName}
+                          readOnly
+                          aria-label="N.P. Subscriber"
+                        />
+                      </EntryRow>
+                      <EntryRow label="Received Date" required>
+                        <DateField name="receivedDate" />
+                        <EntryError name="receivedDate" />
+                      </EntryRow>
+                      <EntryRow label="Bid Offer Amount" required>
+                        <Field name="bidOfferAmount">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue('bidOfferAmount', sanitizeMoney(event.target.value))
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="bidOfferAmount" />
+                      </EntryRow>
+                      <EntryRow label="Auctions From" required>
+                        <span className="rc-auction-range">
+                          <Field name="auctionsFrom">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                inputMode="numeric"
+                                maxLength={3}
+                                aria-label="Auctions From"
+                                onChange={(event) =>
+                                  void setFieldValue(
+                                    'auctionsFrom',
+                                    event.target.value.replace(/\D/g, '').slice(0, 3)
+                                  )
+                                }
+                              />
+                            )}
+                          </Field>
+                          <em>To</em>
+                          <Field name="auctionsTo">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                inputMode="numeric"
+                                maxLength={3}
+                                aria-label="Auctions To"
+                                onChange={(event) =>
+                                  void setFieldValue(
+                                    'auctionsTo',
+                                    event.target.value.replace(/\D/g, '').slice(0, 3)
+                                  )
+                                }
+                              />
+                            )}
+                          </Field>
+                        </span>
+                        <EntryError name="auctionsFrom" />
+                        <EntryError name="auctionsTo" />
+                      </EntryRow>
+                      <EntryRow label="Participant Presence" required>
+                        <span className="rc-choice-row">
+                          {(['Prized Bidder', 'Proxy'] as const).map((option) => (
+                            <label key={option}>
+                              <input
+                                type="radio"
+                                name="participantPresence"
+                                checked={values.participantPresence === option}
+                                onChange={() =>
+                                  patch(
+                                    option === 'Proxy'
+                                      ? { participantPresence: option }
+                                      : { participantPresence: option, participantName: '' }
+                                  )
+                                }
+                              />
+                              <span>{option}</span>
+                            </label>
+                          ))}
+                        </span>
+                      </EntryRow>
+                      <EntryRow
+                        label="Participant Name"
+                        required={values.participantPresence === 'Proxy'}
+                      >
+                        <Field
+                          name="participantName"
+                          maxLength={60}
+                          disabled={values.participantPresence !== 'Proxy'}
+                        />
+                        <EntryError name="participantName" />
+                      </EntryRow>
+                      <EntryRow label="Remarks">
+                        <Field name="remarks" as="textarea" rows={3} maxLength={250} />
+                        <EntryError name="remarks" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
                 </div>
+              </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Letter' : 'Save Letter'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              {(() => {
+              printEntry.current = () => window.print();
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

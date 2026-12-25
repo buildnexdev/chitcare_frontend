@@ -54,6 +54,8 @@ import {
   readFavouritePaths,
   toggleFavouritePath,
 } from '../../utils/menuFavourites';
+import { usePermissions } from '../../permissions/PermissionContext';
+import { filterSectionByView } from '../../permissions/routeAccess';
 
 /*
  * This function is used to define the SidebarProps type.
@@ -119,7 +121,6 @@ const leafGroups: Record<string, { label: string; tabs: FocusedTab[] }[]> = {
           label: 'Branch Entry',
           also: ['/organization/branch-management/add'],
         },
-        '/organization/branch-wise-settings',
       ],
     },
     {
@@ -132,7 +133,6 @@ const leafGroups: Record<string, { label: string; tabs: FocusedTab[] }[]> = {
         },
       ],
     },
-    { label: 'System', tabs: ['/settings/general-settings'] },
   ],
   consolidation: [
     {
@@ -285,13 +285,18 @@ const resolveFocusedSectionId = (pathname: string): string | undefined => {
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { canView } = usePermissions();
   const closeOnMobile = () => {
     if (isMobileViewport()) onClose();
   };
 
   const moduleSections = useMemo(
-    () => appMenu.filter((section) => section.id !== 'dashboard'),
-    []
+    () =>
+      appMenu
+        .filter((section) => section.id !== 'dashboard')
+        .map((section) => filterSectionByView(section, canView))
+        .filter((section) => section.children.length > 0),
+    [canView]
   );
 
   const favouritesMode = useMemo(
@@ -306,8 +311,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const focusedSection = useMemo(() => {
     if (!focusedSectionId || focusedSectionId === 'dashboard') return undefined;
-    return getSectionById(focusedSectionId);
-  }, [focusedSectionId]);
+    const section = getSectionById(focusedSectionId);
+    return section ? filterSectionByView(section, canView) : undefined;
+  }, [focusedSectionId, canView]);
 
   const hubGroupSlug = useMemo(() => {
     const match = location.pathname.match(/^\/hub\/[^/]+\/([^/]+)/);
@@ -322,7 +328,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     [focusedSectionId, location.pathname, moduleSections]
   );
 
-  const allLeaves = useMemo(() => flattenMenuLeaves(), []);
+  const allLeaves = useMemo(
+    () => flattenMenuLeaves().filter((leaf) => canView(leaf.path)),
+    [canView]
+  );
   const activeLeafPathAll = useMemo(
     () => bestLeafPath(allLeaves, location.pathname),
     [allLeaves, location.pathname]
@@ -474,7 +483,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     if (groups) {
       const allTabs = groups.flatMap((group) => group.tabs);
       const covered = new Set(allTabs.flatMap(tabRoutes));
-      const leftovers = sectionLeaves.filter((leaf) => !covered.has(leaf.path));
+      const hiddenUtilitiesTabs = new Set([
+        '/organization/branch-wise-settings',
+        '/settings/general-settings',
+      ]);
+      const leftovers = sectionLeaves.filter(
+        (leaf) =>
+          !covered.has(leaf.path) &&
+          !(section.id === 'utilities' && hiddenUtilitiesTabs.has(leaf.path))
+      );
       const activeTab = activeTabPath(
         [...allTabs, ...leftovers.map((leaf) => leaf.path)],
         location.pathname
@@ -515,9 +532,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         if (isLeaf(child)) return renderTab(child);
 
         const slug = slugify(child.label);
-        const soleLeaf =
-          child.children.length === 1 && isLeaf(child.children[0]) ? child.children[0] : null;
-        const to = soleLeaf ? soleLeaf.path : `/hub/${section.id}/${slug}`;
+        const to = `/hub/${section.id}/${slug}`;
         const Icon = groupIcons[slug] ?? Building2;
         const active = hubGroupSlug === slug || groupHasPath(child, location.pathname);
 

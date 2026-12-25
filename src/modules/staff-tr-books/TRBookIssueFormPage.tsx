@@ -19,7 +19,6 @@ import {
 } from '../../components/masters/MasterForm';
 import { notifyError } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
-import { employeeApi, type EmployeeListItem } from '../../services/employeeService';
 import {
   buildStaffTRBookIssuePayload,
   emptyStaffTRBookIssue,
@@ -27,6 +26,7 @@ import {
   type StaffTRBookIssueRecord,
   type StaffTRBookIssueValues,
   type StaffTRBookLookupItem,
+  type StaffTRBookStaffOption,
 } from '../../services/staffTrBookService';
 
 const LIST_PATH = '/masters/tr-book-issues';
@@ -63,20 +63,15 @@ const schema = Yup.object({
     .test('not-future', 'Allotted Date cannot be in the future', (value) =>
       value ? value <= todayIso() : true
     ),
-  allottedToUserId: Yup.string().required('Allotted To is required'),
+  allottedToStaffId: Yup.string().required('Allotted To is required'),
 });
 
 /*
  * This function is used to define the staffLabel type.
 */
-const staffLabel = (item: EmployeeListItem) => {
-  const name =
-    item.fullName ||
-    `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim() ||
-    item.employeeCode ||
-    `User #${item.userID}`;
-  const code = item.employeeCode ? `${item.employeeCode} - ` : '';
-  return `${code}${name}`;
+const staffLabel = (item: StaffTRBookStaffOption) => {
+  const name = [item.namePrefix, item.staffName].filter(Boolean).join(' ').trim() || item.staffCode;
+  return item.staffCode ? `${item.staffCode} - ${name}` : name;
 };
 
 /*
@@ -89,21 +84,19 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
   const [detail, setDetail] = useState<StaffTRBookIssueRecord | null>(null);
   const [seriesOptions, setSeriesOptions] = useState<string[]>([]);
   const [bookOptions, setBookOptions] = useState<StaffTRBookLookupItem[]>([]);
-  const [staffOptions, setStaffOptions] = useState<EmployeeListItem[]>([]);
+  const [staffOptions, setStaffOptions] = useState<StaffTRBookStaffOption[]>([]);
   const [lookupsLoaded, setLookupsLoaded] = useState(false);
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadLookups = useCallback(async () => {
     try {
-      const [series, staffResult] = await Promise.all([
+      const [series, staff] = await Promise.all([
         staffTrBookIssueApi.lookupSeries(),
-        employeeApi.list({ page: 1, pageSize: 100 }),
+        staffTrBookIssueApi.lookupStaff(),
       ]);
       setSeriesOptions(series);
-      setStaffOptions(
-        (staffResult.data ?? []).filter((item) => (item.employeeStatus ?? 'Active') === 'Active')
-      );
+      setStaffOptions(staff);
     } catch (err: unknown) {
       setSeriesOptions([]);
       setStaffOptions([]);
@@ -161,12 +154,20 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
       entryId: String(detail.entryId ?? ''),
       bookNo: String(detail.bookNo ?? ''),
       allottedDate: detail.allottedDate ? String(detail.allottedDate).slice(0, 10) : '',
-      allottedToUserId: String(detail.allottedToUserId ?? ''),
+      allottedToUserId: detail.allottedToUserId ? String(detail.allottedToUserId) : '',
+      allottedToStaffId: detail.allottedToStaffId
+        ? String(detail.allottedToStaffId)
+        : String(
+            staffOptions.find((item) => item.userId && item.userId === detail.allottedToUserId)?.staffId ?? ''
+          ),
     };
-  }, [detail]);
+  }, [detail, staffOptions]);
 
   return (
     <MasterFormShell
+      codeEntity="staffTrIssue"
+      codeRecordId={issueId}
+      uniqueCodeLabel="Issue Code"
       icon={<BookOpenCheck size={18} />}
       title={isEdit ? 'Edit TR Book Allotment' : 'Allot TR Book'}
       subtitle={
@@ -312,29 +313,29 @@ export default function TRBookIssueFormPage({ mode, issueId }: TRBookIssueFormPa
                       <MasterFieldError name="allottedDate" />
                     </div>
                     <div className="col-12 col-md-8">
-                      <ReqLabel required htmlFor="allottedToUserId">
+                      <ReqLabel required htmlFor="allottedToStaffId">
                         Allotted To
                       </ReqLabel>
                       <Field
                         as="select"
-                        id="allottedToUserId"
-                        name="allottedToUserId"
+                        id="allottedToStaffId"
+                        name="allottedToStaffId"
                         className="form-select"
                       >
                         <option value="">Select staff</option>
                         {staffOptions.map((item) => (
-                          <option key={item.userID} value={item.userID}>
+                          <option key={item.staffId} value={item.staffId}>
                             {staffLabel(item)}
                           </option>
                         ))}
-                        {detail &&
-                        !staffOptions.some((item) => item.userID === detail.allottedToUserId) ? (
-                          <option value={detail.allottedToUserId}>
-                            {detail.allottedToName ?? `User #${detail.allottedToUserId}`}
+                        {detail?.allottedToStaffId &&
+                        !staffOptions.some((item) => item.staffId === detail.allottedToStaffId) ? (
+                          <option value={detail.allottedToStaffId}>
+                            {detail.allottedToName ?? `Staff #${detail.allottedToStaffId}`}
                           </option>
                         ) : null}
                       </Field>
-                      <MasterFieldError name="allottedToUserId" />
+                      <MasterFieldError name="allottedToStaffId" />
                     </div>
                   </div>
                 </MasterSection>

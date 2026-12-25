@@ -193,14 +193,41 @@
 }
 
 .sc-btn--success {
-  background: #15803d;
+  background: #16a34a;
+  border-color: #16a34a;
   color: #fff;
-  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.25);
+  box-shadow: 0 6px 14px rgba(22, 163, 74, 0.24);
+}
+
+.sc-btn--cancel {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(220, 38, 38, 0.22);
+}
+
+.sc-btn--list {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.24);
 }
 
 .sc-btn--primary:hover:not(:disabled),
 .sc-btn--success:hover:not(:disabled) {
   filter: brightness(1.06);
+  color: #fff;
+}
+
+.sc-btn--cancel:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+
+.sc-btn--list:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
   color: #fff;
 }
 

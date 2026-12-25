@@ -1,0 +1,62 @@
+/* Staff Management keeps title, filters, and actions on one header row. */
+
+.cg-list-page--staff .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.cg-list-page--staff .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cg-list-page--staff .cg-list-header.is-custom-date .cg-list-filters {
+  flex: 1 0 auto;
+  min-width: max-content;
+}
+
+.cg-list-page--staff .cg-list-filters .cg-filter-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cg-list-page--staff .cg-list-header.is-custom-date .cg-list-filters .cg-filter-field {
+  flex: 0 0 auto;
+}
+
+.cg-list-page--staff .cg-list-filters .cg-filter-field span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.cg-list-page--staff .cg-list-filters .cg-filter-field select {
+  min-width: 108px;
+}
+
+.cg-list-page--staff .cg-list-filters .staff-status-field {
+  flex: 0 0 auto;
+}
+
+.cg-list-page--staff .cg-list-filters .staff-date-field input[type='date'] {
+  width: 128px;
+  min-width: 128px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
+
+.cg-list-page--staff .cg-list-header-right {
+  flex: 0 0 auto;
+  margin-left: 0;
+}

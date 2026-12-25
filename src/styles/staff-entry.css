@@ -1,0 +1,412 @@
+/* Staff Registration matched to Chit Group Entry. */
+
+.staff-entry-page .cg-entry-title {
+  text-transform: uppercase;
+}
+
+.staff-entry-page .staff-details-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 18px;
+}
+
+.staff-entry-page .staff-details-grid::before,
+.staff-entry-page .staff-details-grid::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: #000000;
+  pointer-events: none;
+}
+
+.staff-entry-page .staff-details-grid::before {
+  left: 33.333%;
+  transform: translateX(-50%);
+}
+
+.staff-entry-page .staff-details-grid::after {
+  left: 66.666%;
+  transform: translateX(-50%);
+}
+
+.staff-entry-page .staff-details-grid .cg-entry-row {
+  grid-template-columns: 128px 8px minmax(0, 1fr);
+}
+
+.staff-entry-page .staff-details-grid .cg-entry-control,
+.staff-entry-page .staff-details-grid .cg-entry-control:has(.gr-media),
+.staff-entry-page .staff-details-grid .cg-entry-control:has(.staff-entry-split) {
+  width: 100%;
+  max-width: none;
+}
+
+.staff-entry-page .cg-entry-row {
+  grid-template-columns: 168px 10px minmax(0, 1fr);
+  min-height: 28px;
+  align-items: center;
+}
+
+.staff-entry-page .cg-entry-control {
+  display: block;
+  width: min(240px, 100%);
+  max-width: 240px;
+}
+
+.staff-entry-page .cg-entry-control:has(.gr-media),
+.staff-entry-page .cg-entry-control:has(.staff-entry-split) {
+  width: min(280px, 100%);
+  max-width: 280px;
+}
+
+.staff-entry-page .cg-entry-control > input,
+.staff-entry-page .cg-entry-control > select,
+.staff-entry-page .cg-entry-control .cg-entry-date,
+.staff-entry-page .cg-entry-control .gr-media,
+.staff-entry-page .cg-entry-control .staff-entry-split,
+.staff-entry-page .cg-entry-date {
+  width: 100%;
+  min-width: 0;
+}
+
+.staff-entry-split {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.staff-entry-page .cg-entry-form input[type='radio'] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  accent-color: #2563eb;
+}
+
+.staff-entry-page .cg-entry-form input[type='password'],
+.staff-entry-page .cg-entry-form input[type='email'],
+.staff-entry-page .staff-entry-table input[type='text'] {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  text-align: center;
+  box-shadow: none;
+  outline: none;
+}
+
+.staff-entry-page .cg-entry-form input[type='password']:focus,
+.staff-entry-page .cg-entry-form input[type='email']:focus,
+.staff-entry-page .staff-entry-table input[type='text']:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.staff-entry-page .account-entry-radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px 16px;
+  min-height: 28px;
+}
+
+.staff-entry-page .account-entry-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.staff-entry-addresses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 4px 8px 8px;
+}
+
+.staff-entry-card {
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.staff-entry-card h4 {
+  margin: 0 0 4px;
+  padding: 2px 4px 4px;
+  border-bottom: 1px solid #94a3b8;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.staff-entry-card .cg-entry-row {
+  grid-template-columns: 92px 8px minmax(0, 1fr);
+}
+
+.staff-entry-card .cg-entry-control {
+  width: 100%;
+  max-width: none;
+}
+
+.staff-entry-table-wrap {
+  padding: 4px 10px 8px;
+  overflow-x: auto;
+}
+
+.staff-entry-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 6px;
+  background: #ffffff;
+}
+
+.staff-entry-table th,
+.staff-entry-table td {
+  padding: 4px;
+  border: 1px solid #cbd5e1;
+  vertical-align: middle;
+}
+
+.staff-entry-table th {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.staff-entry-table th:empty,
+.staff-entry-table td:has(.staff-row-del) {
+  width: 42px;
+  text-align: center;
+}
+
+.staff-entry-table input[type='text'],
+.staff-entry-table .cg-entry-date,
+.staff-entry-table .staff-file-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.staff-entry-table .cg-entry-date {
+  min-width: 0;
+}
+
+.staff-entry-page .staff-add-btn,
+.staff-entry-page .staff-row-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-entry-page .staff-add-btn {
+  border: 1px solid #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.staff-entry-page .staff-row-del {
+  width: 28px;
+  padding: 0;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.staff-file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.staff-file-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-file-btn input,
+.staff-entry-page .gr-media input[type='file'] {
+  display: none;
+}
+
+.gr-media {
+  width: 100%;
+}
+
+.gr-media-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 6px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.gr-media-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #94a3b8;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.gr-media-box.is-signature .gr-media-thumb {
+  width: 78px;
+}
+
+.gr-media-thumb:disabled {
+  cursor: default;
+}
+
+.gr-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gr-media-box.is-signature .gr-media-thumb img {
+  object-fit: contain;
+}
+
+.gr-media-zoom {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+  color: #fff;
+  opacity: 0;
+}
+
+.gr-media-thumb:hover .gr-media-zoom {
+  opacity: 1;
+}
+
+.gr-media-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gr-media-name {
+  font-size: 11px;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gr-media-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-entry-page .gr-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 1180px) {
+  .staff-entry-page .staff-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .staff-entry-page .staff-details-grid::before {
+    left: 50%;
+  }
+
+  .staff-entry-page .staff-details-grid::after {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .staff-entry-addresses {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .staff-entry-page .staff-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-entry-page .staff-details-grid::before,
+  .staff-entry-page .staff-details-grid::after {
+    display: none;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 861px) {
+  .staff-entry-page .cg-entry-form input[type='password'],
+  .staff-entry-page .cg-entry-form input[type='email'],
+  .staff-entry-page .staff-entry-table input[type='text'] {
+    height: 24px;
+    line-height: 22px;
+  }
+}

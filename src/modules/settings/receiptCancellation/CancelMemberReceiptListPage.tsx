@@ -48,7 +48,7 @@ export default function CancelMemberReceiptListPage() {
     groups.forEach((group) => {
       const code = group.groupCode || group.groupName;
       if (code && !codes.has(code)) {
-        codes.set(code, group.groupCode ? `${group.groupCode} — ${group.groupName}` : group.groupName);
+        codes.set(code, group.groupCode || group.groupName);
       }
     });
     return Array.from(codes, ([value, label]) => ({ value, label }));
@@ -56,8 +56,10 @@ export default function CancelMemberReceiptListPage() {
 
   return (
     <TxnListPage<ReceiptCancellationRecord>
+      classic
+      pageClassName="cg-list-page--cancel-receipts"
       icon={<FileX2 size={18} />}
-      title="Cancel Member Receipts List"
+      title="Cancel Member Receipts Entry List"
       entityLabel="cancelled receipt"
       entryPath={ENTRY_PATH}
       addLabel="Cancel Receipt"

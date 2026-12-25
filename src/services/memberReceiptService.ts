@@ -284,7 +284,7 @@ export const emptyMemberReceiptForm = (
   trNo: '',
   trDate: '',
   collectionAgentId: '',
-  debitToLabel: 'CASH ON HAND',
+  debitToLabel: receiptType === 'DailyAdj' ? '' : 'CASH ON HAND',
   debitAccountId: '',
   receiptAmount: '',
   incentive: '0',
@@ -338,7 +338,9 @@ export const recordToForm = (record: MemberReceiptRecord): MemberReceiptFormValu
   trNo: record.trNo ?? '',
   trDate: record.trDate ? String(record.trDate).slice(0, 10) : '',
   collectionAgentId: record.collectionAgentId ? String(record.collectionAgentId) : '',
-  debitToLabel: record.debitToLabel ?? 'CASH ON HAND',
+  debitToLabel:
+    record.debitToLabel ??
+    ((record.mode || record.paymentMode || 'Cash') === 'Cash' ? 'CASH ON HAND' : ''),
   debitAccountId: record.debitAccountId ? String(record.debitAccountId) : '',
   receiptAmount: String(record.receiptAmount ?? 0),
   incentive: String(record.incentive ?? 0),

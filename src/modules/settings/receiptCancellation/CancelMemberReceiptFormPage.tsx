@@ -5,30 +5,26 @@
  * @description This file contains the cancel member receipt form page for the settings receipt cancellation.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import {
-  AlertTriangle,
-  Building2,
-  FileX2,
-  IndianRupee,
-  ReceiptText,
-  Save,
-  UserRound,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { AlertTriangle, FileX2, IndianRupee, UserRound } from 'lucide-react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
-import { ConfirmDialog, notifySuccess } from '../../../components/ui';
+import { ConfirmDialog } from '../../../components/ui';
+import { useChitReceiptModal } from '../../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromCancelReceipt } from '../../../components/receipts/chitReceiptModel';
+import TxnEntryActions from '../../../components/transactions/TxnEntryActions';
+import { finishTxnSave, useTxnSaveMode, type TxnSaveMode } from '../../../components/transactions/txnSaveMode';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../../services/chitGroupService';
 import { receiptCancellationApi } from '../../../services/receiptCancellationService';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/chit-group-list.css';
+import '../../../styles/enrollment-list.css';
+import '../../../styles/legal-entry.css';
+import '../../../styles/master-crud.css';
+import '../../../styles/member-receipt.css';
+import '../../../styles/receipt-entry.css';
 import {
   money,
   moneyField,
@@ -36,8 +32,11 @@ import {
   sanitizeMoney,
   todayIso,
 } from '../../member-receipts/receiptFormUtils';
-import '../../../styles/chit-group-list.css';
-import '../../../styles/enrollment-list.css';
+import { DateField, EntryError, EntryRow } from '../../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryTitle,
+} from '../../suiteFileMasters/suitFileEntry';
 import '../../utilities/utilityTools.css';
 
 const LIST_PATH = '/settings/receipt-cancellation';
@@ -140,6 +139,7 @@ const receiptLabel = (values: FormValues) =>
 type PendingSave = {
   values: FormValues;
   helpers: FormikHelpers<FormValues>;
+  mode: TxnSaveMode;
   resolve: () => void;
 };
 
@@ -153,7 +153,17 @@ export default function CancelMemberReceiptFormPage() {
   const [pending, setPending] = useState<PendingSave | null>(null);
   const [saving, setSaving] = useState(false);
   const [reasons, setReasons] = useState<string[]>(DEFAULT_REASONS);
-  const submitModeRef = useRef<'save' | 'save-new'>('save');
+  const saveMode = useTxnSaveMode();
+  const [printFlash, setPrintFlash] = useState<string | null>(null);
+  const receiptModal = useChitReceiptModal(() => {
+    if (!printFlash) return;
+    const flash = printFlash;
+    setPrintFlash(null);
+    navigate(LIST_PATH, { state: { flash } });
+  });
+  const openReceiptSlip = (values: FormValues) => {
+    void receiptModal.showAsync(async () => slipFromCancelReceipt(values, await loadReceiptCompany()));
+  };
 
   useEffect(() => {
     void receiptCancellationApi
@@ -180,7 +190,7 @@ export default function CancelMemberReceiptFormPage() {
 
   const runSave = async () => {
     if (!pending) return;
-    const { values, helpers } = pending;
+    const { values, helpers, mode } = pending;
     setSaving(true);
     try {
       await receiptCancellationApi.create({
@@ -201,90 +211,75 @@ export default function CancelMemberReceiptFormPage() {
         cancellationStatus: 'Cancelled',
       });
       const message = `Receipt ${receiptLabel(values)} cancelled successfully.`;
-      if (submitModeRef.current === 'save-new') {
-        notifySuccess(message);
-        helpers.resetForm({
-          values: { ...emptyForm(), branchId: values.branchId, receiptDate: values.receiptDate },
-        });
-        closePending();
-      } else {
-        closePending();
-        navigate(LIST_PATH, { state: { flash: message } });
+      closePending();
+      if (mode === 'print') {
+        setPrintFlash(message);
+        openReceiptSlip(values);
+        return;
       }
+      await finishTxnSave({
+        mode,
+        isEdit: false,
+        flash: message,
+        listPath: LIST_PATH,
+        navigate,
+        print: () => openReceiptSlip(values),
+        resetForNew: () => {
+          helpers.resetForm({
+            values: { ...emptyForm(), branchId: values.branchId, receiptDate: values.receiptDate },
+          });
+        },
+      });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save cancellation.'));
       closePending();
     } finally {
-      submitModeRef.current = 'save';
       setSaving(false);
     }
   };
 
   return (
-    <MasterFormShell
-      icon={<FileX2 size={18} />}
-      title="Cancel Member Receipt"
-      subtitle="Utilities → Cancel Member Receipts Entry"
-      listPath={LIST_PATH}
-    >
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
       <Formik<FormValues>
         initialValues={initialValues}
         validationSchema={schema}
         onSubmit={(values, helpers) =>
           new Promise<void>((resolve) => {
             helpers.setStatus(null);
-            setPending({ values, helpers, resolve });
+            setPending({ values, helpers, mode: saveMode.take(), resolve });
           })
         }
       >
-        {({ values, errors, touched, isSubmitting, status, submitForm, setValues }) => {
-          const invalid = (name: keyof FormValues) =>
-            touched[name] && errors[name] ? ' is-invalid' : '';
+        {({ values, isSubmitting, status, submitForm, setValues }) => {
           const branchGroups = values.branchId
             ? groups.filter((group) => group.branchId === Number(values.branchId))
             : [];
           const branchName =
             branches.find((branch) => String(branch.branchID) === values.branchId)?.branchName ?? '';
-          const textInput = (
-            name: keyof FormValues,
-            label: string,
-            options: { required?: boolean; maxLength: number; col: string; placeholder?: string; list?: string }
-          ) => (
-            <div className={options.col}>
-              <ReqLabel required={options.required} htmlFor={name}>
-                {label}
-              </ReqLabel>
-              <Field
-                id={name}
-                name={name}
-                maxLength={options.maxLength}
-                placeholder={options.placeholder}
-                list={options.list}
-                className={`form-control${invalid(name)}`}
-              />
-              <MasterFieldError name={name} />
-            </div>
-          );
 
           return (
-            <Form noValidate>
-              <div className="rc-entry-grid">
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<FileX2 size={18} aria-hidden="true" />}
+                title="Cancel Member Receipt"
+                entity="receiptCancellation"
+                codeLabel="Cancellation Code"
+              />
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
                 <div className="rc-entry-main">
-                  <MasterSection
-                    icon={<Building2 size={15} />}
-                    title="Receipt Details"
-                    hint="Enter the receipt exactly as it was issued — series, number, mode and date."
-                  >
-                    <div className="row g-2 g-md-3">
-                      <div className="col-12 col-md-6">
-                        <ReqLabel required htmlFor="branchId">
-                          Branch
-                        </ReqLabel>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileX2 size={15} aria-hidden="true" />
+                      Cancel Member Receipt
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
                         <Field
                           as="select"
-                          id="branchId"
                           name="branchId"
-                          className={`form-select${invalid('branchId')}`}
                           onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                             const branchId = event.target.value;
                             void setValues((cur) => ({ ...cur, branchId }));
@@ -297,143 +292,152 @@ export default function CancelMemberReceiptFormPage() {
                             </option>
                           ))}
                         </Field>
-                        <MasterFieldError name="branchId" />
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <ReqLabel required htmlFor="receiptDate">
-                          Date Of Receipt
-                        </ReqLabel>
-                        <Field
-                          id="receiptDate"
-                          name="receiptDate"
-                          type="date"
-                          max={todayIso()}
-                          className={`form-control${invalid('receiptDate')}`}
-                        />
-                        <MasterFieldError name="receiptDate" />
-                      </div>
-                      <div className="col-12 col-md-4">
-                        <ReqLabel required htmlFor="mode">
-                          Mode
-                        </ReqLabel>
-                        <Field as="select" id="mode" name="mode" className={`form-select${invalid('mode')}`}>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Date Of Receipt" required>
+                        <DateField name="receiptDate" />
+                        <EntryError name="receiptDate" />
+                      </EntryRow>
+                      <EntryRow label="Subscriber" required>
+                        <Field name="subscriberName" maxLength={150} placeholder="Subscriber name" />
+                        <EntryError name="subscriberName" />
+                      </EntryRow>
+                      <EntryRow label="Group & Tkt No" required>
+                        <span className="rc-group-ticket sf-group-ticket">
+                          <Field
+                            name="groupCode"
+                            maxLength={80}
+                            placeholder={values.branchId ? 'Group code' : 'Select branch first'}
+                            list={branchGroups.length ? 'cancel-receipt-groups' : undefined}
+                          />
+                          <Field name="ticketNumber" maxLength={40} aria-label="Ticket number" />
+                        </span>
+                        <EntryError name="groupCode" />
+                        <EntryError name="ticketNumber" />
+                      </EntryRow>
+                      {branchGroups.length ? (
+                        <datalist id="cancel-receipt-groups">
+                          {branchGroups.map((group) => (
+                            <option key={group.groupId} value={group.groupCode || group.groupName}>
+                              {group.groupName}
+                            </option>
+                          ))}
+                        </datalist>
+                      ) : null}
+                      <EntryRow label="Mode" required>
+                        <Field as="select" name="mode">
                           {MODES.map((mode) => (
                             <option key={mode} value={mode}>
                               {mode}
                             </option>
                           ))}
                         </Field>
-                        <MasterFieldError name="mode" />
-                      </div>
-                      <div className="col-6 col-md-4">
-                        <ReqLabel htmlFor="receiptSeries">Receipt Series</ReqLabel>
-                        <Field
-                          id="receiptSeries"
-                          name="receiptSeries"
-                          maxLength={10}
-                          placeholder="e.g. A"
-                          className={`form-control${invalid('receiptSeries')}`}
-                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                            const receiptSeries = event.target.value.toUpperCase();
-                            void setValues((cur) => ({ ...cur, receiptSeries }));
-                          }}
-                        />
-                        <MasterFieldError name="receiptSeries" />
-                      </div>
-                      <div className="col-6 col-md-4">
-                        <ReqLabel required htmlFor="receiptNo">
-                          Receipt No
-                        </ReqLabel>
-                        <Field
-                          id="receiptNo"
-                          name="receiptNo"
-                          inputMode="numeric"
-                          maxLength={10}
-                          className={`form-control${invalid('receiptNo')}`}
-                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                            const receiptNo = event.target.value.replace(/\D/g, '');
-                            void setValues((cur) => ({ ...cur, receiptNo }));
-                          }}
-                        />
-                        <MasterFieldError name="receiptNo" />
-                      </div>
+                        <EntryError name="mode" />
+                      </EntryRow>
+                      <EntryRow label="Receipt No" required>
+                        <span className="rc-receipt-pair">
+                          <Field name="receiptSeries">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                maxLength={10}
+                                placeholder="Series"
+                                aria-label="Receipt series"
+                                onChange={(event) =>
+                                  void setValues((cur) => ({
+                                    ...cur,
+                                    receiptSeries: event.target.value.toUpperCase(),
+                                  }))
+                                }
+                                onBlur={field.onBlur}
+                              />
+                            )}
+                          </Field>
+                          <Field name="receiptNo">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                inputMode="numeric"
+                                maxLength={10}
+                                placeholder="Receipt no"
+                                aria-label="Receipt number"
+                                onChange={(event) =>
+                                  void setValues((cur) => ({
+                                    ...cur,
+                                    receiptNo: event.target.value.replace(/\D/g, ''),
+                                  }))
+                                }
+                                onBlur={field.onBlur}
+                              />
+                            )}
+                          </Field>
+                        </span>
+                        <EntryError name="receiptSeries" />
+                        <EntryError name="receiptNo" />
+                      </EntryRow>
                     </div>
-                  </MasterSection>
+                  </section>
 
-                  <MasterSection
-                    icon={<UserRound size={15} />}
-                    title="Subscriber"
-                    hint="Group suggestions are based on the selected branch; any group code can be typed."
-                  >
-                    <div className="row g-2 g-md-3">
-                      {textInput('subscriberName', 'Subscriber', {
-                        required: true,
-                        maxLength: 150,
-                        col: 'col-12 col-md-6',
-                        placeholder: 'Subscriber name',
-                      })}
-                      {textInput('groupCode', 'Group', {
-                        required: true,
-                        maxLength: 80,
-                        col: 'col-8 col-md-4',
-                        placeholder: values.branchId ? 'Group code' : 'Select branch first',
-                        list: branchGroups.length ? 'cancel-receipt-groups' : undefined,
-                      })}
-                      {textInput('ticketNumber', 'Tkt No', {
-                        required: true,
-                        maxLength: 40,
-                        col: 'col-4 col-md-2',
-                      })}
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <IndianRupee size={15} aria-hidden="true" />
+                      Receipt Amount, Installments & Charges
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Receipt Amount" required>
+                        <Field name="receiptAmount">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              inputMode="decimal"
+                              placeholder="0.00"
+                              onChange={(event) =>
+                                void setValues((cur) => ({
+                                  ...cur,
+                                  receiptAmount: sanitizeMoney(event.target.value),
+                                }))
+                              }
+                              onBlur={field.onBlur}
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="receiptAmount" />
+                      </EntryRow>
                     </div>
-                    {branchGroups.length ? (
-                      <datalist id="cancel-receipt-groups">
-                        {branchGroups.map((group) => (
-                          <option key={group.groupId} value={group.groupCode || group.groupName}>
-                            {group.groupName}
-                          </option>
-                        ))}
-                      </datalist>
-                    ) : null}
-                  </MasterSection>
+                  </section>
 
-                  <MasterSection icon={<IndianRupee size={15} />} title="Receipt Amount">
-                    <div className="row g-2 g-md-3">
-                      <div className="col-12 col-md-4">
-                        <ReqLabel required htmlFor="receiptAmount">
-                          Receipt Amount (₹)
-                        </ReqLabel>
-                        <Field
-                          id="receiptAmount"
-                          name="receiptAmount"
-                          inputMode="decimal"
-                          placeholder="0.00"
-                          className={`form-control text-end${invalid('receiptAmount')}`}
-                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                            const receiptAmount = sanitizeMoney(event.target.value);
-                            void setValues((cur) => ({ ...cur, receiptAmount }));
-                          }}
-                        />
-                        <MasterFieldError name="receiptAmount" />
-                      </div>
-                    </div>
-                  </MasterSection>
-
-                  <MasterSection
-                    icon={<FileX2 size={15} />}
-                    title="Reason For Cancellation"
-                    hint="Recorded with the cancellation for audit."
-                  >
-                    <div className="row g-2 g-md-3">
-                      <div className="col-12 col-md-4">
-                        <ReqLabel required htmlFor="cancellationReason">
-                          Reason
-                        </ReqLabel>
-                        <Field
-                          as="select"
-                          id="cancellationReason"
-                          name="cancellationReason"
-                          className={`form-select${invalid('cancellationReason')}`}
-                        >
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Reason For Cancellation
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Reason" required>
+                        <Field as="select" name="cancellationReason">
                           <option value="">Select reason</option>
                           {reasons.map((reason) => (
                             <option key={reason} value={reason}>
@@ -441,104 +445,57 @@ export default function CancelMemberReceiptFormPage() {
                             </option>
                           ))}
                         </Field>
-                        <MasterFieldError name="cancellationReason" />
-                      </div>
-                      <div className="col-12 col-md-8">
-                        <ReqLabel required htmlFor="additionalRemarks">
-                          Remarks
-                        </ReqLabel>
+                        <EntryError name="cancellationReason" />
+                      </EntryRow>
+                      <EntryRow label="Remarks" required>
                         <Field
                           as="textarea"
-                          id="additionalRemarks"
                           name="additionalRemarks"
-                          rows={2}
+                          rows={3}
                           maxLength={250}
                           placeholder="Describe why this receipt is being cancelled"
-                          className={`form-control${invalid('additionalRemarks')}`}
                         />
-                        <div className="d-flex justify-content-between">
-                          <MasterFieldError name="additionalRemarks" />
-                          <small className="text-muted ms-auto">{values.additionalRemarks.length}/250</small>
-                        </div>
-                      </div>
+                        <EntryError name="additionalRemarks" />
+                      </EntryRow>
                     </div>
-                  </MasterSection>
+                  </section>
                 </div>
 
-                <aside className="rc-entry-side">
-                  <div className="rc-side-card">
-                    <div className="rc-side-head">
-                      <span className="rc-side-avatar" aria-hidden="true">
-                        <ReceiptText size={16} />
-                      </span>
-                      <div>
-                        <div className="rc-side-name">
-                          {receiptLabel(values) ? `Receipt ${receiptLabel(values)}` : 'No receipt entered'}
-                        </div>
-                        <div className="rc-side-sub">{branchName || 'Select a branch'}</div>
-                      </div>
-                    </div>
-
-                    <div className="rc-side-stats">
-                      <div className="rc-side-stat is-red">
-                        <span>Amount</span>
-                        <strong>₹{money(num(values.receiptAmount))}</strong>
-                      </div>
-                      <div className="rc-side-stat is-blue">
-                        <span>Mode</span>
-                        <strong>{values.mode || '—'}</strong>
-                      </div>
-                    </div>
-
-                    <dl className="rc-side-meta">
-                      <dt>Subscriber</dt>
-                      <dd>{values.subscriberName.trim() || '—'}</dd>
-                      <dt>Group / Tkt</dt>
-                      <dd>
-                        {values.groupCode.trim() || '—'} / {values.ticketNumber.trim() || '—'}
-                      </dd>
-                      <dt>Receipt date</dt>
-                      <dd>{values.receiptDate ? values.receiptDate.split('-').reverse().join('/') : '—'}</dd>
-                      <dt>Reason</dt>
-                      <dd>{values.cancellationReason || '—'}</dd>
-                      <dt>Status</dt>
-                      <dd>
-                        <span className="enr-status is-inactive">Cancelled</span>
-                      </dd>
-                    </dl>
-
-                    <div className="ut-note is-warn">
-                      <AlertTriangle size={15} />
-                      <span>
-                        Saving records this receipt as <strong>cancelled and approved</strong>. Please
-                        double-check the receipt number and amount before saving.
-                      </span>
-                    </div>
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Receipt Information',
+                      lines: [
+                        ['Branch', branchName],
+                        ['Receipt', receiptLabel(values)],
+                        ['Date', values.receiptDate ? values.receiptDate.split('-').reverse().join('/') : ''],
+                        ['Subscriber', values.subscriberName.trim()],
+                        ['Group / Tkt', `${values.groupCode.trim() || '—'} / ${values.ticketNumber.trim() || '—'}`],
+                        ['Mode', values.mode],
+                        ['Amount', values.receiptAmount ? `₹${money(num(values.receiptAmount))}` : ''],
+                        ['Reason', values.cancellationReason],
+                        ['Status', 'Cancelled'],
+                      ],
+                    },
+                  ]}
+                >
+                  <div className="ut-note is-warn">
+                    <AlertTriangle size={15} />
+                    <span>
+                      Saving records this receipt as <strong>cancelled and approved</strong>. Check the
+                      receipt number and amount before saving.
+                    </span>
                   </div>
-                </aside>
+                </SuitFileEntrySide>
               </div>
 
-              <MasterFormActions
-                submitting={isSubmitting}
-                status={typeof status === 'string' ? status : null}
+              <TxnEntryActions
+                isSubmitting={isSubmitting || saving}
                 saveLabel="Save"
-                onCancel={() => navigate(LIST_PATH)}
-                extra={
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--soft-primary"
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      submitModeRef.current = 'save-new';
-                      void submitForm().finally(() => {
-                        submitModeRef.current = 'save';
-                      });
-                    }}
-                  >
-                    <Save size={15} />
-                    Save &amp; New
-                  </button>
-                }
+                listPath={LIST_PATH}
+                onPrint={() => openReceiptSlip(values)}
+                saveMode={saveMode}
+                submitForm={submitForm}
               />
             </Form>
           );
@@ -559,11 +516,11 @@ export default function CancelMemberReceiptFormPage() {
         busy={saving}
         onCancel={() => {
           if (saving) return;
-          submitModeRef.current = 'save';
           closePending();
         }}
         onConfirm={() => void runSave()}
       />
-    </MasterFormShell>
+      {receiptModal.modal}
+    </div>
   );
 }

@@ -32,6 +32,8 @@ import {
   type DesignationFormValues,
   type DesignationRecord,
 } from '../../../services/designationService';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../../components/layout/EntryUniqueCode';
+import { StatusBadge } from '../../../components/ui';
 import '../../../styles/employee-form.css';
 import '../../../styles/employee-list.css';
 
@@ -166,6 +168,11 @@ export default function DesignationPage() {
     }
   };
 
+  const uniqueCode = useEntryUniqueCode(
+    panelOpen && panelMode === 'create' ? 'designation' : undefined,
+    editing?.designationCode
+  );
+
   const initialValues: DesignationFormValues = editing
     ? {
         designationCode: editing.designationCode ?? '',
@@ -179,7 +186,7 @@ export default function DesignationPage() {
         description: editing.description ?? '',
         status: editing.status ?? 'Active',
       }
-    : emptyDesignationForm();
+    : { ...emptyDesignationForm(), designationCode: uniqueCode.code };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const panelTitle =
@@ -295,13 +302,7 @@ export default function DesignationPage() {
                     <td>{record.jobLevel || '-'}</td>
                     <td>{record.employeeCount}</td>
                     <td>
-                      <span
-                        className={`badge ${
-                          record.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'
-                        }`}
-                      >
-                        {record.status}
-                      </span>
+                      <StatusBadge>{record.status}</StatusBadge>
                     </td>
                     <td>
                       <div className="d-flex justify-content-end gap-2">
@@ -393,6 +394,10 @@ export default function DesignationPage() {
               </p>
             </div>
           </div>
+          <EntryUniqueCode
+            label="Designation Code"
+            value={editing?.designationCode || uniqueCode.code}
+          />
           <button
             type="button"
             className="btn btn-sm btn-light branch-offcanvas-close"

@@ -131,7 +131,7 @@ const initials = (name: string | null) => {
  * This function is used to define the statusPill type.
 */
 const statusPill = (status: string) => (
-  <span className={`sec-pill ${status === 'Active' ? 'sec-pill--success' : 'sec-pill--muted'}`}>{status}</span>
+  <span className={`sec-pill ${status === 'Active' ? 'sec-pill--success' : 'sec-pill--danger'}`}>{status}</span>
 );
 
 /*
@@ -402,7 +402,7 @@ export default function EmployeeRegisterPage() {
                   colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
-                  emptyText="No employees found. Register employees from HR Management → Employee Registration."
+                  emptyText="No employees found. Register employees from Human Resource → Employee Registration."
                 />
                 {!loading
                   ? pageRows.map((row, index) => (

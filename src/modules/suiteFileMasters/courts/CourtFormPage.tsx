@@ -1,22 +1,16 @@
 /**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
- * @since 14/12/2026
- * @description This file contains the court form page for the suite file masters courts.
+ * @since 23/12/2026
+ * @description Court entry matched to Chit Group Entry.
  */
 import { Formik, Form, Field } from 'formik';
 import { Gavel } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../../components/ui';
 import api from '../../../services/apiClient';
 import { getApiMessage, unwrapApiData } from '../../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
@@ -26,12 +20,12 @@ import {
   type CourtFormValues,
   type CourtRecord,
 } from '../../../services/courtService';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/legal-entry.css';
+import { EntryError, EntryRow, LegalEntryActions } from '../legalEntry';
 
 const LIST_PATH = '/suite-file-masters/courts';
 
-/*
- * This function is used to define the PlaceCityOption type.
-*/
 type PlaceCityOption = { cityId: number; cityName: string };
 
 const schema = Yup.object({
@@ -41,9 +35,6 @@ const schema = Yup.object({
   cityName: Yup.string().trim().required('City is required').max(100),
 });
 
-/*
- * This function is used to define the recordToForm type.
-*/
 const recordToForm = (record: CourtRecord): CourtFormValues => ({
   courtCode: record.courtCode ?? '',
   courtName: record.courtName ?? '',
@@ -54,9 +45,6 @@ const recordToForm = (record: CourtRecord): CourtFormValues => ({
   status: record.status ?? 'Active',
 });
 
-/*
- * This function is used to define the CourtFormPage type.
-*/
 export default function CourtFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -133,73 +121,90 @@ export default function CourtFormPage() {
     return values;
   }, [record, cities]);
 
+  if (isEdit && loadingRecord) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="legal-entry-state">
+          <LoadingSpinner label="Loading court…" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<Gavel size={18} />}
-      title={title}
-      subtitle="Courts where the chit company files suits against subscribers."
-      listPath={LIST_PATH}
-      listLabel="Courts"
-    >
-      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
-      {!(isEdit && loadingRecord) && !loadError ? (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            helpers.setStatus(null);
-            try {
-              const selectedCity = cities.find((city) => String(city.cityId) === values.cityId);
-              const cityName = (
-                cityDropdown ? selectedCity?.cityName ?? values.cityName : values.cityName
-              ).trim();
-              const payload = {
-                courtCode: values.courtCode.trim() || null,
-                courtName: values.courtName.trim(),
-                courtShort: values.courtShort.trim(),
-                branchId: Number(values.branchId),
-                cityId: values.cityId ? Number(values.cityId) : null,
-                cityName: cityName || null,
-                status: values.status || 'Active',
-              };
-              if (isEdit && courtId) {
-                await courtApi.update(courtId, payload);
-              } else {
-                await courtApi.create(payload);
-              }
-              navigate(LIST_PATH, {
-                state: { flash: `Court ${isEdit ? 'updated' : 'created'} successfully.` },
-              });
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save court.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page legal-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          helpers.setStatus(null);
+          try {
+            const selectedCity = cities.find((city) => String(city.cityId) === values.cityId);
+            const cityName = (
+              cityDropdown ? selectedCity?.cityName ?? values.cityName : values.cityName
+            ).trim();
+            const payload = {
+              courtCode: values.courtCode.trim() || null,
+              courtName: values.courtName.trim(),
+              courtShort: values.courtShort.trim(),
+              branchId: Number(values.branchId),
+              cityId: values.cityId ? Number(values.cityId) : null,
+              cityName: cityName || null,
+              status: values.status || 'Active',
+            };
+            if (isEdit && courtId) {
+              await courtApi.update(courtId, payload);
+            } else {
+              await courtApi.create(payload);
             }
-          }}
-        >
-          {({ isSubmitting, status, setFieldValue }) => (
-            <Form noValidate>
-              <MasterSection icon={<Gavel size={15} />} title="Court Details">
-                <div className="row g-2 g-md-3">
-                  {isEdit ? (
-                    <div className="col-12 col-md-6 col-lg-4">
-                      <ReqLabel htmlFor="courtCode">Court Code</ReqLabel>
-                      <Field id="courtCode" name="courtCode" className="form-control" disabled />
-                    </div>
-                  ) : null}
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="branchId">
-                      Branch
-                    </ReqLabel>
-                    <Field
-                      as="select"
-                      id="branchId"
-                      name="branchId"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
+            navigate(LIST_PATH, {
+              state: { flash: `Court ${isEdit ? 'updated' : 'created'} successfully.` },
+            });
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save court.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ isSubmitting, status, setFieldValue }) => (
+          <Form className="cg-entry-form" noValidate>
+            <div className="entry-titlebar">
+              <h2 className="cg-entry-title">
+                <span className="cg-entry-title-line" aria-hidden="true" />
+                <Gavel size={18} aria-hidden="true" />
+                <span>{title}</span>
+                <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+              </h2>
+              <EntryUniqueCode
+                entity="court"
+                label="Court Code"
+                value={record?.courtCode}
+                recordId={courtId}
+              />
+            </div>
+
+            {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Gavel size={15} aria-hidden="true" />
+                Court Details
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Branch" required>
+                    <Field as="select" name="branchId" disabled={readOnly}>
                       <option value="">Select branch</option>
                       {branches.map((branch) => (
                         <option key={branch.branchID} value={String(branch.branchID)}>
@@ -207,50 +212,27 @@ export default function CourtFormPage() {
                         </option>
                       ))}
                     </Field>
-                    <MasterFieldError name="branchId" />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="courtName">
-                      Court Name
-                    </ReqLabel>
-                    <Field
-                      id="courtName"
-                      name="courtName"
-                      className="form-control"
-                      placeholder="e.g. High Court"
-                      disabled={readOnly}
-                    />
-                    <MasterFieldError name="courtName" />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="courtShort">
-                      Short Name
-                    </ReqLabel>
-                    <Field
-                      id="courtShort"
-                      name="courtShort"
-                      className="form-control"
-                      placeholder="e.g. HC"
-                      disabled={readOnly}
-                    />
-                    <MasterFieldError name="courtShort" />
-                  </div>
-                  <div className="col-12 col-md-6 col-lg-4">
-                    <ReqLabel required htmlFor="cityId">
-                      City
-                    </ReqLabel>
+                    <EntryError name="branchId" />
+                  </EntryRow>
+                  <EntryRow label="Court Name" required>
+                    <Field name="courtName" type="text" placeholder="e.g. High Court" disabled={readOnly} />
+                    <EntryError name="courtName" />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Short Name" required>
+                    <Field name="courtShort" type="text" placeholder="e.g. HC" disabled={readOnly} />
+                    <EntryError name="courtShort" />
+                  </EntryRow>
+                  <EntryRow label="City" required>
                     {cityDropdown ? (
                       <Field
                         as="select"
-                        id="cityId"
                         name="cityId"
-                        className="form-select"
                         disabled={readOnly}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void setFieldValue('cityId', event.target.value);
-                          const match = cities.find(
-                            (city) => String(city.cityId) === event.target.value
-                          );
+                          const match = cities.find((city) => String(city.cityId) === event.target.value);
                           void setFieldValue('cityName', match?.cityName ?? '');
                         }}
                       >
@@ -262,29 +244,18 @@ export default function CourtFormPage() {
                         ))}
                       </Field>
                     ) : (
-                      <Field
-                        id="cityId"
-                        name="cityName"
-                        className="form-control"
-                        placeholder="City name"
-                        disabled={readOnly}
-                      />
+                      <Field name="cityName" type="text" placeholder="City name" disabled={readOnly} />
                     )}
-                    <MasterFieldError name="cityName" />
-                  </div>
+                    <EntryError name="cityName" />
+                  </EntryRow>
                 </div>
-              </MasterSection>
-              <MasterFormActions
-                readOnly={readOnly}
-                submitting={isSubmitting}
-                status={status}
-                saveLabel={isEdit ? 'Update Court' : 'Save Court'}
-                onCancel={() => navigate(LIST_PATH)}
-              />
-            </Form>
-          )}
-        </Formik>
-      ) : null}
-    </MasterFormShell>
+              </div>
+            </section>
+
+            <LegalEntryActions readOnly={readOnly} submitting={isSubmitting} listPath={LIST_PATH} />
+          </Form>
+        )}
+      </Formik>
+    </div>
   );
 }

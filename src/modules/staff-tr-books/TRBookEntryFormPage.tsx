@@ -152,6 +152,9 @@ export default function TRBookEntryFormPage({ mode, entryId }: TRBookEntryFormPa
 
   return (
     <MasterFormShell
+      codeEntity="staffTrBook"
+      codeRecordId={entryId}
+      uniqueCodeLabel="TR Book Code"
       icon={<BookMarked size={18} />}
       title={isEdit ? 'Edit TR Book' : 'Register TR Book'}
       subtitle={

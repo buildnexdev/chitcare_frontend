@@ -6,7 +6,6 @@
  */
 import {
   Building2,
-  Handshake,
   Home,
   IndianRupee,
   List,
@@ -182,14 +181,16 @@ export default function AgentOpeningBalancePage() {
   const busy = loadingBalances || saving;
 
   return (
-    <div className="sc-page">
+    <div className="sc-page ob-page">
       <section className="sc-card">
         <header className="sc-head">
-          <span className="lv-head-icon" aria-hidden="true">
-            <Wallet size={18} />
-          </span>
           <div className="sc-head-text">
-            <h1 className="sc-title">Agent Opening Balance Entry</h1>
+            <h1 className="sc-title">
+              <span className="lv-head-icon" aria-hidden="true">
+                <Wallet size={18} />
+              </span>
+              Agent Opening Balance Entry
+            </h1>
             <p className="sc-subtitle">Enter agent credit / debit opening balances for each branch.</p>
           </div>
           <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
@@ -203,66 +204,46 @@ export default function AgentOpeningBalancePage() {
             <UserRound size={14} />
             Select Agent
           </h6>
-          <div className="row g-2 g-md-3 align-items-end">
-            <div className="col-12 col-lg-6">
-              <label className="form-label branch-form-label" htmlFor="ob-agent">
-                Agent Name <span className="req">*</span>
-              </label>
-              <div className="sc-picker">
-                <div className="sc-picker-field">
-                  <select
-                    id="ob-agent"
-                    className="form-select"
-                    value={agentId}
-                    disabled={loadingAgents || busy}
-                    onChange={(event) => selectAgent(event.target.value)}
-                  >
-                    <option value="">{loadingAgents ? 'Loading agents…' : 'Select agent'}</option>
-                    {agents.map((agent) => (
-                      <option key={agent.agentId} value={agent.agentId}>
-                        {agent.agentName} ({agent.agentCode})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sc-picker-actions">
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--soft-primary"
-                    disabled={!agentId || busy}
-                    onClick={() => void loadBalances(agentId)}
-                    title="Reload balances"
-                  >
-                    <RefreshCw size={15} className={loadingBalances ? 'ob-spin' : undefined} />
-                    <span>Reload</span>
-                  </button>
-                </div>
+          <div className="ob-agent-row">
+            <label className="form-label branch-form-label" htmlFor="ob-agent">
+              Agent Name <span className="req">*</span>
+            </label>
+            <select
+              id="ob-agent"
+              className="form-select"
+              value={agentId}
+              disabled={loadingAgents || busy}
+              onChange={(event) => selectAgent(event.target.value)}
+            >
+              <option value="">{loadingAgents ? 'Loading agents…' : 'Select agent'}</option>
+              {agents.map((agent) => (
+                <option key={agent.agentId} value={agent.agentId}>
+                  {agent.agentName} ({agent.agentCode})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="sc-btn sc-btn--soft-primary"
+              disabled={!agentId || busy}
+              onClick={() => void loadBalances(agentId)}
+              title="Reload balances"
+            >
+              <RefreshCw size={15} className={loadingBalances ? 'ob-spin' : undefined} />
+              <span>Reload</span>
+            </button>
+            {selectedAgent ? (
+              <div className="ob-agent-meta">
+                <strong>{selectedAgent.agentName}</strong>
+                <span>
+                  {selectedAgent.agentCode}
+                  {selectedAgent.mobileNumber ? ` · ${selectedAgent.mobileNumber}` : ''}
+                  {selectedAgent.branchName ? ` · ${selectedAgent.branchName}` : ''}
+                </span>
               </div>
-            </div>
-            <div className="col-12 col-lg-6">
-              {selectedAgent ? (
-                <div className="ob-agent-card">
-                  <span className="ob-agent-avatar" aria-hidden="true">
-                    <Handshake size={16} />
-                  </span>
-                  <div className="ob-agent-meta">
-                    <strong>{selectedAgent.agentName}</strong>
-                    <span>
-                      {selectedAgent.agentCode}
-                      {selectedAgent.mobileNumber ? ` · ${selectedAgent.mobileNumber}` : ''}
-                      {selectedAgent.branchName ? ` · ${selectedAgent.branchName}` : ''}
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="sc-info">
-                  <UserRound size={15} />
-                  <span className="sc-info-empty">
-                    Choose an agent to view and edit branch-wise opening balances.
-                  </span>
-                </div>
-              )}
-            </div>
+            ) : (
+              <p className="ob-agent-hint">Choose an agent to view and edit branch-wise opening balances.</p>
+            )}
           </div>
 
           {error ? <div className="alert alert-danger py-2 mt-3 mb-0">{error}</div> : null}
@@ -276,29 +257,17 @@ export default function AgentOpeningBalancePage() {
             {rows.length ? <span className="sc-count">{rows.length}</span> : null}
           </h6>
 
-          <div className="ob-summary">
-            <div className="ob-stat is-cr">
-              <span>Total Credit</span>
-              <strong>
-                <IndianRupee size={13} />
-                {formatMoney(totals.cr)}
-              </strong>
-            </div>
-            <div className="ob-stat is-dr">
-              <span>Total Debit</span>
-              <strong>
-                <IndianRupee size={13} />
-                {formatMoney(totals.dr)}
-              </strong>
-            </div>
-            <div className="ob-stat is-net">
-              <span>Net Balance</span>
-              <strong>
-                <IndianRupee size={13} />
-                {formatMoney(totals.net)}
-                <em className={totals.netType === 'Dr' ? 'is-dr' : 'is-cr'}>{totals.netType}</em>
-              </strong>
-            </div>
+          <div className="ob-totals">
+            <span>
+              Total Credit <strong>₹ {formatMoney(totals.cr)}</strong>
+            </span>
+            <span>
+              Total Debit <strong>₹ {formatMoney(totals.dr)}</strong>
+            </span>
+            <span>
+              Net Balance <strong>₹ {formatMoney(totals.net)}</strong>
+              <em className={totals.netType === 'Dr' ? 'is-dr' : 'is-cr'}>{totals.netType}</em>
+            </span>
           </div>
 
           <div className="sc-table-wrap">
@@ -330,10 +299,10 @@ export default function AgentOpeningBalancePage() {
                 ) : (
                   rows.map((row, index) => (
                     <tr key={row.branchId}>
-                      <td className="is-center">{index + 1}</td>
-                      <td className="fw-semibold">{row.branchName}</td>
-                      <td className="text-muted">{row.branchCode || '—'}</td>
-                      <td>
+                      <td className="is-center" data-label="S.No">{index + 1}</td>
+                      <td className="fw-semibold" data-label="Branch">{row.branchName}</td>
+                      <td className="text-muted" data-label="Code">{row.branchCode || '—'}</td>
+                      <td data-label="Opening Balance">
                         <div className="input-group input-group-sm ob-amount">
                           <span className="input-group-text">
                             <IndianRupee size={13} />
@@ -355,7 +324,7 @@ export default function AgentOpeningBalancePage() {
                           />
                         </div>
                       </td>
-                      <td className="is-center">
+                      <td className="is-center" data-label="Dr / Cr">
                         <div className="ob-toggle" role="group" aria-label="Balance type">
                           {(['Cr', 'Dr'] as BalanceType[]).map((type) => (
                             <button

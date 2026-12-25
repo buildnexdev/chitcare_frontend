@@ -16,7 +16,7 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   ReportActions,
@@ -117,7 +117,7 @@ export default function TransferMemberListPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Transfer Agent Member List"
         description="Members whose chits were transferred between subscribers or agents."
@@ -173,6 +173,7 @@ export default function TransferMemberListPage() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

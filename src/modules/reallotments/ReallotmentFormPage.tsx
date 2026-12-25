@@ -5,18 +5,15 @@
  * @description This file contains the reallotment form page for the reallotments.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CalendarCheck, FileX2, NotebookPen, Repeat, Ticket, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { Repeat, UserRound, Wallet } from 'lucide-react';
+import { useRef, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -28,7 +25,14 @@ import {
   recordToReallotmentForm,
   type ReallotmentFormValues,
 } from '../../services/reallotmentService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/re-allotment-entry-list';
@@ -121,7 +125,7 @@ const buildSchema = (isEdit: boolean) =>
     authorizedBy: Yup.string()
       .trim()
       .max(60, 'Max 60 characters')
-      .matches(/^[A-Za-z .'-]*$/, 'Only letters, spaces and . \' -'),
+      .matches(/^[A-Za-z .'-]*$/, "Only letters, spaces and . ' -"),
     remarks: Yup.string().trim().max(250, 'Max 250 characters'),
   });
 
@@ -133,6 +137,8 @@ export default function ReallotmentFormPage() {
   const navigate = useNavigate();
   const reallotmentId = id ? Number(id) : null;
   const isEdit = reallotmentId !== null && !Number.isNaN(reallotmentId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<ReallotmentFormValues>(emptyReallotmentForm());
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -236,102 +242,146 @@ export default function ReallotmentFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: ReallotmentFormValues, helpers: FormikHelpers<ReallotmentFormValues>) => {
+    const blank = emptyReallotmentForm();
+    const next: ReallotmentFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      reallotmentDate: values.reallotmentDate || blank.reallotmentDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: ReallotmentFormValues,
     helpers: FormikHelpers<ReallotmentFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildReallotmentPayload(values);
       if (isEdit && reallotmentId) {
         await reallotmentApi.update(reallotmentId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Re-allotment updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Re-allotment updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await reallotmentApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Subscriber ${values.subscriberName} (ticket ${values.ticketNumber}) re-allotted successfully.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save re-allotment.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<Repeat size={18} />}
-      title={isEdit ? 'Edit Re-Allotment' : 'New Re-Allotment'}
-      subtitle="Transactions → Members → Re-Allotment Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof ReallotmentFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<ReallotmentFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
+  const title = isEdit ? 'Edit Re Allotment Entry' : 'Re Allotment Entry';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection
-                      icon={<Ticket size={15} />}
-                      title="Removed Ticket"
-                      hint={
-                        isEdit
-                          ? 'Branch, group and ticket cannot be changed once re-allotted.'
-                          : 'Only tickets that have been removed can be re-allotted.'
-                      }
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading re-allotment…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<ReallotmentFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const loaded = Boolean(values.groupMemberId) && !loadingPreview;
+          const amountText = (value: string) => (loaded ? money(num(value)) : '—');
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Repeat size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity="reallotment"
+                  label="Reallotment Code"
+                  recordId={reallotmentId}
+                />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Repeat size={15} aria-hidden="true" />
+                      Re Allotment
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({
+                              branchId: event.target.value,
+                              groupId: '',
+                              ticketNumber: '',
+                              ...clearedPosition,
+                            });
+                            setTickets([]);
+                            setPreviewError(null);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Group & Ticket" required>
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({
-                                branchId: event.target.value,
-                                groupId: '',
-                                ticketNumber: '',
-                                ...clearedPosition,
-                              });
-                              setTickets([]);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={isEdit || !values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ticketNumber: '', ...clearedPosition });
@@ -344,208 +394,178 @@ export default function ReallotmentFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((group) => (
                               <option key={group.groupId} value={String(group.groupId)}>
-                                {group.groupCode} — {group.groupName}
+                                {group.groupCode}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
-                          <Field
-                            as="select"
-                            id="ticketNumber"
-                            name="ticketNumber"
-                            disabled={isEdit || !values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber') || invalid('groupMemberId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const ticketNumber = event.target.value;
-                              void setFieldValue('ticketNumber', ticketNumber);
-                              void loadPreview(values.branchId, values.groupId, ticketNumber, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.groupId
-                                ? 'Select group first'
-                                : loadingTickets
-                                  ? 'Loading tickets…'
-                                  : tickets.length
-                                    ? 'Select ticket'
-                                    : 'No tickets in this group'}
-                            </option>
-                            {values.ticketNumber &&
-                            !tickets.some(
-                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
-                            ) ? (
-                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
-                            ) : null}
+                          <Field name="ticketNumber">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                type="text"
+                                disabled={isEdit || !values.groupId || loadingTickets}
+                                aria-label="Ticket number"
+                                list="reallotment-tickets"
+                                onChange={(event) => {
+                                  field.onChange(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                              />
+                            )}
+                          </Field>
+                          <datalist id="reallotment-tickets">
                             {tickets.map((ticket) => {
                               const value = ticket.ticketNumber || ticket.chitNumber || '';
-                              const removed = /removed/i.test(ticket.memberStatus ?? '');
                               return value ? (
-                                <option key={ticket.groupMemberId} value={value}>
-                                  {value} — {ticket.subscriberName}
-                                  {removed ? ' (Removed)' : ''}
-                                </option>
+                                <option key={ticket.groupMemberId} value={value} />
                               ) : null;
                             })}
-                          </Field>
-                          <MasterFieldError name="ticketNumber" />
-                          {values.ticketNumber && !previewError ? (
-                            <MasterFieldError name="groupMemberId" />
-                          ) : null}
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel htmlFor="subscriberName">Subscriber</ReqLabel>
-                          <Field
-                            id="subscriberName"
-                            name="subscriberName"
-                            readOnly
-                            placeholder={loadingPreview ? 'Loading…' : 'Filled from the selected ticket'}
-                            className="form-control"
-                          />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<CalendarCheck size={15} />} title="Re-Allotment Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="reallotmentDate">Re-Allotment Date</ReqLabel>
-                          <Field
-                            id="reallotmentDate"
-                            name="reallotmentDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.removedDate || values.enrollmentDate || undefined}
-                            className={`form-control${invalid('reallotmentDate')}`}
-                          />
-                          <MasterFieldError name="reallotmentDate" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="authorizedBy">Authorized By</ReqLabel>
-                          <Field
-                            id="authorizedBy"
-                            name="authorizedBy"
-                            maxLength={60}
-                            placeholder="Approver name"
-                            className={`form-control${invalid('authorizedBy')}`}
-                          />
-                          <MasterFieldError name="authorizedBy" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
-                      <Field
-                        id="remarks"
-                        name="remarks"
-                        as="textarea"
-                        rows={3}
-                        maxLength={250}
-                        placeholder="Optional note for this re-allotment"
-                        className={`form-control${invalid('remarks')}`}
-                      />
-                      <div className="d-flex justify-content-between">
-                        <MasterFieldError name="remarks" />
-                        <small className="text-muted ms-auto">{values.remarks.length}/250</small>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
+                          </datalist>
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading member…'
-                              : values.subscriberName || 'No ticket selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.subscriberName
-                              ? `Ticket ${values.ticketNumber} · Enrolled ${formatDate(values.enrollmentDate)}`
-                              : 'Pick a group and a removed ticket to see its position'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Sub. Payable</span>
-                          <strong>₹{money(num(values.subPayable))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Paid</span>
-                          <strong>₹{money(num(values.paidAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Balance</span>
-                          <strong>₹{money(num(values.balancePayable))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-red">
-                          <span>Prev. Other Charges</span>
-                          <strong>₹{money(num(values.prevOtherCharges))}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Net Payable</span>
-                        <strong>₹{money(num(values.netPayable))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Paid up to</dt>
-                        <dd>{values.paidUpTo || '—'}</dd>
-                        <dt>Running inst.</dt>
-                        <dd>{values.runningInstallment || '—'}</dd>
-                        <dt>Status</dt>
-                        <dd>{values.memberStatus || '—'}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
-
-                      <div className="rc-side-title">
-                        <FileX2 size={14} /> Removal Details
-                      </div>
-                      <dl className="rc-side-meta">
-                        <dt>Removed on</dt>
-                        <dd>{formatDate(values.removedDate)}</dd>
-                        <dt>Authorized</dt>
-                        <dd>{values.removalAuthorizedBy || '—'}</dd>
-                        <dt>Reasons</dt>
-                        <dd>{values.removalReasons || '—'}</dd>
-                        <dt>Subscription</dt>
-                        <dd>₹{money(num(values.removalSubscriptionAmount))}</dd>
-                        <dt>Charges</dt>
-                        <dd>₹{money(num(values.removalCharges))}</dd>
-                        <dt>BOC</dt>
-                        <dd>₹{money(num(values.removalBoc))}</dd>
-                        <dt>Net payable</dt>
-                        <dd>₹{money(num(values.removalNetPayable))}</dd>
-                      </dl>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                        {values.ticketNumber ? <EntryError name="groupMemberId" /> : null}
+                      </EntryRow>
+                      <EntryRow label="Subscriber">
+                        <input
+                          readOnly
+                          value={loadingPreview ? 'Loading…' : values.subscriberName}
+                          aria-label="Subscriber"
+                        />
+                      </EntryRow>
+                      <EntryRow label="Reallotment Date" required>
+                        <DateField name="reallotmentDate" />
+                        <EntryError name="reallotmentDate" />
+                      </EntryRow>
+                      <EntryRow label="Authorized By">
+                        <Field name="authorizedBy" maxLength={60} />
+                        <EntryError name="authorizedBy" />
+                      </EntryRow>
+                      <EntryRow label="Remarks">
+                        <Field name="remarks" as="textarea" rows={3} maxLength={250} />
+                        <EntryError name="remarks" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Re-Allotment' : 'Re-Allot Subscriber'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <aside className="rc-entry-side">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Member Information
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Name</span>
+                        <strong>{loadingPreview ? 'Loading…' : values.subscriberName || '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Address</span>
+                        <strong style={{ whiteSpace: 'pre-wrap' }}>
+                          {values.memberAddress || '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </section>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Wallet size={15} aria-hidden="true" />
+                      Removal Details
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Date Of Enrol</span>
+                        <strong>{loaded ? formatDate(values.enrollmentDate) : '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Date Of Removed</span>
+                        <strong>{loaded ? formatDate(values.removedDate) : '—'}</strong>
+                      </div>
+                    </div>
+                  </section>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Wallet size={15} aria-hidden="true" />
+                      Member Status
+                    </h3>
+                    <div className="rc-side-card rc-refund-info">
+                      <div className="rc-refund-line">
+                        <span>Runn. Inst</span>
+                        <strong>{loaded ? values.runningInstallment || '—' : '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Sub. Payable</span>
+                        <strong>{amountText(values.subPayable)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Paid Amount</span>
+                        <strong>{amountText(values.paidAmount)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Balance Payable</span>
+                        <strong>{amountText(values.balancePayable)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Prev.OtherCharges</span>
+                        <strong>{amountText(values.prevOtherCharges)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Net Payable</span>
+                        <strong>{amountText(values.netPayable)}</strong>
+                      </div>
+                    </div>
+                  </section>
+                </aside>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip('Re Allotment Entry', [
+                    ['Reallotment Date', formatDate(values.reallotmentDate)],
+                    ['Ticket', values.ticketNumber],
+                    ['Subscriber', values.subscriberName],
+                    ['Authorized By', values.authorizedBy],
+                    ['Remarks', values.remarks],
+                    ['Net Payable', loaded ? money(num(values.netPayable)) : '—'],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

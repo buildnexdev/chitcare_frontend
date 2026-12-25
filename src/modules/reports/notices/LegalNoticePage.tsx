@@ -195,6 +195,7 @@ export default function LegalNoticePage() {
         </div>
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf('Legal Notice', letters)}

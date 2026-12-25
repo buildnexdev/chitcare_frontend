@@ -137,6 +137,7 @@ export function BranchDepartmentFilters({
   onBranch,
   onDepartment,
   col = 'col-xl-3 col-md-4 col-sm-6',
+  compact = false,
 }: {
   branches: BranchRecord[];
   departments: string[];
@@ -145,30 +146,53 @@ export function BranchDepartmentFilters({
   onBranch: (value: string) => void;
   onDepartment: (value: string) => void;
   col?: string;
+  compact?: boolean;
 }) {
+  const branchSelect = (
+    <select id="att-branch" className="form-select" value={branchId} onChange={(event) => onBranch(event.target.value)}>
+      <option value="">All branches</option>
+      {branches.map((branch) => (
+        <option key={branch.branchID} value={String(branch.branchID)}>
+          {branch.branchName}
+        </option>
+      ))}
+    </select>
+  );
+  const departmentSelect = (
+    <select id="att-department" className="form-select" value={department} onChange={(event) => onDepartment(event.target.value)}>
+      <option value="">All departments</option>
+      {departments.map((name) => (
+        <option key={name} value={name}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+
+  if (compact) {
+    return (
+      <>
+        <label>
+          <span>Branch</span>
+          {branchSelect}
+        </label>
+        <label>
+          <span>Department</span>
+          {departmentSelect}
+        </label>
+      </>
+    );
+  }
+
   return (
     <>
       <div className={col}>
         <label className="form-label" htmlFor="att-branch">Branch</label>
-        <select id="att-branch" className="form-select" value={branchId} onChange={(event) => onBranch(event.target.value)}>
-          <option value="">All branches</option>
-          {branches.map((branch) => (
-            <option key={branch.branchID} value={String(branch.branchID)}>
-              {branch.branchName}
-            </option>
-          ))}
-        </select>
+        {branchSelect}
       </div>
       <div className={col}>
         <label className="form-label" htmlFor="att-department">Department</label>
-        <select id="att-department" className="form-select" value={department} onChange={(event) => onDepartment(event.target.value)}>
-          <option value="">All departments</option>
-          {departments.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        {departmentSelect}
       </div>
     </>
   );

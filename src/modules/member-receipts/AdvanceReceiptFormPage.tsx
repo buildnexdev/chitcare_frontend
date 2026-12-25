@@ -9,7 +9,6 @@ import {
   Building2,
   IndianRupee,
   Landmark,
-  NotebookPen,
   ReceiptText,
   Search,
   UserRound,
@@ -17,16 +16,14 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
-import { notifySuccess } from '../../components/ui';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromForm } from '../../components/receipts/chitReceiptModel';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { useTxnSaveMode } from '../../components/transactions/txnSaveMode';
+import { LoadingSpinner, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -38,26 +35,27 @@ import {
   type MemberReceiptFormValues,
 } from '../../services/memberReceiptService';
 import { memberApi, type MemberListRecord } from '../../services/memberService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
-import {
-  isChequeMode,
-  money,
-  moneyField,
-  num,
-  receiptBaseRules,
-  sanitizeMoney,
-  todayIso,
-} from './receiptFormUtils';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import { receiptBaseRules, sanitizeMoney } from './receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/advance-receipt-entry-list';
 const RECEIPT_TYPE = 'Advance' as const;
+const CASH_DEBIT_LABEL = 'CASH ON HAND';
+const BANK_DEBIT_MODES = new Set(['DD/Cheque', 'RTGS/NEFT']);
 
 /*
  * This function is used to define the buildSchema type.
 */
 const buildSchema = () => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { groupId, groupMemberId, ...base } = receiptBaseRules(ADVANCE_MODES);
+  const { groupId, groupMemberId, trDate, ...base } = receiptBaseRules(ADVANCE_MODES);
   return Yup.object({
     ...base,
     subscriberName: Yup.string()
@@ -66,9 +64,60 @@ const buildSchema = () => {
       .min(3, 'Enter at least 3 characters')
       .max(100, 'Max 100 characters'),
     debitToLabel: Yup.string().trim().required('Debit To is required').max(100, 'Max 100 characters'),
-    chequeAmount: moneyField('Instrument amount'),
-    reason: Yup.string().trim().max(250, 'Max 250 characters'),
   });
+};
+
+/*
+ * This function is used to define the accountText type.
+*/
+const accountText = (account: AccountListRecord) =>
+  `${account.accountType ?? ''} ${account.accountGroupName ?? ''} ${account.accountName ?? ''}`;
+
+/*
+ * This function is used to define the isCashAccount type.
+*/
+const isCashAccount = (account: AccountListRecord) => /cash/i.test(accountText(account));
+
+/*
+ * This function is used to define the isBankDebitAccount type.
+*/
+const isBankDebitAccount = (account: AccountListRecord) =>
+  account.isBankAccount || /bank/i.test(`${account.accountType ?? ''} ${account.accountGroupName ?? ''}`);
+
+/*
+ * This function is used to define the debitAccountsForMode type.
+*/
+const debitAccountsForMode = (mode: string, accounts: AccountListRecord[]) => {
+  if (mode === 'Cash') return accounts.filter(isCashAccount);
+  if (BANK_DEBIT_MODES.has(mode)) return accounts.filter(isBankDebitAccount);
+  return accounts.filter((account) => !isCashAccount(account));
+};
+
+/*
+ * This function is used to define the defaultDebitForMode type.
+*/
+const defaultDebitForMode = (mode: string, accounts: AccountListRecord[]) => {
+  if (mode === 'Cash') return { debitToLabel: CASH_DEBIT_LABEL, debitAccountId: '' };
+  if (BANK_DEBIT_MODES.has(mode)) {
+    const bank = debitAccountsForMode(mode, accounts)[0];
+    if (bank) return { debitToLabel: bank.accountName, debitAccountId: String(bank.accountId) };
+  }
+  return { debitToLabel: '', debitAccountId: '' };
+};
+
+const formatAddress = (detail: Awaited<ReturnType<typeof memberApi.get>>) => {
+  const current =
+    detail.addresses?.find((item) => item.addressType === 'Current') ?? detail.addresses?.[0];
+  return [
+    current?.addressLine1,
+    current?.addressLine2,
+    current?.city,
+    current?.district,
+    current?.state,
+    current?.pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
 };
 
 /*
@@ -79,8 +128,16 @@ export default function AdvanceReceiptFormPage() {
   const navigate = useNavigate();
   const receiptId = id ? Number(id) : null;
   const isEdit = receiptId !== null && !Number.isNaN(receiptId);
-  const schema = useMemo(buildSchema, []);
+  const saveMode = useTxnSaveMode();
+  const [printFlash, setPrintFlash] = useState<string | null>(null);
+  const receiptModal = useChitReceiptModal(() => {
+    if (!printFlash) return;
+    const flash = printFlash;
+    setPrintFlash(null);
+    navigate(LIST_PATH, { state: { flash } });
+  });
   const searchTimer = useRef<number | undefined>(undefined);
+  const schema = useMemo(buildSchema, []);
 
   const [initialValues, setInitialValues] = useState<MemberReceiptFormValues>(
     emptyMemberReceiptForm(RECEIPT_TYPE)
@@ -89,26 +146,45 @@ export default function AdvanceReceiptFormPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [agents, setAgents] = useState<AgentListRecord[]>([]);
+  const [accounts, setAccounts] = useState<AccountListRecord[]>([]);
   const [memberOptions, setMemberOptions] = useState<MemberListRecord[]>([]);
   const [searching, setSearching] = useState(false);
-  const [linkedMember, setLinkedMember] = useState<MemberListRecord | null>(null);
   const [address, setAddress] = useState('');
 
+  /**
+   * @description Load lookups
+   */
   const loadLookups = useCallback(async () => {
-    const [branchResult, agentResult] = await Promise.allSettled([
+    const [branchResult, agentResult, accountResult] = await Promise.allSettled([
       branchApi.list({ page: 1, pageSize: 200 }),
       agentApi.list({ page: 1, pageSize: 200 }),
+      accountApi.list({ page: 1, pageSize: 100, status: 'Active' }),
     ]);
     const branchRows = branchResult.status === 'fulfilled' ? branchResult.value.data : [];
+    const accountRows = accountResult.status === 'fulfilled' ? accountResult.value.data ?? [] : [];
     setBranches(branchRows);
     setAgents(agentResult.status === 'fulfilled' ? agentResult.value.data ?? [] : []);
-    if (!isEdit && branchRows.length === 1) {
-      const only = String(branchRows[0].branchID);
-      setInitialValues((current) => ({
-        ...current,
-        branchId: current.branchId || only,
-        collectionAtBranchId: current.collectionAtBranchId || only,
-      }));
+    setAccounts(accountRows);
+    if (!isEdit) {
+      setInitialValues((current) => {
+        const staleCash = current.mode !== 'Cash' && current.debitToLabel === CASH_DEBIT_LABEL;
+        const missingBank =
+          BANK_DEBIT_MODES.has(current.mode) &&
+          !debitAccountsForMode(current.mode, accountRows).some(
+            (account) => account.accountName === current.debitToLabel
+          );
+        const next =
+          !staleCash && !missingBank ? current : { ...current, ...defaultDebitForMode(current.mode, accountRows) };
+        if (branchRows.length === 1) {
+          const only = String(branchRows[0].branchID);
+          return {
+            ...next,
+            branchId: next.branchId || only,
+            collectionAtBranchId: next.collectionAtBranchId || only,
+          };
+        }
+        return next;
+      });
     }
   }, [isEdit]);
 
@@ -116,6 +192,17 @@ export default function AdvanceReceiptFormPage() {
     void loadLookups();
     return () => window.clearTimeout(searchTimer.current);
   }, [loadLookups]);
+
+  /**
+   * @description Load member address
+   */
+  const loadMemberAddress = async (memberId: number) => {
+    try {
+      setAddress(formatAddress(await memberApi.get(memberId)));
+    } catch {
+      setAddress('');
+    }
+  };
 
   useEffect(() => {
     if (!isEdit || receiptId === null) {
@@ -132,6 +219,11 @@ export default function AdvanceReceiptFormPage() {
         const form = recordToForm(record);
         form.receiptType = RECEIPT_TYPE;
         setInitialValues(form);
+        if (form.subscriberCode) {
+          const result = await memberApi.list({ page: 1, pageSize: 10, search: form.subscriberCode });
+          const match = (result.data ?? []).find((member) => member.memberCode === form.subscriberCode);
+          if (match && !cancelled) await loadMemberAddress(match.memberId);
+        }
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load advance receipt.'));
       } finally {
@@ -143,10 +235,10 @@ export default function AdvanceReceiptFormPage() {
     };
   }, [isEdit, receiptId]);
 
-  const searchMembers = (term: string) => {
+  const searchMembers = (term: string, branchId: string, openAll = false) => {
     window.clearTimeout(searchTimer.current);
     const q = term.trim();
-    if (q.length < 2) {
+    if (!openAll && q.length < 2) {
       setMemberOptions([]);
       setSearching(false);
       return;
@@ -154,50 +246,55 @@ export default function AdvanceReceiptFormPage() {
     setSearching(true);
     searchTimer.current = window.setTimeout(async () => {
       try {
-        const result = await memberApi.list({ page: 1, pageSize: 10, search: q });
+        const result = await memberApi.list({
+          page: 1,
+          pageSize: 10,
+          search: q || undefined,
+          branchId: branchId ? Number(branchId) : undefined,
+        });
         setMemberOptions(result.data ?? []);
       } catch {
         setMemberOptions([]);
       } finally {
         setSearching(false);
       }
-    }, 300);
+    }, openAll ? 0 : 300);
   };
 
   const applyMember = async (
     member: MemberListRecord,
     setFieldValue: (field: string, value: unknown) => unknown
   ) => {
-    setLinkedMember(member);
     setMemberOptions([]);
     void setFieldValue('subscriberName', member.memberName);
     void setFieldValue('subscriberCode', member.memberCode || '');
-    try {
-      const detail = await memberApi.get(member.memberId);
-      const current =
-        detail.addresses?.find((item) => item.addressType === 'Current') ?? detail.addresses?.[0];
-      setAddress(
-        [
-          current?.addressLine1,
-          current?.addressLine2,
-          current?.city,
-          current?.district,
-          current?.state,
-          current?.pincode,
-        ]
-          .filter(Boolean)
-          .join(', ')
-      );
-    } catch {
-      setAddress('');
-    }
+    await loadMemberAddress(member.memberId);
   };
 
+  /**
+   * @description Open receipt slip
+   */
+  const openReceiptSlip = (values: MemberReceiptFormValues, receiptNumber?: string) => {
+    void receiptModal.showAsync(async () => {
+      const company = await loadReceiptCompany();
+      return slipFromForm(values, company, {
+        receiptNumber,
+        address,
+        collectionAgent: agents.find((agent) => String(agent.agentId) === values.collectionAgentId)?.agentName,
+      });
+    });
+  };
+
+  /**
+   * @description Handle submit
+   */
   const handleSubmit = async (
     values: MemberReceiptFormValues,
     helpers: FormikHelpers<MemberReceiptFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
+    const shouldPrint = mode === 'print';
     const payload = buildReceiptPayload({
       ...values,
       receiptType: RECEIPT_TYPE,
@@ -209,24 +306,41 @@ export default function AdvanceReceiptFormPage() {
     try {
       if (isEdit && receiptId) {
         await memberReceiptApi.update(receiptId, payload);
+        if (shouldPrint) {
+          setPrintFlash('Advance receipt updated successfully.');
+          openReceiptSlip(values);
+          return;
+        }
         navigate(LIST_PATH, { state: { flash: 'Advance receipt updated successfully.' } });
         return;
       }
       const created = await memberReceiptApi.create(payload);
-      notifySuccess(
-        `Advance receipt ${created.receiptNumber ?? ''} saved successfully.`.replace('  ', ' ')
-      );
-      helpers.resetForm({
-        values: {
-          ...emptyMemberReceiptForm(RECEIPT_TYPE),
-          branchId: values.branchId,
-          collectionAtBranchId: values.collectionAtBranchId,
-          receiptDate: values.receiptDate,
-          collectionAgentId: values.collectionAgentId,
-        },
-      });
-      setLinkedMember(null);
-      setAddress('');
+      if (shouldPrint) {
+        const flash = `Advance receipt ${created.receiptNumber ?? ''} saved successfully.`.replace('  ', ' ');
+        setPrintFlash(flash);
+        openReceiptSlip(values, created.receiptNumber);
+        return;
+      }
+      const flash = `Advance receipt ${created.receiptNumber ?? ''} saved successfully.`.replace('  ', ' ');
+      if (mode === 'new') {
+        notifySuccess(flash);
+        helpers.resetForm({
+          values: {
+            ...emptyMemberReceiptForm(RECEIPT_TYPE),
+            branchId: values.branchId,
+            collectionAtBranchId: values.collectionAtBranchId,
+            receiptDate: values.receiptDate,
+            collectionAgentId: values.collectionAgentId,
+            debitToLabel: values.mode === 'Cash' ? CASH_DEBIT_LABEL : values.debitToLabel,
+            debitAccountId: values.mode === 'Cash' ? '' : values.debitAccountId,
+            mode: values.mode,
+          },
+        });
+        setMemberOptions([]);
+        setAddress('');
+        return;
+      }
+      navigate(LIST_PATH, { state: { flash } });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save advance receipt.'));
     } finally {
@@ -234,41 +348,73 @@ export default function AdvanceReceiptFormPage() {
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<ReceiptText size={18} />}
-      title={isEdit ? 'Edit Advance Receipt' : 'New Advance Receipt'}
-      subtitle="Transactions → Members → Advance Receipts"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, isSubmitting, status }) => {
-            const showCheque = isChequeMode(values.mode);
-            const invalid = (name: keyof MemberReceiptFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const amount = num(values.receiptAmount);
+  /**
+   * @description Title
+   */
+  const title = isEdit ? 'Edit Advance Receipt' : 'New Advance Receipt';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Building2 size={15} />} title="Receipt Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="collectionAtBranchId">Collection At</ReqLabel>
+  /**
+   * @description If loading record or load error, return loading spinner or error message
+   */
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading receipt…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, isSubmitting, status, submitForm }) => {
+          const debitChoices = debitAccountsForMode(values.mode, accounts);
+          const debitLabels = [
+            ...(values.mode === 'Cash' ? [CASH_DEBIT_LABEL] : []),
+            ...debitChoices.map((account) => account.accountName),
+          ];
+          if (values.debitToLabel && !debitLabels.includes(values.debitToLabel)) {
+            debitLabels.push(values.debitToLabel);
+          }
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <ReceiptText size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="memberReceipt" label="Receipt Code" recordId={receiptId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Building2 size={15} aria-hidden="true" />
+                      Advance Receipts
+                    </h3>
+                    <div className="cg-entry-grid">
+                      <div className="cg-entry-col">
+                        <EntryRow label="Collection At" required>
                           <Field
                             as="select"
-                            id="collectionAtBranchId"
                             name="collectionAtBranchId"
-                            className={`form-select${invalid('collectionAtBranchId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               void setFieldValue('collectionAtBranchId', event.target.value);
                               if (!values.branchId) void setFieldValue('branchId', event.target.value);
@@ -281,19 +427,17 @@ export default function AdvanceReceiptFormPage() {
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="collectionAtBranchId" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+                          <EntryError name="collectionAtBranchId" />
+                        </EntryRow>
+                        <EntryRow label="Branch" required>
                           <Field
                             as="select"
-                            id="branchId"
                             name="branchId"
-                            className={`form-select${invalid('branchId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              void setFieldValue('branchId', event.target.value);
+                              const branchId = event.target.value;
+                              void setFieldValue('branchId', branchId);
                               if (!values.collectionAtBranchId) {
-                                void setFieldValue('collectionAtBranchId', event.target.value);
+                                void setFieldValue('collectionAtBranchId', branchId);
                               }
                             }}
                           >
@@ -304,27 +448,24 @@ export default function AdvanceReceiptFormPage() {
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="mode">Mode</ReqLabel>
+                          <EntryError name="branchId" />
+                        </EntryRow>
+                        <EntryRow label="Mode" required>
                           <Field
                             as="select"
-                            id="mode"
                             name="mode"
-                            className={`form-select${invalid('mode')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const mode = event.target.value;
-                              void setFieldValue('mode', mode);
-                              if (mode === 'Cash') {
-                                void setFieldValue('debitToLabel', 'CASH ON HAND');
+                              const nextMode = event.target.value;
+                              const debit = defaultDebitForMode(nextMode, accounts);
+                              void setFieldValue('mode', nextMode);
+                              void setFieldValue('debitToLabel', debit.debitToLabel);
+                              void setFieldValue('debitAccountId', debit.debitAccountId);
+                              if (nextMode === 'Cash') {
                                 void setFieldValue('chequeNumber', '');
                                 void setFieldValue('chequeDate', '');
                                 void setFieldValue('chequeBank', '');
                                 void setFieldValue('chequePlace', '');
                                 void setFieldValue('chequeAmount', '');
-                              } else if (values.debitToLabel === 'CASH ON HAND') {
-                                void setFieldValue('debitToLabel', '');
                               }
                             }}
                           >
@@ -334,98 +475,34 @@ export default function AdvanceReceiptFormPage() {
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="mode" />
-                        </div>
-                        <div className="col-12 col-md-6 col-lg-3">
-                          <ReqLabel required htmlFor="receiptDate">Date Of Receipt</ReqLabel>
-                          <Field
-                            id="receiptDate"
-                            name="receiptDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('receiptDate')}`}
-                          />
-                          <MasterFieldError name="receiptDate" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="receiptSeries">Receipt Series</ReqLabel>
-                          <Field
-                            id="receiptSeries"
-                            name="receiptSeries"
-                            maxLength={10}
-                            placeholder="e.g. A"
-                            className={`form-control${invalid('receiptSeries')}`}
-                          />
-                          <MasterFieldError name="receiptSeries" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="receiptNo">Receipt No</ReqLabel>
-                          <Field
-                            id="receiptNo"
-                            name="receiptNo"
-                            inputMode="numeric"
-                            maxLength={10}
-                            placeholder="Auto if blank"
-                            className={`form-control${invalid('receiptNo')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue('receiptNo', event.target.value.replace(/\D/g, ''))
-                            }
-                          />
-                          <MasterFieldError name="receiptNo" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="trNo">TR No</ReqLabel>
-                          <Field
-                            id="trNo"
-                            name="trNo"
-                            maxLength={20}
-                            className={`form-control${invalid('trNo')}`}
-                          />
-                          <MasterFieldError name="trNo" />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel required={Boolean(values.trNo.trim())} htmlFor="trDate">
-                            TR Date
-                          </ReqLabel>
-                          <Field
-                            id="trDate"
-                            name="trDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('trDate')}`}
-                          />
-                          <MasterFieldError name="trDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<UserRound size={15} />}
-                      title="Subscriber"
-                      hint="Type at least 2 letters to search existing members, or enter a new name."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12">
-                          <ReqLabel required htmlFor="subscriberName">Subscriber</ReqLabel>
-                          <div className="rc-lookup">
-                            <Search size={15} className="rc-lookup-icon" aria-hidden="true" />
+                          <EntryError name="mode" />
+                        </EntryRow>
+                        <EntryRow label="Subscriber" required>
+                          <span className="rc-lookup">
                             <Field
-                              id="subscriberName"
                               name="subscriberName"
+                              type="text"
                               autoComplete="off"
                               maxLength={100}
-                              placeholder="Search member name or code"
-                              className={`form-control${invalid('subscriberName')}`}
                               onChange={(event: ChangeEvent<HTMLInputElement>) => {
                                 const value = event.target.value;
-                                setLinkedMember(null);
                                 setAddress('');
                                 void setFieldValue('subscriberName', value);
                                 void setFieldValue('subscriberCode', '');
-                                searchMembers(value);
+                                searchMembers(value, values.branchId);
                               }}
                               onBlur={() => window.setTimeout(() => setMemberOptions([]), 200)}
                             />
+                            <button
+                              type="button"
+                              className="rc-lookup-btn"
+                              title="Look up subscriber"
+                              aria-label="Look up subscriber"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => searchMembers(values.subscriberName, values.branchId, true)}
+                            >
+                              <Search size={13} />
+                            </button>
                             {searching || memberOptions.length ? (
                               <div className="rc-lookup-menu" role="listbox">
                                 {searching ? (
@@ -448,22 +525,11 @@ export default function AdvanceReceiptFormPage() {
                                 )}
                               </div>
                             ) : null}
-                          </div>
-                          <MasterFieldError name="subscriberName" />
-                          {linkedMember ? (
-                            <span className="mc-badge is-success mt-2 d-inline-block">
-                              Linked to member {linkedMember.memberCode || `#${linkedMember.memberId}`}
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="collectionAgentId">Collection Agent</ReqLabel>
-                          <Field
-                            as="select"
-                            id="collectionAgentId"
-                            name="collectionAgentId"
-                            className="form-select"
-                          >
+                          </span>
+                          <EntryError name="subscriberName" />
+                        </EntryRow>
+                        <EntryRow label="Collection Agent">
+                          <Field as="select" name="collectionAgentId">
                             <option value="">Select agent</option>
                             {agents.map((agent) => (
                               <option key={agent.agentId} value={String(agent.agentId)}>
@@ -471,193 +537,188 @@ export default function AdvanceReceiptFormPage() {
                               </option>
                             ))}
                           </Field>
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="debitToLabel">Debit To</ReqLabel>
+                        </EntryRow>
+                        <EntryRow label="Debit To" required>
                           <Field
-                            id="debitToLabel"
+                            as="select"
                             name="debitToLabel"
-                            maxLength={100}
-                            placeholder={showCheque ? 'Bank account' : 'CASH ON HAND'}
-                            className={`form-control${invalid('debitToLabel')}`}
-                          />
-                          <MasterFieldError name="debitToLabel" />
-                        </div>
+                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                              const label = event.target.value;
+                              const account = accounts.find((item) => item.accountName === label);
+                              void setFieldValue('debitToLabel', label);
+                              void setFieldValue('debitAccountId', account ? String(account.accountId) : '');
+                            }}
+                          >
+                            <option value="">{debitLabels.length ? 'Select debit account' : 'No debit account'}</option>
+                            {debitLabels.map((label) => (
+                              <option key={label} value={label}>
+                                {label}
+                              </option>
+                            ))}
+                          </Field>
+                          <EntryError name="debitToLabel" />
+                        </EntryRow>
                       </div>
-                    </MasterSection>
+                      <div className="cg-entry-col">
+                        <EntryRow label="Date Of Receipt" required>
+                          <DateField name="receiptDate" />
+                          <EntryError name="receiptDate" />
+                        </EntryRow>
+                        <EntryRow label="Receipt No">
+                          <span className="rc-receipt-pair">
+                            <Field name="receiptSeries" type="text" maxLength={10} placeholder="Series" />
+                            <Field
+                              name="receiptNo"
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={10}
+                              placeholder="Auto if blank"
+                              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                                void setFieldValue('receiptNo', event.target.value.replace(/\D/g, ''))
+                              }
+                            />
+                          </span>
+                          <EntryError name="receiptSeries" />
+                          <EntryError name="receiptNo" />
+                        </EntryRow>
+                        <EntryRow label="TR No">
+                          <Field name="trNo" type="text" maxLength={20} />
+                          <EntryError name="trNo" />
+                        </EntryRow>
+                      </div>
+                    </div>
+                  </section>
 
-                    <MasterSection icon={<IndianRupee size={15} />} title="Receipt Amount">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6 col-lg-4">
-                          <ReqLabel required htmlFor="receiptAmount">Receipt Amount (₹)</ReqLabel>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <IndianRupee size={15} aria-hidden="true" />
+                      Receipt Amount, Charges
+                    </h3>
+                    <div className="cg-entry-grid">
+                      <div className="cg-entry-col">
+                        <EntryRow label="Receipt Amount" required>
                           <Field
-                            id="receiptAmount"
                             name="receiptAmount"
+                            type="text"
                             inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('receiptAmount')}`}
+                            className="is-amount"
                             onChange={(event: ChangeEvent<HTMLInputElement>) =>
                               void setFieldValue('receiptAmount', sanitizeMoney(event.target.value))
                             }
                           />
-                          <MasterFieldError name="receiptAmount" />
-                        </div>
+                          <EntryError name="receiptAmount" />
+                        </EntryRow>
                       </div>
-                    </MasterSection>
-
-                    {showCheque ? (
-                      <MasterSection
-                        icon={<Landmark size={15} />}
-                        title={values.mode === 'RTGS/NEFT' ? 'RTGS / NEFT Details' : 'Cheque / DD Details'}
-                      >
-                        <div className="row g-2 g-md-3">
-                          <div className="col-12 col-md-6 col-lg-4">
-                            <ReqLabel required htmlFor="chequeNumber">
-                              {values.mode === 'RTGS/NEFT' ? 'UTR / Reference No' : 'Cheque / DD No'}
-                            </ReqLabel>
-                            <Field
-                              id="chequeNumber"
-                              name="chequeNumber"
-                              maxLength={values.mode === 'RTGS/NEFT' ? 22 : 6}
-                              inputMode={values.mode === 'RTGS/NEFT' ? 'text' : 'numeric'}
-                              className={`form-control${invalid('chequeNumber')}`}
-                              onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                                void setFieldValue(
-                                  'chequeNumber',
-                                  values.mode === 'RTGS/NEFT'
-                                    ? event.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
-                                    : event.target.value.replace(/\D/g, '')
-                                )
-                              }
-                            />
-                            <MasterFieldError name="chequeNumber" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-4">
-                            <ReqLabel required htmlFor="chequeDate">
-                              {values.mode === 'RTGS/NEFT' ? 'Transfer Date' : 'Cheque / DD Date'}
-                            </ReqLabel>
-                            <Field
-                              id="chequeDate"
-                              name="chequeDate"
-                              type="date"
-                              className={`form-control${invalid('chequeDate')}`}
-                            />
-                            <MasterFieldError name="chequeDate" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-4">
-                            <ReqLabel required htmlFor="chequeBank">Bank</ReqLabel>
-                            <Field
-                              id="chequeBank"
-                              name="chequeBank"
-                              maxLength={100}
-                              className={`form-control${invalid('chequeBank')}`}
-                            />
-                            <MasterFieldError name="chequeBank" />
-                          </div>
-                          <div className="col-12 col-md-6 col-lg-4">
-                            <ReqLabel htmlFor="chequePlace">Place</ReqLabel>
-                            <Field
-                              id="chequePlace"
-                              name="chequePlace"
-                              maxLength={60}
-                              className={`form-control${invalid('chequePlace')}`}
-                            />
-                            <MasterFieldError name="chequePlace" />
-                          </div>
-                          {values.mode === 'DD/Cheque' ? (
-                            <div className="col-12 col-lg-8 d-flex align-items-end">
-                              <div className="mc-choice-group">
-                                <label className="mc-choice">
-                                  <Field type="checkbox" name="chequeNonLocal" />
-                                  <span>Non Local</span>
-                                </label>
-                                <label className="mc-choice">
-                                  <Field type="checkbox" name="sameCheque" />
-                                  <span>Same Cheque</span>
-                                </label>
-                              </div>
-                            </div>
-                          ) : null}
-                        </div>
-                      </MasterSection>
-                    ) : null}
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Remarks">
-                      <Field
-                        id="reason"
-                        name="reason"
-                        as="textarea"
-                        rows={2}
-                        maxLength={250}
-                        placeholder="Reason / remarks (optional)"
-                        className={`form-control${invalid('reason')}`}
-                      />
-                      <MasterFieldError name="reason" />
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {values.subscriberName.trim() || 'No subscriber entered'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {linkedMember
-                              ? `Member ${linkedMember.memberCode || `#${linkedMember.memberId}`}`
-                              : values.subscriberName.trim()
-                                ? 'Not linked to a member record'
-                                : 'Search and pick a member'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>This Receipt</span>
-                          <strong>₹{money(amount)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Total Collected</span>
-                          <strong>₹{money(amount)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Adjusted</span>
-                          <strong>₹{money(0)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-red">
-                          <span>Balance</span>
-                          <strong>₹{money(amount)}</strong>
-                        </div>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Mode</dt>
-                        <dd>{values.mode || '—'}</dd>
-                        <dt>Debit To</dt>
-                        <dd>{values.debitToLabel || '—'}</dd>
-                        <dt>Address</dt>
-                        <dd>{address || '—'}</dd>
-                      </dl>
                     </div>
-                  </aside>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Receipt' : 'Save & New'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <aside className="rc-entry-side">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
+                      Subscriber Information
+                    </h3>
+                    <div className="rc-side-card">
+                      <div className="rc-daily-address">
+                        <span>Address</span>
+                        <strong>{address || '—'}</strong>
+                      </div>
+                      <div className="cg-table-wrap rc-daily-summary">
+                        <table className="cg-table cg-table--legacy">
+                          <thead>
+                            <tr>
+                              <th>Subscriber</th>
+                              <th className="is-num">{values.subscriberName || '—'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>Total Collected Amount</td>
+                              <td className="is-num">—</td>
+                            </tr>
+                            <tr>
+                              <td>Adjusted Amount</td>
+                              <td className="is-num">—</td>
+                            </tr>
+                            <tr>
+                              <td>Balance Amount</td>
+                              <td className="is-num">—</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Landmark size={15} aria-hidden="true" />
+                      Cheque / DD Details
+                    </h3>
+                    <div className="cg-entry-col rc-cheque-col">
+                      <EntryRow label="Number">
+                        <span className="rc-cheque-pair">
+                          <Field
+                            name="chequeNumber"
+                            type="text"
+                            maxLength={values.mode === 'RTGS/NEFT' ? 22 : 6}
+                            inputMode={values.mode === 'RTGS/NEFT' ? 'text' : 'numeric'}
+                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                              void setFieldValue(
+                                'chequeNumber',
+                                values.mode === 'RTGS/NEFT'
+                                  ? event.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+                                  : event.target.value.replace(/\D/g, '')
+                              )
+                            }
+                          />
+                          <DateField name="chequeDate" />
+                        </span>
+                        <EntryError name="chequeNumber" />
+                        <EntryError name="chequeDate" />
+                      </EntryRow>
+                      <EntryRow label="Bank">
+                        <span className="rc-cheque-pair">
+                          <Field name="chequeBank" type="text" maxLength={100} />
+                          <label className="cg-entry-check">
+                            <Field type="checkbox" name="chequeNonLocal" />
+                            <span className="cg-entry-switch" aria-hidden="true" />
+                            <span className="cg-entry-check-text">Non Local</span>
+                          </label>
+                        </span>
+                        <EntryError name="chequeBank" />
+                      </EntryRow>
+                      <EntryRow label="Place">
+                        <span className="rc-cheque-pair">
+                          <Field name="chequePlace" type="text" maxLength={60} />
+                          <label className="cg-entry-check">
+                            <Field type="checkbox" name="sameCheque" />
+                            <span className="cg-entry-switch" aria-hidden="true" />
+                            <span className="cg-entry-check-text">Same Cheque</span>
+                          </label>
+                        </span>
+                        <EntryError name="chequePlace" />
+                      </EntryRow>
+                    </div>
+                  </section>
+                </aside>
+              </div>
+
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update Receipt' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => openReceiptSlip(values)}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+      {receiptModal.modal}
+    </div>
   );
 }

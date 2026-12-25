@@ -296,6 +296,7 @@ export default function DueNoticeLetterPage({ kind }: { kind: Kind }) {
         ) : null}
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf(cfg.title, letters)}

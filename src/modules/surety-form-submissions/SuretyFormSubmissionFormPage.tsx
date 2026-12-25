@@ -5,18 +5,15 @@
  * @description This file contains the surety form submission form page for the surety form submissions.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CalendarCheck, FileCheck2, Ticket, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { FileCheck2, Ticket } from 'lucide-react';
+import { useRef, useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -29,7 +26,14 @@ import {
   suretyFormSubmissionApi,
   type SuretyFormSubmissionFormValues,
 } from '../../services/suretyFormSubmissionService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { todayIso } from '../member-receipts/receiptFormUtils';
 import SuretyGuarantorLines from '../surety-form-issues/SuretyGuarantorLines';
 
@@ -40,11 +44,6 @@ const LIST_PATH = '/transactions/guarantors/surety-forms-submission-entry-list';
 */
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
-
-/*
- * This function is used to define the ticketValue type.
-*/
-const ticketValue = (ticket: GroupMemberOption) => ticket.ticketNumber || ticket.chitNumber || '';
 
 /*
  * This function is used to define the notFuture type.
@@ -97,6 +96,8 @@ export default function SuretyFormSubmissionFormPage() {
   const navigate = useNavigate();
   const submissionId = id ? Number(id) : null;
   const isEdit = submissionId !== null && !Number.isNaN(submissionId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<SuretyFormSubmissionFormValues>(() => ({
     ...emptySuretyFormSubmissionForm(),
@@ -210,94 +211,145 @@ export default function SuretyFormSubmissionFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: SuretyFormSubmissionFormValues, helpers: FormikHelpers<SuretyFormSubmissionFormValues>) => {
+    const blank = emptySuretyFormSubmissionForm();
+    const next: SuretyFormSubmissionFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      submissionDate: values.submissionDate || blank.submissionDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+    setSource({ issueId: null, loaded: false });
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: SuretyFormSubmissionFormValues,
     helpers: FormikHelpers<SuretyFormSubmissionFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildSuretyFormSubmissionPayload(values);
       if (isEdit && submissionId) {
         await suretyFormSubmissionApi.update(submissionId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Surety form submission updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Surety form submission updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await suretyFormSubmissionApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Surety form submission saved for ${values.prizedSubscriber || `ticket ${values.ticketNumber}`}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save submission.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<FileCheck2 size={18} />}
-      title={isEdit ? 'Edit P.S. Surety Form Submission' : 'New P.S. Surety Form Submission'}
-      subtitle="Transactions → Guarantors → Surety Forms Submission Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={isEdit ? editSchema : createSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof SuretyFormSubmissionFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<SuretyFormSubmissionFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const group = allGroups.find((row) => String(row.groupId) === values.groupId);
-            const holder = tickets.find((row) => ticketValue(row) === values.ticketNumber);
-            const verified = values.guarantors.filter((row) => row.verifiedDate).length;
-            const clearTicket = { ticketNumber: '', prizedSubscriber: '', issueDate: '', guarantors: [] };
+  const title = isEdit ? 'Edit P.S. Surety Form Submission' : 'P.S. Surety Form Submission';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Ticket size={15} />} title="Ticket">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading surety form submission…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={isEdit ? editSchema : createSchema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<SuretyFormSubmissionFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const group = allGroups.find((row) => String(row.groupId) === values.groupId);
+          const clearTicket = { ticketNumber: '', prizedSubscriber: '', issueDate: '', guarantors: [] };
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <FileCheck2 size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="suretySubmission" label="Surety Code" recordId={submissionId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+              {!isEdit && source.loaded && source.issueId === null ? (
+                <div className="cg-entry-alert">
+                  No active surety form issue was found for this ticket — add the guarantors manually
+                  below.
+                </div>
+              ) : null}
+
+              <div className="rc-surety-stack">
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <Ticket size={15} aria-hidden="true" />
+                    P.S. Surety Form Submission
+                  </h3>
+                  <div className="rc-surety-grid">
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({ branchId: event.target.value, groupId: '', ...clearTicket });
+                            setTickets([]);
+                            setPreviewError(null);
+                            setSource({ issueId: null, loaded: false });
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Chit Reference" required>
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({ branchId: event.target.value, groupId: '', ...clearTicket });
-                              setTickets([]);
-                              setPreviewError(null);
-                              setSource({ issueId: null, loaded: false });
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={isEdit || !values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ...clearTicket });
@@ -311,211 +363,128 @@ export default function SuretyFormSubmissionFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((row) => (
                               <option key={row.groupId} value={String(row.groupId)}>
-                                {row.groupCode} — {row.groupName}
+                                {row.groupCode}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
-                          <Field
-                            as="select"
-                            id="ticketNumber"
-                            name="ticketNumber"
-                            disabled={isEdit || !values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const ticketNumber = event.target.value;
-                              patch({
-                                ticketNumber,
-                                prizedSubscriber: '',
-                                issueDate: '',
-                                ...(isEdit ? {} : { guarantors: [] }),
-                              });
-                              void loadPreview(values.branchId, values.groupId, ticketNumber, patch, !isEdit);
-                            }}
-                          >
-                            <option value="">
-                              {!values.groupId
-                                ? 'Select group first'
-                                : loadingTickets
-                                  ? 'Loading tickets…'
-                                  : tickets.length
-                                    ? 'Select ticket'
-                                    : 'No tickets in this group'}
-                            </option>
-                            {values.ticketNumber && !holder ? (
-                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
-                            ) : null}
-                            {tickets.map((ticket) => {
-                              const value = ticketValue(ticket);
-                              const flag =
-                                ticket.memberStatus && ticket.memberStatus !== 'Active'
-                                  ? ` (${ticket.memberStatus})`
-                                  : '';
-                              return value ? (
-                                <option key={ticket.groupMemberId} value={value}>
-                                  {value} — {ticket.subscriberName}
-                                  {flag}
-                                </option>
-                              ) : null;
-                            })}
+                          <Field name="ticketNumber">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                type="text"
+                                disabled={isEdit || !values.groupId || loadingTickets}
+                                aria-label="Ticket number"
+                                list="surety-submission-tickets"
+                                onChange={(event) => {
+                                  const ticketNumber = event.target.value;
+                                  field.onChange(event);
+                                  patch({
+                                    ticketNumber,
+                                    prizedSubscriber: '',
+                                    issueDate: '',
+                                    ...(isEdit ? {} : { guarantors: [] }),
+                                  });
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    ticketNumber,
+                                    patch,
+                                    !isEdit
+                                  );
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch,
+                                    !isEdit
+                                  );
+                                }}
+                              />
+                            )}
                           </Field>
-                          <MasterFieldError name="ticketNumber" />
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel required={!isEdit} htmlFor="prizedSubscriber">
-                            Prized Subscriber
-                          </ReqLabel>
-                          <Field
-                            id="prizedSubscriber"
-                            name="prizedSubscriber"
-                            readOnly
-                            placeholder={loadingPreview ? 'Loading…' : 'Auto-filled from the ticket'}
-                            className={`form-control${values.ticketNumber ? invalid('prizedSubscriber') : ''}`}
-                          />
-                          {values.ticketNumber ? <MasterFieldError name="prizedSubscriber" /> : null}
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="issueDate">Issue Date</ReqLabel>
-                          <Field
-                            id="issueDate"
-                            name="issueDate"
-                            type="date"
-                            readOnly
-                            className={`form-control${invalid('issueDate')}`}
-                          />
-                          <MasterFieldError name="issueDate" />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                        {!isEdit && source.loaded && source.issueId === null ? (
-                          <div className="col-12">
-                            <div className="alert alert-info py-2 mb-0 small">
-                              No active surety form issue was found for this ticket — add the
-                              guarantors manually below.
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<CalendarCheck size={15} />} title="Submission Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="submissionDate">Submission Date</ReqLabel>
-                          <Field
-                            id="submissionDate"
-                            name="submissionDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.issueDate || undefined}
-                            className={`form-control${invalid('submissionDate')}`}
-                          />
-                          <MasterFieldError name="submissionDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="approvalDate">Approval Date</ReqLabel>
-                          <Field
-                            id="approvalDate"
-                            name="approvalDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.submissionDate || undefined}
-                            className={`form-control${invalid('approvalDate')}`}
-                          />
-                          <MasterFieldError name="approvalDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <SuretyGuarantorLines
-                      title="Guarantors Information"
-                      dateLabel="Verify Date"
-                      hint={
-                        isEdit
-                          ? undefined
-                          : 'Guarantors are pre-filled from the latest surety form issue for this ticket. Add, edit or remove as needed.'
-                      }
-                    />
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
+                          <datalist id="surety-submission-tickets">
+                            {tickets.map((ticket) => {
+                              const value = ticket.ticketNumber || ticket.chitNumber || '';
+                              return value ? <option key={ticket.groupMemberId} value={value} /> : null;
+                            })}
+                          </datalist>
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading subscriber…'
-                              : values.prizedSubscriber || 'No ticket selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.ticketNumber
-                              ? `Ticket ${values.ticketNumber}${group ? ` · ${group.groupCode}` : ''}`
-                              : 'Pick a group and ticket to load the issued surety form'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Guarantors</span>
-                          <strong>{values.guarantors.length}</strong>
-                        </div>
-                        <div className="rc-side-stat is-green">
-                          <span>Verified</span>
-                          <strong>{verified}</strong>
-                        </div>
-                      </div>
-                      <div
-                        className={`rc-side-stat rc-side-stat--wide ${
-                          values.approvalDate ? 'is-green' : 'is-amber'
-                        }`}
-                      >
-                        <span>Approval</span>
-                        <strong>{values.approvalDate ? formatDate(values.approvalDate) : 'Pending'}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Group</dt>
-                        <dd>{group ? `${group.groupCode} — ${group.groupName}` : '—'}</dd>
-                        <dt>Ticket holder</dt>
-                        <dd>{holder?.subscriberName || '—'}</dd>
-                        <dt>Source issue</dt>
-                        <dd>
-                          {source.issueId
-                            ? `#${source.issueId}`
-                            : source.loaded
-                              ? 'None found'
-                              : '—'}
-                        </dd>
-                        <dt>Issued on</dt>
-                        <dd>{formatDate(values.issueDate)}</dd>
-                        <dt>Submitted on</dt>
-                        <dd>{formatDate(values.submissionDate)}</dd>
-                      </dl>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                      </EntryRow>
+                      <EntryRow label="Prized Subscriber" required={!isEdit}>
+                        <input
+                          type="text"
+                          value={loadingPreview ? 'Loading…' : values.prizedSubscriber}
+                          readOnly
+                          aria-label="Prized Subscriber"
+                        />
+                        {values.ticketNumber ? <EntryError name="prizedSubscriber" /> : null}
+                      </EntryRow>
                     </div>
-                  </aside>
-                </div>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Issue Date">
+                        <DateField name="issueDate" disabled />
+                        <EntryError name="issueDate" />
+                      </EntryRow>
+                      <EntryRow label="Submission Date" required>
+                        <DateField name="submissionDate" />
+                        <EntryError name="submissionDate" />
+                      </EntryRow>
+                      <EntryRow label="Approval Date">
+                        <DateField name="approvalDate" />
+                        <EntryError name="approvalDate" />
+                      </EntryRow>
+                    </div>
+                  </div>
+                </section>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Submission' : 'Save Submission'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <SuretyGuarantorLines title="Guarantors Selection" dateLabel="Verify Date" />
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip('P.S. Surety Form Submission', [
+                    [
+                      'Branch',
+                      branches.find((row) => String(row.branchID) === values.branchId)?.branchName || '',
+                    ],
+                    ['Chit Reference', `${group?.groupCode || ''} ${values.ticketNumber}`.trim()],
+                    ['Prized Subscriber', values.prizedSubscriber],
+                    ['Issue Date', formatDate(values.issueDate)],
+                    ['Submission Date', formatDate(values.submissionDate)],
+                    ['Approval Date', formatDate(values.approvalDate)],
+                    [
+                      'Guarantors',
+                      values.guarantors.map((row) => row.guarantorName).filter(Boolean).join(', '),
+                    ],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

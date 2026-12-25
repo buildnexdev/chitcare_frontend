@@ -36,6 +36,7 @@ const showNotice = (row: PenaltyRecord) => {
 export default function PenaltyListPage() {
   return (
     <TxnListPage<PenaltyRecord>
+      classic
       icon={<Gavel size={18} />}
       title="Penalties Entries"
       entityLabel="penalty"

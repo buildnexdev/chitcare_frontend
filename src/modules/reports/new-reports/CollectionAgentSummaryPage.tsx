@@ -13,7 +13,7 @@ import { newReportApi, type NewReportLookups } from '../../../services/newReport
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -187,7 +187,7 @@ export default function CollectionAgentSummaryPage() {
   );
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Collection Agent Summary"
         description="Daily and monthly cash and cheque collections made by each collection agent."
@@ -241,6 +241,7 @@ export default function CollectionAgentSummaryPage() {
           canPrint={generated && !loading && hasRows}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

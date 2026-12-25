@@ -6,18 +6,12 @@
  */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import {
-  Building2,
-  Calendar,
-  Eye,
-  EyeOff,
-  ExternalLink,
   FileBadge,
-  FileText,
-  Hash,
   History,
-  IndianRupee,
+  Info,
   Layers3,
   List,
+  Loader2,
   Save,
   Shield,
   X,
@@ -32,6 +26,8 @@ import {
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
+import { FileUploadField, LoadingSpinner, StatusValue, notifyError, notifySuccess } from '../../components/ui';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -47,10 +43,8 @@ import {
   type PsoFormValues,
   type PsoRecord,
 } from '../../services/psoService';
-import { IconField } from '../../components/ui';
-import '../../styles/employee-form.css';
-import '../../styles/list-views.css';
-import '../../styles/self-chit-form.css';
+import '../../styles/chit-group-entry.css';
+import '../../styles/pso-entry.css';
 
 const LIST_PATH = '/chit-group/pso-information';
 
@@ -118,14 +112,33 @@ const formatDateTime = (value: string | null | undefined) => {
   return date.toLocaleString('en-IN');
 };
 
-/*
- * This function is used to define the FieldError type.
-*/
-function FieldError({ name }: { name: string }) {
+function EntryRow({
+  label,
+  required,
+  children,
+  errorName,
+}: {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+  errorName?: string;
+}) {
   return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
+    <label className="cg-entry-row">
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className="cg-entry-control">
+        {children}
+        {errorName ? (
+          <span className="pso-entry-error">
+            <ErrorMessage name={errorName} />
+          </span>
+        ) : null}
+      </span>
+    </label>
   );
 }
 
@@ -137,91 +150,35 @@ function PsoDocumentField({
   selectedFile,
   existingFileName,
   existingDocumentUrl,
+  existingRemoved,
   onFileChange,
+  onRemoveExisting,
 }: {
   readOnly: boolean;
   selectedFile: File | null;
   existingFileName?: string | null;
   existingDocumentUrl: string | null;
+  existingRemoved: boolean;
   onFileChange: (file: File | null) => void;
+  onRemoveExisting: () => void;
 }) {
-  const [previewOpen, setPreviewOpen] = useState(false);
-
-  const selectedPreviewUrl = useMemo(() => {
-    if (!selectedFile) return null;
-    return URL.createObjectURL(selectedFile);
-  }, [selectedFile]);
-
-  useEffect(() => {
-    return () => {
-      if (selectedPreviewUrl) URL.revokeObjectURL(selectedPreviewUrl);
-    };
-  }, [selectedPreviewUrl]);
-
-  useEffect(() => {
-    setPreviewOpen(false);
-  }, [selectedFile, existingDocumentUrl]);
-
-  const previewUrl = selectedPreviewUrl || existingDocumentUrl;
-  const previewLabel = selectedFile?.name || existingFileName || 'PSO document';
-
   return (
-    <div>
-      <label className="form-label branch-form-label">PSO Document (PDF)</label>
-      {!readOnly ? (
-        <input
-          type="file"
-          className="form-control"
+    <div className="cg-entry-row">
+      <span className="cg-entry-label">PSO Document</span>
+      <span className="cg-entry-colon">:</span>
+      <span className="cg-entry-control">
+        <FileUploadField
           accept="application/pdf,.pdf"
-          onChange={(event: ChangeEvent<HTMLInputElement>) => {
-            const file = event.target.files?.[0] ?? null;
-            onFileChange(file);
-          }}
+          readOnly={readOnly}
+          file={selectedFile}
+          existingFileName={existingFileName}
+          existingUrl={existingDocumentUrl}
+          existingRemoved={existingRemoved}
+          emptyLabel="No document chosen"
+          onFileChange={onFileChange}
+          onRemoveExisting={onRemoveExisting}
         />
-      ) : null}
-
-      {selectedFile ? (
-        <small className="text-muted d-block mt-1">Selected: {selectedFile.name}</small>
-      ) : null}
-
-      {existingFileName || existingDocumentUrl ? (
-        <small className="text-muted d-block mt-1">
-          Current: {existingFileName || 'Uploaded document'}
-        </small>
-      ) : null}
-
-      {previewUrl ? (
-        <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
-            onClick={() => setPreviewOpen((open) => !open)}
-          >
-            {previewOpen ? <EyeOff size={14} /> : <Eye size={14} />}
-            {previewOpen ? 'Hide preview' : 'Preview'}
-          </button>
-          <a
-            href={previewUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
-          >
-            <ExternalLink size={14} />
-            Open
-          </a>
-        </div>
-      ) : null}
-
-      {previewOpen && previewUrl ? (
-        <div className="member-doc-preview mt-3">
-          <div className="small text-muted mb-2">{previewLabel}</div>
-          <iframe
-            title={`Preview ${previewLabel}`}
-            src={previewUrl}
-            className="member-doc-preview-frame"
-          />
-        </div>
-      ) : null}
+      </span>
     </div>
   );
 }
@@ -239,9 +196,10 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
+  const uniqueCode = useEntryUniqueCode(mode === 'create' ? 'pso' : undefined, record?.psoNumber);
 
   const title =
-    mode === 'view' ? 'View PSO' : mode === 'edit' ? 'Edit PSO' : 'Add PSO';
+    mode === 'view' ? 'VIEW PSO' : mode === 'edit' ? 'EDIT PSO' : 'ADD PSO';
 
   const loadLookups = useCallback(async () => {
     try {
@@ -285,10 +243,12 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
     };
   }, [psoId, isEdit]);
 
-  const initialValues = useMemo(
-    (): PsoFormValues => (record ? recordToPsoForm(record) : emptyPsoForm()),
-    [record]
-  );
+  const initialValues = useMemo((): PsoFormValues => {
+    if (record) return recordToPsoForm(record);
+    const base = emptyPsoForm();
+    if (mode === 'create' && uniqueCode.code) base.psoNumber = uniqueCode.code;
+    return base;
+  }, [record, mode, uniqueCode.code]);
 
   const applyGroupDefaults = async (
     groupId: string,
@@ -338,20 +298,17 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
 
   if (isEdit && loadingRecord) {
     return (
-      <div className="emp-page">
-        <p className="text-muted">Loading PSO...</p>
+      <div className="cg-entry-page pso-entry-page">
+        <LoadingSpinner label="Loading PSO…" size="sm" />
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="emp-page">
-        <FormPageHeader title={title} />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
+      <div className="cg-entry-page pso-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
       </div>
     );
   }
@@ -360,368 +317,250 @@ export default function PsoFormPage({ mode, psoId }: PsoFormPageProps) {
   const existingDocumentUrl = resolveUploadUrl(record?.documentFilePath);
 
   return (
-    <div className="sc-page">
-      <section className="sc-card">
-        <FormPageHeader title={title} />
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            try {
-              const formData = buildPsoFormData(values);
-              if (mode === 'edit' && psoId) {
-                await psoApi.update(psoId, formData);
-              } else {
-                await psoApi.create(formData);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save PSO.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page pso-entry-page">
+      <Formik
+        initialValues={initialValues}
+        validationSchema={schema}
+        enableReinitialize
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          try {
+            const formData = buildPsoFormData(values);
+            if (mode === 'edit' && psoId) {
+              await psoApi.update(psoId, formData);
+            } else {
+              await psoApi.create(formData);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => (
-            <Form>
-              {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
+            notifySuccess('PSO saved', 'PSO saved successfully.');
+            navigate(LIST_PATH, { replace: true });
+          } catch (err: unknown) {
+            const message = getApiMessage(err, 'Unable to save PSO.');
+            helpers.setStatus(message);
+            notifyError('Save failed', message);
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status }) => (
+          <Form className="cg-entry-form">
+            <div className="entry-titlebar">
+              <h2 className="cg-entry-title">
+                <span className="cg-entry-title-line" aria-hidden="true" />
+                <FileBadge size={18} aria-hidden="true" />
+                <span>{title}</span>
+                <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+              </h2>
+              <EntryUniqueCode label="PSO Code" value={values.psoNumber || uniqueCode.code} />
+            </div>
 
-              <section className="sc-section">
-                <FormSectionHint
-                  icon={<FileText size={14} />}
-                  subtitle="PSO registration details"
-                />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Hash} label="PSO Number" required>
-                      <Field
-                        name="psoNumber"
-                        className="form-control"
-                        placeholder="PSO number"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="psoNumber" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="PSO Date" required>
-                      <Field
-                        type="date"
-                        name="psoDate"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="psoDate" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-4">
-                    <IconField icon={Calendar} label="PSO Validity Date" required>
-                      <Field
-                        type="date"
-                        name="psoValidityDate"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="psoValidityDate" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-6">
-                    <IconField icon={Building2} label="Registrar Office" required>
-                      <Field
-                        as="select"
-                        name="registrarOffice"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="">Select registrar office</option>
-                        {REGISTRAR_OFFICES.map((office) => (
-                          <option key={office} value={office}>
-                            {office}
-                          </option>
-                        ))}
-                      </Field>
-                    </IconField>
-                    <FieldError name="registrarOffice" />
-                  </div>
-                  <div className="col-12 col-lg-6">
-                    <IconField icon={FileText} label="Application Reference Number">
-                      <Field
-                        name="applicationReferenceNumber"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                  </div>
+            {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Info size={15} aria-hidden="true" />
+                PSO Registration
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="PSO Number" required errorName="psoNumber">
+                    <Field name="psoNumber" type="text" disabled={readOnly || mode === 'create'} />
+                  </EntryRow>
+                  <EntryRow label="PSO Date" required errorName="psoDate">
+                    <Field name="psoDate" type="date" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="PSO Validity Date" required errorName="psoValidityDate">
+                    <Field name="psoValidityDate" type="date" disabled={readOnly} />
+                  </EntryRow>
                 </div>
-              </section>
-
-              <section className="sc-section">
-                <FormSectionHint
-                  icon={<Layers3 size={14} />}
-                  subtitle="Chit group & sanction values"
-                />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6">
-                    <IconField icon={Layers3} label="Chit Group" required>
-                      <Field
-                        as="select"
-                        name="groupId"
-                        className="form-select"
-                        disabled={readOnly}
-                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                          const next = event.target.value;
-                          void setFieldValue('groupId', next);
-                          void applyGroupDefaults(next, setFieldValue);
-                        }}
-                      >
-                        <option value="">Select chit group</option>
-                        {groups.map((group) => (
-                          <option key={group.groupId} value={String(group.groupId)}>
-                            {group.groupCode ? `${group.groupCode} — ` : ''}
-                            {group.groupName}
-                          </option>
-                        ))}
-                      </Field>
-                    </IconField>
-                    <FieldError name="groupId" />
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <IconField icon={Building2} label="Branch" required>
-                      <Field
-                        as="select"
-                        name="branchId"
-                        className="form-select"
-                        disabled
-                      >
-                        <option value="">Auto-filled from group</option>
-                        {branches.map((branch) => (
-                          <option key={branch.branchID} value={String(branch.branchID)}>
-                            {branch.branchName}
-                          </option>
-                        ))}
-                      </Field>
-                    </IconField>
-                    <FieldError name="branchId" />
-                  </div>
-                  <div className="col-6 col-lg-3">
-                    <IconField icon={IndianRupee} label="Chit Value" required>
-                      <Field
-                        name="chitValue"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="chitValue" />
-                  </div>
-                  <div className="col-6 col-lg-3">
-                    <IconField icon={Hash} label="Number of Tickets" required>
-                      <Field
-                        name="numberOfTickets"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="numberOfTickets" />
-                  </div>
-                  <div className="col-6 col-lg-3">
-                    <IconField icon={Calendar} label="Chit Duration (months)" required>
-                      <Field
-                        name="chitDuration"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="chitDuration" />
-                  </div>
-                  <div className="col-6 col-lg-3">
-                    <IconField icon={Layers3} label="Number of Installments" required>
-                      <Field
-                        name="numberOfInstallments"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="numberOfInstallments" />
-                  </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Registrar Office" required errorName="registrarOffice">
+                    <Field as="select" name="registrarOffice" disabled={readOnly}>
+                      <option value="">Select</option>
+                      {REGISTRAR_OFFICES.map((office) => (
+                        <option key={office} value={office}>
+                          {office}
+                        </option>
+                      ))}
+                    </Field>
+                  </EntryRow>
+                  <EntryRow label="Application Ref. No.">
+                    <Field name="applicationReferenceNumber" type="text" disabled={readOnly} />
+                  </EntryRow>
                 </div>
-              </section>
+              </div>
+            </section>
 
-              <section className="sc-section">
-                <FormSectionHint
-                  icon={<Shield size={14} />}
-                  subtitle="Security deposit & document"
-                />
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-sm-6 col-lg-3">
-                    <IconField icon={Shield} label="Security Deposit Type">
-                      <Field
-                        as="select"
-                        name="securityDepositType"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        <option value="">Select type</option>
-                        {SECURITY_DEPOSIT_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </Field>
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-3">
-                    <IconField icon={IndianRupee} label="Security Deposit Amount">
-                      <Field
-                        name="securityDepositAmount"
-                        type="number"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                    <FieldError name="securityDepositAmount" />
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-3">
-                    <IconField icon={FileText} label="Security Deposit Reference">
-                      <Field
-                        name="securityDepositReferenceNumber"
-                        className="form-control"
-                        disabled={readOnly}
-                      />
-                    </IconField>
-                  </div>
-                  <div className="col-12 col-sm-6 col-lg-3">
-                    <IconField icon={Shield} label="PSO Status">
-                      <Field
-                        as="select"
-                        name="psoStatus"
-                        className="form-select"
-                        disabled={readOnly}
-                      >
-                        {PSO_STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </Field>
-                    </IconField>
-                    <FieldError name="psoStatus" />
-                  </div>
-                  <div className="col-12 col-lg-6">
-                    <PsoDocumentField
-                      readOnly={readOnly}
-                      selectedFile={values.psoDocument}
-                      existingFileName={record?.documentFileName}
-                      existingDocumentUrl={existingDocumentUrl}
-                      onFileChange={(file) => {
-                        void setFieldValue('psoDocument', file);
-                      }}
-                    />
-                  </div>
-                  <div className="col-12 col-lg-6">
-                    <label className="form-label branch-form-label">Remarks</label>
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Layers3 size={15} aria-hidden="true" />
+                Chit Group Information
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Chit Group" required errorName="groupId">
                     <Field
-                      as="textarea"
-                      name="remarks"
-                      className="form-control"
-                      rows={2}
+                      as="select"
+                      name="groupId"
+                      disabled={readOnly}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                        const next = event.target.value;
+                        void setFieldValue('groupId', next);
+                        void applyGroupDefaults(next, setFieldValue);
+                      }}
+                    >
+                      <option value="">Select</option>
+                      {groups.map((group) => (
+                        <option key={group.groupId} value={String(group.groupId)}>
+                          {group.groupCode ? `${group.groupCode} — ` : ''}
+                          {group.groupName}
+                        </option>
+                      ))}
+                    </Field>
+                  </EntryRow>
+                  <EntryRow label="Branch" required errorName="branchId">
+                    <Field as="select" name="branchId" disabled>
+                      <option value="">Auto-filled from group</option>
+                      {branches.map((branch) => (
+                        <option key={branch.branchID} value={String(branch.branchID)}>
+                          {branch.branchName}
+                        </option>
+                      ))}
+                    </Field>
+                  </EntryRow>
+                  <EntryRow label="Chit Value" required errorName="chitValue">
+                    <Field name="chitValue" type="text" className="is-amount" disabled={readOnly} />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Number of Tickets" required errorName="numberOfTickets">
+                    <Field name="numberOfTickets" type="text" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="Chit Duration" required errorName="chitDuration">
+                    <Field name="chitDuration" type="text" disabled={readOnly} />
+                  </EntryRow>
+                  <EntryRow label="No. of Instalments" required errorName="numberOfInstallments">
+                    <Field name="numberOfInstallments" type="text" disabled={readOnly} />
+                  </EntryRow>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Shield size={15} aria-hidden="true" />
+                Security Deposit
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Security Deposit Type">
+                    <Field as="select" name="securityDepositType" disabled={readOnly}>
+                      <option value="">Select</option>
+                      {SECURITY_DEPOSIT_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </Field>
+                  </EntryRow>
+                  <EntryRow label="Security Deposit Amount" errorName="securityDepositAmount">
+                    <Field
+                      name="securityDepositAmount"
+                      type="text"
+                      className="is-amount"
                       disabled={readOnly}
                     />
-                  </div>
+                  </EntryRow>
+                  <EntryRow label="Security Deposit Ref.">
+                    <Field name="securityDepositReferenceNumber" type="text" disabled={readOnly} />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="PSO Status" required errorName="psoStatus">
+                    <Field as="select" name="psoStatus" disabled={readOnly}>
+                      {PSO_STATUSES.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </Field>
+                  </EntryRow>
+                  <PsoDocumentField
+                    readOnly={readOnly}
+                    selectedFile={values.psoDocument}
+                    existingFileName={record?.documentFileName}
+                    existingDocumentUrl={existingDocumentUrl}
+                    existingRemoved={values.removeDocument}
+                    onFileChange={(file) => {
+                      void setFieldValue('psoDocument', file);
+                      if (file) void setFieldValue('removeDocument', false);
+                    }}
+                    onRemoveExisting={() => {
+                      void setFieldValue('psoDocument', null);
+                      void setFieldValue('removeDocument', true);
+                    }}
+                  />
+                  <EntryRow label="Remarks">
+                    <Field as="textarea" name="remarks" disabled={readOnly} />
+                  </EntryRow>
+                </div>
+              </div>
+            </section>
+
+            {history.length > 0 ? (
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <History size={15} aria-hidden="true" />
+                  Change History
+                </h3>
+                <div className="pso-entry-table-wrap">
+                  <table className="pso-entry-table">
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>Change</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((item) => (
+                        <tr key={item.historyId}>
+                          <td>{formatDateTime(item.changedAt)}</td>
+                          <td>{item.changeType}</td>
+                          <td><StatusValue value={item.fromStatus} /></td>
+                          <td><StatusValue value={item.toStatus} /></td>
+                          <td>{item.remarks || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </section>
+            ) : null}
 
-              {history.length > 0 && (
-                <section className="sc-section">
-                  <FormSectionHint
-                    icon={<History size={14} />}
-                    subtitle="Change history"
-                  />
-                  <div className="sc-table-wrap">
-                    <table className="sc-table">
-                      <thead>
-                        <tr>
-                          <th>When</th>
-                          <th>Change</th>
-                          <th>From</th>
-                          <th>To</th>
-                          <th>Remarks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {history.map((item) => (
-                          <tr key={item.historyId}>
-                            <td data-label="When">{formatDateTime(item.changedAt)}</td>
-                            <td data-label="Change">{item.changeType}</td>
-                            <td data-label="From">{item.fromStatus || '-'}</td>
-                            <td data-label="To">{item.toStatus || '-'}</td>
-                            <td data-label="Remarks">{item.remarks || '-'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              )}
-
-              <footer className="sc-actions">
-                <button
-                  type="button"
-                  className="sc-btn sc-btn--ghost"
-                  onClick={() => navigate(LIST_PATH)}
-                >
-                  <X size={15} />
-                  {readOnly ? 'Back' : 'Cancel'}
-                </button>
-                {!readOnly && (
-                  <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
-                    <Save size={15} />
-                    {isSubmitting ? 'Saving...' : 'Save'}
+            <div className="cg-entry-actions">
+              <div className="cg-entry-buttons">
+                {readOnly ? null : (
+                  <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
+                    {isSubmitting ? 'Saving' : 'Save'}
                   </button>
                 )}
-              </footer>
-            </Form>
-          )}
-        </Formik>
-      </section>
-    </div>
-  );
-}
-
-/*
- * This function is used to define the FormPageHeader type.
-*/
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <header className="sc-head">
-      <span className="lv-head-icon" aria-hidden="true">
-        <FileBadge size={18} />
-      </span>
-      <div className="sc-head-text">
-        <h1 className="sc-title">{title}</h1>
-        <p className="sc-subtitle">Registration, sanction values and security deposit for the PSO.</p>
-      </div>
-      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
-        <List size={15} />
-        <span>Go To List</span>
-      </Link>
-    </header>
-  );
-}
-
-/*
- * This function is used to define the FormSectionHint type.
-*/
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <div className="sc-section-title">
-      {icon}
-      {subtitle}
+                <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+                  <X size={14} />
+                  {readOnly ? 'Close' : 'Cancel'}
+                </button>
+                <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+                  <List size={14} />
+                  Go To List
+                </button>
+              </div>
+            </div>
+          </Form>
+        )}
+      </Formik>
     </div>
   );
 }

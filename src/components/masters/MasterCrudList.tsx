@@ -19,12 +19,16 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../ui';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess, statusClass } from '../ui';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { usePermissions } from '../../permissions/PermissionContext';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
+import '../../styles/master-chit-list.css';
+import '../../styles/legal-list.css';
+import '../../styles/receipt-list.css';
 
 /*
  * This function is used to define the MasterFilterOption type.
@@ -76,6 +80,8 @@ type MasterCrudListProps<T> = {
   hasView?: boolean;
   defaultPageSize?: number;
   summary?: ReactNode;
+  /** Member-receipt list chrome: unlabeled single-row filters and action columns first. */
+  classic?: boolean;
 };
 
 /*
@@ -88,13 +94,7 @@ const PAGE_SIZES = [10, 25, 50, 100];
 /*
  * This function is used to define the masterStatusClass type.
 */
-export const masterStatusClass = (status: string | null | undefined) => {
-  const key = String(status ?? '').trim().toLowerCase();
-  if (['active', 'approved', 'open', 'accepted', 'settled'].includes(key)) return 'is-active';
-  if (['inactive', 'closed', 'rejected'].includes(key)) return 'is-inactive';
-  if (['pending', 'draft', 'submitted', 'filed', 'hearing'].includes(key)) return 'is-pending';
-  return 'is-default';
-};
+export const masterStatusClass = (status: string | null | undefined) => statusClass(status);
 
 /*
  * This function is used to define the MasterStack type.
@@ -132,9 +132,16 @@ export default function MasterCrudList<T>({
   hasView = false,
   defaultPageSize = 25,
   summary,
+  classic = false,
 }: MasterCrudListProps<T>) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { can } = usePermissions();
+  const permissionPath = addPath?.replace(/\/add$/, '') || basePath;
+  const canAdd = can(addPath ?? `${basePath}/add`, 'add') || can(permissionPath, 'add');
+  const canEdit = can(permissionPath, 'edit');
+  const canDeleteRow = can(permissionPath, 'delete');
+  const canCancel = can(permissionPath, 'cancel');
   const emptyFilters = useMemo(
     () => Object.fromEntries(filters.map((filter) => [filter.key, ''])) as Record<string, string>,
     [filters]
@@ -201,8 +208,8 @@ export default function MasterCrudList<T>({
 
   const hasFilters = Object.values(applied).some(Boolean);
   const isActive = (row: T) => statusOf(row).toLowerCase() === 'active';
-  const showToggle = Boolean(activate && deactivate);
-  const showDelete = Boolean(remove);
+  const showToggle = Boolean(activate && deactivate) && canCancel;
+  const showDelete = Boolean(remove) && canDeleteRow;
   const label = entityLabel.charAt(0).toUpperCase() + entityLabel.slice(1);
 
   const runPending = async () => {
@@ -239,13 +246,94 @@ export default function MasterCrudList<T>({
   };
 
   const columnCount =
-    1 + columns.length + 1 + (hasView ? 1 : 0) + 1 + (showToggle ? 1 : 0) + (showDelete ? 1 : 0);
+    1 + columns.length + 1 + (hasView ? 1 : 0) + (canEdit ? 1 : 0) + (showToggle ? 1 : 0) + (showDelete ? 1 : 0);
 
   const pendingName = pending ? nameOf(pending.row) : '';
   const pendingIsDeactivate = pending?.kind === 'toggle' && isActive(pending.row);
 
+  const filterControls = filters.length ? (
+    <>
+      {filters.map((filter) =>
+        filter.type === 'select' ? (
+          <label
+            key={filter.key}
+            className={classic ? 'cg-filter-field' : 'mc-head-field'}
+            title={filter.label}
+          >
+            <select
+              aria-label={filter.label}
+              value={draft[filter.key] ?? ''}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, [filter.key]: event.target.value }))
+              }
+            >
+              <option value="">{filter.allLabel ?? 'All'}</option>
+              {filter.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label
+            key={filter.key}
+            className={classic ? 'cg-filter-field' : 'mc-head-field mc-search-input is-search'}
+            title={filter.label}
+          >
+            {classic ? null : <Search size={14} aria-hidden="true" />}
+            <input
+              aria-label={filter.label}
+              value={draft[filter.key] ?? ''}
+              placeholder={filter.placeholder ?? filter.label}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, [filter.key]: event.target.value }))
+              }
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') applyFilters();
+              }}
+            />
+          </label>
+        )
+      )}
+      {classic ? null : (
+        <>
+          <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            View
+          </button>
+          {hasFilters ? (
+            <button
+              type="button"
+              className="mc-clear-btn"
+              title="Clear filters"
+              onClick={clearFilters}
+            >
+              <RotateCcw size={14} />
+              Clear
+            </button>
+          ) : null}
+        </>
+      )}
+    </>
+  ) : null;
+
+  const actionHeads = (
+    <>
+      {hasView ? <th className="is-center">View</th> : null}
+      {canEdit ? <th className="is-center">Edit</th> : null}
+      {showToggle ? <th className="is-center">Active</th> : null}
+      {showDelete ? <th className="is-center">Delete</th> : null}
+    </>
+  );
+
   return (
-    <div className="cg-list-page">
+    <div
+      className={
+        classic
+          ? 'cg-list-page cg-list-page--chit-groups cg-list-page--master-chit cg-list-page--legal cg-list-page--receipt'
+          : 'cg-list-page'
+      }
+    >
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -256,72 +344,39 @@ export default function MasterCrudList<T>({
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          {filters.length ? (
-            <div className="mc-head-filters">
-              {filters.map((filter) =>
-                filter.type === 'select' ? (
-                  <label key={filter.key} className="mc-head-field" title={filter.label}>
-                    <select
-                      aria-label={filter.label}
-                      value={draft[filter.key] ?? ''}
-                      onChange={(event) =>
-                        setDraft((current) => ({ ...current, [filter.key]: event.target.value }))
-                      }
-                    >
-                      <option value="">{filter.allLabel ?? 'All'}</option>
-                      {filter.options.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <label
-                    key={filter.key}
-                    className="mc-head-field mc-search-input is-search"
-                    title={filter.label}
-                  >
-                    <Search size={14} aria-hidden="true" />
-                    <input
-                      aria-label={filter.label}
-                      value={draft[filter.key] ?? ''}
-                      placeholder={filter.placeholder ?? filter.label}
-                      onChange={(event) =>
-                        setDraft((current) => ({ ...current, [filter.key]: event.target.value }))
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') applyFilters();
-                      }}
-                    />
-                  </label>
-                )
-              )}
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
-                View
-              </button>
-              {hasFilters ? (
-                <button
-                  type="button"
-                  className="mc-clear-btn"
-                  title="Clear filters"
-                  onClick={clearFilters}
-                >
-                  <RotateCcw size={14} />
-                  Clear
-                </button>
-              ) : null}
-            </div>
+          {filterControls ? (
+            <div className={classic ? 'cg-list-filters' : 'mc-head-filters'}>{filterControls}</div>
           ) : null}
           <div className="cg-list-header-right">
-            <button
-              type="button"
-              className="cg-list-add-btn"
-              onClick={() => navigate(addPath ?? `${basePath}/add`)}
-            >
-              <Plus size={16} />
-              {addLabel ?? `Add ${label}`}
-            </button>
+            {classic ? (
+              <>
+                <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                  View
+                </button>
+                {hasFilters ? (
+                  <button
+                    type="button"
+                    className="mc-clear-btn"
+                    title="Clear filters"
+                    onClick={clearFilters}
+                  >
+                    <RotateCcw size={14} />
+                    Clear
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            {classic ? summary : null}
+            {canAdd ? (
+              <button
+                type="button"
+                className="cg-list-add-btn"
+                onClick={() => navigate(addPath ?? `${basePath}/add`)}
+              >
+                <Plus size={16} />
+                {addLabel ?? `Add ${label}`}
+              </button>
+            ) : null}
           </div>
         </header>
 
@@ -331,12 +386,13 @@ export default function MasterCrudList<T>({
           </div>
         ) : null}
 
-        {summary}
+        {classic ? null : summary}
 
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
+          <table className={`cg-table enr-table lv-table${classic ? ' cg-table--legacy' : ''}`}>
             <thead>
               <tr>
+                {classic ? actionHeads : null}
                 <th className="is-center">S.No</th>
                 {columns.map((column) => (
                   <th key={column.header} className={column.className}>
@@ -344,10 +400,7 @@ export default function MasterCrudList<T>({
                   </th>
                 ))}
                 <th>Status</th>
-                {hasView ? <th className="is-center">View</th> : null}
-                <th className="is-center">Edit</th>
-                {showToggle ? <th className="is-center">Active</th> : null}
-                {showDelete ? <th className="is-center">Delete</th> : null}
+                {classic ? null : actionHeads}
               </tr>
             </thead>
             <tbody>
@@ -369,19 +422,8 @@ export default function MasterCrudList<T>({
                   const status = statusOf(row);
                   const toggleAllowed = canToggle ? canToggle(row) : true;
                   const deleteAllowed = canDelete ? canDelete(row) : true;
-                  return (
-                    <tr key={id}>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
-                      {columns.map((column) => (
-                        <td key={column.header} className={column.className}>
-                          {column.render(row)}
-                        </td>
-                      ))}
-                      <td>
-                        <span className={`enr-status ${masterStatusClass(status)}`}>
-                          {status || '—'}
-                        </span>
-                      </td>
+                  const actionCells = (
+                    <>
                       {hasView ? (
                         <td className="is-center">
                           <button
@@ -394,16 +436,18 @@ export default function MasterCrudList<T>({
                           </button>
                         </td>
                       ) : null}
-                      <td className="is-center">
-                        <button
-                          type="button"
-                          className="cg-action-btn is-edit"
-                          title="Edit"
-                          onClick={() => navigate(`${basePath}/${id}/edit`)}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      </td>
+                      {canEdit ? (
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title="Edit"
+                            onClick={() => navigate(`${basePath}/${id}/edit`)}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                      ) : null}
                       {showToggle ? (
                         <td className="is-center">
                           <button
@@ -436,6 +480,23 @@ export default function MasterCrudList<T>({
                           </button>
                         </td>
                       ) : null}
+                    </>
+                  );
+                  return (
+                    <tr key={id}>
+                      {classic ? actionCells : null}
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {columns.map((column) => (
+                        <td key={column.header} className={column.className}>
+                          {column.render(row)}
+                        </td>
+                      ))}
+                      <td>
+                        <span className={`enr-status ${masterStatusClass(status)}`}>
+                          {status || '—'}
+                        </span>
+                      </td>
+                      {classic ? null : actionCells}
                     </tr>
                   );
                 })

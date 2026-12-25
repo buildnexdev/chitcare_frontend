@@ -1,0 +1,147 @@
+/* Account Creation entry matched to Chit Group Entry. */
+
+.account-entry-page .cg-entry-row {
+  grid-template-columns: 168px 10px minmax(0, 1fr);
+  min-height: 28px;
+  align-items: center;
+}
+
+.account-entry-page .cg-entry-control {
+  display: block;
+  width: min(260px, 100%);
+  max-width: 260px;
+}
+
+.account-entry-page .cg-entry-control.is-wide {
+  width: 100%;
+  max-width: none;
+}
+
+.account-entry-page .cg-entry-control > input,
+.account-entry-page .cg-entry-control > select {
+  width: 100%;
+  min-width: 0;
+}
+
+.account-entry-page .cg-entry-form input[type='radio'],
+.account-entry-page .cg-entry-form input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  accent-color: #2563eb;
+}
+
+.account-entry-page .cg-entry-form input:not([type]),
+.account-entry-page .cg-entry-form input[type='text'],
+.account-entry-page .cg-entry-form input[type='email'],
+.account-entry-page .cg-entry-form input[type='number'] {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  text-align: center;
+  box-shadow: none;
+  outline: none;
+}
+
+.account-entry-page .cg-entry-form select {
+  height: 28px;
+  min-height: 28px;
+  line-height: 26px;
+}
+
+.account-entry-page .account-entry-radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px 16px;
+  min-height: 28px;
+}
+
+.account-entry-page .account-entry-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.account-entry-page .account-branch-wrap {
+  margin: 4px 10px 10px;
+  overflow: auto;
+}
+
+.account-entry-page .account-branch-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.account-entry-page .account-branch-table th,
+.account-entry-page .account-branch-table td {
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.account-entry-page .account-branch-table th {
+  background: #d4d0c8;
+  color: #111111;
+  font-weight: 800;
+  text-align: left;
+}
+
+.account-entry-page .account-branch-table .is-center {
+  text-align: center;
+}
+
+.account-entry-page .account-branch-table .is-end {
+  text-align: right;
+}
+
+.account-entry-page .account-branch-table input[type='number'],
+.account-entry-page .account-branch-table select {
+  width: 100%;
+  min-width: 0;
+}
+
+.account-entry-page .account-branch-name {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.account-entry-page .account-branch-code,
+.account-entry-page .account-branch-empty {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.account-entry-page .account-branch-empty {
+  text-align: center;
+  padding: 12px 8px;
+}
+
+.account-entry-page .gr-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .account-entry-page .cg-entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-entry-page .cg-entry-grid::before {
+    display: none;
+  }
+}

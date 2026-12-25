@@ -21,6 +21,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { employeeApi } from '../../../services/employeeService';
+import { FileUploadField } from '../../../components/ui';
 import {
   defaultEmployeeFormValues,
   emptyDocument,
@@ -270,14 +271,19 @@ export default function AddEmployeePage() {
                         </div>
                         <div>
                           <label className="form-label">Employee Photo</label>
-                          <input
-                            type="file"
+                          <FileUploadField
                             accept="image/*"
-                            className="form-control"
-                            onChange={(event) => {
-                              const file = event.currentTarget.files?.[0] ?? null;
+                            file={values.personal.employeePhoto}
+                            existingUrl={photoPreview}
+                            existingFileName={photoPreview ? 'Employee photo' : null}
+                            emptyLabel="No photo chosen"
+                            onFileChange={(file) => {
                               void setFieldValue('personal.employeePhoto', file);
                               setPhotoPreview(file ? URL.createObjectURL(file) : null);
+                            }}
+                            onRemoveExisting={() => {
+                              void setFieldValue('personal.employeePhoto', null);
+                              setPhotoPreview(null);
                             }}
                           />
                           <div className="form-text">
@@ -454,14 +460,11 @@ export default function AddEmployeePage() {
                                 ))}
                                 <div className="col-md-6">
                                   <label className="form-label">Certificate</label>
-                                  <input
-                                    type="file"
-                                    className="form-control"
-                                    onChange={(event) => {
-                                      void setFieldValue(
-                                        `education.${index}.certificateFile`,
-                                        event.currentTarget.files?.[0] ?? null
-                                      );
+                                  <FileUploadField
+                                    file={values.education[index]?.certificateFile ?? null}
+                                    emptyLabel="No certificate chosen"
+                                    onFileChange={(file) => {
+                                      void setFieldValue(`education.${index}.certificateFile`, file);
                                     }}
                                   />
                                 </div>
@@ -605,26 +608,26 @@ export default function AddEmployeePage() {
                                     </div>
                                     <div className="col-md-6">
                                       <label className="form-label">Experience Letter</label>
-                                      <input
-                                        type="file"
-                                        className="form-control"
-                                        onChange={(event) => {
+                                      <FileUploadField
+                                        file={values.experience[index]?.experienceLetterFile ?? null}
+                                        emptyLabel="No letter chosen"
+                                        onFileChange={(file) => {
                                           void setFieldValue(
                                             `experience.${index}.experienceLetterFile`,
-                                            event.currentTarget.files?.[0] ?? null
+                                            file
                                           );
                                         }}
                                       />
                                     </div>
                                     <div className="col-md-6">
                                       <label className="form-label">Relieving Letter</label>
-                                      <input
-                                        type="file"
-                                        className="form-control"
-                                        onChange={(event) => {
+                                      <FileUploadField
+                                        file={values.experience[index]?.relievingLetterFile ?? null}
+                                        emptyLabel="No letter chosen"
+                                        onFileChange={(file) => {
                                           void setFieldValue(
                                             `experience.${index}.relievingLetterFile`,
-                                            event.currentTarget.files?.[0] ?? null
+                                            file
                                           );
                                         }}
                                       />
@@ -907,14 +910,11 @@ export default function AddEmployeePage() {
                                 </div>
                                 <div className="col-md-6">
                                   <label className="form-label">Upload File</label>
-                                  <input
-                                    type="file"
-                                    className="form-control"
-                                    onChange={(event) => {
-                                      void setFieldValue(
-                                        `documents.${index}.file`,
-                                        event.currentTarget.files?.[0] ?? null
-                                      );
+                                  <FileUploadField
+                                    file={values.documents[index]?.file ?? null}
+                                    emptyLabel="No file chosen"
+                                    onFileChange={(file) => {
+                                      void setFieldValue(`documents.${index}.file`, file);
                                     }}
                                   />
                                 </div>

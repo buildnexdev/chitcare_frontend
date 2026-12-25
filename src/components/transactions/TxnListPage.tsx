@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../ui';
+import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess, statusClass } from '../ui';
+import TxnWhatsAppButton from './TxnWhatsAppButton';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -23,6 +24,9 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
+import '../../styles/master-chit-list.css';
+import '../../styles/legal-list.css';
+import '../../styles/receipt-list.css';
 
 /*
  * This function is used to define the TxnOption type.
@@ -61,7 +65,7 @@ export type TxnColumn<T> = {
 /*
  * This function is used to define the TxnStatus type.
 */
-export type TxnStatus = { label: string; tone: 'active' | 'inactive' | 'pending' | 'default' };
+export type TxnStatus = { label: string; tone: 'active' | 'inactive' | 'pending' | 'draft' | 'info' | 'default' };
 
 /*
  * This function is used to define the TxnRowAction type.
@@ -159,16 +163,12 @@ export const txnDate = (value: string | null | undefined) =>
 /** Maps free-form status text to a badge tone. */
 export const txnStatus = (status: string | null | undefined): TxnStatus => {
   const label = String(status ?? '').trim() || 'Active';
-  const key = label.toLowerCase();
-  if (['cancelled', 'canceled', 'rejected', 'bounced', 'returned', 'inactive', 'removed'].includes(key)) {
-    return { label, tone: 'inactive' };
-  }
-  if (['pending', 'draft', 'issued', 'deposited', 'in transit', 'submitted'].includes(key)) {
-    return { label, tone: 'pending' };
-  }
-  if (['active', 'approved', 'cleared', 'paid', 'completed', 'realised', 'realized', 'posted'].includes(key)) {
-    return { label, tone: 'active' };
-  }
+  const mapped = statusClass(label);
+  if (mapped === 'is-active') return { label, tone: 'active' };
+  if (mapped === 'is-inactive') return { label, tone: 'inactive' };
+  if (mapped === 'is-pending') return { label, tone: 'pending' };
+  if (mapped === 'is-draft') return { label, tone: 'draft' };
+  if (mapped === 'is-info') return { label, tone: 'info' };
   return { label, tone: 'default' };
 };
 
@@ -195,6 +195,9 @@ type Props<T> = {
   actions?: TxnRowAction<T>[];
   isMuted?: (row: T) => boolean;
   footerSummary?: (rows: T[]) => ReactNode;
+  /** Member-receipt list chrome: unlabeled single-row filters and action columns first. */
+  classic?: boolean;
+  pageClassName?: string;
 };
 
 /*
@@ -231,6 +234,8 @@ export default function TxnListPage<T>({
   actions = [],
   isMuted,
   footerSummary,
+  classic = false,
+  pageClassName,
 }: Props<T>) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -398,8 +403,153 @@ export default function TxnListPage<T>({
     (showDateRange && applied.dateRange !== defaultDateRange) ||
     Object.values(applied.extra).some(Boolean);
 
+  const filterControls = (
+    <>
+      <label className={classic ? 'cg-filter-field' : 'rc-filter'}>
+        {classic ? null : (
+          <span>
+            Branch {branchRequired ? <em className="req">*</em> : null}
+          </span>
+        )}
+        <select
+          aria-label="Branch"
+          value={draft.branchId}
+          onChange={(event) =>
+            setDraft((current) => ({ ...current, branchId: event.target.value, groupId: '' }))
+          }
+        >
+          <option value="">{branchRequired ? 'Select branch' : 'All Branches'}</option>
+          {branches.map((branch) => (
+            <option key={branch.branchID} value={String(branch.branchID)}>
+              {branch.branchName}
+            </option>
+          ))}
+        </select>
+      </label>
+      {showGroupFilter ? (
+        <label className={classic ? 'cg-filter-field' : 'rc-filter'}>
+          {classic ? null : <span>Chit Group</span>}
+          <select
+            aria-label="Chit Group"
+            value={draft.groupId}
+            disabled={!draft.branchId}
+            onChange={(event) => setDraft((current) => ({ ...current, groupId: event.target.value }))}
+          >
+            <option value="">All Groups</option>
+            {draftGroups.map((group) => (
+              <option key={group.groupId} value={String(group.groupId)}>
+                {classic ? group.groupCode : `${group.groupCode} — ${group.groupName}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {filters.map((filter) => {
+        const value = draft.extra[filter.key] ?? '';
+        const setValue = (next: string) =>
+          setDraft((current) => ({ ...current, extra: { ...current.extra, [filter.key]: next } }));
+        if (filter.type === 'select') {
+          return (
+            <label key={filter.key} className={classic ? 'cg-filter-field' : 'rc-filter'}>
+              {classic ? null : <span>{filter.label}</span>}
+              <select
+                aria-label={filter.label}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+              >
+                <option value="">{filter.allLabel ?? 'All'}</option>
+                {filter.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
+        const listId = filter.suggestions?.length ? `txn-${filter.key}-options` : undefined;
+        return (
+          <label key={filter.key} className={classic ? 'cg-filter-field' : 'rc-filter'}>
+            {classic ? null : <span>{filter.label}</span>}
+            <input
+              aria-label={filter.label}
+              value={value}
+              list={listId}
+              inputMode={filter.numeric ? 'numeric' : undefined}
+              placeholder={filter.placeholder ?? filter.label}
+              onChange={(event) =>
+                setValue(filter.numeric ? event.target.value.replace(/\D/g, '') : event.target.value)
+              }
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') applyFilters();
+              }}
+            />
+            {listId ? (
+              <datalist id={listId}>
+                {filter.suggestions!.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            ) : null}
+          </label>
+        );
+      })}
+      {showDateRange ? (
+        <label className={classic ? 'cg-filter-field' : 'rc-filter'}>
+          {classic ? null : <span>Date Range</span>}
+          <select
+            aria-label="Date Range"
+            value={draft.dateRange}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, dateRange: event.target.value as DateRangeKey }))
+            }
+          >
+            {DATE_RANGES.map((range) => (
+              <option key={range.id} value={range.id}>
+                {range.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {showDateRange && draft.dateRange === 'custom' ? (
+        <>
+          <label className={classic ? 'cg-filter-field' : 'rc-filter'}>
+            {classic ? null : <span>From</span>}
+            <input
+              type="date"
+              aria-label="From date"
+              value={draft.customFrom}
+              max={draft.customTo || undefined}
+              onChange={(event) => setDraft((current) => ({ ...current, customFrom: event.target.value }))}
+            />
+          </label>
+          <label className={classic ? 'cg-filter-field' : 'rc-filter'}>
+            {classic ? null : <span>To</span>}
+            <input
+              type="date"
+              aria-label="To date"
+              value={draft.customTo}
+              min={draft.customFrom || undefined}
+              onChange={(event) => setDraft((current) => ({ ...current, customTo: event.target.value }))}
+            />
+          </label>
+        </>
+      ) : null}
+    </>
+  );
+
   return (
-    <div className="cg-list-page">
+    <div
+      className={[
+        classic
+          ? 'cg-list-page cg-list-page--chit-groups cg-list-page--master-chit cg-list-page--legal cg-list-page--receipt'
+          : 'cg-list-page',
+        pageClassName,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -410,136 +560,34 @@ export default function TxnListPage<T>({
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
-          {entryPath ? (
-            <div className="cg-list-header-right">
+          {classic ? <div className="cg-list-filters">{filterControls}</div> : null}
+          <div className="cg-list-header-right">
+            {classic ? (
+              <>
+                <button type="button" className="cg-view-btn" onClick={applyFilters}>
+                  View
+                </button>
+                {hasFilters ? (
+                  <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+                    <RotateCcw size={14} />
+                    Clear
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            <TxnWhatsAppButton kind="list" />
+            {entryPath ? (
               <button type="button" className="cg-list-add-btn" onClick={() => navigate(entryPath)}>
                 <Plus size={16} />
                 {addLabel ?? `New ${label}`}
               </button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </header>
 
+        {classic ? null : (
         <div className="rc-filter-bar">
-          <label className="rc-filter">
-            <span>
-              Branch {branchRequired ? <em className="req">*</em> : null}
-            </span>
-            <select
-              value={draft.branchId}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, branchId: event.target.value, groupId: '' }))
-              }
-            >
-              <option value="">{branchRequired ? 'Select branch' : 'All Branches'}</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-          {showGroupFilter ? (
-            <label className="rc-filter">
-              <span>Chit Group</span>
-              <select
-                value={draft.groupId}
-                disabled={!draft.branchId}
-                onChange={(event) => setDraft((current) => ({ ...current, groupId: event.target.value }))}
-              >
-                <option value="">All Groups</option>
-                {draftGroups.map((group) => (
-                  <option key={group.groupId} value={String(group.groupId)}>
-                    {group.groupCode} — {group.groupName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {filters.map((filter) => {
-            const value = draft.extra[filter.key] ?? '';
-            const setValue = (next: string) =>
-              setDraft((current) => ({ ...current, extra: { ...current.extra, [filter.key]: next } }));
-            if (filter.type === 'select') {
-              return (
-                <label key={filter.key} className="rc-filter">
-                  <span>{filter.label}</span>
-                  <select value={value} onChange={(event) => setValue(event.target.value)}>
-                    <option value="">{filter.allLabel ?? 'All'}</option>
-                    {filter.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              );
-            }
-            const listId = filter.suggestions?.length ? `txn-${filter.key}-options` : undefined;
-            return (
-              <label key={filter.key} className="rc-filter">
-                <span>{filter.label}</span>
-                <input
-                  value={value}
-                  list={listId}
-                  inputMode={filter.numeric ? 'numeric' : undefined}
-                  placeholder={filter.placeholder ?? filter.label}
-                  onChange={(event) =>
-                    setValue(filter.numeric ? event.target.value.replace(/\D/g, '') : event.target.value)
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') applyFilters();
-                  }}
-                />
-                {listId ? (
-                  <datalist id={listId}>
-                    {filter.suggestions!.map((option) => (
-                      <option key={option} value={option} />
-                    ))}
-                  </datalist>
-                ) : null}
-              </label>
-            );
-          })}
-          {showDateRange ? (
-            <label className="rc-filter">
-              <span>Date Range</span>
-              <select
-                value={draft.dateRange}
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, dateRange: event.target.value as DateRangeKey }))
-                }
-              >
-                {DATE_RANGES.map((range) => (
-                  <option key={range.id} value={range.id}>
-                    {range.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {showDateRange && draft.dateRange === 'custom' ? (
-            <>
-              <label className="rc-filter">
-                <span>From</span>
-                <input
-                  type="date"
-                  value={draft.customFrom}
-                  max={draft.customTo || undefined}
-                  onChange={(event) => setDraft((current) => ({ ...current, customFrom: event.target.value }))}
-                />
-              </label>
-              <label className="rc-filter">
-                <span>To</span>
-                <input
-                  type="date"
-                  value={draft.customTo}
-                  min={draft.customFrom || undefined}
-                  onChange={(event) => setDraft((current) => ({ ...current, customTo: event.target.value }))}
-                />
-              </label>
-            </>
-          ) : null}
+          {filterControls}
           <div className="rc-filter-actions">
             <button type="button" className="cg-view-btn" onClick={applyFilters}>
               View
@@ -552,6 +600,7 @@ export default function TxnListPage<T>({
             ) : null}
           </div>
         </div>
+        )}
 
         {filterError ? (
           <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{filterError}</div>
@@ -563,9 +612,17 @@ export default function TxnListPage<T>({
         ) : null}
 
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
+          <table className={`cg-table enr-table lv-table${classic ? ' cg-table--legacy' : ''}`}>
             <thead>
               <tr>
+                {classic && editPath ? <th className="is-center">Edit</th> : null}
+                {classic
+                  ? actions.map((action) => (
+                      <th key={action.key} className="is-center">
+                        {action.header}
+                      </th>
+                    ))
+                  : null}
                 <th className="is-center">S.No</th>
                 {columns.map((column) => (
                   <th key={column.header} className={column.className}>
@@ -573,12 +630,14 @@ export default function TxnListPage<T>({
                   </th>
                 ))}
                 {statusOf ? <th>Status</th> : null}
-                {editPath ? <th className="is-center">Edit</th> : null}
-                {actions.map((action) => (
-                  <th key={action.key} className="is-center">
-                    {action.header}
-                  </th>
-                ))}
+                {!classic && editPath ? <th className="is-center">Edit</th> : null}
+                {!classic
+                  ? actions.map((action) => (
+                      <th key={action.key} className="is-center">
+                        {action.header}
+                      </th>
+                    ))
+                  : null}
               </tr>
             </thead>
             <tbody>
@@ -607,18 +666,7 @@ export default function TxnListPage<T>({
                   const edit = editPath?.(row) ?? null;
                   return (
                     <tr key={rowKey(row)} className={muted ? 'rc-row-cancelled' : undefined}>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
-                      {columns.map((column) => (
-                        <td key={column.header} className={column.className}>
-                          {column.render(row)}
-                        </td>
-                      ))}
-                      {status ? (
-                        <td>
-                          <span className={`enr-status is-${status.tone}`}>{status.label}</span>
-                        </td>
-                      ) : null}
-                      {editPath ? (
+                      {classic && editPath ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -631,24 +679,70 @@ export default function TxnListPage<T>({
                           </button>
                         </td>
                       ) : null}
-                      {actions.map((action) => {
-                        const disabled = busy || (action.disabled?.(row) ?? false);
-                        return (
-                          <td key={action.key} className="is-center">
-                            <button
-                              type="button"
-                              className={`cg-action-btn is-${action.tone ?? 'view'}`}
-                              title={typeof action.title === 'function' ? action.title(row) : action.title}
-                              disabled={disabled}
-                              onClick={() =>
-                                action.confirm ? setPending({ action, row }) : action.onClick?.(row)
-                              }
-                            >
-                              {action.icon}
-                            </button>
-                          </td>
-                        );
-                      })}
+                      {classic
+                        ? actions.map((action) => {
+                            const disabled = busy || (action.disabled?.(row) ?? false);
+                            return (
+                              <td key={action.key} className="is-center">
+                                <button
+                                  type="button"
+                                  className={`cg-action-btn is-${action.tone ?? 'view'}`}
+                                  title={typeof action.title === 'function' ? action.title(row) : action.title}
+                                  disabled={disabled}
+                                  onClick={() =>
+                                    action.confirm ? setPending({ action, row }) : action.onClick?.(row)
+                                  }
+                                >
+                                  {action.icon}
+                                </button>
+                              </td>
+                            );
+                          })
+                        : null}
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {columns.map((column) => (
+                        <td key={column.header} className={column.className}>
+                          {column.render(row)}
+                        </td>
+                      ))}
+                      {status ? (
+                        <td>
+                          <span className={`enr-status is-${status.tone}`}>{status.label}</span>
+                        </td>
+                      ) : null}
+                      {!classic && editPath ? (
+                        <td className="is-center">
+                          <button
+                            type="button"
+                            className="cg-action-btn is-edit"
+                            title={edit ? 'Edit' : 'This record cannot be edited'}
+                            disabled={!edit || busy}
+                            onClick={() => edit && navigate(edit)}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                      ) : null}
+                      {!classic
+                        ? actions.map((action) => {
+                            const disabled = busy || (action.disabled?.(row) ?? false);
+                            return (
+                              <td key={action.key} className="is-center">
+                                <button
+                                  type="button"
+                                  className={`cg-action-btn is-${action.tone ?? 'view'}`}
+                                  title={typeof action.title === 'function' ? action.title(row) : action.title}
+                                  disabled={disabled}
+                                  onClick={() =>
+                                    action.confirm ? setPending({ action, row }) : action.onClick?.(row)
+                                  }
+                                >
+                                  {action.icon}
+                                </button>
+                              </td>
+                            );
+                          })
+                        : null}
                     </tr>
                   );
                 })

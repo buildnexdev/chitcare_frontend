@@ -16,7 +16,7 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
@@ -151,7 +151,7 @@ export default function CompanyInvestmentVacantChitsPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Company Investment on Vacant Chits"
         description="Company's investment in vacant tickets across chit groups as on a date."
@@ -204,6 +204,7 @@ export default function CompanyInvestmentVacantChitsPage() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

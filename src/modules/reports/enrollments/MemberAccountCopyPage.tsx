@@ -16,7 +16,7 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
@@ -213,7 +213,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title={title}
         description={
@@ -335,6 +335,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
           canPrint={generated && !loading && Boolean(header)}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}

@@ -23,6 +23,7 @@ const ENTRY_PATH = '/transactions/members/member-removal-entry';
 export default function MemberRemovalListPage() {
   return (
     <TxnListPage<MemberRemovalRecord>
+      classic
       icon={<UserMinus size={18} />}
       title="Member Removals"
       entityLabel="member removal"

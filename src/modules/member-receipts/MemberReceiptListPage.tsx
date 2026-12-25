@@ -15,10 +15,14 @@ import {
   Printer,
   ReceiptText,
   RotateCcw,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadSlipFromReceiptId } from '../../components/receipts/chitReceiptModel';
+import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -38,6 +42,9 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
+import '../../styles/master-chit-list.css';
+import '../../styles/legal-list.css';
+import '../../styles/receipt-list.css';
 import '../../styles/member-receipt.css';
 
 /*
@@ -164,8 +171,6 @@ type Filters = {
   customFrom: string;
   customTo: string;
   receiptSeries: string;
-  receiptFrom: string;
-  receiptTo: string;
 };
 
 /*
@@ -179,15 +184,15 @@ type PendingAction = { kind: 'cancel' | 'delete'; row: MemberReceiptRecord } | n
 export default function MemberReceiptListPage({ receiptType = 'Member' }: Props) {
   const config = CONFIG[receiptType] ?? CONFIG.Member;
   const isAdvance = receiptType === 'Advance';
-  const isSimpleList = receiptType === 'Daily' || receiptType === 'Weekly' || isAdvance;
-  const showAdvancedFilters = !isSimpleList;
+  const showAdvancedFilters = true;
   const showGroup = !isAdvance;
-  const showEdit = !isSimpleList;
-  const showPrint = !isSimpleList;
-  const requireBranch = !isAdvance;
+  const showEdit = true;
+  const showPrint = true;
+  const requireBranch = true;
 
   const navigate = useNavigate();
   const location = useLocation();
+  const receiptModal = useChitReceiptModal();
   const emptyFilters: Filters = {
     branchId: '',
     chitGroupId: '',
@@ -196,8 +201,6 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
     customFrom: '',
     customTo: '',
     receiptSeries: '',
-    receiptFrom: '',
-    receiptTo: '',
   };
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -212,6 +215,9 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
   const [filterError, setFilterError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction>(null);
   const [busy, setBusy] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [flash, setFlash] = useState<string | null>(
     (location.state as { flash?: string } | null)?.flash ?? null
   );
@@ -269,8 +275,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
         dateFrom: dates.from,
         dateTo: dates.to,
         receiptSeries: applied.receiptSeries || undefined,
-        receiptFrom: applied.receiptFrom || undefined,
-        receiptTo: applied.receiptTo || undefined,
+        search: appliedSearch || undefined,
       });
       setRecords(result.data ?? []);
       setTotal(result.total ?? 0);
@@ -281,7 +286,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, applied, receiptType, requireBranch]);
+  }, [page, pageSize, applied, appliedSearch, receiptType, requireBranch]);
 
   useEffect(() => {
     void loadRecords();
@@ -305,23 +310,12 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
         return;
       }
     }
-    const from = draft.receiptFrom.trim();
-    const to = draft.receiptTo.trim();
-    if ((from && !/^\d+$/.test(from)) || (to && !/^\d+$/.test(to))) {
-      setFilterError('Receipt numbers must be digits only.');
-      return;
-    }
-    if (from && to && Number(from) > Number(to)) {
-      setFilterError('Receipt "From" number cannot be greater than "To".');
-      return;
-    }
     setFilterError(null);
     setPage(1);
+    setAppliedSearch(search.trim());
     setApplied({
       ...draft,
       receiptSeries: draft.receiptSeries.trim(),
-      receiptFrom: from,
-      receiptTo: to,
     });
   };
 
@@ -329,6 +323,8 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
     const reset = { ...emptyFilters, branchId: requireBranch ? draft.branchId : '' };
     setDraft(reset);
     setApplied(reset);
+    setSearch('');
+    setAppliedSearch('');
     setFilterError(null);
     setPage(1);
   };
@@ -357,26 +353,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
   };
 
   const printReceipt = (row: MemberReceiptRecord) => {
-    const html = `<!doctype html><html><head><title>Receipt ${row.receiptNumber}</title>
-      <style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td{padding:6px 8px;border-bottom:1px solid #ddd}</style>
-      </head><body>
-      <h1>${config.printTitle}</h1>
-      <table>
-        <tr><td>Receipt No</td><td>${row.receiptNumber}</td></tr>
-        <tr><td>Date</td><td>${formatDate(row.receiptDate)}</td></tr>
-        <tr><td>Subscriber</td><td>${row.subscriberName}</td></tr>
-        <tr><td>Group / Ticket</td><td>${row.groupCode || row.chitGroupName || '—'} / ${row.ticketNumber || '—'}</td></tr>
-        <tr><td>Mode</td><td>${row.mode || row.paymentMode || '—'}</td></tr>
-        <tr><td>Amount</td><td>${money(row.receiptAmount)}</td></tr>
-        <tr><td>Collection Agent</td><td>${row.collectionAgentName || '—'}</td></tr>
-        <tr><td>Status</td><td>${row.status}</td></tr>
-      </table>
-      <script>window.onload=()=>window.print()</script>
-      </body></html>`;
-    const win = window.open('', '_blank', 'width=720,height=640');
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
+    void receiptModal.showAsync(() => loadSlipFromReceiptId(row.receiptId));
   };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -391,12 +368,10 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
     applied.chitGroupId ||
     applied.mode ||
     applied.dateRange !== 'current-year' ||
-    applied.receiptSeries ||
-    applied.receiptFrom ||
-    applied.receiptTo;
+    applied.receiptSeries;
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page cg-list-page--chit-groups cg-list-page--master-chit cg-list-page--legal cg-list-page--receipt">
       <section className="cg-list-panel">
         <header className="cg-list-header">
           <div className="cg-list-header-left">
@@ -407,7 +382,144 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
             <span className="lv-head-sep" aria-hidden="true">|</span>
             <span className="cg-list-total">Total: {total}</span>
           </div>
+          <div className="cg-list-filters">
+            <label className="cg-filter-field">
+              <select
+                aria-label="Branch"
+                value={draft.branchId}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    branchId: event.target.value,
+                    chitGroupId: '',
+                  }))
+                }
+              >
+                <option value="">{requireBranch ? 'Select branch' : 'All Branches'}</option>
+                {branches.map((branch) => (
+                  <option key={branch.branchID} value={String(branch.branchID)}>
+                    {branch.branchName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {showGroup ? (
+              <label className="cg-filter-field">
+                <select
+                  aria-label="Chit Group"
+                  value={draft.chitGroupId}
+                  disabled={!draft.branchId}
+                  onChange={(event) => setField('chitGroupId', event.target.value)}
+                >
+                  <option value="">All Groups</option>
+                  {draftGroups.map((group) => (
+                    <option key={group.groupId} value={String(group.groupId)}>
+                      {group.groupCode}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {showAdvancedFilters ? (
+              <label className="cg-filter-field">
+                <select
+                  aria-label="Mode"
+                  value={draft.mode}
+                  onChange={(event) => setField('mode', event.target.value)}
+                >
+                  <option value="">All Modes</option>
+                  {config.modes.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {mode}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label className="cg-filter-field">
+              <select
+                aria-label="Date Range"
+                value={draft.dateRange}
+                onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
+              >
+                {DATE_RANGES.map((range) => (
+                  <option key={range.id} value={range.id}>
+                    {range.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.dateRange === 'custom' ? (
+              <>
+                <label className="cg-filter-field">
+                  <input
+                    type="date"
+                    aria-label="From date"
+                    value={draft.customFrom}
+                    max={draft.customTo || undefined}
+                    onChange={(event) => setField('customFrom', event.target.value)}
+                  />
+                </label>
+                <label className="cg-filter-field">
+                  <input
+                    type="date"
+                    aria-label="To date"
+                    value={draft.customTo}
+                    min={draft.customFrom || undefined}
+                    onChange={(event) => setField('customTo', event.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
+            {showAdvancedFilters ? (
+              <>
+                <label className="cg-filter-field">
+                  <input
+                    aria-label="Series"
+                    value={draft.receiptSeries}
+                    maxLength={20}
+                    placeholder="Series"
+                    onChange={(event) => setField('receiptSeries', event.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
+          </div>
           <div className="cg-list-header-right">
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
+              View
+            </button>
+            {hasFilters || appliedSearch ? (
+              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
+                <RotateCcw size={14} />
+                Clear
+              </button>
+            ) : null}
+            <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="cg-list-icon-btn"
+                title="Search"
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((open) => !open)}
+              >
+                <Search size={16} />
+              </button>
+              {searchOpen ? (
+                <input
+                  className="cg-list-search-input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Receipt, subscriber or ticket"
+                  aria-label={`Search ${config.title}`}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') applyFilters();
+                  }}
+                  autoFocus
+                />
+              ) : null}
+            </div>
+            <TxnWhatsAppButton kind="list" />
             <button
               type="button"
               className="cg-list-add-btn"
@@ -419,142 +531,6 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
           </div>
         </header>
 
-        <div className="rc-filter-bar">
-          <label className="rc-filter">
-            <span>
-              Branch {requireBranch ? <em className="req">*</em> : null}
-            </span>
-            <select
-              value={draft.branchId}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  branchId: event.target.value,
-                  chitGroupId: '',
-                }))
-              }
-            >
-              <option value="">{requireBranch ? 'Select branch' : 'All Branches'}</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-          </label>
-          {showGroup ? (
-            <label className="rc-filter">
-              <span>Chit Group</span>
-              <select
-                value={draft.chitGroupId}
-                disabled={!draft.branchId}
-                onChange={(event) => setField('chitGroupId', event.target.value)}
-              >
-                <option value="">All Groups</option>
-                {draftGroups.map((group) => (
-                  <option key={group.groupId} value={String(group.groupId)}>
-                    {group.groupCode} — {group.groupName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {showAdvancedFilters ? (
-            <label className="rc-filter">
-              <span>Mode</span>
-              <select value={draft.mode} onChange={(event) => setField('mode', event.target.value)}>
-                <option value="">All Modes</option>
-                {config.modes.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {mode}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <label className="rc-filter">
-            <span>Date Range</span>
-            <select
-              value={draft.dateRange}
-              onChange={(event) => setField('dateRange', event.target.value as DateRangeKey)}
-            >
-              {DATE_RANGES.map((range) => (
-                <option key={range.id} value={range.id}>
-                  {range.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft.dateRange === 'custom' ? (
-            <>
-              <label className="rc-filter">
-                <span>From</span>
-                <input
-                  type="date"
-                  value={draft.customFrom}
-                  max={draft.customTo || undefined}
-                  onChange={(event) => setField('customFrom', event.target.value)}
-                />
-              </label>
-              <label className="rc-filter">
-                <span>To</span>
-                <input
-                  type="date"
-                  value={draft.customTo}
-                  min={draft.customFrom || undefined}
-                  onChange={(event) => setField('customTo', event.target.value)}
-                />
-              </label>
-            </>
-          ) : null}
-          {showAdvancedFilters ? (
-            <>
-              <label className="rc-filter is-narrow">
-                <span>Rect. Series</span>
-                <input
-                  value={draft.receiptSeries}
-                  maxLength={20}
-                  placeholder="Series"
-                  onChange={(event) => setField('receiptSeries', event.target.value)}
-                />
-              </label>
-              <div className="rc-filter is-range">
-                <span>Rect. Nos</span>
-                <div>
-                  <input
-                    inputMode="numeric"
-                    placeholder="From"
-                    value={draft.receiptFrom}
-                    onChange={(event) =>
-                      setField('receiptFrom', event.target.value.replace(/\D/g, ''))
-                    }
-                  />
-                  <i>to</i>
-                  <input
-                    inputMode="numeric"
-                    placeholder="To"
-                    value={draft.receiptTo}
-                    onChange={(event) =>
-                      setField('receiptTo', event.target.value.replace(/\D/g, ''))
-                    }
-                  />
-                </div>
-              </div>
-            </>
-          ) : null}
-          <div className="rc-filter-actions">
-            <button type="button" className="cg-view-btn" onClick={applyFilters}>
-              View
-            </button>
-            {hasFilters ? (
-              <button type="button" className="mc-clear-btn" onClick={clearFilters}>
-                <RotateCcw size={14} />
-                Clear
-              </button>
-            ) : null}
-          </div>
-        </div>
-
         {filterError ? (
           <div className="alert alert-danger py-2 px-3 mx-3 mt-2 mb-0 small">{filterError}</div>
         ) : null}
@@ -565,9 +541,13 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
         ) : null}
 
         <div className="cg-table-wrap lv-table-wrap">
-          <table className="cg-table enr-table lv-table">
+          <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
+                {showEdit ? <th className="is-center">Edit</th> : null}
+                {showPrint ? <th className="is-center">Print</th> : null}
+                <th className="is-center">Cancel</th>
+                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
                 <th>Rec.No.</th>
                 <th>Date</th>
@@ -578,10 +558,6 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                 <th className="is-num">Amount</th>
                 <th>Collected By</th>
                 <th>Status</th>
-                {showEdit ? <th className="is-center">Edit</th> : null}
-                {showPrint ? <th className="is-center">Print</th> : null}
-                <th className="is-center">Cancel</th>
-                <th className="is-center">Delete</th>
               </tr>
             </thead>
             <tbody>
@@ -607,25 +583,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                 records.map((row, index) => {
                   const cancelled = row.status === 'Cancelled';
                   return (
-                    <tr key={row.receiptId} className={cancelled ? 'rc-row-cancelled' : undefined}>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
-                      <td className="fw-semibold">{row.receiptNumber}</td>
-                      <td>{formatDate(row.receiptDate)}</td>
-                      <td>
-                        <div className="enr-stack">
-                          <span className="enr-stack-title">{row.subscriberName}</span>
-                        </div>
-                      </td>
-                      {showGroup ? <td>{row.groupCode || row.chitGroupName || '—'}</td> : null}
-                      {showGroup ? <td>{row.ticketNumber || '—'}</td> : null}
-                      <td>{row.mode || row.paymentMode || '—'}</td>
-                      <td className="is-num">{money(row.receiptAmount)}</td>
-                      <td>{row.collectionAgentName || '—'}</td>
-                      <td>
-                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
-                          {row.status || 'Active'}
-                        </span>
-                      </td>
+                    <tr key={row.receiptId} className={`cg-table-row${cancelled ? ' rc-row-cancelled' : ''}`}>
                       {showEdit ? (
                         <td className="is-center">
                           <button
@@ -672,6 +630,24 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                         >
                           <Trash2 size={14} />
                         </button>
+                      </td>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      <td className="fw-semibold">{row.receiptNumber}</td>
+                      <td>{formatDate(row.receiptDate)}</td>
+                      <td>
+                        <div className="enr-stack">
+                          <span className="enr-stack-title">{row.subscriberName}</span>
+                        </div>
+                      </td>
+                      {showGroup ? <td>{row.groupCode || row.chitGroupName || '—'}</td> : null}
+                      {showGroup ? <td>{row.ticketNumber || '—'}</td> : null}
+                      <td>{row.mode || row.paymentMode || '—'}</td>
+                      <td className="is-num">{money(row.receiptAmount)}</td>
+                      <td>{row.collectionAgentName || '—'}</td>
+                      <td>
+                        <span className={`enr-status ${cancelled ? 'is-inactive' : 'is-active'}`}>
+                          {row.status || 'Active'}
+                        </span>
                       </td>
                     </tr>
                   );
@@ -743,6 +719,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
         }}
         onConfirm={() => void runPending()}
       />
+      {receiptModal.modal}
     </div>
   );
 }

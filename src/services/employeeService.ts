@@ -285,7 +285,7 @@ export const emptyStaffRegistrationForm = (): StaffRegistrationFormValues => ({
 /*
  * This function is used to define the generateStaffCode type.
 */
-export const generateStaffCode = () => `STF-${Date.now().toString().slice(-8)}`;
+export const generateStaffCode = () => '';
 
 /*
  * This function is used to define the parseStaffRemarksMeta type.

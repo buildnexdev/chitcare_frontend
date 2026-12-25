@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { Store } from '@reduxjs/toolkit';
 import { installApiSecurity } from './apiSecurity/apiSecurity';
+import { isOtherDeviceSession, notifyOtherDeviceSession } from './sessionConflict';
 
 const TOKEN_KEY = 'chit-token';
 const USER_KEY = 'chit-user';
@@ -37,9 +38,16 @@ export const setupApiInterceptors = (store: Store) => {
     (error) => {
       const status = error?.response?.status;
       const requestUrl = String(error?.config?.url ?? '');
-      const isLoginRequest = requestUrl.includes('/auth/login');
+      const isLoginRequest =
+        requestUrl.includes('/auth/login') || requestUrl.includes('/auth/biometric/login');
+      const isLogoutRequest = requestUrl.includes('/auth/logout');
 
       if (status === 401 && !isLoginRequest) {
+        if (!isLogoutRequest && isOtherDeviceSession(error)) {
+          notifyOtherDeviceSession();
+          return Promise.reject(error);
+        }
+
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
         store.dispatch({ type: 'auth/clearSession' });

@@ -19,6 +19,7 @@ const ENTRY_PATH = '/transactions/members/member-transfer-entry';
 export default function MemberTransferListPage() {
   return (
     <TxnListPage<MemberTransferRecord>
+      classic
       icon={<ArrowLeftRight size={18} />}
       title="Member Transfers"
       entityLabel="member transfer"

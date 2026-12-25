@@ -41,6 +41,7 @@ export default function IssuedChequeListPage() {
 
   return (
     <TxnListPage<IssuedChequeRecord>
+      classic
       icon={<Banknote size={18} />}
       title="Issued Cheques"
       entityLabel="issued cheque"

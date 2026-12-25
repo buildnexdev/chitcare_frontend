@@ -24,6 +24,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
 import { MasterStack, masterStatusClass } from '../../components/masters/MasterCrudList';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import {
@@ -267,6 +268,7 @@ export default function AccountBudgetPage() {
   const [detailError, setDetailError] = useState('');
   const pageSize = 50;
 
+  /* Load records */
   const loadRecords = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -303,6 +305,7 @@ export default function AccountBudgetPage() {
     }
   }, [page, query, appliedFilters]);
 
+  /* Load lookups */
   const loadLookups = useCallback(async () => {
     try {
       const [
@@ -337,20 +340,24 @@ export default function AccountBudgetPage() {
     }
   }, []);
 
+  /* Load records */
   useEffect(() => {
     void loadRecords();
   }, [loadRecords]);
 
+  /* Load lookups */
   useEffect(() => {
     void loadLookups();
   }, [loadLookups]);
 
+  /* Flash */
   useEffect(() => {
     if (!flash) return;
     const timer = window.setTimeout(() => setFlash(null), 4000);
     return () => window.clearTimeout(timer);
   }, [flash]);
 
+  /* State */
   useEffect(() => {
     const state = location.state as { openCreate?: boolean; flash?: string } | null;
     if (state?.flash) {
@@ -363,6 +370,7 @@ export default function AccountBudgetPage() {
     }
   }, [location, navigate]);
 
+  /* Route budget id */
   useEffect(() => {
     if (!routeBudgetId || (panelMode !== 'edit' && panelMode !== 'view')) {
       setEditing(null);
@@ -393,13 +401,18 @@ export default function AccountBudgetPage() {
     };
   }, [routeBudgetId, panelMode]);
 
+  /* Open create */
   const openCreate = () => navigate(`${LIST_PATH}/add`);
+  /* Open edit */
   const openEdit = (record: AccountBudgetRecord) =>
     navigate(`${LIST_PATH}/${record.budgetId}/edit`);
+  /* Open view */
   const openView = (record: AccountBudgetRecord) =>
     navigate(`${LIST_PATH}/${record.budgetId}/view`);
+  /* Close panel */
   const closePanel = () => navigate(LIST_PATH);
 
+  /* Handle toggle status */
   const handleToggleStatus = async () => {
     const record = pendingToggle;
     if (!record) return;
@@ -421,6 +434,7 @@ export default function AccountBudgetPage() {
     }
   };
 
+  /* Apply filters */
   const applyFilters = () => {
     setPage(1);
     setQuery(search.trim());
@@ -436,6 +450,7 @@ export default function AccountBudgetPage() {
     });
   };
 
+  /* Clear filters */
   const clearFilters = () => {
     setSearch('');
     setQuery('');
@@ -460,14 +475,23 @@ export default function AccountBudgetPage() {
     setPage(1);
   };
 
+  /* Unique code */
+  const uniqueCode = useEntryUniqueCode(
+    panelMode === 'create' ? 'budget' : undefined,
+    editing?.budgetCode
+  );
+
+  /* Initial values */
   const initialValues = useMemo(() => {
     if (editing) return toForm(editing);
     const form = emptyAccountBudgetForm();
+    form.budgetCode = uniqueCode.code;
     form.allocations = buildDefaultAllocations('Monthly', 0);
     if (financialYears[0]) form.financialYearId = String(financialYears[0].financialYearId);
     return form;
-  }, [editing, financialYears]);
+  }, [editing, financialYears, uniqueCode.code]);
 
+  /* Total pages */
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const panelTitle =
     panelMode === 'view'
@@ -476,6 +500,7 @@ export default function AccountBudgetPage() {
         ? 'Edit Account Budget'
         : 'Add Account Budget';
 
+  /* Summary cards */
   const summaryCards = useMemo(
     () => [
       { label: 'Total Budget', value: money(summary.totalBudget), tone: 'is-blue' },
@@ -486,6 +511,7 @@ export default function AccountBudgetPage() {
     [summary]
   );
 
+  /* Panel mode */
   if (!panelMode) return (
     <div className="cg-list-page">
       <section className="cg-list-panel">
@@ -831,6 +857,7 @@ export default function AccountBudgetPage() {
     </div>
   );
 
+  /* Detail loading */
   if (panelMode !== 'create' && (detailLoading || detailError || !editing)) {
     return (
       <div className="sc-page">
@@ -839,7 +866,7 @@ export default function AccountBudgetPage() {
             <div className="sc-head-text">
               <h1 className="sc-title">{panelTitle}</h1>
             </div>
-            <button type="button" className="sc-btn sc-btn--ghost" onClick={closePanel}>
+            <button type="button" className="sc-btn sc-btn--list" onClick={closePanel}>
               <List size={14} />
               Go To List
             </button>
@@ -856,6 +883,7 @@ export default function AccountBudgetPage() {
     );
   }
 
+  /* Formik component */
   return (
     <div className="sc-page">
       <div className="sc-card ab-page">
@@ -872,7 +900,8 @@ export default function AccountBudgetPage() {
               </p>
             </div>
           </div>
-          <button type="button" className="sc-btn sc-btn--ghost" onClick={closePanel}>
+          <EntryUniqueCode label="Budget Code" value={editing?.budgetCode || uniqueCode.code} />
+          <button type="button" className="sc-btn sc-btn--list" onClick={closePanel}>
             <List size={14} />
             Go To List
           </button>

@@ -144,3 +144,22 @@ export const exportReportPdf = ({
 
   doc.save(`${fileName}.pdf`);
 };
+
+/*
+ * This function is used to define the sendReportWhatsApp type.
+*/
+export const sendReportWhatsApp = ({ title, meta, columns, rows, footer }: ReportExportInput) => {
+  const lines = [
+    `*${title}*`,
+    ...meta.map(([label, value]) => `${label}: ${value}`),
+    '',
+    columns.map((column) => column.header).join(' | '),
+    ...rows.map((row) => row.join(' | ')),
+  ];
+  if (footer) lines.push(footer.join(' | '));
+  let text = lines.join('\n');
+  if (text.length > 3500) {
+    text = `${text.slice(0, 3400)}\n…`;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+};

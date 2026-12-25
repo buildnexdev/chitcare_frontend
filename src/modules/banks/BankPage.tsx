@@ -1,130 +1,111 @@
 /**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
- * @since 14/12/2026
- * @description This file contains the bank page for the banks.
+ * @since 23/12/2026
+ * @description Banks list matched to the Chit Group Entry List.
  */
 import { Landmark } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import MasterCrudList, { MasterStack } from '../../components/masters/MasterCrudList';
-import {
-  BANK_TYPES,
-  bankApi,
-  type BankRecord,
-} from '../../services/bankService';
+import { useCallback, useEffect, useState } from 'react';
+import { BANK_TYPES, bankApi, type BankRecord } from '../../services/bankService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
-import { bankMoney } from './bankForm';
+import SuiteFileList, { StackCell } from '../suiteFileMasters/SuiteFileList';
 
-/*
- * This function is used to define the toOptions type.
-*/
-const toOptions = (items: readonly string[]) => items.map((item) => ({ value: item, label: item }));
-
-/*
- * This function is used to define the branchLabel type.
-*/
-const branchLabel = (row: BankRecord) =>
-  row.branchScope === 'All Branches'
-    ? 'All branches'
-    : row.branchNames || row.defaultBranchName || `Selected (${row.branchCount})`;
-
-/*
- * This function is used to define the BankPage type.
-*/
 export default function BankPage() {
+  /* Use params */
   const [branches, setBranches] = useState<BranchRecord[]>([]);
+  const [bankType, setBankType] = useState('');
+  const [branchId, setBranchId] = useState('');
+  const [status, setStatus] = useState('');
+  const [applied, setApplied] = useState({ bankType: '', branchId: '', status: '' });
+
+  /* Load branches */
   useEffect(() => {
     void branchApi
-      .list({ page: 1, pageSize: 100 })
-      .then((result) => setBranches(result.data))
+      .list({ page: 1, pageSize: 200 })
+      .then((result) => setBranches(result.data ?? []))
       .catch(() => setBranches([]));
   }, []);
 
+  /* Load banks */
+  const load = useCallback(
+    ({ page, pageSize, search }: { page: number; pageSize: number; search: string }) =>
+      bankApi.list({
+        page,
+        pageSize,
+        search: search || undefined,
+        bankType: applied.bankType || undefined,
+        branchId: applied.branchId ? Number(applied.branchId) : undefined,
+        status: applied.status || undefined,
+      }),
+    [applied]
+  );
+
   return (
-    <MasterCrudList<BankRecord>
+    <SuiteFileList<BankRecord>
       icon={<Landmark size={18} />}
       title="Banks"
       entityLabel="bank"
       basePath="/masters/banks"
       addLabel="Add Bank"
-      hasView
-      filters={[
-        {
-          key: 'bankType',
-          label: 'Bank Type',
-          type: 'select',
-          allLabel: 'All Bank Types',
-          options: toOptions(BANK_TYPES),
-        },
-        {
-          key: 'branchId',
-          label: 'Branch',
-          type: 'select',
-          allLabel: 'All Branches',
-          options: branches.map((item) => ({
-            value: String(item.branchID),
-            label: item.branchName,
-          })),
-        },
-        {
-          key: 'status',
-          label: 'Status',
-          type: 'select',
-          allLabel: 'All Status',
-          options: toOptions(['Active', 'Inactive']),
-        },
-        { key: 'search', label: 'Search', type: 'text', placeholder: 'Code, name, holder or IFSC' },
-      ]}
-      load={async ({ page, pageSize, filters }) => {
-        const result = await bankApi.list({
-          page,
-          pageSize,
-          search: filters.search || undefined,
-          bankType: filters.bankType || undefined,
-          branchId: filters.branchId ? Number(filters.branchId) : undefined,
-          status: filters.status || undefined,
-        });
-        return result;
-      }}
+      searchPlaceholder="Code, name or IFSC"
+      emptyText="No banks found for the selected filters."
+      reloadKey={`${applied.bankType}|${applied.branchId}|${applied.status}`}
+      onApplyFilters={() => setApplied({ bankType, branchId, status })}
+      filters={
+        <>
+          <label className="cg-filter-field">
+            <span>Bank Type</span>
+            <select value={bankType} onChange={(event) => setBankType(event.target.value)}>
+              <option value="">All Bank Types</option>
+              {BANK_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cg-filter-field">
+            <span>Branch</span>
+            <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+              <option value="">All Branches</option>
+              {branches.map((branch) => (
+                <option key={branch.branchID} value={branch.branchID}>
+                  {branch.branchName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cg-filter-field">
+            <span>Status</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </label>
+        </>
+      }
+      load={load}
       columns={[
         {
           header: 'Bank',
-          render: (row) => <MasterStack title={row.bankName} sub={row.bankCode} />,
+          render: (row) => <StackCell title={row.bankName} sub={row.bankCode} />,
         },
         {
-          header: 'Account',
-          render: (row) => (
-            <MasterStack
-              title={row.accountHolderName}
-              sub={`${row.accountNumberMasked ?? '—'} · ${row.accountType}`}
-            />
-          ),
+          header: 'IFSC',
+          render: (row) => row.ifscCode,
         },
         {
-          header: 'IFSC / Branch',
-          render: (row) => <MasterStack title={row.ifscCode} sub={row.bankBranchName} />,
-        },
-        { header: 'Applies To', className: 'mc-col-wrap', render: branchLabel },
-        {
-          header: 'Ledger',
-          className: 'mc-col-wrap',
-          render: (row) =>
-            row.linkedLedgerAccountCode
-              ? `${row.linkedLedgerAccountCode} — ${row.linkedLedgerAccountName}`
-              : (row.linkedLedgerAccountName ?? '—'),
+          header: 'Branch',
+          render: (row) => row.bankBranchName,
         },
         {
-          header: 'Balance',
-          className: 'is-num',
-          render: (row) => bankMoney(row.currentBalance),
+          header: 'Address',
+          render: (row) => row.branchAddress || '—',
         },
         {
-          header: 'Reconciliation',
-          render: (row) => (
-            <span className={`mc-badge ${row.reconciliationRequired ? 'is-success' : 'is-muted'}`}>
-              {row.reconciliationRequired ? 'Enabled' : 'Disabled'}
-            </span>
-          ),
+          header: 'MICR',
+          render: (row) => row.micrCode || '—',
         },
       ]}
       idOf={(row) => row.bankId}

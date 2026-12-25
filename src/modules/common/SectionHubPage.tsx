@@ -9,7 +9,6 @@ import {
   useMemo,
   useState,
   type ComponentType,
-  type CSSProperties,
   type MouseEvent,
 } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
@@ -54,6 +53,8 @@ import {
   readFavouritePaths,
   toggleFavouritePath,
 } from '../../utils/menuFavourites';
+import { usePermissions } from '../../permissions/PermissionContext';
+import { filterSectionByView } from '../../permissions/routeAccess';
 import DashboardPage, {
   type DashboardVariant,
 } from '../dashboard/DashboardPage';
@@ -62,19 +63,6 @@ import DashboardPage, {
  * This function is used to define the IconComp type.
 */
 type IconComp = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
-
-const hubIconColors = [
-  '#1d4ed8',
-  '#15803d',
-  '#b91c1c',
-  '#7e22ce',
-  '#c2410c',
-  '#0f766e',
-  '#4338ca',
-  '#be185d',
-  '#1e40af',
-  '#0369a1',
-];
 
 /*
  * This function is used to define the labelIcon type.
@@ -115,31 +103,18 @@ const labelIcon = (label: string): IconComp => {
  * This function is used to define the HubItem type.
 */
 type HubItem =
-  | { kind: 'leaf'; leaf: AppMenuLeaf; description?: string }
+  | {
+      kind: 'leaf';
+      leaf: AppMenuLeaf;
+      description?: string;
+      entryPath?: string;
+      listPath?: string;
+    }
   | { kind: 'group'; group: AppMenuNode; href: string; count: number };
 
 /*
  * This function is used to define the isPendingLeaf type.
 */
-const isPendingLeaf = (leaf: AppMenuLeaf) => !leaf.page || leaf.page === 'module';
-
-/*
- * This function is used to define the leafSubtitle type.
-*/
-const leafSubtitle = (leaf: AppMenuLeaf) => {
-  if (isPendingLeaf(leaf)) {
-    return 'Workflow under development';
-  }
-  const key = leaf.label.toLowerCase();
-  if (key.includes('account copy')) return 'View and print member account copy';
-  if (key.includes('register')) return 'Generate and print register';
-  if (key.includes('report') || key.includes('statement')) return 'Filter, view and export report';
-  if (key.includes('list')) return 'Browse, search and export records';
-  if (key.includes('entry')) return 'Create and update entries';
-  if (key.includes('summary')) return 'Monthly totals and day-wise view';
-  return 'Open page';
-};
-
 /** Type tag + a more specific icon than labelIcon, so report tiles are distinguishable. */
 const leafKind = (label: string): { tag: string; Icon: IconComp } => {
   const key = label.toLowerCase();
@@ -196,66 +171,97 @@ const pickLeaf = (
 /** Members hub: show feature tiles (Chit Group, Member, Enrolment, …) instead of every Entry/List row. */
 const buildMembersHubItems = (group: AppMenuNode): HubItem[] => {
   const leaves = group.children.filter(isMenuLeaf);
-  const features: Array<{ label: string; description: string; leaf?: AppMenuLeaf }> = [
+  const features: Array<{
+    label: string;
+    description: string;
+    match: (leaf: AppMenuLeaf) => boolean;
+    entryPath?: string;
+    listPath?: string;
+  }> = [
     {
-      label: 'Chit Group',
-      description: 'Create and manage chit groups',
-      leaf: pickLeaf(leaves, (leaf) => /chit group/i.test(leaf.label)),
+      label: 'Chit Group Entry',
+      description: 'Chit Group Entry',
+      match: (leaf) => /chit group/i.test(leaf.label),
+      entryPath: '/masters/chit-group-management/add',
+      listPath: '/masters/chit-group-management',
     },
     {
-      label: 'Member',
-      description: 'Member registration and list',
-      leaf: pickLeaf(leaves, (leaf) => /member registration/i.test(leaf.label)),
+      label: 'Member Registration',
+      description: 'Member Registration',
+      match: (leaf) => /member registration/i.test(leaf.label),
+      entryPath: '/masters/member-management/add',
+      listPath: '/masters/member-management',
     },
     {
-      label: 'Enrolment',
-      description: 'Enrol members into groups',
-      leaf: pickLeaf(leaves, (leaf) => /enrol/i.test(leaf.label)),
+      label: 'Enrolment Entry',
+      description: 'Enrolment Entry',
+      match: (leaf) => /enrol/i.test(leaf.label),
+      entryPath: '/masters/members/enrolment-entry',
+      listPath: '/masters/members/enrolment-entry-list',
     },
     {
-      label: 'Self Chit',
-      description: 'Self chit entry and list',
-      leaf: pickLeaf(leaves, (leaf) => /self chit/i.test(leaf.label)),
+      label: 'Self Chit Entry',
+      description: 'Self Chit Entry',
+      match: (leaf) => /self chit/i.test(leaf.label),
+      entryPath: '/masters/members/self-chit-entry',
+      listPath: '/masters/members/self-chit-entry-list',
     },
     {
-      label: 'PSO',
-      description: 'PSO information',
-      leaf: pickLeaf(leaves, (leaf) => /\bpso\b/i.test(leaf.label)),
+      label: 'PSO Information',
+      description: 'PSO Information',
+      match: (leaf) => /\bpso\b/i.test(leaf.label),
+      entryPath: '/chit-group/pso-information/add',
+      listPath: '/chit-group/pso-information',
     },
     {
-      label: 'FD / FDR',
-      description: 'FDR information',
-      leaf: pickLeaf(leaves, (leaf) => /fdr|fixed deposit|\bfd\b/i.test(leaf.label)),
+      label: 'FDR Information',
+      description: 'FDR Information',
+      match: (leaf) => /fdr|fixed deposit|\bfd\b/i.test(leaf.label),
+      entryPath: '/chit-group/fdr-information/add',
+      listPath: '/chit-group/fdr-information',
     },
     {
       label: 'Group Commencement',
-      description: 'Start group operations',
-      leaf: pickLeaf(leaves, (leaf) => /commencement/i.test(leaf.label)),
+      description: 'Group Commencement',
+      match: (leaf) => /commencement/i.test(leaf.label),
+      entryPath: '/chit-group/group-commencement/add',
+      listPath: '/chit-group/group-commencement',
     },
     {
       label: 'Group Subscribers',
-      description: 'Group subscriber records',
-      leaf: pickLeaf(leaves, (leaf) => /subscriber/i.test(leaf.label)),
+      description: 'Group Subscribers',
+      match: (leaf) => /subscriber/i.test(leaf.label),
+      entryPath: '/chit-group/group-subscribers/add',
+      listPath: '/chit-group/group-subscribers',
     },
     {
       label: 'Group Account Statement',
-      description: 'Group account statements',
-      leaf: pickLeaf(leaves, (leaf) => /account statement/i.test(leaf.label)),
+      description: 'Group Account Statement',
+      match: (leaf) => /account statement/i.test(leaf.label),
+      listPath: '/chit-group/group-account-statement',
     },
   ];
 
-  return features
-    .filter((item): item is { label: string; description: string; leaf: AppMenuLeaf } =>
-      Boolean(item.leaf)
-    )
-    .map((item) => ({
-      kind: 'leaf' as const,
-      leaf: {
-        ...item.leaf,
-        label: item.label,
+  return features.flatMap((item) => {
+    const leaf = pickLeaf(leaves, item.match);
+    if (!leaf) return [];
+    const listPath = item.listPath && leaves.some((entry) => entry.path === item.listPath)
+      ? item.listPath
+      : undefined;
+    return [
+      {
+        kind: 'leaf' as const,
+        leaf: {
+          ...leaf,
+          label: item.label,
+          path: listPath ?? leaf.path,
+        },
+        description: item.description,
+        entryPath: item.entryPath ?? listPath ?? leaf.path,
+        listPath,
       },
-      description: item.description,
-    }));
+    ];
+  });
 };
 
 /*
@@ -267,6 +273,88 @@ const listTileLabel = (label: string) =>
     .replace(/\s+List$/i, '')
     .replace(/\bReceipt$/i, 'Receipts');
 
+/** List pages whose entry form lives at `${list}/add`. */
+const ADD_LIST_PATHS = new Set([
+  '/masters/member-management',
+  '/masters/chit-group-management',
+  '/chit-group/pso-information',
+  '/chit-group/fdr-information',
+  '/chit-group/group-commencement',
+  '/chit-group/group-subscribers',
+  '/masters/guarantor-management',
+  '/masters/agent-management',
+  '/masters/account-groups',
+  '/masters/accounts',
+  '/masters/cost-categories',
+  '/masters/cost-centers',
+  '/masters/standard-narrations',
+  '/masters/transaction-types',
+  '/masters/account-budgets',
+  '/masters/banks',
+  '/masters/tr-book-management',
+  '/suite-file-masters/courts',
+  '/suite-file-masters/advocates',
+  '/suite-file-masters/suit-causes',
+  '/suite-file-masters/legal-handovers',
+  '/suite-file-masters/suit-files',
+  '/organization/branch-management',
+  '/organization/department-management',
+  '/organization/designation-management',
+  '/settings/receipt-cancellation',
+  '/user-access/user-management',
+  '/user-access/user-creation',
+  '/user-access/role-management',
+]);
+
+/** List pages whose entry form lives at `${list}/new`. */
+const NEW_LIST_PATHS = new Set([
+  '/masters/staffpage',
+  '/masters/tr-book-entries',
+  '/masters/tr-book-issues',
+  '/hr/employee-information',
+]);
+
+const resolveHubTargets = (leaf: AppMenuLeaf, leaves: AppMenuLeaf[]) => {
+  const path = leaf.path;
+  const listSibling =
+    leaves.find((other) => other !== leaf && other.path === `${path}-list`) ||
+    leaves.find(
+      (other) =>
+        other !== leaf &&
+        other.label.toLowerCase() === `${leaf.label} list`.toLowerCase()
+    );
+  if (listSibling) return { entryPath: path, listPath: listSibling.path };
+
+  const entrySibling =
+    leaves.find(
+      (other) =>
+        other !== leaf &&
+        (path === `${other.path}-list` || path === other.path.replace(/-entry$/, '-list'))
+    ) ||
+    leaves.find(
+      (other) =>
+        other !== leaf &&
+        leaf.label.toLowerCase() === `${other.label} list`.toLowerCase()
+    );
+  if (entrySibling) return { entryPath: entrySibling.path, listPath: path };
+
+  if (path.endsWith('-list')) {
+    const entryPath = path.replace(/-list$/, '-entry');
+    if (leaves.some((other) => other.path === entryPath)) {
+      return { entryPath, listPath: path };
+    }
+  }
+
+  if (path.endsWith('/add') || path.endsWith('/new')) {
+    return { entryPath: path, listPath: path.replace(/\/(add|new)$/, '') };
+  }
+
+  if (ADD_LIST_PATHS.has(path)) return { entryPath: `${path}/add`, listPath: path };
+  if (NEW_LIST_PATHS.has(path)) return { entryPath: `${path}/new`, listPath: path };
+
+  return { entryPath: path, listPath: undefined };
+};
+
 /** Collapse "X Entry" + "X Entry List" leaf pairs into a single list tile (the list page has Add). */
 const collapseEntryListPairs = (children: AppMenuNode['children']) => {
   const leaves = children.filter(isMenuLeaf);
@@ -275,14 +363,16 @@ const collapseEntryListPairs = (children: AppMenuNode['children']) => {
       (other) =>
         other !== leaf &&
         (other.path === `${leaf.path}-list` ||
-          other.label.toLowerCase() === `${leaf.label} list`.toLowerCase())
+          other.label.toLowerCase() === `${leaf.label} list`.toLowerCase() ||
+          (leaf.path.endsWith('-entry') && other.path === leaf.path.replace(/-entry$/, '-list')))
     );
   const isListOfPair = (leaf: AppMenuLeaf) =>
     leaves.some(
       (other) =>
         other !== leaf &&
         (leaf.path === `${other.path}-list` ||
-          leaf.label.toLowerCase() === `${other.label} list`.toLowerCase())
+          leaf.label.toLowerCase() === `${other.label} list`.toLowerCase() ||
+          (leaf.path.endsWith('-list') && other.path === leaf.path.replace(/-list$/, '-entry')))
     );
   return children
     .filter((child) => !isMenuLeaf(child) || !hasListFor(child))
@@ -304,21 +394,37 @@ const buildGroupHubItems = (
   if (sectionId === 'masters' && groupSlug === 'members') {
     return buildMembersHubItems(group);
   }
-  return collapseEntryListPairs(group.children).map((child) =>
-    isMenuLeaf(child)
-      ? { kind: 'leaf' as const, leaf: child }
-      : {
-          kind: 'group' as const,
-          group: child,
-          href: `#`,
-          count: child.children.length,
-        }
-  );
+  const leaves = group.children.filter(isMenuLeaf);
+  return collapseEntryListPairs(group.children).map((child) => {
+    if (!isMenuLeaf(child)) {
+      return {
+        kind: 'group' as const,
+        group: child,
+        href: `/hub/${sectionId}/${slugify(child.label)}`,
+        count: child.children.length,
+      };
+    }
+    const originalLeaf = leaves.find((leaf) => leaf.path === child.path) ?? child;
+    const targets = resolveHubTargets(originalLeaf, leaves);
+    return {
+      kind: 'leaf' as const,
+      leaf: child,
+      description: child.label,
+      entryPath: targets.entryPath,
+      listPath: targets.listPath,
+    };
+  });
 };
 
-/** Landing page for leaf-only sections when it shouldn't be the first menu item. */
-const SECTION_LANDING: Record<string, string> = {
-  utilities: '/organization/branch-management',
+const hubLeafItem = (leaf: AppMenuLeaf, leaves: AppMenuLeaf[]): HubItem => {
+  const targets = resolveHubTargets(leaf, leaves);
+  return {
+    kind: 'leaf',
+    leaf,
+    description: leaf.label,
+    entryPath: targets.entryPath,
+    listPath: targets.listPath,
+  };
 };
 
 /*
@@ -329,6 +435,7 @@ export default function SectionHubPage() {
     sectionId: string;
     groupSlug?: string;
   }>();
+  const { canView } = usePermissions();
   const [favouritePaths, setFavouritePaths] = useState<string[]>(() => readFavouritePaths());
 
   useEffect(() => {
@@ -345,9 +452,9 @@ export default function SectionHubPage() {
       sectionId === 'favourites'
         ? favouritePaths
             .map((path) => menuLeaves.find((leaf) => leaf.path === path))
-            .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf))
+            .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf && canView(leaf.path)))
         : [],
-    [favouritePaths, sectionId]
+    [favouritePaths, sectionId, canView]
   );
 
   if (sectionId === 'favourites') {
@@ -355,13 +462,14 @@ export default function SectionHubPage() {
       <HubLayout
         heading="Favourites"
         sectionId="favourites"
-        items={favouriteLeaves.map((leaf) => ({ kind: 'leaf' as const, leaf }))}
+        items={favouriteLeaves.map((leaf) => hubLeafItem(leaf, menuLeaves))}
         emptyHint="Star pages from hub cards or the sidebar to pin them here for quick access."
       />
     );
   }
 
-  const section = getSectionById(sectionId);
+  const sectionSource = getSectionById(sectionId);
+  const section = sectionSource ? filterSectionByView(sectionSource, canView) : undefined;
   if (!section) {
     return <Navigate to="/hub/masters" replace />;
   }
@@ -371,13 +479,6 @@ export default function SectionHubPage() {
     const group = findGroupInSection(section, groupSlug);
     if (!group) {
       return <Navigate to={`/hub/${sectionId}`} replace />;
-    }
-    const soleLeaf =
-      'children' in group && group.children.length === 1 && isMenuLeaf(group.children[0])
-        ? group.children[0]
-        : null;
-    if (soleLeaf) {
-      return <Navigate to={soleLeaf.path} replace />;
     }
     return (
       <HubLayout
@@ -393,11 +494,26 @@ export default function SectionHubPage() {
 
   // Section hub (e.g. Masters): show module dashboard (pages stay in left sidebar).
   const onlyLeaves = section.children.every(isMenuLeaf);
-  if (onlyLeaves) {
-    const landing = SECTION_LANDING[section.id] ?? flattenMenuLeaves([section])[0]?.path;
-    if (landing) {
-      return <Navigate to={landing} replace />;
-    }
+  if (onlyLeaves && section.id !== 'dashboard') {
+    const leaves = section.children.filter(isMenuLeaf);
+    const hiddenUtilitiesCards = new Set([
+      '/organization/branch-management',
+      '/settings/receipt-cancellation',
+      '/settings/general-settings',
+      '/organization/branch-wise-settings',
+    ]);
+    const visibleLeaves =
+      section.id === 'utilities'
+        ? leaves.filter((leaf) => !hiddenUtilitiesCards.has(leaf.path))
+        : leaves;
+    return (
+      <HubLayout
+        heading={section.label}
+        sectionId={section.id}
+        items={visibleLeaves.map((leaf) => hubLeafItem(leaf, leaves))}
+        emptyHint={`No pages under ${section.label} yet.`}
+      />
+    );
   }
 
   // Modules have no dashboard: open the first group hub (feature tiles) or first page.
@@ -463,7 +579,7 @@ function HubLayout({
   };
 
   return (
-    <div className="section-hub">
+    <div className="section-hub section-hub--legacy">
       {items.length === 0 ? (
         <div className="section-hub-empty-box">
           <Star size={22} />
@@ -471,22 +587,18 @@ function HubLayout({
           <p>{emptyHint ?? 'No pages in this module yet.'}</p>
         </div>
       ) : (
-        <div className="section-hub-tiles">
-          {items.map((item, index) => {
-            const color = hubIconColors[index % hubIconColors.length];
-            const accent = { '--hub-accent': color } as CSSProperties;
+        <div className="section-hub-menu">
+          {items.map((item) => {
             if (item.kind === 'group') {
               const Icon = labelIcon(item.group.label);
               return (
-                <Link key={item.href} to={item.href} className="section-hub-tile" style={accent}>
-                  <span className="section-hub-tile-top">
-                    <span className="section-hub-tile-icon">
-                      <Icon size={20} strokeWidth={1.9} />
-                    </span>
+                <Link key={item.group.label} to={item.href} className="section-hub-menu-item">
+                  <span className="section-hub-menu-icon">
+                    <Icon size={18} strokeWidth={1.8} />
                   </span>
-                  <strong className="section-hub-tile-title">{item.group.label}</strong>
-                  <span className="section-hub-tile-desc">
-                    {item.count} {item.count === 1 ? 'page' : 'pages'} available
+                  <span className="section-hub-menu-copy">
+                    <strong>{item.group.label}</strong>
+                    <span>{item.count} {item.count === 1 ? 'page' : 'pages'}</span>
                   </span>
                 </Link>
               );
@@ -494,37 +606,46 @@ function HubLayout({
 
             const { Icon } = leafKind(item.leaf.label);
             const isFav = favourites.includes(item.leaf.path);
+            const entryPath = item.entryPath ?? item.leaf.path;
+            const showList = Boolean(item.listPath && item.listPath !== entryPath);
             return (
-              <Link
-                key={`${item.leaf.path}-${item.leaf.label}`}
-                to={item.leaf.path}
-                className={`section-hub-tile${isFav ? ' is-favourite' : ''}`}
-                style={accent}
-              >
-                <span className="section-hub-tile-top">
-                  <span className="section-hub-tile-icon">
-                    <Icon size={20} strokeWidth={1.9} />
+              <div key={`${item.leaf.path}-${item.leaf.label}`} className="section-hub-menu-item">
+                <Link to={entryPath} className="section-hub-menu-main">
+                  <span className="section-hub-menu-icon">
+                    <Icon size={18} strokeWidth={1.8} />
                   </span>
-                  <button
-                    type="button"
-                    className={`section-hub-fav-btn${isFav ? ' is-active' : ''}`}
-                    title={isFav ? 'Remove favourite' : 'Save favourite'}
-                    aria-label={isFav ? 'Remove favourite' : 'Save favourite'}
-                    onClick={(event) => onToggleFavourite(event, item.leaf.path)}
+                  <span className="section-hub-menu-copy">
+                    <strong>{item.leaf.label}</strong>
+                    <span>{item.description ?? item.leaf.label}</span>
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  className={`section-hub-menu-star${isFav ? ' is-active' : ''}`}
+                  title={isFav ? 'Remove favourite' : 'Save favourite'}
+                  aria-label={isFav ? 'Remove favourite' : 'Save favourite'}
+                  onClick={(event) => onToggleFavourite(event, item.leaf.path)}
+                >
+                  <Star size={13} fill={isFav ? 'currentColor' : 'none'} />
+                </button>
+                {showList && item.listPath ? (
+                  <Link
+                    to={item.listPath}
+                    className="section-hub-menu-list"
+                    aria-label={`Open ${item.leaf.label} list`}
                   >
-                    <Star size={14} fill={isFav ? 'currentColor' : 'none'} />
-                  </button>
-                </span>
-                <strong className="section-hub-tile-title" title={item.leaf.label}>
-                  {item.leaf.label}
-                </strong>
-                <span className="section-hub-tile-desc">
-                  {item.description ?? leafSubtitle(item.leaf)}
-                </span>
-              </Link>
+                    LIST
+                  </Link>
+                ) : null}
+              </div>
             );
           })}
         </div>
+      )}
+      {sectionId === 'favourites' ? null : (
+        <Link to="/hub/favourites" className="section-hub-manage-fav">
+          Manage Favourites
+        </Link>
       )}
     </div>
   );

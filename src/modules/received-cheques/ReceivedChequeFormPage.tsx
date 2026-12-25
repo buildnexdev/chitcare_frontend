@@ -5,17 +5,13 @@
  * @description This file contains the received cheque form page for the received cheques.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { Landmark, ReceiptText, RotateCcw, Search, ShieldCheck } from 'lucide-react';
+import { Landmark, List, ReceiptText, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
+import { useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -24,9 +20,14 @@ import {
   receivedChequeApi,
   type ReceivedChequeLookup,
 } from '../../services/receivedChequeService';
+import '../../styles/chit-group-entry.css';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/members/received-cheques-list';
@@ -36,17 +37,6 @@ const LIST_PATH = '/transactions/members/received-cheques-list';
 */
 const formatDate = (value: string | null | undefined) =>
   value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
-
-/*
- * This function is used to define the statusTone type.
-*/
-const statusTone = (status: string | null | undefined) => {
-  const key = String(status ?? '').trim() || 'Pending';
-  if (key === 'Honored') return 'is-active';
-  if (['Returned', 'Stopped', 'Cancelled'].includes(key)) return 'is-inactive';
-  if (['Pending', 'Deposited'].includes(key)) return 'is-pending';
-  return 'is-default';
-};
 
 /*
  * This function is used to define the StatusFormValues type.
@@ -86,6 +76,7 @@ const toStatusForm = (data: ReceivedChequeLookup | null): StatusFormValues => ({
 */
 export default function ReceivedChequeFormPage() {
   const navigate = useNavigate();
+  const saveMode = useTxnSaveMode();
   const [searchParams] = useSearchParams();
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -171,6 +162,7 @@ export default function ReceivedChequeFormPage() {
   ) => {
     if (!lookup) return;
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       await receivedChequeApi.update({
         branchId: lookup.branchId,
@@ -179,11 +171,13 @@ export default function ReceivedChequeFormPage() {
         statusDate: values.statusDate,
         bankCharges: num(values.bankCharges),
       });
+      if (mode === 'print') window.print();
       navigate(LIST_PATH, {
         state: { flash: `Cheque ${lookup.chequeNumber} marked as ${values.status}.` },
       });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to update cheque.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
@@ -215,280 +209,282 @@ export default function ReceivedChequeFormPage() {
     { subscription: 0, others: 0, total: 0 }
   );
 
-  return (
-    <MasterFormShell
-      icon={<Landmark size={18} />}
-      title="Cheque Management"
-      subtitle="Transactions → Members → Received Cheques"
-      listPath={LIST_PATH}
+  const lookupForm = (
+    <form
+      noValidate
+      className="rc-cheque-lookup"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void handleView(branchId, chequeNumber);
+      }}
     >
-      <MasterSection
-        icon={<Search size={15} />}
-        title="Find Cheque"
-        hint="Choose the branch and enter the cheque number received on member receipts."
-      >
-        <form
-          noValidate
-          className="row g-2 g-md-3 align-items-start"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleView(branchId, chequeNumber);
+      <EntryRow label="Branch Name" required>
+        <select
+          value={branchId}
+          aria-label="Branch Name"
+          onChange={(event) => {
+            setBranchId(event.target.value);
+            setLookup(null);
+            setSearchErrors((current) => ({ ...current, branchId: undefined }));
           }}
         >
-          <div className="col-12 col-md-5">
-            <ReqLabel required htmlFor="lookupBranch">Branch</ReqLabel>
-            <select
-              id="lookupBranch"
-              className={`form-select${searchErrors.branchId ? ' is-invalid' : ''}`}
-              value={branchId}
-              onChange={(event) => {
-                setBranchId(event.target.value);
-                setLookup(null);
-                setSearchErrors((current) => ({ ...current, branchId: undefined }));
-              }}
-            >
-              <option value="">Select branch</option>
-              {branches.map((branch) => (
-                <option key={branch.branchID} value={String(branch.branchID)}>
-                  {branch.branchName}
-                </option>
-              ))}
-            </select>
-            {searchErrors.branchId ? <div className="gr-field-error">{searchErrors.branchId}</div> : null}
+          <option value="">Select branch</option>
+          {branches.map((branch) => (
+            <option key={branch.branchID} value={String(branch.branchID)}>
+              {branch.branchName}
+            </option>
+          ))}
+        </select>
+        {searchErrors.branchId ? <div className="gr-field-error">{searchErrors.branchId}</div> : null}
+      </EntryRow>
+      <EntryRow label="Cheque No" required>
+        <input
+          value={chequeNumber}
+          maxLength={20}
+          aria-label="Cheque No"
+          onChange={(event) => {
+            setChequeNumber(event.target.value.replace(/[^A-Za-z0-9/-]/g, ''));
+            setSearchErrors((current) => ({ ...current, chequeNumber: undefined }));
+          }}
+        />
+        {searchErrors.chequeNumber ? (
+          <div className="gr-field-error">{searchErrors.chequeNumber}</div>
+        ) : null}
+      </EntryRow>
+      <button type="submit" className="cg-view-btn" disabled={loading}>
+        <Search size={14} />
+        {loading ? 'Loading…' : 'View'}
+      </button>
+    </form>
+  );
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <div className="entry-titlebar">
+        <h2 className="cg-entry-title">
+          <span className="cg-entry-title-line" aria-hidden="true" />
+          <Landmark size={18} aria-hidden="true" />
+          <span>Cheque Management</span>
+          <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+        </h2>
+        {lookup?.chequeNumber ? (
+          <div className="entry-unique-code" aria-live="polite">
+            <span className="entry-unique-code-label">Cheque No</span>
+            <strong className="entry-unique-code-value">{lookup.chequeNumber}</strong>
           </div>
-          <div className="col-12 col-md-4">
-            <ReqLabel required htmlFor="lookupCheque">Cheque No</ReqLabel>
-            <input
-              id="lookupCheque"
-              className={`form-control${searchErrors.chequeNumber ? ' is-invalid' : ''}`}
-              value={chequeNumber}
-              maxLength={20}
-              placeholder="e.g. 004512"
-              onChange={(event) => {
-                setChequeNumber(event.target.value.replace(/[^A-Za-z0-9/-]/g, ''));
-                setSearchErrors((current) => ({ ...current, chequeNumber: undefined }));
-              }}
-            />
-            {searchErrors.chequeNumber ? (
-              <div className="gr-field-error">{searchErrors.chequeNumber}</div>
-            ) : null}
-          </div>
-          <div className="col-12 col-md-3">
-            <span className="form-label branch-form-label d-none d-md-block">&nbsp;</span>
-            <button type="submit" className="sc-btn sc-btn--primary w-100" disabled={loading}>
-              <Search size={15} />
-              {loading ? 'Loading…' : 'View Cheque'}
-            </button>
-          </div>
-          {lookupError ? (
-            <div className="col-12">
-              <div className="alert alert-warning py-2 mb-0 small">{lookupError}</div>
+        ) : null}
+      </div>
+
+      {lookupError ? <div className="cg-entry-alert">{lookupError}</div> : null}
+
+      <div className="rc-entry-layout rc-entry-layout--single">
+        <div className="rc-entry-main">
+          <section>
+            <h3 className="cg-entry-section-head">
+              <Search size={15} aria-hidden="true" />
+              Cheque Management
+            </h3>
+            {lookupForm}
+          </section>
+
+          {loading && !lookup ? (
+            <div className="legal-entry-state">
+              <LoadingSpinner label="Loading cheque…" size="sm" />
             </div>
           ) : null}
-        </form>
-      </MasterSection>
 
-      {loading && !lookup ? (
-        <div className="sc-section py-4 text-center">
-          <LoadingSpinner label="Loading cheque…" size="sm" />
-        </div>
-      ) : null}
-
-      {lookup ? (
-        <Formik
-          initialValues={toStatusForm(lookup)}
-          enableReinitialize
-          validationSchema={statusSchema}
-          onSubmit={handleUpdate}
-        >
-          {({ values, errors, touched, setFieldValue, isSubmitting, status }) => {
-            const invalid = (name: keyof StatusFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<ReceiptText size={15} />} title="Receipts on this Cheque">
-                      <div className="cg-table-wrap rc-lines-wrap">
-                        <table className="cg-table enr-table rc-lines-table">
-                          <thead>
-                            <tr>
-                              <th>Date</th>
-                              <th>Rect. No</th>
-                              <th>Chit Ref.</th>
-                              <th className="is-num">Subscription</th>
-                              <th className="is-num">Others</th>
-                              <th className="is-num">Total</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {lookup.lines.length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="cg-table-state">
-                                  No receipts found for this cheque.
-                                </td>
-                              </tr>
-                            ) : (
-                              lookup.lines.map((line) => (
-                                <tr key={line.receiptId}>
-                                  <td>{formatDate(line.receiptDate)}</td>
-                                  <td className="fw-semibold">{line.receiptNo || '—'}</td>
-                                  <td>{line.chitRef || '—'}</td>
-                                  <td className="is-num">{money(line.subscription)}</td>
-                                  <td className="is-num">{money(line.others)}</td>
-                                  <td className="is-num fw-semibold">{money(line.totalAmount)}</td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                          {lookup.lines.length > 1 ? (
-                            <tfoot>
-                              <tr>
-                                <th colSpan={3}>Total</th>
-                                <th className="is-num">{money(lineTotals.subscription)}</th>
-                                <th className="is-num">{money(lineTotals.others)}</th>
-                                <th className="is-num">{money(lineTotals.total)}</th>
-                              </tr>
-                            </tfoot>
-                          ) : null}
-                        </table>
+          {lookup ? (
+            <Formik
+              initialValues={toStatusForm(lookup)}
+              enableReinitialize
+              validationSchema={statusSchema}
+              onSubmit={handleUpdate}
+            >
+              {({ isSubmitting, status, setFieldValue, submitForm }) => (
+                <Form className="cg-entry-form" noValidate>
+                  {status ? <div className="cg-entry-alert">{status}</div> : null}
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <ReceiptText size={15} aria-hidden="true" />
+                      Receipt Details
+                    </h3>
+                    <div className="rc-cheque-details">
+                      <div className="rc-refund-line">
+                        <span>Cheque No</span>
+                        <strong>{lookup.chequeNumber}</strong>
                       </div>
-                    </MasterSection>
+                      <div className="rc-refund-line">
+                        <span>Cheque Date</span>
+                        <strong>{formatDate(lookup.chequeDate)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Bank</span>
+                        <strong>{lookup.chequeBank || '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Place</span>
+                        <strong>{lookup.chequePlace || '—'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Status</span>
+                        <strong>{lookup.status || 'Pending'}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Deposited Date</span>
+                        <strong>{formatDate(lookup.depositedDate)}</strong>
+                      </div>
+                      <div className="rc-refund-line">
+                        <span>Chq Total</span>
+                        <strong>{money(lookup.amount)}</strong>
+                      </div>
+                    </div>
+                    <div className="cg-table-wrap rc-lines-wrap">
+                      <table className="cg-table enr-table rc-lines-table">
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Rect.No</th>
+                            <th>Chit Ref.</th>
+                            <th className="is-num">Subscription</th>
+                            <th className="is-num">Others</th>
+                            <th className="is-num">Total Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {lookup.lines.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="cg-table-state">
+                                No receipts found for this cheque.
+                              </td>
+                            </tr>
+                          ) : (
+                            lookup.lines.map((line) => (
+                              <tr key={line.receiptId}>
+                                <td>{formatDate(line.receiptDate)}</td>
+                                <td className="fw-semibold">{line.receiptNo || '—'}</td>
+                                <td>{line.chitRef || '—'}</td>
+                                <td className="is-num">{money(line.subscription)}</td>
+                                <td className="is-num">{money(line.others)}</td>
+                                <td className="is-num fw-semibold">{money(line.totalAmount)}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                        {lookup.lines.length > 1 ? (
+                          <tfoot>
+                            <tr>
+                              <th colSpan={3}>Total</th>
+                              <th className="is-num">{money(lineTotals.subscription)}</th>
+                              <th className="is-num">{money(lineTotals.others)}</th>
+                              <th className="is-num">{money(lineTotals.total)}</th>
+                            </tr>
+                          </tfoot>
+                        ) : null}
+                      </table>
+                    </div>
+                  </section>
 
-                    <MasterSection
-                      icon={<ShieldCheck size={15} />}
-                      title="Update Status"
-                      hint="Updating applies to every receipt paid with this cheque."
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="status">Status</ReqLabel>
-                          <Field
-                            as="select"
-                            id="status"
-                            name="status"
-                            className={`form-select${invalid('status')}`}
-                          >
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      Cheque Status
+                    </h3>
+                    <div className="rc-status-form">
+                      <div className="rc-status-row">
+                        <EntryRow label="Status" required>
+                          <Field as="select" name="status">
                             {CHEQUE_STATUSES.map((item) => (
                               <option key={item} value={item}>
                                 {item}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="status" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="statusDate">Status Date</ReqLabel>
-                          <Field
-                            id="statusDate"
-                            name="statusDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('statusDate')}`}
-                          />
-                          <MasterFieldError name="statusDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="bankCharges">Bank Charges (₹)</ReqLabel>
-                          <Field
-                            id="bankCharges"
-                            name="bankCharges"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('bankCharges')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              void setFieldValue(
-                                'bankCharges',
-                                event.target.value.replace(/[^\d.]/g, '')
-                              )
-                            }
-                          />
-                          <MasterFieldError name="bankCharges" />
-                        </div>
+                          <EntryError name="status" />
+                        </EntryRow>
+                        <EntryRow label="Date" required>
+                          <DateField name="statusDate" />
+                          <EntryError name="statusDate" />
+                        </EntryRow>
                       </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Landmark size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">Cheque {lookup.chequeNumber}</div>
-                          <div className="rc-side-sub">
-                            {lookup.branchName || 'Branch'} · {lookup.lines.length} receipt
-                            {lookup.lines.length === 1 ? '' : 's'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Cheque Amount</span>
-                          <strong>₹{money(lookup.amount)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Bank Charges</span>
-                          <strong>₹{money(num(values.bankCharges))}</strong>
-                        </div>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Current status</dt>
-                        <dd>
-                          <span className={`enr-status ${statusTone(lookup.status)}`}>
-                            {lookup.status || 'Pending'}
-                          </span>
-                        </dd>
-                        <dt>Previous status</dt>
-                        <dd>{lookup.prevStatus || '—'}</dd>
-                        <dt>Cheque date</dt>
-                        <dd>{formatDate(lookup.chequeDate)}</dd>
-                        <dt>Bank / Place</dt>
-                        <dd>
-                          {[lookup.chequeBank, lookup.chequePlace].filter(Boolean).join(', ') || '—'}
-                        </dd>
-                        <dt>Deposited on</dt>
-                        <dd>{formatDate(lookup.depositedDate)}</dd>
-                        <dt>Status date</dt>
-                        <dd>{formatDate(lookup.statusDate)}</dd>
-                      </dl>
+                      <EntryRow label="Bank Charges">
+                        <Field name="bankCharges">
+                          {({
+                            field,
+                          }: {
+                            field: {
+                              name: string;
+                              value: string;
+                              onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                            };
+                          }) => (
+                            <input
+                              {...field}
+                              className="is-amount"
+                              inputMode="decimal"
+                              onChange={(event) =>
+                                void setFieldValue(
+                                  'bankCharges',
+                                  event.target.value.replace(/[^\d.]/g, '')
+                                )
+                              }
+                            />
+                          )}
+                        </Field>
+                        <EntryError name="bankCharges" />
+                      </EntryRow>
                     </div>
-                  </aside>
-                </div>
+                  </section>
 
-                <MasterFormActions
-                  submitting={isSubmitting || busy}
-                  status={status}
-                  saveLabel="Update Status"
-                  onCancel={() => navigate(LIST_PATH)}
-                  extra={
-                    <button
-                      type="button"
-                      className="sc-btn sc-btn--soft-primary me-auto"
-                      disabled={
-                        isSubmitting || busy || (!lookup.prevStatus && (lookup.status || 'Pending') === 'Pending')
-                      }
-                      title={`Revert to ${lookup.prevStatus || 'Pending'}`}
-                      onClick={() => setConfirmPrev(true)}
-                    >
-                      <RotateCcw size={15} />
-                      Set To Previous Status
-                    </button>
-                  }
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      ) : null}
+                  <TxnEntryActions
+                    isSubmitting={isSubmitting}
+                    saveLabel="Update"
+                    listPath={LIST_PATH}
+                    onPrint={() => window.print()}
+                    saveDisabled={busy}
+                    isEdit
+                    saveMode={saveMode}
+                    submitForm={submitForm}
+                    trailing={
+                      <button
+                        type="button"
+                        className="cg-entry-list"
+                        disabled={
+                          isSubmitting ||
+                          busy ||
+                          (!lookup.prevStatus && (lookup.status || 'Pending') === 'Pending')
+                        }
+                        title={`Revert to ${lookup.prevStatus || 'Pending'}`}
+                        onClick={() => setConfirmPrev(true)}
+                      >
+                        <RotateCcw size={14} />
+                        Set To Prev Position
+                      </button>
+                    }
+                  />
+                </Form>
+              )}
+            </Formik>
+          ) : (
+            <div className="cg-entry-actions">
+              <div className="cg-entry-buttons">
+                <TxnWhatsAppButton kind="entry" />
+                <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+                  <X size={15} />
+                  Cancel
+                </button>
+                <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+                  <List size={14} />
+                  Go To List
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       <ConfirmDialog
         open={confirmPrev}
-        title="Set To Previous Status"
+        title="Set To Previous Position"
         message={
           lookup
             ? `Revert cheque ${lookup.chequeNumber} from ${lookup.status || 'Pending'} back to ${lookup.prevStatus || 'Pending'}?`
@@ -501,6 +497,6 @@ export default function ReceivedChequeFormPage() {
         }}
         onConfirm={() => void handleSetPrev()}
       />
-    </MasterFormShell>
+    </div>
   );
 }

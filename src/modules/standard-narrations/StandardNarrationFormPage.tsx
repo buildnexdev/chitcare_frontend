@@ -128,6 +128,10 @@ export default function StandardNarrationFormPage({
 
   return (
     <MasterFormShell
+      codeEntity="narration"
+      codeRecordId={narrationId}
+      uniqueCodeLabel="Narration Code"
+      uniqueCode={initialValues.narrationCode}
       icon={<MessageSquareText size={18} />}
       title={title}
       subtitle={subtitle}

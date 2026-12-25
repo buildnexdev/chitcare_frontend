@@ -92,6 +92,7 @@ export type GroupSubscriberRecord = {
   areaId: number | null;
   areaName: string | null;
   ticketNumber: string | null;
+  enrollmentCode: string | null;
   enrollmentDate: string | null;
   subscriptionAmount: number | null;
   firstInstallmentDueDate: string | null;
@@ -166,6 +167,7 @@ export type GroupSubscriberFormValues = {
   approvedAt: string;
   memberStatus: string;
   enrollmentDocument: File | null;
+  removeDocument: boolean;
 };
 
 /*
@@ -214,6 +216,7 @@ export const emptyGroupSubscriberForm = (): GroupSubscriberFormValues => ({
   approvedAt: '',
   memberStatus: 'Pending',
   enrollmentDocument: null,
+  removeDocument: false,
 });
 
 /*
@@ -295,6 +298,7 @@ export const recordToGroupSubscriberForm = (
   approvedAt: sliceDate(record.approvedAt),
   memberStatus: record.memberStatus ?? 'Pending',
   enrollmentDocument: null,
+  removeDocument: false,
 });
 
 const ENROLL_META_START = '---ENROLL_META---';
@@ -579,6 +583,8 @@ export const buildGroupSubscriberFormData = (values: GroupSubscriberFormValues) 
   formData.append('remarks', values.remarks.trim());
   if (values.enrollmentDocument) {
     formData.append('enrollmentDocument', values.enrollmentDocument);
+  } else if (values.removeDocument) {
+    formData.append('removeDocument', 'true');
   }
   return formData;
 };

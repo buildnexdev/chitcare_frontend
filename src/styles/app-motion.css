@@ -1,0 +1,195 @@
+/* Application-wide motion for shared staff screens. */
+.content-panel > .content-panel-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+
+.content-panel:has(.cg-list-page) > .content-panel-page,
+.content-panel:has(.member-entry-page) > .content-panel-page,
+.content-panel:has(.cg-entry-page) > .content-panel-page,
+.content-panel:has(.enrollment-entry-page) > .content-panel-page,
+.content-panel:has(.self-chit-entry-page) > .content-panel-page,
+.content-panel:has(.pso-entry-page) > .content-panel-page,
+.content-panel:has(.rpt-page) > .content-panel-page {
+  overflow: hidden;
+}
+
+.content-panel-page.is-waiting {
+  opacity: 0;
+}
+
+.content-panel-page.is-entered {
+  animation: app-page-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.app-shell .btn,
+.app-shell .cg-action-btn,
+.app-shell .cg-pager-btn,
+.app-shell .cg-list-icon-btn,
+.app-shell .cg-list-add-btn,
+.app-shell .sidebar-group-toggle,
+.app-shell .sidebar-nested-toggle,
+.app-shell .sidebar-leaf-row a,
+.app-shell .module-top-nav-item,
+.section-hub-card,
+.section-hub-tile {
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.app-shell .btn:hover:not(:disabled),
+.app-shell .cg-list-add-btn:hover,
+.app-shell .cg-action-btn:hover:not(:disabled),
+.app-shell .cg-pager-btn:hover:not(:disabled),
+.app-shell .cg-list-icon-btn:hover,
+.section-hub-card:hover,
+.section-hub-tile:hover {
+  transform: translateY(-2px);
+}
+
+.app-shell .btn:active:not(:disabled),
+.app-shell .cg-list-add-btn:active,
+.app-shell .cg-action-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.app-shell .sidebar-group-toggle:hover,
+.app-shell .sidebar-nested-toggle:hover,
+.app-shell .sidebar-leaf-row a:hover,
+.app-shell .module-top-nav-item:hover {
+  transform: translateX(3px);
+}
+
+.section-hub-card,
+.section-hub-tile {
+  animation: app-row-in 0.34s ease both;
+}
+
+.section-hub-card:nth-child(1),
+.section-hub-tile:nth-child(1) { animation-delay: 0.02s; }
+.section-hub-card:nth-child(2),
+.section-hub-tile:nth-child(2) { animation-delay: 0.05s; }
+.section-hub-card:nth-child(3),
+.section-hub-tile:nth-child(3) { animation-delay: 0.08s; }
+.section-hub-card:nth-child(4),
+.section-hub-tile:nth-child(4) { animation-delay: 0.11s; }
+.section-hub-card:nth-child(5),
+.section-hub-tile:nth-child(5) { animation-delay: 0.14s; }
+.section-hub-card:nth-child(n + 6),
+.section-hub-tile:nth-child(n + 6) { animation-delay: 0.16s; }
+
+.app-shell table tbody tr {
+  animation: app-row-in 0.28s ease both;
+}
+
+.app-shell table tbody tr:nth-child(1) { animation-delay: 0.02s; }
+.app-shell table tbody tr:nth-child(2) { animation-delay: 0.04s; }
+.app-shell table tbody tr:nth-child(3) { animation-delay: 0.06s; }
+.app-shell table tbody tr:nth-child(4) { animation-delay: 0.08s; }
+.app-shell table tbody tr:nth-child(5) { animation-delay: 0.1s; }
+.app-shell table tbody tr:nth-child(6) { animation-delay: 0.12s; }
+.app-shell table tbody tr:nth-child(n + 7) { animation-delay: 0.14s; }
+
+.hr-modal-backdrop,
+.modal-backdrop.show {
+  animation: ui-fade-in 0.2s ease both;
+}
+
+.hr-modal,
+.modal.fade.show .modal-dialog {
+  animation: ui-dialog-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.login-form-wrap,
+.login-visual-copy {
+  animation: app-page-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.login-visual-copy {
+  animation-delay: 0.08s;
+}
+
+@keyframes app-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes app-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-panel-page.is-entered,
+  .content-panel-page.is-waiting,
+  .ui-dialog-backdrop,
+  .ui-dialog,
+  .ui-dialog-title,
+  .ui-dialog-message,
+  .ui-dialog-actions,
+  .ui-dialog-accent,
+  .ui-dialog-icon,
+  .ui-dialog-icon-ring,
+  .hr-modal-backdrop,
+  .hr-modal,
+  .modal-backdrop.show,
+  .modal.fade.show .modal-dialog,
+  .section-hub-card,
+  .section-hub-tile,
+  .app-shell table tbody tr,
+  .login-form-wrap,
+  .login-visual-copy {
+    animation: none;
+    opacity: 1;
+  }
+
+  .app-shell .btn,
+  .app-shell .cg-action-btn,
+  .app-shell .cg-pager-btn,
+  .app-shell .cg-list-icon-btn,
+  .app-shell .cg-list-add-btn,
+  .app-shell .sidebar-group-toggle,
+  .app-shell .sidebar-nested-toggle,
+  .app-shell .sidebar-leaf-row a,
+  .app-shell .module-top-nav-item,
+  .section-hub-card,
+  .section-hub-tile,
+  .ui-dialog .btn {
+    transition: none;
+  }
+
+  .app-shell .btn:hover:not(:disabled),
+  .app-shell .cg-list-add-btn:hover,
+  .app-shell .cg-action-btn:hover:not(:disabled),
+  .app-shell .sidebar-group-toggle:hover,
+  .app-shell .sidebar-nested-toggle:hover,
+  .app-shell .sidebar-leaf-row a:hover,
+  .app-shell .module-top-nav-item:hover,
+  .section-hub-card:hover,
+  .section-hub-tile:hover,
+  .ui-dialog .btn:hover:not(:disabled) {
+    transform: none;
+  }
+}

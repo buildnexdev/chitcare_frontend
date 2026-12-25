@@ -14,6 +14,7 @@ import {
   FileText,
   FileType,
   Info,
+  List,
   Loader2,
   NotebookText,
   UserRound,
@@ -22,16 +23,13 @@ import {
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormShell,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
 import { notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { posApi, type PosAgentRecord } from '../../services/posService';
+import { EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import { SuitFileEntrySide, SuitFileEntryTitle } from '../suiteFileMasters/suitFileEntry';
 import { exportPosFile, POS_FORMATS, posFileName, type PosFileFormat } from './posExport';
 import './pos.css';
 
@@ -84,7 +82,9 @@ export default function PosDownloadFilePage() {
       setAgents(rows);
       return rows;
     } catch (err: unknown) {
-      if (seq === agentSeq.current) notifyError('Unable to load agents', getApiMessage(err, 'Unable to load collection agents.'));
+      if (seq === agentSeq.current) {
+        notifyError('Unable to load agents', getApiMessage(err, 'Unable to load collection agents.'));
+      }
       return [];
     } finally {
       if (seq === agentSeq.current) setLoadingAgents(false);
@@ -100,7 +100,9 @@ export default function PosDownloadFilePage() {
           const only = String(result.data[0].branchID);
           setInitialValues((cur) => ({ ...cur, branchId: only, agentId: '' }));
           const rows = await loadAgents(only);
-          if (rows.length === 1) setInitialValues((cur) => ({ ...cur, branchId: only, agentId: String(rows[0].agentId) }));
+          if (rows.length === 1) {
+            setInitialValues((cur) => ({ ...cur, branchId: only, agentId: String(rows[0].agentId) }));
+          }
         }
       } catch {
         setBranches([]);
@@ -140,178 +142,173 @@ export default function PosDownloadFilePage() {
   };
 
   return (
-    <MasterFormShell
-      icon={<Download size={18} />}
-      title="Download File (POS)"
-      subtitle="Transactions → POS → Collection agent wise outstanding file"
-      listPath={HUB_PATH}
-      listLabel="POS Menu"
-    >
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
       <Formik initialValues={initialValues} enableReinitialize validationSchema={schema} onSubmit={handleSubmit}>
-        {({ values, errors, touched, setValues, isSubmitting, status }) => {
-          const invalid = (name: keyof Values) => (touched[name] && errors[name] ? ' is-invalid' : '');
+        {({ values, setValues, isSubmitting, status }) => {
           const selectedAgent = agents.find((row) => String(row.agentId) === values.agentId);
+          const branchName =
+            branches.find((row) => String(row.branchID) === values.branchId)?.branchName ?? '';
           return (
-            <Form noValidate>
-              <MasterSection
-                icon={<UserRound size={15} />}
-                title="Collection Agent"
-                hint="Choose the branch and the agent whose outstanding list should be loaded on the POS device."
-              >
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6">
-                    <ReqLabel required htmlFor="branchId">
-                      Branch
-                    </ReqLabel>
-                    <Field
-                      as="select"
-                      id="branchId"
-                      name="branchId"
-                      disabled={isSubmitting}
-                      className={`form-select${invalid('branchId')}`}
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        const branchId = event.target.value;
-                        void setValues((cur) => ({ ...cur, branchId, agentId: '' }));
-                        setLastDownload(null);
-                        void loadAgents(branchId);
-                      }}
-                    >
-                      <option value="">Select branch</option>
-                      {branches.map((branch) => (
-                        <option key={branch.branchID} value={String(branch.branchID)}>
-                          {branch.branchName}
-                        </option>
-                      ))}
-                    </Field>
-                    <MasterFieldError name="branchId" />
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <ReqLabel required htmlFor="agentId">
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<Download size={18} aria-hidden="true" />}
+                title="Collection Agent Wise Outstanding Report"
+              />
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <UserRound size={15} aria-hidden="true" />
                       Collection Agent
-                    </ReqLabel>
-                    <Field
-                      as="select"
-                      id="agentId"
-                      name="agentId"
-                      disabled={!values.branchId || loadingAgents || isSubmitting}
-                      className={`form-select${invalid('agentId')}`}
-                    >
-                      <option value="">
-                        {!values.branchId
-                          ? 'Select branch first'
-                          : loadingAgents
-                            ? 'Loading agents…'
-                            : agents.length
-                              ? 'Select collection agent'
-                              : 'No active agents in this branch'}
-                      </option>
-                      {agents.map((agent) => (
-                        <option key={agent.agentId} value={String(agent.agentId)}>
-                          {agent.agentName}
-                          {agent.agentCode ? ` (${agent.agentCode})` : ''}
-                        </option>
-                      ))}
-                    </Field>
-                    <MasterFieldError name="agentId" />
-                  </div>
-                </div>
-              </MasterSection>
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isSubmitting}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            void setValues((cur) => ({ ...cur, branchId, agentId: '' }));
+                            setLastDownload(null);
+                            void loadAgents(branchId);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Collection Agent" required>
+                        <Field
+                          as="select"
+                          name="agentId"
+                          disabled={!values.branchId || loadingAgents || isSubmitting}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingAgents
+                                ? 'Loading agents…'
+                                : agents.length
+                                  ? 'Select collection agent'
+                                  : 'No active agents in this branch'}
+                          </option>
+                          {agents.map((agent) => (
+                            <option key={agent.agentId} value={String(agent.agentId)}>
+                              {agent.agentName}
+                              {agent.agentCode ? ` (${agent.agentCode})` : ''}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="agentId" />
+                      </EntryRow>
+                    </div>
 
-              <MasterSection
-                icon={<FileBox size={15} />}
-                title="File Format"
-                hint="JSON is the format the POS device reads. Use the others for reports, sharing or printing."
-              >
-                <div className="pos-format-grid" role="radiogroup" aria-label="File format">
-                  {POS_FORMATS.map((option) => {
-                    const active = values.format === option.value;
-                    return (
-                      <label
-                        key={option.value}
-                        className={`pos-format${active ? ' is-active' : ''}${isSubmitting ? ' is-disabled' : ''}`}
-                      >
-                        <Field type="radio" name="format" value={option.value} disabled={isSubmitting} />
-                        <span className={`pos-format-icon pos-format-icon--${option.value}`}>
-                          {FORMAT_ICONS[option.value]}
-                        </span>
-                        <span>
-                          <span className="pos-format-label">{option.label}</span>
-                          <span className="pos-format-hint">{option.hint}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
+                    <h3 className="cg-entry-section-head">
+                      <FileBox size={15} aria-hidden="true" />
+                      File Format
+                    </h3>
+                    <div className="pos-format-grid" role="radiogroup" aria-label="File format" style={{ margin: 8 }}>
+                      {POS_FORMATS.map((option) => {
+                        const active = values.format === option.value;
+                        return (
+                          <label
+                            key={option.value}
+                            className={`pos-format${active ? ' is-active' : ''}${isSubmitting ? ' is-disabled' : ''}`}
+                          >
+                            <Field type="radio" name="format" value={option.value} disabled={isSubmitting} />
+                            <span className={`pos-format-icon pos-format-icon--${option.value}`}>
+                              {FORMAT_ICONS[option.value]}
+                            </span>
+                            <span>
+                              <span className="pos-format-label">{option.label}</span>
+                              <span className="pos-format-hint">{option.hint}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <EntryError name="format" />
+                  </section>
                 </div>
-                <MasterFieldError name="format" />
-              </MasterSection>
 
-              <MasterSection icon={<FileJson size={15} />} title="What will be included">
-                <ul className="pos-info-list">
-                  <li>
-                    <CheckCircle2 size={15} />
-                    <span>
-                      Outstanding dues of subscribers assigned to{' '}
-                      <strong>{selectedAgent ? selectedAgent.agentName : 'the selected agent'}</strong>.
-                    </span>
-                  </li>
-                  <li>
-                    <CheckCircle2 size={15} />
-                    <span>Agent code, name, branch and the time the file was generated.</span>
-                  </li>
-                  <li>
-                    <CheckCircle2 size={15} />
-                    <span>
-                      {values.format === 'pdf' ? 'Printed / saved as ' : 'Saved as '}
-                      <code>{posFileName(values.agentId || '<agent>', values.format)}</code>
-                      {values.format === 'json'
-                        ? ' — copy it to the POS device.'
-                        : values.format === 'pdf'
-                          ? ' — choose "Save as PDF" in the print dialog.'
-                          : ' — for reports and sharing (not loaded on the POS device).'}
-                    </span>
-                  </li>
-                </ul>
-                {lastDownload ? (
-                  <div className="alert alert-success py-2 px-3 mt-3 mb-0 small d-flex align-items-center gap-2" role="status">
-                    <CheckCircle2 size={15} />
-                    <span>
-                      <code>{lastDownload.file}</code> for <strong>{lastDownload.agent}</strong> generated at {lastDownload.at}.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="alert alert-info py-2 px-3 mt-3 mb-0 small d-flex align-items-center gap-2">
-                    <Info size={15} />
-                    Generating the file does not change any records.
-                  </div>
-                )}
-              </MasterSection>
-
-              {status ? (
-                <div className="sc-section pt-0">
-                  <div className="alert alert-danger py-2 mb-0">{status}</div>
-                </div>
-              ) : null}
-              <footer className="sc-actions sc-actions--wrap">
-                <button
-                  type="button"
-                  className="sc-btn sc-btn--ghost"
-                  disabled={isSubmitting}
-                  onClick={() => navigate(HUB_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Report Information',
+                      lines: [
+                        ['Branch', branchName],
+                        ['Collection Agent', selectedAgent?.agentName ?? ''],
+                        ['Format', POS_FORMATS.find((f) => f.value === values.format)?.label ?? ''],
+                        ['File Name', posFileName(values.agentId || '<agent>', values.format)],
+                        ['Last Download', lastDownload ? `${lastDownload.file} · ${lastDownload.at}` : ''],
+                      ],
+                    },
+                  ]}
                 >
-                  <X size={15} />
-                  Close
-                </button>
-                <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting || loadingAgents}>
-                  {isSubmitting ? <Loader2 size={15} className="pos-spin" /> : <Download size={15} />}
-                  {isSubmitting
-                    ? 'Generating…'
-                    : `Download ${POS_FORMATS.find((f) => f.value === values.format)?.label ?? ''}`}
-                </button>
-              </footer>
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileJson size={15} aria-hidden="true" />
+                      What will be included
+                    </h3>
+                    <div className="rc-side-card">
+                      <ul className="pos-info-list">
+                        <li>
+                          <CheckCircle2 size={15} />
+                          <span>
+                            Outstanding dues of subscribers assigned to{' '}
+                            <strong>{selectedAgent ? selectedAgent.agentName : 'the selected agent'}</strong>.
+                          </span>
+                        </li>
+                        <li>
+                          <CheckCircle2 size={15} />
+                          <span>Agent code, name, branch and the time the file was generated.</span>
+                        </li>
+                        <li>
+                          <Info size={15} />
+                          <span>Generating the file does not change any records.</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+                </SuitFileEntrySide>
+              </div>
+
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  <button
+                    type="submit"
+                    className="cg-entry-save"
+                    disabled={isSubmitting || loadingAgents}
+                  >
+                    {isSubmitting ? <Loader2 size={15} className="pos-spin" /> : <Download size={15} />}
+                    {isSubmitting
+                      ? 'Generating…'
+                      : `Download ${POS_FORMATS.find((f) => f.value === values.format)?.label ?? ''}`}
+                  </button>
+                  <TxnWhatsAppButton kind="entry" />
+                  <button type="button" className="cg-entry-cancel" onClick={() => navigate(HUB_PATH)}>
+                    <X size={15} />
+                    Go To Back
+                  </button>
+                  <button type="button" className="cg-entry-list" onClick={() => navigate(HUB_PATH)}>
+                    <List size={14} />
+                    Go To Main Menu
+                  </button>
+                </div>
+              </div>
             </Form>
           );
         }}
       </Formik>
-    </MasterFormShell>
+    </div>
   );
 }

@@ -34,7 +34,8 @@ export type StaffTRBookIssueRecord = {
   fromNo: number | null;
   toNo: number | null;
   allottedDate: string;
-  allottedToUserId: number;
+  allottedToUserId: number | null;
+  allottedToStaffId: number | null;
   allottedToName: string | null;
   status: string;
   createdAt?: string | null;
@@ -73,6 +74,15 @@ export type StaffTRBookIssueValues = {
   bookNo: string;
   allottedDate: string;
   allottedToUserId: string;
+  allottedToStaffId: string;
+};
+
+export type StaffTRBookStaffOption = {
+  staffId: number;
+  staffCode: string;
+  namePrefix: string;
+  staffName: string;
+  userId: number | null;
 };
 
 /*
@@ -94,6 +104,7 @@ export const emptyStaffTRBookIssue = (): StaffTRBookIssueValues => ({
   bookNo: '',
   allottedDate: '',
   allottedToUserId: '',
+  allottedToStaffId: '',
 });
 
 /*
@@ -115,7 +126,8 @@ export const buildStaffTRBookIssuePayload = (values: StaffTRBookIssueValues) => 
   bookSeries: values.bookSeries.trim(),
   bookNo: Number(values.bookNo),
   allottedDate: values.allottedDate,
-  allottedToUserId: Number(values.allottedToUserId),
+  allottedToUserId: values.allottedToUserId ? Number(values.allottedToUserId) : undefined,
+  allottedToStaffId: Number(values.allottedToStaffId),
   status: 'Active',
 });
 
@@ -126,6 +138,9 @@ export type StaffTRBookListFilters = {
   page?: number;
   pageSize?: number;
   bookSeries?: string;
+  search?: string;
+  status?: string;
+  issue?: string;
 };
 
 export const staffTrBookEntryApi = {
@@ -192,6 +207,12 @@ export const staffTrBookIssueApi = {
 
   remove: (issueId: number) =>
     api.delete(`/staff-tr-book-issues/${issueId}`).then(() => undefined),
+
+  lookupStaff: () =>
+    api
+      .get('/staff-tr-book-issues/lookups/staff')
+      .then((response) => unwrapApiData<{ data: StaffTRBookStaffOption[] }>(response.data))
+      .then((data) => data.data ?? []),
 
   lookupSeries: () =>
     api

@@ -33,6 +33,7 @@ const jdrSummary = (row: SuitFileEpAttachmentRecord) => {
 export default function SuitFileEpAttachmentListPage() {
   return (
     <TxnListPage<SuitFileEpAttachmentRecord>
+      classic
       icon={<Paperclip size={18} />}
       title="E.P Attachments"
       entityLabel="EP attachment"

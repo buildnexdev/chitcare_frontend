@@ -29,6 +29,7 @@ const voucherNo = (row: AgentAdvancePaymentRecord) =>
 export default function AgentAdvancePaymentListPage() {
   return (
     <TxnListPage<AgentAdvancePaymentRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Agent Advance Payments"
       entityLabel="advance payment"

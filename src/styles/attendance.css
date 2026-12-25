@@ -77,7 +77,7 @@ button.att-code:hover {
 .att-badge--duty { background: var(--att-duty-bg); color: var(--att-duty); }
 .att-badge--off { background: var(--att-off-bg); color: var(--att-off); }
 .att-badge--holiday { background: var(--att-holiday-bg); color: var(--att-holiday); }
-.att-badge--none { background: #f8fafc; color: #94a3b8; }
+.att-badge--none { background: #e0e7ff; color: #3730a3; }
 
 /* entry page */
 .att-date-nav {
@@ -364,5 +364,82 @@ button.att-code:hover {
 
   .att-savebar .btn {
     flex: 1 1 auto;
+  }
+}
+
+.att-page.rpt-page .rpt-stats {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+}
+
+.att-page.rpt-page .att-date-field {
+  grid-column: span 2;
+}
+
+.att-page.rpt-page .att-date-nav .sec-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.att-page.rpt-page .att-bulk {
+  flex: 0 0 auto;
+  gap: 6px 12px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+
+.att-page.rpt-page .att-bulk-group label {
+  font-size: 0.72rem;
+}
+
+.att-page.rpt-page .att-chips {
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.att-page.rpt-page .att-chip {
+  padding: 3px 8px;
+  font-size: 0.74rem;
+}
+
+.att-page.rpt-page .att-legend {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+
+.att-page.rpt-page .att-calendar-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.att-page.rpt-page .att-status-picker {
+  min-width: 248px;
+  gap: 3px;
+}
+
+.att-page.rpt-page .att-code {
+  min-width: 26px;
+  height: 24px;
+}
+
+.att-page.rpt-page .att-time {
+  width: 104px;
+}
+
+.att-page.rpt-page .rpt-actions-nav {
+  align-items: center;
+  font-size: 0.78rem;
+}
+
+.att-page.rpt-page .sec-pager {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 767.98px) {
+  .att-page.rpt-page .att-date-field {
+    grid-column: span 1;
   }
 }

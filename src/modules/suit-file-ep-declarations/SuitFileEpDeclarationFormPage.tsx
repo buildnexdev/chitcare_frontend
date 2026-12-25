@@ -5,18 +5,13 @@
  * @description This file contains the suit file ep declaration form page for the suit file ep declarations.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { Calculator, FileSignature, FileText, Receipt, Scale } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { FileSignature, FileText, Receipt } from 'lucide-react';
+import { useRef, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -28,9 +23,14 @@ import {
   suitFileEpDeclarationApi,
   type SuitFileEpDeclarationFormValues,
 } from '../../services/suitFileEpDeclarationService';
-import '../../styles/member-receipt.css';
 import { suitFileOptionLabel, useBranchSuitFiles } from '../suit-file-decrees/useBranchSuitFiles';
 import { moneyField, money, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/transactions/suite-file/ep-declaration-entry-list';
 
@@ -40,17 +40,6 @@ const AWARD_LABELS: Record<(typeof EP_AWARD_FEE_KEYS)[number], string> = {
   typingCharges: 'Typing Charges',
   stampsMisc: 'Stamps / Misc',
 };
-
-/*
- * This function is used to define the MoneyKey type.
-*/
-type MoneyKey =
-  | 'decreeAmt'
-  | 'decreeCost'
-  | 'interestAmt'
-  | 'lessPayment'
-  | 'lessInterest'
-  | (typeof EP_AWARD_FEE_KEYS)[number];
 
 /*
  * This function is used to define the formatDate type.
@@ -125,6 +114,8 @@ export default function SuitFileEpDeclarationFormPage() {
   const navigate = useNavigate();
   const epId = id ? Number(id) : null;
   const isEdit = epId !== null && !Number.isNaN(epId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<SuitFileEpDeclarationFormValues>(() => ({
     ...emptySuitFileEpDeclarationForm(),
@@ -221,308 +212,327 @@ export default function SuitFileEpDeclarationFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: SuitFileEpDeclarationFormValues, helpers: FormikHelpers<SuitFileEpDeclarationFormValues>) => {
+    const blank = emptySuitFileEpDeclarationForm();
+    const next: SuitFileEpDeclarationFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      epDate: values.epDate || blank.epDate,
+    };
+    if (next.branchId) {
+      setBranchId(next.branchId);
+      try {
+        const numbered = await suitFileEpDeclarationApi.nextNumber(Number(next.branchId));
+        next.epNo = numbered.epNo;
+      } catch {
+        next.epNo = '';
+      }
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: SuitFileEpDeclarationFormValues,
     helpers: FormikHelpers<SuitFileEpDeclarationFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildSuitFileEpDeclarationPayload(values);
       if (isEdit && epId) {
         await suitFileEpDeclarationApi.update(epId, payload);
-        navigate(LIST_PATH, { state: { flash: 'EP declaration updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'EP declaration updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await suitFileEpDeclarationApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `EP declaration${values.epNo.trim() ? ` ${values.epNo.trim()}` : ''} saved for suit file ${values.suitFileNo.trim()}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save EP declaration.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? 'Edit E.P Declaration' : 'SF EP Entry';
+
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState
+        loading={loadingRecord}
+        error={loadError}
+        label="Loading EP declaration…"
+      />
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<FileSignature size={18} />}
-      title={isEdit ? 'Edit E.P Declaration' : 'New E.P Declaration'}
-      subtitle="Transactions → Suite File → E.P Declaration Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={isEdit ? editSchema : createSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof SuitFileEpDeclarationFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<SuitFileEpDeclarationFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const amounts = computeEpDeclarationAmounts(values);
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={isEdit ? editSchema : createSchema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<SuitFileEpDeclarationFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const amounts = computeEpDeclarationAmounts(values);
+          const currentListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
+          const noDecree = Boolean(values.suitFileId) && !values.decreeDate && !loadingPreview;
 
-            const moneyInput = (name: MoneyKey, label: string, required = false) => (
-              <>
-                <ReqLabel required={required} htmlFor={name}>
-                  {label}
-                </ReqLabel>
-                <Field
-                  id={name}
-                  name={name}
-                  inputMode="decimal"
-                  maxLength={13}
-                  className={`form-control text-end${invalid(name)}`}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                    void setFieldValue(name, sanitizeMoney(event.target.value))
-                  }
-                />
-                <MasterFieldError name={name} />
-              </>
-            );
-            const readOnlyMoney = (key: string, label: string, value: number, bold = false) => (
-              <>
-                <ReqLabel htmlFor={key}>{label}</ReqLabel>
-                <input
-                  id={key}
-                  className={`form-control text-end${bold ? ' fw-bold' : ''}`}
-                  value={money(value)}
-                  readOnly
-                  tabIndex={-1}
-                />
-              </>
-            );
+          const moneyFieldEl = (name: string, label: string) => (
+            <>
+              <Field
+                name={name}
+                inputMode="decimal"
+                maxLength={13}
+                className="is-amount"
+                aria-label={label}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  void setFieldValue(name, sanitizeMoney(event.target.value))
+                }
+              />
+              <EntryError name={name} />
+            </>
+          );
 
-            const currentListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
-            const noDecree = Boolean(values.suitFileId) && !values.decreeDate && !loadingPreview;
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<FileSignature size={18} aria-hidden="true" />}
+                title={title}
+                entity="suitEpDeclaration"
+                codeLabel="EP Code"
+                recordId={epId}
+              />
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<FileText size={15} />} title="Suit File E.P">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branch = event.target.value;
-                              patch({ branchId: branch, suitFileNo: '', epNo: '', ...clearedSuitFile });
-                              setBranchId(branch);
-                              setPreviewError(null);
-                              if (branch) {
-                                void suitFileEpDeclarationApi
-                                  .nextNumber(Number(branch))
-                                  .then((next) => void setFieldValue('epNo', next.epNo))
-                                  .catch(() => undefined);
-                              }
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="suitFileNo">Suit File</ReqLabel>
-                          <Field
-                            as="select"
-                            id="suitFileNo"
-                            name="suitFileNo"
-                            disabled={!values.branchId || loadingSuitFiles}
-                            className={`form-select${invalid('suitFileNo') || invalid('suitFileId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const suitFileNo = event.target.value;
-                              patch({ suitFileNo, ...clearedSuitFile });
-                              void loadPreview(values.branchId, suitFileNo, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.branchId
-                                ? 'Select branch first'
-                                : loadingSuitFiles
-                                  ? 'Loading suit files…'
-                                  : suitFiles.length
-                                    ? 'Select suit file'
-                                    : 'No suit files in this branch'}
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+              {noDecree ? (
+                <div className="cg-entry-alert">
+                  No decree details were found for this suit file — enter the decree amounts manually.
+                </div>
+              ) : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileText size={15} aria-hidden="true" />
+                      Suit File EP
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branch = event.target.value;
+                            patch({ branchId: branch, suitFileNo: '', epNo: '', ...clearedSuitFile });
+                            setBranchId(branch);
+                            setPreviewError(null);
+                            if (branch) {
+                              void suitFileEpDeclarationApi
+                                .nextNumber(Number(branch))
+                                .then((next) => void setFieldValue('epNo', next.epNo))
+                                .catch(() => undefined);
+                            }
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
                             </option>
-                            {values.suitFileNo && !currentListed ? (
-                              <option value={values.suitFileNo}>{values.suitFileNo}</option>
-                            ) : null}
-                            {suitFiles.map((file) => (
-                              <option key={file.suitFileId} value={file.suitFileCode}>
-                                {suitFileOptionLabel(file)}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="suitFileNo" />
-                          {values.suitFileNo ? <MasterFieldError name="suitFileId" /> : null}
-                        </div>
-                        <div className="col-6 col-md-6">
-                          <ReqLabel htmlFor="epNo">EP No</ReqLabel>
-                          <Field
-                            id="epNo"
-                            name="epNo"
-                            maxLength={20}
-                            placeholder="Auto-numbered if blank"
-                            className={`form-control${invalid('epNo')}`}
-                          />
-                          <MasterFieldError name="epNo" />
-                        </div>
-                        <div className="col-6 col-md-6">
-                          <ReqLabel required htmlFor="epDate">EP Date</ReqLabel>
-                          <Field
-                            id="epDate"
-                            name="epDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.decreeDate || values.sfDate || undefined}
-                            className={`form-control${invalid('epDate')}`}
-                          />
-                          <MasterFieldError name="epDate" />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<Calculator size={15} />}
-                      title="E.P Amount"
-                      hint={
-                        noDecree
-                          ? 'No decree details were found for this suit file — enter the decree amounts manually.'
-                          : undefined
-                      }
-                    >
-                      <div className="row g-2 g-md-3">
-                        <div className="col-6 col-md-4">{moneyInput('decreeAmt', 'Decree Amount', true)}</div>
-                        <div className="col-6 col-md-4">{moneyInput('decreeCost', 'Decree Cost')}</div>
-                        <div className="col-6 col-md-4">{moneyInput('interestAmt', 'Interest Amount')}</div>
-                        <div className="col-6 col-md-4">
-                          {readOnlyMoney('totalAmtView', 'Total Amount', amounts.totalAmt, true)}
-                        </div>
-                        <div className="col-6 col-md-4">{moneyInput('lessPayment', 'Less Payment')}</div>
-                        <div className="col-6 col-md-4">{moneyInput('lessInterest', 'Less Interest')}</div>
-                        <div className="col-6 col-md-4">
-                          {readOnlyMoney('balanceView', 'Balance', amounts.balance, true)}
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<Receipt size={15} />}
-                      title="Award of E.P Cost"
-                      hint="EP cost is the total of the fees below and is added to the balance to give the claim amount."
-                    >
-                      <div className="row g-2 g-md-3">
-                        {EP_AWARD_FEE_KEYS.map((key) => (
-                          <div key={key} className="col-6 col-md-3">
-                            {moneyInput(key, AWARD_LABELS[key])}
-                          </div>
-                        ))}
-                        <div className="col-6 col-md-3">
-                          {readOnlyMoney('epCostView', 'EP Cost', amounts.epCost, true)}
-                        </div>
-                        <div className="col-6 col-md-3">
-                          {readOnlyMoney('claimView', 'Claim Amount', amounts.totalEpClaim, true)}
-                        </div>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Scale size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading suit file…'
-                              : values.subscriberName || 'No suit file selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.suitFileNo
-                              ? `SF ${values.suitFileNo}${values.chitReference ? ` · ${values.chitReference}` : ''}`
-                              : 'Pick a branch and suit file to see its details'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Total Amount</span>
-                          <strong>₹{money(amounts.totalAmt)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-red">
-                          <span>Balance</span>
-                          <strong>₹{money(amounts.balance)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>EP Cost</span>
-                          <strong>₹{money(amounts.epCost)}</strong>
-                        </div>
-                        <div className="rc-side-stat is-blue">
-                          <span>EPs Filed</span>
-                          <strong>{num(values.epFiledCount)}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Claim Amount</span>
-                        <strong>₹{money(amounts.totalEpClaim)}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Suit filed on</dt>
-                        <dd>{formatDate(values.sfDate)}</dd>
-                        <dt>Suit amount</dt>
-                        <dd>{values.sfAmount ? `₹${money(num(values.sfAmount))}` : '—'}</dd>
-                        <dt>Decree date</dt>
-                        <dd>{formatDate(values.decreeDate)}</dd>
-                        <dt>Decree info</dt>
-                        <dd>{values.decreeAmountInfo || '—'}</dd>
-                        <dt>Total interest</dt>
-                        <dd>₹{money(num(values.totalInterest))}</dd>
-                        <dt>No. of days</dt>
-                        <dd>{num(values.noOfDays)}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Suit File No" required>
+                        <Field
+                          as="select"
+                          name="suitFileNo"
+                          disabled={!values.branchId || loadingSuitFiles}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const suitFileNo = event.target.value;
+                            patch({ suitFileNo, ...clearedSuitFile });
+                            void loadPreview(values.branchId, suitFileNo, patch);
+                          }}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingSuitFiles
+                                ? 'Loading suit files…'
+                                : suitFiles.length
+                                  ? 'Select suit file'
+                                  : 'No suit files in this branch'}
+                          </option>
+                          {values.suitFileNo && !currentListed ? (
+                            <option value={values.suitFileNo}>{values.suitFileNo}</option>
+                          ) : null}
+                          {suitFiles.map((file) => (
+                            <option key={file.suitFileId} value={file.suitFileCode}>
+                              {suitFileOptionLabel(file)}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="suitFileNo" />
+                        {values.suitFileNo ? <EntryError name="suitFileId" /> : null}
+                      </EntryRow>
+                      <EntryRow label="EP No">
+                        <Field name="epNo" maxLength={20} placeholder="Auto-numbered if blank" />
+                        <EntryError name="epNo" />
+                      </EntryRow>
+                      <EntryRow label="EP Date" required>
+                        <DateField name="epDate" />
+                        <EntryError name="epDate" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                    <h3 className="cg-entry-section-head">EP Amount</h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Decree Amt" required>
+                        {moneyFieldEl('decreeAmt', 'Decree Amount')}
+                      </EntryRow>
+                      <EntryRow label="Decree Cost">{moneyFieldEl('decreeCost', 'Decree Cost')}</EntryRow>
+                      <EntryRow label="Intrest Amt">{moneyFieldEl('interestAmt', 'Interest Amount')}</EntryRow>
+                      <EntryRow label="Total">
+                        <input readOnly value={money(amounts.totalAmt)} aria-label="Total Amount" />
+                      </EntryRow>
+                      <EntryRow label="Less Payment">{moneyFieldEl('lessPayment', 'Less Payment')}</EntryRow>
+                      <EntryRow label="Less Intrest">{moneyFieldEl('lessInterest', 'Less Interest')}</EntryRow>
+                      <EntryRow label="Balance">
+                        <input readOnly value={money(amounts.balance)} aria-label="Balance" />
+                      </EntryRow>
+                    </div>
+                    <h3 className="cg-entry-section-head">
+                      <Receipt size={15} aria-hidden="true" />
+                      Award of EP Cost
+                    </h3>
+                    <table className="rc-charge-table">
+                      <thead>
+                        <tr>
+                          <th>Charge</th>
+                          <th className="is-num">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {EP_AWARD_FEE_KEYS.map((key) => (
+                          <tr key={key}>
+                            <td>{AWARD_LABELS[key]}</td>
+                            <td className="is-num">
+                              <Field
+                                name={key}
+                                inputMode="decimal"
+                                maxLength={13}
+                                aria-label={AWARD_LABELS[key]}
+                                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                                  void setFieldValue(key, sanitizeMoney(event.target.value))
+                                }
+                              />
+                              <EntryError name={key} />
+                            </td>
+                          </tr>
+                        ))}
+                        <tr>
+                          <td>
+                            <strong>EP Cost</strong>
+                          </td>
+                          <td className="is-num">
+                            <strong>{money(amounts.epCost)}</strong>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            <strong>Total EP Claim</strong>
+                          </td>
+                          <td className="is-num">
+                            <strong>{money(amounts.totalEpClaim)}</strong>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update EP Declaration' : 'Save EP Declaration'}
-                  onCancel={() => navigate(LIST_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Member Information',
+                      lines: [
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Address', values.memberAddress],
+                      ],
+                    },
+                    {
+                      title: 'Suit File Information',
+                      lines: [
+                        ['Chit Refference', values.chitReference],
+                        ['Suit File No.', values.suitFileNo],
+                        ['Suit File Date', formatDate(values.sfDate)],
+                        ['Suit File Amount', values.sfAmount ? money(num(values.sfAmount)) : '—'],
+                        ['No. of EP Filed', String(num(values.epFiledCount))],
+                      ],
+                    },
+                    {
+                      title: 'Decree Information',
+                      lines: [
+                        ['Decree Date', formatDate(values.decreeDate)],
+                        ['Decree Amount', values.decreeAmountInfo || money(num(values.decreeAmt))],
+                        ['Total Intrest', money(num(values.totalInterest))],
+                        ['No of Days', String(num(values.noOfDays))],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip(title, [
+                    ['Suit File', values.suitFileNo],
+                    ['Member', values.subscriberName],
+                    ['EP No', values.epNo],
+                    ['EP Date', formatDate(values.epDate)],
+                    ['Decree Amount', money(num(values.decreeAmt))],
+                    ['Balance', money(amounts.balance)],
+                    ['EP Cost', money(amounts.epCost)],
+                    ['Claim Amount', money(amounts.totalEpClaim)],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

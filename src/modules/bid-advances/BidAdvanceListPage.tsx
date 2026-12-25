@@ -32,13 +32,15 @@ const voucherNo = (row: BidAdvanceRecord) =>
 export default function BidAdvanceListPage() {
   return (
     <TxnListPage<BidAdvanceRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Bid Advances"
       entityLabel="bid advance"
       entryPath={ENTRY_PATH}
       addLabel="New Bid Advance"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        bidAdvanceApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        bidAdvanceApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.advanceId}
       columns={[

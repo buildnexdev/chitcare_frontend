@@ -6,9 +6,10 @@
  */
 
 import { ErrorMessage } from 'formik';
-import { List, Save, X } from 'lucide-react';
+import { List, Printer, Save, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import EntryUniqueCode from '../layout/EntryUniqueCode';
 import { LoadingSpinner } from '../ui';
 import '../../styles/employee-form.css';
 import '../../styles/list-views.css';
@@ -24,6 +25,10 @@ type MasterFormShellProps = {
   subtitle?: string;
   listPath: string;
   listLabel?: string;
+  codeEntity?: string;
+  codeRecordId?: number | null;
+  uniqueCode?: string | null;
+  uniqueCodeLabel?: string;
   children: ReactNode;
 };
 
@@ -36,6 +41,10 @@ export function MasterFormShell({
   subtitle,
   listPath,
   listLabel = 'Go To List',
+  codeEntity,
+  codeRecordId,
+  uniqueCode,
+  uniqueCodeLabel,
   children,
 }: MasterFormShellProps) {
   return (
@@ -49,7 +58,15 @@ export function MasterFormShell({
             <h1 className="sc-title">{title}</h1>
             {subtitle ? <p className="sc-subtitle">{subtitle}</p> : null}
           </div>
-          <Link to={listPath} className="sc-btn sc-btn--ghost">
+          {codeEntity || uniqueCode || uniqueCodeLabel ? (
+            <EntryUniqueCode
+              entity={codeEntity}
+              label={uniqueCodeLabel}
+              value={uniqueCode}
+              recordId={codeRecordId}
+            />
+          ) : null}
+          <Link to={listPath} className="sc-btn sc-btn--list">
             <List size={15} />
             <span>{listLabel}</span>
           </Link>
@@ -150,6 +167,8 @@ type MasterFormActionsProps = {
   saveLabel?: string;
   status?: string | null;
   extra?: ReactNode;
+  showPrint?: boolean;
+  onPrint?: () => void;
 };
 
 /*
@@ -162,6 +181,8 @@ export function MasterFormActions({
   saveLabel = 'Save',
   status,
   extra,
+  showPrint,
+  onPrint,
 }: MasterFormActionsProps) {
   return (
     <>
@@ -174,7 +195,7 @@ export function MasterFormActions({
         {extra}
         <button
           type="button"
-          className="sc-btn sc-btn--ghost"
+          className="sc-btn sc-btn--cancel"
           disabled={submitting}
           onClick={onCancel}
         >
@@ -185,6 +206,17 @@ export function MasterFormActions({
           <button type="submit" className="sc-btn sc-btn--success" disabled={submitting}>
             <Save size={15} />
             {submitting ? 'Saving...' : saveLabel}
+          </button>
+        ) : null}
+        {showPrint ? (
+          <button
+            type="button"
+            className="sc-btn sc-btn--ghost"
+            disabled={submitting}
+            onClick={() => (onPrint ? onPrint() : window.print())}
+          >
+            <Printer size={15} />
+            Print
           </button>
         ) : null}
       </footer>

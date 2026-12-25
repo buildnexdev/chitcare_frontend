@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardList, SlidersHorizontal, UsersRound } from 'lucide-react';
-import { PageHeader } from '../../../components/ui';
+import { PageHeader, StatusBadge } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   outstandingReportApi,
@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -194,7 +194,7 @@ export default function GroupWiseOutstandingPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Group Wise Outstanding"
         description="Member-wise dues for each chit group as on a selected date."
@@ -255,6 +255,7 @@ export default function GroupWiseOutstandingPage() {
           canPrint={generated && !loading && allMembers.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -325,7 +326,7 @@ export default function GroupWiseOutstandingPage() {
                             <td className="fw-semibold">{row.chitNo}</td>
                             <td>{row.subName}</td>
                             <td>
-                              <span className="rpt-pill">{row.status}</span>
+                              <StatusBadge>{row.status}</StatusBadge>
                             </td>
                             <td>{row.duesIns}</td>
                             <td className="text-end">{money(row.prevDue)}</td>

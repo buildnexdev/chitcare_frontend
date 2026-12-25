@@ -28,7 +28,7 @@ import {
   MasterSection,
   ReqLabel,
 } from '../../../components/masters/MasterForm';
-import { notifyError, notifySuccess } from '../../../components/ui';
+import { FileUploadField, notifyError, notifySuccess } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   buildGeneralSettingsPayload,
@@ -263,12 +263,10 @@ export default function GeneralSettingsPage() {
     }
   };
 
-  const onLogoChange = (
-    event: ChangeEvent<HTMLInputElement>,
+  const onLogoFile = (
+    file: File | null,
     setValues: (updater: (cur: Values) => Values) => unknown
   ) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setLogoError('Company logo must be an image file.');
@@ -383,25 +381,17 @@ export default function GeneralSettingsPage() {
                               )}
                             </span>
                             <div className="ut-logo-body">
-                              <input
+                              <FileUploadField
                                 id="companyLogoFile"
-                                type="file"
                                 accept="image/*"
-                                className={`form-control${logoError ? ' is-invalid' : ''}`}
-                                onChange={(event) => onLogoChange(event, setValues)}
+                                file={null}
+                                existingFileName={values.companyLogo ? 'Company logo' : null}
+                                existingUrl={values.companyLogo || null}
+                                emptyLabel="No logo chosen"
+                                hint="PNG / JPG / SVG, up to 1.5 MB."
+                                onFileChange={(file) => onLogoFile(file, setValues)}
+                                onRemoveExisting={() => void setFieldValue('companyLogo', '')}
                               />
-                              <div className="d-flex align-items-center gap-2 mt-1">
-                                <span className="small text-muted">PNG / JPG / SVG, up to 1.5 MB.</span>
-                                {values.companyLogo ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-link text-danger p-0"
-                                    onClick={() => void setFieldValue('companyLogo', '')}
-                                  >
-                                    Remove logo
-                                  </button>
-                                ) : null}
-                              </div>
                               {logoError ? <div className="gr-field-error">{logoError}</div> : null}
                             </div>
                           </div>

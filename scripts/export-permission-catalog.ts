@@ -10,6 +10,7 @@ const outPath = resolve(
 );
 
 const SECTION_IDS = new Set([
+  'dashboard',
   'masters',
   'transactions',
   'utilities',
@@ -20,13 +21,14 @@ const SECTION_IDS = new Set([
 ]);
 
 const MODULE_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
   masters: 'Masters',
   transactions: 'Transactions',
   utilities: 'Utilities',
   reports: 'Reports',
   consolidation: 'Consolidation',
   security: 'Security',
-  hr: 'HR Management',
+  hr: 'Human Resource',
 };
 
 const slugify = (value: string) =>

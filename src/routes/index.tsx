@@ -10,6 +10,8 @@ import { menuLeaves } from '../constants/appMenu';
 import AdminLayout from '../layouts/AdminLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import LoginPage from '../modules/auth/LoginPage';
+import FingerprintAuthPage from '../modules/auth/FingerprintAuthPage';
+import SessionSetupPage from '../modules/auth/SessionSetupPage';
 import ProfilePage from '../modules/auth/ProfilePage';
 import SupportTicketsPage from '../modules/support/SupportTicketsPage';
 import NewTicketPage from '../modules/support/NewTicketPage';
@@ -139,7 +141,8 @@ import EditStandardNarrationPage from '../modules/standard-narrations/editStanda
 import TransactionTypePage from '../modules/transaction-types/TransactionTypePage';
 import AddTransactionTypePage from '../modules/transaction-types/addTransactionType/AddTransactionTypePage';
 import EditTransactionTypePage from '../modules/transaction-types/editTransactionType/EditTransactionTypePage';
-import AccountBudgetPage from '../modules/account-budgets/AccountBudgetPage';
+import AccountBudgetListPage from '../modules/account-budgets/AccountBudgetListPage';
+import AccountBudgetEntryPage from '../modules/account-budgets/AccountBudgetEntryPage';
 import AccountTreePage from '../modules/accounts/AccountTreePage';
 import BankPage from '../modules/banks/BankPage';
 import BankFormPage from '../modules/banks/BankFormPage';
@@ -162,27 +165,6 @@ import EditLegalHandoverPage from '../modules/suiteFileMasters/legalHandovers/ed
 import SuitFilePage from '../modules/suiteFileMasters/suitFiles/SuitFilePage';
 import AddSuitFilePage from '../modules/suiteFileMasters/suitFiles/addSuitFile/AddSuitFilePage';
 import EditSuitFilePage from '../modules/suiteFileMasters/suitFiles/editSuitFile/EditSuitFilePage';
-import CountryPage from '../modules/places/countries/CountryPage';
-import AddCountryPage from '../modules/places/countries/addCountry/AddCountryPage';
-import EditCountryPage from '../modules/places/countries/editCountry/EditCountryPage';
-import StatePage from '../modules/places/states/StatePage';
-import AddStatePage from '../modules/places/states/addState/AddStatePage';
-import EditStatePage from '../modules/places/states/editState/EditStatePage';
-import DistrictPage from '../modules/places/districts/DistrictPage';
-import AddDistrictPage from '../modules/places/districts/addDistrict/AddDistrictPage';
-import EditDistrictPage from '../modules/places/districts/editDistrict/EditDistrictPage';
-import CityPage from '../modules/places/cities/CityPage';
-import AddCityPage from '../modules/places/cities/addCity/AddCityPage';
-import EditCityPage from '../modules/places/cities/editCity/EditCityPage';
-import PlaceRoutePage from '../modules/places/routes/PlaceRoutePage';
-import AddPlaceRoutePage from '../modules/places/routes/addRoute/AddRoutePage';
-import EditPlaceRoutePage from '../modules/places/routes/editRoute/EditRoutePage';
-import PlaceAreaPage from '../modules/places/areas/PlaceAreaPage';
-import AddPlaceAreaPage from '../modules/places/areas/addArea/AddAreaPage';
-import EditPlaceAreaPage from '../modules/places/areas/editArea/EditAreaPage';
-import PlaceBankPage from '../modules/places/banks/PlaceBankPage';
-import AddPlaceBankPage from '../modules/places/banks/addBank/AddBankPage';
-import EditPlaceBankPage from '../modules/places/banks/editBank/EditBankPage';
 import RolePage from '../modules/roles/RolePage';
 import AddRolePage from '../modules/roles/addRole/AddRolePage';
 import EditRolePage from '../modules/roles/editRole/EditRolePage';
@@ -383,6 +365,8 @@ import SuitFileReceiptFormPage from '../modules/suit-file-receipts/SuitFileRecei
 import PosDownloadFilePage from '../modules/pos/PosDownloadFilePage';
 import PosUploadFilePage from '../modules/pos/PosUploadFilePage';
 import UserManagementPage from '../modules/userAccess/UserManagementPage';
+import UserCreationListPage from '../modules/userAccess/UserCreationListPage';
+import UserCreationFormPage from '../modules/userAccess/UserCreationFormPage';
 import UserAccessControlPage from '../modules/userAccess/UserAccessControlPage';
 import AssignUserRightsPage from '../modules/userAccess/AssignUserRightsPage';
 import LoginHistoryPage from '../modules/userAccess/LoginHistoryPage';
@@ -462,20 +446,6 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/suite-file-masters/legal-handovers/add',
   '/suite-file-masters/suit-files',
   '/suite-file-masters/suit-files/add',
-  '/places/countries',
-  '/places/countries/add',
-  '/places/states',
-  '/places/states/add',
-  '/places/districts',
-  '/places/districts/add',
-  '/places/cities',
-  '/places/cities/add',
-  '/places/routes',
-  '/places/routes/add',
-  '/places/areas',
-  '/places/areas/add',
-  '/places/banks',
-  '/places/banks/add',
   '/subscriber/subscriber-list',
   '/subscriber/member-registration',
   '/subscriber/enrollment-management',
@@ -584,6 +554,8 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/transactions/pos/upload-file',
   '/user-access/role-management',
   '/user-access/role-management/add',
+  '/user-access/user-creation',
+  '/user-access/user-creation/add',
   '/user-access/user-access-control',
   '/user-access/login-history',
   '/user-access/audit-logs',
@@ -692,7 +664,7 @@ const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
     case 'transactionTypeList':
       return <TransactionTypePage />;
     case 'accountBudget':
-      return <AccountBudgetPage />;
+      return <AccountBudgetListPage />;
     case 'accountTree':
       return <AccountTreePage />;
     case 'bank':
@@ -719,20 +691,6 @@ const pageElement = (page: (typeof menuLeaves)[number]['page']) => {
       return <LegalHandoverPage />;
     case 'suitFile':
       return <SuitFilePage />;
-    case 'placeCountry':
-      return <CountryPage />;
-    case 'placeState':
-      return <StatePage />;
-    case 'placeDistrict':
-      return <DistrictPage />;
-    case 'placeCity':
-      return <CityPage />;
-    case 'placeRoute':
-      return <PlaceRoutePage />;
-    case 'placeArea':
-      return <PlaceAreaPage />;
-    case 'placeBank':
-      return <PlaceBankPage />;
     case 'generalSettings':
       return <GeneralSettingsPage />;
     case 'receiptCancellation':
@@ -1113,6 +1071,10 @@ export default function AppRoutes() {
         }
       />
 
+      <Route path="/fingerprint" element={<FingerprintAuthPage />} />
+
+      <Route path="/session-setup" element={<SessionSetupPage />} />
+
       <Route element={<AdminLayout />}>
         <Route path="/dashboard" element={<Navigate to="/dashboard/overview" replace />} />
         <Route path="/dashboard/overview" element={<OverviewDashboardPage />} />
@@ -1127,6 +1089,7 @@ export default function AppRoutes() {
         <Route path="/organization/branch-management/:branchID/view" element={<ViewBranchPage />} />
         <Route path="/organization/department-management" element={<DepartmentPage />} />
         <Route path="/organization/department-management/add" element={<AddDepartmentPage />} />
+        <Route path="/organization/department-management/:id/edit" element={<AddDepartmentPage />} />
         <Route path="/organization/designation-management" element={<DesignationPage />} />
         <Route path="/organization/designation-management/add" element={<AddDesignationPage />} />
         <Route path="/organization/area-management" element={<AreaPage />} />
@@ -1242,10 +1205,10 @@ export default function AppRoutes() {
         <Route path="/masters/transaction-types/add" element={<AddTransactionTypePage />} />
         <Route path="/masters/transaction-types/:id/edit" element={<EditTransactionTypePage />} />
 
-        <Route path="/masters/account-budgets" element={<AccountBudgetPage />} />
-        <Route path="/masters/account-budgets/add" element={<AccountBudgetPage />} />
-        <Route path="/masters/account-budgets/:budgetId/edit" element={<AccountBudgetPage />} />
-        <Route path="/masters/account-budgets/:budgetId/view" element={<AccountBudgetPage />} />
+        <Route path="/masters/account-budgets" element={<AccountBudgetListPage />} />
+        <Route path="/masters/account-budgets/add" element={<AccountBudgetEntryPage />} />
+        <Route path="/masters/account-budgets/:budgetId/edit" element={<AccountBudgetEntryPage />} />
+        <Route path="/masters/account-budgets/:budgetId/view" element={<AccountBudgetEntryPage />} />
         <Route path="/masters/accounts/account-tree" element={<AccountTreePage />} />
 
         <Route path="/masters/banks" element={<BankPage />} />
@@ -1303,42 +1266,6 @@ export default function AppRoutes() {
         <Route path="/suite-file-masters/suit-files/edit/:id" element={<EditSuitFilePage />} />
         <Route path="/suite-file-masters/suit-files/:id/edit" element={<EditSuitFilePage />} />
         <Route path="/suite-file-masters/suit-files/:id/view" element={<EditSuitFilePage />} />
-
-        <Route path="/places/countries" element={<CountryPage />} />
-        <Route path="/places/countries/add" element={<AddCountryPage />} />
-        <Route path="/places/countries/edit/:id" element={<EditCountryPage />} />
-        <Route path="/places/countries/:id/edit" element={<EditCountryPage />} />
-        <Route path="/places/countries/:id/view" element={<EditCountryPage />} />
-        <Route path="/places/states" element={<StatePage />} />
-        <Route path="/places/states/add" element={<AddStatePage />} />
-        <Route path="/places/states/edit/:id" element={<EditStatePage />} />
-        <Route path="/places/states/:id/edit" element={<EditStatePage />} />
-        <Route path="/places/states/:id/view" element={<EditStatePage />} />
-        <Route path="/places/districts" element={<DistrictPage />} />
-        <Route path="/places/districts/add" element={<AddDistrictPage />} />
-        <Route path="/places/districts/edit/:id" element={<EditDistrictPage />} />
-        <Route path="/places/districts/:id/edit" element={<EditDistrictPage />} />
-        <Route path="/places/districts/:id/view" element={<EditDistrictPage />} />
-        <Route path="/places/cities" element={<CityPage />} />
-        <Route path="/places/cities/add" element={<AddCityPage />} />
-        <Route path="/places/cities/edit/:id" element={<EditCityPage />} />
-        <Route path="/places/cities/:id/edit" element={<EditCityPage />} />
-        <Route path="/places/cities/:id/view" element={<EditCityPage />} />
-        <Route path="/places/routes" element={<PlaceRoutePage />} />
-        <Route path="/places/routes/add" element={<AddPlaceRoutePage />} />
-        <Route path="/places/routes/edit/:id" element={<EditPlaceRoutePage />} />
-        <Route path="/places/routes/:id/edit" element={<EditPlaceRoutePage />} />
-        <Route path="/places/routes/:id/view" element={<EditPlaceRoutePage />} />
-        <Route path="/places/areas" element={<PlaceAreaPage />} />
-        <Route path="/places/areas/add" element={<AddPlaceAreaPage />} />
-        <Route path="/places/areas/edit/:id" element={<EditPlaceAreaPage />} />
-        <Route path="/places/areas/:id/edit" element={<EditPlaceAreaPage />} />
-        <Route path="/places/areas/:id/view" element={<EditPlaceAreaPage />} />
-        <Route path="/places/banks" element={<PlaceBankPage />} />
-        <Route path="/places/banks/add" element={<AddPlaceBankPage />} />
-        <Route path="/places/banks/edit/:id" element={<EditPlaceBankPage />} />
-        <Route path="/places/banks/:id/edit" element={<EditPlaceBankPage />} />
-        <Route path="/places/banks/:id/view" element={<EditPlaceBankPage />} />
 
         <Route path="/subscriber/subscriber-list" element={<SubscriberListPage />} />
         <Route path="/subscriber/member-registration" element={<MemberRegistrationPage />} />
@@ -2148,7 +2075,8 @@ export default function AppRoutes() {
           path="/masters/suite-file-masters/*"
           element={<Navigate to="/suite-file-masters/overview" replace />}
         />
-        <Route path="/masters/places/*" element={<Navigate to="/places/countries" replace />} />
+        <Route path="/masters/places/*" element={<Navigate to="/hub/masters" replace />} />
+        <Route path="/places/*" element={<Navigate to="/hub/masters" replace />} />
 
         <Route path="/user-access/user-management" element={<UserManagementPage />} />
         <Route path="/user-access/user-management/add" element={<AddUserPage />} />
@@ -2156,6 +2084,9 @@ export default function AppRoutes() {
         <Route path="/user-access/role-management" element={<RolePage />} />
         <Route path="/user-access/role-management/add" element={<AddRolePage />} />
         <Route path="/user-access/role-management/:id/edit" element={<EditRolePage />} />
+        <Route path="/user-access/user-creation" element={<UserCreationListPage />} />
+        <Route path="/user-access/user-creation/add" element={<UserCreationFormPage />} />
+        <Route path="/user-access/user-creation/:id/edit" element={<UserCreationFormPage />} />
         <Route path="/user-access/user-access-control" element={<UserAccessControlPage />} />
         <Route path="/user-access/assign-user-rights" element={<AssignUserRightsPage />} />
         <Route path="/user-access/login-history" element={<LoginHistoryPage />} />
@@ -2228,8 +2159,8 @@ export default function AppRoutes() {
         <Route path="/notices/*" element={<Navigate to="/reports/notices/first-auction-letter" replace />} />
         <Route path="/legal/*" element={<Navigate to="/transactions/suite-file/suite-file-expenses-entry" replace />} />
         <Route path="/organization/company-profile" element={<Navigate to="/settings/general-settings" replace />} />
-        <Route path="/organization/area-management" element={<Navigate to="/places/areas" replace />} />
-        <Route path="/organization/route-management" element={<Navigate to="/places/routes" replace />} />
+        <Route path="/organization/area-management" element={<Navigate to="/hub/masters" replace />} />
+        <Route path="/organization/route-management" element={<Navigate to="/hub/masters" replace />} />
         <Route path="/agent/*" element={<Navigate to="/masters/agent-management" replace />} />
         <Route path="/tr/*" element={<Navigate to="/masters/tr-book-management" replace />} />
       </Route>

@@ -27,7 +27,7 @@ export {
   notifyWarning,
 } from '../../utils/notifications';
 export type { NotificationType, AppNotification } from '../../utils/notifications';
-export { default as StatusBadge } from './StatusBadge';
+export { default as StatusBadge, StatusValue, statusClass, toneFromStatus } from './StatusBadge';
 export type { StatusBadgeTone } from './StatusBadge';
 export { default as FilterPanel } from './FilterPanel';
 export { default as Breadcrumb } from './Breadcrumb';
@@ -35,3 +35,5 @@ export type { BreadcrumbItem } from './Breadcrumb';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as Pagination } from './Pagination';
 export { default as IconField } from './IconField';
+export { default as FileUploadField } from './FileUploadField';
+export type { FileUploadFieldProps } from './FileUploadField';

@@ -102,6 +102,7 @@ export type PsoFormValues = {
   remarks: string;
   psoStatus: PsoStatus;
   psoDocument: File | null;
+  removeDocument: boolean;
 };
 
 /*
@@ -125,6 +126,7 @@ export const emptyPsoForm = (): PsoFormValues => ({
   remarks: '',
   psoStatus: 'Pending',
   psoDocument: null,
+  removeDocument: false,
 });
 
 /*
@@ -152,6 +154,7 @@ export const recordToPsoForm = (record: PsoRecord): PsoFormValues => ({
   remarks: record.remarks ?? '',
   psoStatus: record.psoStatus ?? 'Pending',
   psoDocument: null,
+  removeDocument: false,
 });
 
 /*
@@ -180,6 +183,8 @@ export const buildPsoFormData = (values: PsoFormValues) => {
   formData.append('psoStatus', values.psoStatus);
   if (values.psoDocument) {
     formData.append('psoDocument', values.psoDocument);
+  } else if (values.removeDocument) {
+    formData.append('removeDocument', 'true');
   }
   return formData;
 };
@@ -224,6 +229,11 @@ export const psoApi = {
 
   get: (psoId: number) =>
     api.get(`/pso/${psoId}`).then((response) => unwrapApiData<PsoRecord>(response.data)),
+
+  nextCode: () =>
+    api
+      .get('/pso/next-code')
+      .then((response) => unwrapApiData<{ psoNumber: string; code: string }>(response.data)),
 
   create: (formData: FormData) =>
     api

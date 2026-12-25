@@ -1,0 +1,70 @@
+/* Accounts list matched to Chit Group Entry List. */
+
+.cg-list-page--accounts .cg-list-header {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  row-gap: 6px;
+}
+
+.cg-list-page--accounts .cg-list-filters {
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+}
+
+.cg-list-page--accounts .cg-list-filters .cg-filter-field {
+  flex: 1 1 168px;
+  min-width: 168px;
+}
+
+.cg-list-page--accounts .cg-list-filters .cg-filter-field input,
+.cg-list-page--accounts .cg-list-filters .cg-filter-field select {
+  min-width: 120px;
+}
+
+.cg-list-page--accounts .cg-list-header-right {
+  margin-left: auto;
+}
+
+.cg-list-page--accounts .cg-table-wrap {
+  overflow: auto;
+  padding-top: 0;
+}
+
+.cg-list-page--accounts .cg-table,
+.cg-list-page--accounts .cg-table tbody tr {
+  animation: none;
+  transform: none;
+}
+
+.cg-list-page--accounts .cg-table,
+.cg-list-page--accounts .cg-table.lv-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cg-list-page--accounts .cg-table th,
+.cg-list-page--accounts .cg-table td {
+  white-space: nowrap;
+}
+
+.cg-list-page--accounts .cg-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.cg-list-page--accounts .cg-table thead th,
+.cg-list-page--accounts .lv-table-wrap .cg-table.lv-table.lv-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #d4d0c8;
+  color: #111111;
+  box-shadow: 0 1px 0 #000000;
+}
+
+.cg-list-page--accounts .cg-action-btn.is-view:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}

@@ -1,22 +1,16 @@
 /**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
- * @since 14/12/2026
- * @description This file contains the suit cause form page for the suite file masters suit causes.
+ * @since 23/12/2026
+ * @description Suit cause entry matched to Chit Group Entry.
  */
 import { Formik, Form, Field } from 'formik';
 import { ClipboardList } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   emptySuitCauseForm,
@@ -24,6 +18,9 @@ import {
   type SuitCauseFormValues,
   type SuitCauseRecord,
 } from '../../../services/suitCauseService';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/legal-entry.css';
+import { EntryError, EntryRow, LegalEntryActions } from '../legalEntry';
 
 const LIST_PATH = '/suite-file-masters/suit-causes';
 
@@ -32,9 +29,6 @@ const schema = Yup.object({
   description: Yup.string().trim().max(500),
 });
 
-/*
- * This function is used to define the recordToForm type.
-*/
 const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
   suitCauseCode: record.suitCauseCode ?? '',
   suitCauseName: record.suitCauseName ?? '',
@@ -42,9 +36,6 @@ const recordToForm = (record: SuitCauseRecord): SuitCauseFormValues => ({
   status: record.status ?? 'Active',
 });
 
-/*
- * This function is used to define the SuitCauseFormPage type.
-*/
 export default function SuitCauseFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -89,99 +80,105 @@ export default function SuitCauseFormPage() {
     [record]
   );
 
+  if (isEdit && loadingRecord) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="legal-entry-state">
+          <LoadingSpinner label="Loading suit cause…" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<ClipboardList size={18} />}
-      title={title}
-      subtitle="Legal action categories such as cheque bounce, criminal case or original suit."
-      listPath={LIST_PATH}
-      listLabel="Suit Causes"
-    >
-      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
-      {!(isEdit && loadingRecord) && !loadError ? (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            helpers.setStatus(null);
-            try {
-              const payload = {
-                suitCauseCode: values.suitCauseCode.trim() || null,
-                suitCauseName: values.suitCauseName.trim(),
-                description: values.description.trim() || null,
-                status: values.status || 'Active',
-              };
-              if (isEdit && suitCauseId) {
-                await suitCauseApi.update(suitCauseId, payload);
-              } else {
-                await suitCauseApi.create(payload);
-              }
-              navigate(LIST_PATH, {
-                state: { flash: `Suit cause ${isEdit ? 'updated' : 'created'} successfully.` },
-              });
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save suit cause.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page legal-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          helpers.setStatus(null);
+          try {
+            const payload = {
+              suitCauseCode: values.suitCauseCode.trim() || null,
+              suitCauseName: values.suitCauseName.trim(),
+              description: values.description.trim() || null,
+              status: values.status || 'Active',
+            };
+            if (isEdit && suitCauseId) {
+              await suitCauseApi.update(suitCauseId, payload);
+            } else {
+              await suitCauseApi.create(payload);
             }
-          }}
-        >
-          {({ isSubmitting, status }) => (
-            <Form noValidate>
-              <MasterSection icon={<ClipboardList size={15} />} title="Suit Cause Details">
-                <div className="row g-2 g-md-3">
-                  {isEdit ? (
-                    <div className="col-12 col-md-4">
-                      <ReqLabel htmlFor="suitCauseCode">Code</ReqLabel>
-                      <Field
-                        id="suitCauseCode"
-                        name="suitCauseCode"
-                        className="form-control"
-                        disabled
-                      />
-                    </div>
-                  ) : null}
-                  <div className={isEdit ? 'col-12 col-md-8' : 'col-12 col-md-6'}>
-                    <ReqLabel required htmlFor="suitCauseName">
-                      Suit Cause
-                    </ReqLabel>
-                    <Field
-                      id="suitCauseName"
-                      name="suitCauseName"
-                      className="form-control"
-                      placeholder="e.g. Cheque Bounce"
-                      disabled={readOnly}
-                    />
-                    <MasterFieldError name="suitCauseName" />
-                  </div>
-                  <div className="col-12">
-                    <ReqLabel htmlFor="description">Description</ReqLabel>
+            navigate(LIST_PATH, {
+              state: { flash: `Suit cause ${isEdit ? 'updated' : 'created'} successfully.` },
+            });
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save suit cause.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ isSubmitting, status }) => (
+          <Form className="cg-entry-form" noValidate>
+            <div className="entry-titlebar">
+              <h2 className="cg-entry-title">
+                <span className="cg-entry-title-line" aria-hidden="true" />
+                <ClipboardList size={18} aria-hidden="true" />
+                <span>{title}</span>
+                <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+              </h2>
+              <EntryUniqueCode
+                entity="suitCause"
+                label="Suit Cause Code"
+                value={record?.suitCauseCode}
+                recordId={suitCauseId}
+              />
+            </div>
+
+            {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <ClipboardList size={15} aria-hidden="true" />
+                Suit Cause Details
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Suit Cause" required>
+                    <Field name="suitCauseName" type="text" placeholder="e.g. Cheque Bounce" disabled={readOnly} />
+                    <EntryError name="suitCauseName" />
+                  </EntryRow>
+                </div>
+                <div className="cg-entry-col">
+                  <EntryRow label="Description">
                     <Field
                       as="textarea"
-                      id="description"
                       name="description"
                       rows={3}
-                      className="form-control"
                       placeholder="Optional notes about when this cause applies"
                       disabled={readOnly}
                     />
-                    <MasterFieldError name="description" />
-                  </div>
+                    <EntryError name="description" />
+                  </EntryRow>
                 </div>
-              </MasterSection>
-              <MasterFormActions
-                readOnly={readOnly}
-                submitting={isSubmitting}
-                status={status}
-                saveLabel={isEdit ? 'Update Suit Cause' : 'Save Suit Cause'}
-                onCancel={() => navigate(LIST_PATH)}
-              />
-            </Form>
-          )}
-        </Formik>
-      ) : null}
-    </MasterFormShell>
+              </div>
+            </section>
+
+            <LegalEntryActions readOnly={readOnly} submitting={isSubmitting} listPath={LIST_PATH} />
+          </Form>
+        )}
+      </Formik>
+    </div>
   );
 }

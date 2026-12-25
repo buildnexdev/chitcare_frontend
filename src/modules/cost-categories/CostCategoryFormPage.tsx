@@ -126,6 +126,10 @@ export default function CostCategoryFormPage({ mode, categoryId }: CostCategoryF
 
   return (
     <MasterFormShell
+      codeEntity="costCategory"
+      codeRecordId={categoryId}
+      uniqueCodeLabel="Category Code"
+      uniqueCode={detail?.categoryCode}
       icon={<FolderTree size={18} />}
       title={title}
       subtitle={subtitle}

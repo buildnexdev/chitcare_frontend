@@ -163,6 +163,7 @@ export default function FirstAuctionLetterPage() {
         </div>
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf('First Auction Letter', letters)}

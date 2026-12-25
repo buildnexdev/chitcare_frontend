@@ -8,7 +8,9 @@ import { Form, Formik, Field, type FormikHelpers } from 'formik';
 import {
   Building2,
   CheckCircle2,
+  Eye,
   FileText,
+  List,
   Loader2,
   Upload,
   UploadCloud,
@@ -17,16 +19,13 @@ import {
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormShell,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
 import { notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { fileToBase64, posApi, type PosAgentRecord } from '../../services/posService';
+import { EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import { SuitFileEntrySide, SuitFileEntryTitle } from '../suiteFileMasters/suitFileEntry';
 import './pos.css';
 
 const HUB_PATH = '/hub/transactions/pos';
@@ -93,6 +92,7 @@ export default function PosUploadFilePage() {
   const [loadingAgents, setLoadingAgents] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
+  const [previewText, setPreviewText] = useState<string | null>(null);
 
   useEffect(() => {
     void branchApi
@@ -151,19 +151,18 @@ export default function PosUploadFilePage() {
   };
 
   return (
-    <MasterFormShell
-      icon={<Upload size={18} />}
-      title="Upload File (POS)"
-      subtitle="Transactions → POS → Upload collected data from the POS device"
-      listPath={HUB_PATH}
-      listLabel="POS Menu"
-    >
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
       <Formik initialValues={EMPTY} validationSchema={schema} onSubmit={handleSubmit}>
         {({ values, errors, touched, setValues, setFieldValue, setFieldTouched, isSubmitting, status, setStatus }) => {
           const fileError = touched.file && errors.file ? String(errors.file) : null;
+          const branchName =
+            branches.find((branch) => String(branch.branchID) === values.branchId)?.branchName ?? '';
+          const agentName =
+            agents.find((agent) => String(agent.agentId) === values.agentId)?.agentName ?? '';
 
           const pickFile = (file: File | null) => {
             setStatus(null);
+            setPreviewText(null);
             void setFieldValue('file', file, true);
             void setFieldTouched('file', true, false);
           };
@@ -176,165 +175,203 @@ export default function PosUploadFilePage() {
           };
 
           return (
-            <Form noValidate>
-              <MasterSection
-                icon={<Building2 size={15} />}
-                title="Source (optional)"
-                hint="Tag the upload with the branch and agent the POS device belongs to."
-              >
-                <div className="row g-2 g-md-3">
-                  <div className="col-12 col-md-6">
-                    <ReqLabel htmlFor="branchId">Branch</ReqLabel>
-                    <Field
-                      as="select"
-                      id="branchId"
-                      name="branchId"
-                      disabled={isSubmitting}
-                      className="form-select"
-                      onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                        const branchId = event.target.value;
-                        void setValues((cur) => ({ ...cur, branchId, agentId: '' }));
-                        void loadAgents(branchId);
-                      }}
-                    >
-                      <option value="">Not specified</option>
-                      {branches.map((branch) => (
-                        <option key={branch.branchID} value={String(branch.branchID)}>
-                          {branch.branchName}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <ReqLabel htmlFor="agentId">Collection Agent</ReqLabel>
-                    <Field
-                      as="select"
-                      id="agentId"
-                      name="agentId"
-                      disabled={!values.branchId || loadingAgents || isSubmitting}
-                      className="form-select"
-                    >
-                      <option value="">
-                        {!values.branchId ? 'Select branch first' : loadingAgents ? 'Loading agents…' : 'Not specified'}
-                      </option>
-                      {agents.map((agent) => (
-                        <option key={agent.agentId} value={String(agent.agentId)}>
-                          {agent.agentName}
-                          {agent.agentCode ? ` (${agent.agentCode})` : ''}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                </div>
-              </MasterSection>
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle icon={<Upload size={18} aria-hidden="true" />} title="POS Update Data" />
 
-              <MasterSection icon={<UploadCloud size={15} />} title="POS Data File">
-                <ReqLabel required htmlFor="pos-file">
-                  Upload File
-                </ReqLabel>
-                <div
-                  role="button"
-                  tabIndex={isSubmitting ? -1 : 0}
-                  aria-label="Choose POS upload file"
-                  className={`pos-dropzone${dragging ? ' is-dragging' : ''}${fileError ? ' is-invalid' : ''}${
-                    isSubmitting ? ' is-disabled' : ''
-                  }`}
-                  onClick={() => !isSubmitting && inputRef.current?.click()}
-                  onKeyDown={(event) => {
-                    if (!isSubmitting && (event.key === 'Enter' || event.key === ' ')) {
-                      event.preventDefault();
-                      inputRef.current?.click();
-                    }
-                  }}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!isSubmitting) setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={onDrop}
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <Building2 size={15} aria-hidden="true" />
+                      POS Upload Data
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch">
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isSubmitting}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            void setValues((cur) => ({ ...cur, branchId, agentId: '' }));
+                            void loadAgents(branchId);
+                          }}
+                        >
+                          <option value="">Not specified</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                      </EntryRow>
+                      <EntryRow label="Collection Agent">
+                        <Field
+                          as="select"
+                          name="agentId"
+                          disabled={!values.branchId || loadingAgents || isSubmitting}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingAgents
+                                ? 'Loading agents…'
+                                : 'Not specified'}
+                          </option>
+                          {agents.map((agent) => (
+                            <option key={agent.agentId} value={String(agent.agentId)}>
+                              {agent.agentName}
+                              {agent.agentCode ? ` (${agent.agentCode})` : ''}
+                            </option>
+                          ))}
+                        </Field>
+                      </EntryRow>
+                      <EntryRow label="Upload File" required>
+                        <div>
+                          <div
+                            role="button"
+                            tabIndex={isSubmitting ? -1 : 0}
+                            aria-label="Choose POS upload file"
+                            className={`pos-dropzone${dragging ? ' is-dragging' : ''}${fileError ? ' is-invalid' : ''}${
+                              isSubmitting ? ' is-disabled' : ''
+                            }`}
+                            onClick={() => !isSubmitting && inputRef.current?.click()}
+                            onKeyDown={(event) => {
+                              if (!isSubmitting && (event.key === 'Enter' || event.key === ' ')) {
+                                event.preventDefault();
+                                inputRef.current?.click();
+                              }
+                            }}
+                            onDragOver={(event) => {
+                              event.preventDefault();
+                              if (!isSubmitting) setDragging(true);
+                            }}
+                            onDragLeave={() => setDragging(false)}
+                            onDrop={onDrop}
+                          >
+                            <UploadCloud size={30} className="pos-dropzone-icon" />
+                            <span className="pos-dropzone-title">Drop the POS file here or click to browse</span>
+                            <span className="pos-dropzone-hint">
+                              {ALLOWED_EXTENSIONS.join(', ')} · up to {formatBytes(MAX_FILE_BYTES)}
+                            </span>
+                          </div>
+                          <input
+                            ref={inputRef}
+                            id="pos-file"
+                            type="file"
+                            accept={ALLOWED_EXTENSIONS.join(',')}
+                            className="d-none"
+                            onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+                          />
+                          {values.file ? (
+                            <div className="pos-file-chip">
+                              <FileText size={18} className="text-primary" />
+                              <span className="pos-file-chip-name" title={values.file.name}>
+                                {values.file.name}
+                              </span>
+                              <span className="pos-file-chip-size">{formatBytes(values.file.size)}</span>
+                              <button
+                                type="button"
+                                className="cc-upload-btn"
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  if (previewText !== null) {
+                                    setPreviewText(null);
+                                    return;
+                                  }
+                                  void values.file
+                                    ?.slice(0, 12000)
+                                    .text()
+                                    .then((text) => setPreviewText(text || 'This file is empty.'))
+                                    .catch(() => setPreviewText('Preview is not available for this file.'));
+                                }}
+                              >
+                                <Eye size={13} />
+                                {previewText !== null ? 'Hide' : 'Preview'}
+                              </button>
+                              <button
+                                type="button"
+                                className="cg-action-btn is-close"
+                                title="Remove file"
+                                disabled={isSubmitting}
+                                onClick={() => {
+                                  pickFile(null);
+                                  if (inputRef.current) inputRef.current.value = '';
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          ) : null}
+                          {previewText !== null ? (
+                            <div className="pos-file-preview">
+                              <pre>{previewText}</pre>
+                            </div>
+                          ) : null}
+                          <EntryError name="file" />
+                        </div>
+                      </EntryRow>
+                    </div>
+                  </section>
+                </div>
+
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Upload Information',
+                      lines: [
+                        ['Branch', branchName],
+                        ['Collection Agent', agentName],
+                        ['Selected File', values.file?.name ?? ''],
+                        ['Upload ID', result ? String(result.uploadId) : ''],
+                        ['Stored At', result?.filePath ?? ''],
+                        ['Uploaded', result?.at ?? ''],
+                      ],
+                    },
+                  ]}
                 >
-                  <UploadCloud size={30} className="pos-dropzone-icon" />
-                  <span className="pos-dropzone-title">Drop the POS file here or click to browse</span>
-                  <span className="pos-dropzone-hint">
-                    {ALLOWED_EXTENSIONS.join(', ')} · up to {formatBytes(MAX_FILE_BYTES)}
-                  </span>
-                </div>
-                <input
-                  ref={inputRef}
-                  id="pos-file"
-                  type="file"
-                  accept={ALLOWED_EXTENSIONS.join(',')}
-                  className="d-none"
-                  onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
-                />
-                {values.file ? (
-                  <div className="pos-file-chip">
-                    <FileText size={18} className="text-primary" />
-                    <span className="pos-file-chip-name" title={values.file.name}>
-                      {values.file.name}
-                    </span>
-                    <span className="pos-file-chip-size">{formatBytes(values.file.size)}</span>
-                    <button
-                      type="button"
-                      className="cg-action-btn is-close"
-                      title="Remove file"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        pickFile(null);
-                        if (inputRef.current) inputRef.current.value = '';
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : null}
-                <MasterFieldError name="file" />
-              </MasterSection>
+                  {result ? (
+                    <section>
+                      <h3 className="cg-entry-section-head">
+                        <CheckCircle2 size={15} aria-hidden="true" />
+                        Last Upload
+                      </h3>
+                      <div className="rc-side-card rc-refund-info">
+                        <div className="rc-refund-line">
+                          <span>File</span>
+                          <strong>
+                            {result.fileName} ({formatBytes(result.size)})
+                          </strong>
+                        </div>
+                      </div>
+                    </section>
+                  ) : null}
+                </SuitFileEntrySide>
+              </div>
 
-              {result ? (
-                <MasterSection icon={<CheckCircle2 size={15} />} title="Last Upload">
-                  <div className="alert alert-success py-2 px-3 mb-2 small" role="status">
-                    POS data uploaded successfully.
-                  </div>
-                  <dl className="pos-result">
-                    <dt>Upload ID</dt>
-                    <dd>{result.uploadId}</dd>
-                    <dt>File</dt>
-                    <dd>
-                      {result.fileName} ({formatBytes(result.size)})
-                    </dd>
-                    <dt>Stored at</dt>
-                    <dd>{result.filePath}</dd>
-                    <dt>Uploaded</dt>
-                    <dd>{result.at}</dd>
-                  </dl>
-                </MasterSection>
-              ) : null}
-
-              {status ? (
-                <div className="sc-section pt-0">
-                  <div className="alert alert-danger py-2 mb-0">{status}</div>
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
+                    {isSubmitting ? <Loader2 size={15} className="pos-spin" /> : <Upload size={15} />}
+                    {isSubmitting ? 'Uploading…' : 'Upload & Update Data'}
+                  </button>
+                  <TxnWhatsAppButton kind="entry" />
+                  <button type="button" className="cg-entry-cancel" onClick={() => navigate(HUB_PATH)}>
+                    <X size={15} />
+                    Cancel
+                  </button>
+                  <button type="button" className="cg-entry-list" onClick={() => navigate(HUB_PATH)}>
+                    <List size={14} />
+                    Go To List
+                  </button>
                 </div>
-              ) : null}
-              <footer className="sc-actions sc-actions--wrap">
-                <button
-                  type="button"
-                  className="sc-btn sc-btn--ghost"
-                  disabled={isSubmitting}
-                  onClick={() => navigate(HUB_PATH)}
-                >
-                  <X size={15} />
-                  Close
-                </button>
-                <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
-                  {isSubmitting ? <Loader2 size={15} className="pos-spin" /> : <Upload size={15} />}
-                  {isSubmitting ? 'Uploading…' : 'Upload & Update Data'}
-                </button>
-              </footer>
+              </div>
             </Form>
           );
         }}
       </Formik>
-    </MasterFormShell>
+    </div>
   );
 }

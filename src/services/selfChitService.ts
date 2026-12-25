@@ -25,6 +25,7 @@ export type SelfChitPerson = {
 */
 export type SelfChitRecord = {
   selfChitId: number;
+  selfChitCode: string | null;
   branchId: number;
   branchName: string | null;
   branchCode: string | null;

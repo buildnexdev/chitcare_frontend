@@ -5,18 +5,13 @@
  * @description This file contains the suit file ep attachment form page for the suit file ep attachments.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { FileSignature, Paperclip, Scale, Users } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { FileSignature, Paperclip, Users } from 'lucide-react';
+import { useRef, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -32,8 +27,13 @@ import {
   suitFileEpDeclarationApi,
   type SuitFileEpDeclarationRecord,
 } from '../../services/suitFileEpDeclarationService';
-import '../../styles/member-receipt.css';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/transactions/suite-file/ep-attachments-entry-list';
 const EP_PAGE_SIZE = 100;
@@ -105,6 +105,8 @@ export default function SuitFileEpAttachmentFormPage() {
   const navigate = useNavigate();
   const attachmentId = id ? Number(id) : null;
   const isEdit = attachmentId !== null && !Number.isNaN(attachmentId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<SuitFileEpAttachmentFormValues>(() => ({
     ...emptySuitFileEpAttachmentForm(),
@@ -220,287 +222,297 @@ export default function SuitFileEpAttachmentFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: SuitFileEpAttachmentFormValues, helpers: FormikHelpers<SuitFileEpAttachmentFormValues>) => {
+    const blank = { ...emptySuitFileEpAttachmentForm(), epAttachDate: todayIso() };
+    const next: SuitFileEpAttachmentFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      epAttachDate: values.epAttachDate || blank.epAttachDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setBranchId(values.branchId);
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: SuitFileEpAttachmentFormValues,
     helpers: FormikHelpers<SuitFileEpAttachmentFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildSuitFileEpAttachmentPayload(values);
       if (isEdit && attachmentId) {
         await suitFileEpAttachmentApi.update(attachmentId, payload);
-        navigate(LIST_PATH, { state: { flash: 'EP attachment updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'EP attachment updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await suitFileEpAttachmentApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `${values.attachType} attachment saved for EP ${values.epNo.trim()}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `${values.attachType} attachment saved for EP ${values.epNo.trim()}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save EP attachment.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? 'Edit E.P Attachment' : 'Suit File EP Attachment';
+
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState
+        loading={loadingRecord}
+        error={loadError}
+        label="Loading EP attachment…"
+      />
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<Paperclip size={18} />}
-      title={isEdit ? 'Edit E.P Attachment' : 'New E.P Attachment'}
-      subtitle="Transactions → Suite File → E.P Attachments Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({
-            values,
-            errors,
-            touched,
-            setFieldValue,
-            setFieldTouched,
-            setValues,
-            isSubmitting,
-            status,
-          }) => {
-            const invalid = (name: keyof SuitFileEpAttachmentFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<SuitFileEpAttachmentFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({
+          values,
+          errors,
+          touched,
+          setFieldValue,
+          setFieldTouched,
+          setValues,
+          isSubmitting, submitForm,
+          status,
+        }) => {
+          const patch = (next: Partial<SuitFileEpAttachmentFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
 
-            const selectedKey = values.epNo ? epKey(values.epNo, values.suitFileNo) : '';
-            const currentListed = eps.some((ep) => epKey(ep.epNo, ep.suitFileNo) === selectedKey);
-            const selectedJdrs = values.jdrs.filter((jdr) => jdr.selected).length;
-            const jdrError =
-              touched.jdrs && typeof errors.jdrs === 'string' ? errors.jdrs : null;
+          const selectedKey = values.epNo ? epKey(values.epNo, values.suitFileNo) : '';
+          const currentListed = eps.some((ep) => epKey(ep.epNo, ep.suitFileNo) === selectedKey);
+          const selectedJdrs = values.jdrs.filter((jdr) => jdr.selected).length;
+          const jdrError = touched.jdrs && typeof errors.jdrs === 'string' ? errors.jdrs : null;
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<FileSignature size={15} />} title="E.P">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({ branchId: event.target.value, epNo: '', ...clearedEp });
-                              setBranchId(event.target.value);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel required htmlFor="epSelect">EP Declaration</ReqLabel>
-                          <select
-                            id="epSelect"
-                            value={selectedKey}
-                            disabled={!values.branchId || loadingEps}
-                            className={`form-select${invalid('epNo')}`}
-                            onBlur={() => void setFieldTouched('epNo', true)}
-                            onChange={(event) => {
-                              const ep = eps.find(
-                                (row) => epKey(row.epNo, row.suitFileNo) === event.target.value
-                              );
-                              const epNo = ep?.epNo ?? '';
-                              const suitFileNo = ep?.suitFileNo ?? '';
-                              patch({ ...clearedEp, epNo, suitFileNo });
-                              void loadPreview(values.branchId, epNo, suitFileNo, patch);
-                            }}
-                          >
-                            <option value="">
-                              {!values.branchId
-                                ? 'Select branch first'
-                                : loadingEps
-                                  ? 'Loading EP declarations…'
-                                  : eps.length
-                                    ? 'Select EP'
-                                    : 'No EP declarations in this branch'}
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<Paperclip size={18} aria-hidden="true" />}
+                title={title}
+                entity="suitEpAttachment"
+                codeLabel="EP Code"
+                recordId={attachmentId}
+              />
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileSignature size={15} aria-hidden="true" />
+                      Suit File EP Attachment
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({ branchId: event.target.value, epNo: '', ...clearedEp });
+                            setBranchId(event.target.value);
+                            setPreviewError(null);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
                             </option>
-                            {selectedKey && !currentListed ? (
-                              <option value={selectedKey}>
-                                EP {values.epNo}
-                                {values.suitFileNo ? ` — SF ${values.suitFileNo}` : ''}
-                              </option>
-                            ) : null}
-                            {eps.map((ep) => (
-                              <option key={ep.epId} value={epKey(ep.epNo, ep.suitFileNo)}>
-                                EP {ep.epNo || '—'} — SF {ep.suitFileNo || '—'}
-                                {ep.subscriberName ? ` — ${ep.subscriberName}` : ''}
-                                {ep.epDate ? ` (${formatDate(ep.epDate)})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                          <MasterFieldError name="epNo" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="suitFileNo">SF No</ReqLabel>
-                          <Field
-                            id="suitFileNo"
-                            name="suitFileNo"
-                            readOnly
-                            tabIndex={-1}
-                            placeholder="Filled from the EP"
-                            className="form-control"
-                          />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel required htmlFor="epAttachDate">EP Attach Date</ReqLabel>
-                          <Field
-                            id="epAttachDate"
-                            name="epAttachDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.epDate || undefined}
-                            className={`form-control${invalid('epAttachDate')}`}
-                          />
-                          <MasterFieldError name="epAttachDate" />
-                        </div>
-                        <div className="col-6 col-md-4">
-                          <ReqLabel required htmlFor="attachType">Attach Type</ReqLabel>
-                          <Field
-                            as="select"
-                            id="attachType"
-                            name="attachType"
-                            className={`form-select${invalid('attachType')}`}
-                          >
-                            {ATTACH_TYPE_OPTIONS.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="attachType" />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<Users size={15} />}
-                      title="JDRs"
-                      hint="Judgement debtors (guarantors) of this suit file whose property is attached."
-                    >
-                      {values.jdrs.length === 0 ? (
-                        <div className="small text-muted">
-                          {loadingPreview
-                            ? 'Loading JDR checklist…'
-                            : values.epNo
-                              ? 'No guarantors are mapped to this member.'
-                              : 'Select an EP to load the JDR checklist.'}
-                        </div>
-                      ) : (
-                        <div className="mc-choice-group flex-wrap">
-                          {values.jdrs.map((jdr, index) => (
-                            <label key={jdr.id} className="mc-choice">
-                              <input
-                                type="checkbox"
-                                checked={jdr.selected}
-                                onChange={(event) => {
-                                  const next = values.jdrs.map((item, itemIndex) =>
-                                    itemIndex === index
-                                      ? { ...item, selected: event.target.checked }
-                                      : item
-                                  );
-                                  void setFieldValue('jdrs', next);
-                                  void setFieldTouched('jdrs', true, false);
-                                }}
-                              />
-                              <span>{jdr.name}</span>
-                            </label>
                           ))}
-                        </div>
-                      )}
-                      {jdrError ? <div className="gr-field-error">{jdrError}</div> : null}
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <Scale size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading EP…'
-                              : values.subscriberName || 'No EP selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.epNo
-                              ? `EP ${values.epNo}${values.suitFileNo ? ` · SF ${values.suitFileNo}` : ''}`
-                              : 'Pick a branch and EP to see its details'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Suit Amount</span>
-                          <strong>₹{money(num(values.sfAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>JDRs Selected</span>
-                          <strong>
-                            {selectedJdrs} / {values.jdrs.length}
-                          </strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>EP Claim Amount</span>
-                        <strong>₹{money(num(values.epClaimAmount))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Chit reference</dt>
-                        <dd>{values.chitReference || '—'}</dd>
-                        <dt>Suit filed on</dt>
-                        <dd>{formatDate(values.sfDate)}</dd>
-                        <dt>EP date</dt>
-                        <dd>{formatDate(values.epDate)}</dd>
-                        <dt>Attach date</dt>
-                        <dd>{formatDate(values.epAttachDate)}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="SF EP No" required>
+                        <select
+                          value={selectedKey}
+                          disabled={!values.branchId || loadingEps}
+                          onBlur={() => void setFieldTouched('epNo', true)}
+                          onChange={(event) => {
+                            const ep = eps.find(
+                              (row) => epKey(row.epNo, row.suitFileNo) === event.target.value
+                            );
+                            const epNo = ep?.epNo ?? '';
+                            const suitFileNo = ep?.suitFileNo ?? '';
+                            patch({ ...clearedEp, epNo, suitFileNo });
+                            void loadPreview(values.branchId, epNo, suitFileNo, patch);
+                          }}
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingEps
+                                ? 'Loading EP declarations…'
+                                : eps.length
+                                  ? 'Select EP'
+                                  : 'No EP declarations in this branch'}
+                          </option>
+                          {selectedKey && !currentListed ? (
+                            <option value={selectedKey}>
+                              EP {values.epNo}
+                              {values.suitFileNo ? ` — SF ${values.suitFileNo}` : ''}
+                            </option>
+                          ) : null}
+                          {eps.map((ep) => (
+                            <option key={ep.epId} value={epKey(ep.epNo, ep.suitFileNo)}>
+                              EP {ep.epNo || '—'} — SF {ep.suitFileNo || '—'}
+                              {ep.subscriberName ? ` — ${ep.subscriberName}` : ''}
+                              {ep.epDate ? ` (${formatDate(ep.epDate)})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <EntryError name="epNo" />
+                      </EntryRow>
+                      <EntryRow label="SF No">
+                        <Field name="suitFileNo" readOnly placeholder="Filled from the EP" />
+                      </EntryRow>
+                      <EntryRow label="EP Attach Date" required>
+                        <DateField name="epAttachDate" />
+                        <EntryError name="epAttachDate" />
+                      </EntryRow>
+                      <EntryRow label="Attach Type" required>
+                        <Field as="select" name="attachType">
+                          {ATTACH_TYPE_OPTIONS.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="attachType" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                    <h3 className="cg-entry-section-head">
+                      <Users size={15} aria-hidden="true" />
+                      JDRs
+                    </h3>
+                    {values.jdrs.length === 0 ? (
+                      <p className="sf-entry-note">
+                        {loadingPreview
+                          ? 'Loading JDR checklist…'
+                          : values.epNo
+                            ? 'No guarantors are mapped to this member.'
+                            : 'Select an EP to load the JDR checklist.'}
+                      </p>
+                    ) : (
+                      <div className="sf-choice-row" style={{ margin: '8px' }}>
+                        {values.jdrs.map((jdr, index) => (
+                          <label key={jdr.id}>
+                            <input
+                              type="checkbox"
+                              checked={jdr.selected}
+                              onChange={(event) => {
+                                const next = values.jdrs.map((item, itemIndex) =>
+                                  itemIndex === index
+                                    ? { ...item, selected: event.target.checked }
+                                    : item
+                                );
+                                void setFieldValue('jdrs', next);
+                                void setFieldTouched('jdrs', true, false);
+                              }}
+                            />
+                            <span>
+                              {index + 1} - {jdr.name}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {jdrError ? <div className="gr-field-error">{jdrError}</div> : null}
+                  </section>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Attachment' : 'Save Attachment'}
-                  onCancel={() => navigate(LIST_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Member Information',
+                      lines: [
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Address', values.memberAddress],
+                      ],
+                    },
+                    {
+                      title: 'Suit File Information',
+                      lines: [
+                        ['Chit Refference', values.chitReference],
+                        ['Suit File No.', values.suitFileNo],
+                        ['Suit File Date', formatDate(values.sfDate)],
+                        ['Suit File Amount', values.sfAmount ? money(num(values.sfAmount)) : '—'],
+                      ],
+                    },
+                    {
+                      title: 'E.P. Information',
+                      lines: [
+                        ['EP Date', formatDate(values.epDate)],
+                        ['EP No', values.epNo],
+                        ['EPClaim Amount', values.epClaimAmount ? money(num(values.epClaimAmount)) : '—'],
+                        ['JDRs Selected', `${selectedJdrs} / ${values.jdrs.length}`],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip(title, [
+                    ['EP No', values.epNo],
+                    ['Suit File', values.suitFileNo],
+                    ['Member', values.subscriberName],
+                    ['Attach Date', formatDate(values.epAttachDate)],
+                    ['Attach Type', values.attachType],
+                    [
+                      'JDRs',
+                      values.jdrs
+                        .filter((jdr) => jdr.selected)
+                        .map((jdr) => jdr.name)
+                        .join(', '),
+                    ],
+                    ['EP Claim Amount', values.epClaimAmount ? money(num(values.epClaimAmount)) : '—'],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
@@ -8,6 +8,7 @@ import { Formik, Form, Field, getIn, useField, useFormikContext } from 'formik';
 import {
   Briefcase,
   Building2,
+  Calendar,
   Eye,
   Image as ImageIcon,
   List,
@@ -45,9 +46,10 @@ import {
   type AgentDetail,
   type AgentRegistrationFormValues,
 } from '../../services/agentService';
-import '../../styles/employee-form.css';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import '../../styles/chit-group-entry.css';
+import '../../styles/agent-entry.css';
 import '../../styles/list-views.css';
-import '../../styles/self-chit-form.css';
 
 const LIST_PATH = '/masters/agent-management';
 
@@ -251,6 +253,121 @@ const apiErrorMessage = (err: unknown, fallback: string) =>
     (err as { response?: { data?: { error?: string } } })?.response?.data?.error) ??
   fallback;
 
+const toDisplayDate = (iso: string) => {
+  const match = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const fromDisplayDate = (textValue: string) => {
+  const match = textValue.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return '';
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return '';
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
+/*
+ * This function is used to define the DateBox type.
+*/
+function DateBox({
+  value,
+  disabled,
+  max,
+  min,
+  onChange,
+}: {
+  value: string;
+  disabled?: boolean;
+  max?: string;
+  min?: string;
+  onChange: (iso: string) => void;
+}) {
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const isoValue = String(value || '').slice(0, 10);
+  const [textValue, setTextValue] = useState(toDisplayDate(isoValue));
+
+  useEffect(() => {
+    setTextValue(toDisplayDate(isoValue));
+  }, [isoValue]);
+
+  const commit = (next: string) => {
+    setTextValue(next);
+    const iso = fromDisplayDate(next);
+    if (iso || next.trim() === '') onChange(iso);
+  };
+
+  return (
+    <span className="cg-entry-date">
+      <input
+        type="text"
+        value={textValue}
+        placeholder="DD/MM/YYYY"
+        disabled={disabled}
+        onChange={(event) => commit(event.target.value)}
+      />
+      <button
+        type="button"
+        className="cg-entry-cal"
+        disabled={disabled}
+        aria-label="Choose date"
+        onClick={() => pickerRef.current?.showPicker?.()}
+      >
+        <Calendar size={14} />
+      </button>
+      <input
+        ref={pickerRef}
+        type="date"
+        value={isoValue}
+        max={max}
+        min={min}
+        disabled={disabled}
+        tabIndex={-1}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
+}
+
+/*
+ * This function is used to define the EntryRow type.
+*/
+function EntryRow({
+  label,
+  required,
+  wide,
+  asDiv,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  asDiv?: boolean;
+  children: ReactNode;
+}) {
+  const content = (
+    <>
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className={`cg-entry-control${wide ? ' is-wide' : ''}`}>{children}</span>
+    </>
+  );
+  if (asDiv) return <div className="cg-entry-row">{content}</div>;
+  return <label className="cg-entry-row">{content}</label>;
+}
+
 /*
  * This function is used to define the FieldError type.
 */
@@ -262,26 +379,6 @@ function FieldError({ name }: { name: string }) {
 }
 
 /*
- * This function is used to define the FieldLabel type.
-*/
-function FieldLabel({
-  children,
-  required,
-  className = '',
-}: {
-  children: ReactNode;
-  required?: boolean;
-  className?: string;
-}) {
-  return (
-    <label className={`form-label branch-form-label ${className}`.trim()}>
-      {children}
-      {required ? <span className="req">*</span> : null}
-    </label>
-  );
-}
-
-/*
  * This function is used to define the MaskedField type.
 */
 function MaskedField({
@@ -289,25 +386,23 @@ function MaskedField({
   maxLength,
   mode,
   disabled,
-  small,
   placeholder,
 }: {
   name: string;
   maxLength: number;
   mode: 'digits' | 'alnum-upper';
   disabled: boolean;
-  small?: boolean;
   placeholder?: string;
 }) {
   const [field, , helpers] = useField<string>(name);
   return (
     <input
       {...field}
+      type="text"
       value={field.value ?? ''}
       inputMode={mode === 'digits' ? 'numeric' : 'text'}
       maxLength={maxLength}
       placeholder={placeholder}
-      className={`form-control${small ? ' form-control-sm' : ''}`}
       disabled={disabled}
       onChange={(event) => {
         const raw = event.target.value;
@@ -405,93 +500,76 @@ const AddressColumnFields = ({
   showEmail?: boolean;
   emailValue?: string;
 }) => (
-  <div className="col-12 col-md-4">
-    <div className="gr-address-col">
-    <h6 className="gr-address-title">{prefix}</h6>
-    <div className="row g-2">
-      <div className="col-6">
-        <FieldLabel>Door No</FieldLabel>
-        <Field name={doorField} maxLength={20} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={doorField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel>Street</FieldLabel>
-        <Field name={streetField} maxLength={100} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={streetField} />
-      </div>
-      <div className="col-12">
-        <FieldLabel required={required}>Address</FieldLabel>
-        <Field name={addressField} maxLength={250} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={addressField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel required={required}>Pin Code</FieldLabel>
-        <MaskedField
-          name={pinField}
-          mode="digits"
-          maxLength={6}
-          small
-          placeholder="6-digit pin"
-          disabled={readOnly}
+  <div className="agent-address-col">
+    <h4>{prefix}</h4>
+    <EntryRow label="Door No">
+      <Field name={doorField} maxLength={20} disabled={readOnly} />
+      <FieldError name={String(doorField)} />
+    </EntryRow>
+    <EntryRow label="Street">
+      <Field name={streetField} maxLength={100} disabled={readOnly} />
+      <FieldError name={String(streetField)} />
+    </EntryRow>
+    <EntryRow label="Address" required={required}>
+      <Field name={addressField} maxLength={250} disabled={readOnly} />
+      <FieldError name={String(addressField)} />
+    </EntryRow>
+    <EntryRow label="Pin Code" required={required}>
+      <MaskedField
+        name={String(pinField)}
+        mode="digits"
+        maxLength={6}
+        placeholder="6-digit pin"
+        disabled={readOnly}
+      />
+      <FieldError name={String(pinField)} />
+      {!readOnly ? (
+        <PincodeAutofill
+          pinField={pinField}
+          areaField={areaField}
+          districtField={districtField}
+          stateField={stateField}
+          countryField={countryField}
         />
-        <FieldError name={pinField} />
-        {!readOnly ? (
-          <PincodeAutofill
-            pinField={pinField}
-            areaField={areaField}
-            districtField={districtField}
-            stateField={stateField}
-            countryField={countryField}
-          />
-        ) : null}
-      </div>
-      <div className="col-6">
-        <FieldLabel required={required}>Area</FieldLabel>
-        <Field name={areaField} maxLength={100} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={areaField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel required={required}>District</FieldLabel>
-        <Field name={districtField} maxLength={100} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={districtField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel required={required}>State</FieldLabel>
-        <Field name={stateField} maxLength={100} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={stateField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel>Country</FieldLabel>
-        <Field name={countryField} maxLength={100} className="form-control form-control-sm" disabled={readOnly} />
-        <FieldError name={countryField} />
-      </div>
-      <div className="col-6">
-        <FieldLabel>Phone</FieldLabel>
-        <MaskedField name={phoneField} mode="digits" maxLength={12} small disabled={readOnly} />
-        <FieldError name={phoneField} />
-      </div>
-      {mobileField && (
-        <div className="col-6">
-          <FieldLabel required={required && mobileField === 'mobileNumber'}>Mobile</FieldLabel>
-          <MaskedField name={mobileField} mode="digits" maxLength={10} small disabled={readOnly} />
-          {mobileField !== 'mobileNumber' ? <FieldError name={mobileField} /> : null}
-        </div>
-      )}
-      {faxField && (
-        <div className="col-6">
-          <FieldLabel>Fax</FieldLabel>
-          <MaskedField name={faxField} mode="digits" maxLength={12} small disabled={readOnly} />
-          <FieldError name={faxField} />
-        </div>
-      )}
-      {showEmail && (
-        <div className="col-6">
-          <label className="form-label branch-form-label">Email</label>
-          <input className="form-control form-control-sm" value={emailValue ?? ''} readOnly disabled />
-        </div>
-      )}
-    </div>
-    </div>
+      ) : null}
+    </EntryRow>
+    <EntryRow label="Area" required={required}>
+      <Field name={areaField} maxLength={100} disabled={readOnly} />
+      <FieldError name={String(areaField)} />
+    </EntryRow>
+    <EntryRow label="District" required={required}>
+      <Field name={districtField} maxLength={100} disabled={readOnly} />
+      <FieldError name={String(districtField)} />
+    </EntryRow>
+    <EntryRow label="State" required={required}>
+      <Field name={stateField} maxLength={100} disabled={readOnly} />
+      <FieldError name={String(stateField)} />
+    </EntryRow>
+    <EntryRow label="Country">
+      <Field name={countryField} maxLength={100} disabled={readOnly} />
+      <FieldError name={String(countryField)} />
+    </EntryRow>
+    <EntryRow label="Phone">
+      <MaskedField name={String(phoneField)} mode="digits" maxLength={12} disabled={readOnly} />
+      <FieldError name={String(phoneField)} />
+    </EntryRow>
+    {mobileField ? (
+      <EntryRow label="Mobile" required={required && mobileField === 'mobileNumber'}>
+        <MaskedField name={String(mobileField)} mode="digits" maxLength={10} disabled={readOnly} />
+        {mobileField !== 'mobileNumber' ? <FieldError name={String(mobileField)} /> : null}
+      </EntryRow>
+    ) : null}
+    {faxField ? (
+      <EntryRow label="Fax">
+        <MaskedField name={String(faxField)} mode="digits" maxLength={12} disabled={readOnly} />
+        <FieldError name={String(faxField)} />
+      </EntryRow>
+    ) : null}
+    {showEmail ? (
+      <EntryRow label="Email">
+        <input type="text" value={emailValue ?? ''} readOnly disabled />
+      </EntryRow>
+    ) : null}
   </div>
 );
 
@@ -647,11 +725,10 @@ function MediaUpload({
   onClear: () => void;
   onPreview: (preview: MediaPreview) => void;
 }) {
-  const inputId = `agent-${kind}-input`;
+  const inputRef = useRef<HTMLInputElement>(null);
   const Placeholder = kind === 'photo' ? ImageIcon : PenLine;
   return (
     <div className="gr-media">
-      <label className="form-label branch-form-label">{label}</label>
       <div className={`gr-media-box is-${kind}`}>
         <button
           type="button"
@@ -671,26 +748,39 @@ function MediaUpload({
           <span className="gr-media-name" title={fileName || undefined}>
             {src ? fileName || `${label} attached` : `No ${label.toLowerCase()}`}
           </span>
-          {!readOnly ? (
-            <div className="gr-media-actions">
-              <label htmlFor={inputId} className="gr-media-btn">
+          <div className="gr-media-actions">
+            {!readOnly ? (
+              <button
+                type="button"
+                className="gr-media-btn"
+                onClick={() => inputRef.current?.click()}
+              >
                 <Upload size={12} />
                 {src ? 'Change' : 'Upload'}
-              </label>
-              {src ? (
-                <button type="button" className="gr-media-btn is-danger" onClick={onClear}>
-                  <Trash2 size={12} />
-                  Remove
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+              </button>
+            ) : null}
+            {src ? (
+              <button
+                type="button"
+                className="gr-media-btn"
+                onClick={() => onPreview({ src, title: label })}
+              >
+                <Eye size={12} />
+                Preview
+              </button>
+            ) : null}
+            {!readOnly && src ? (
+              <button type="button" className="gr-media-btn is-danger" onClick={onClear}>
+                <Trash2 size={12} />
+                Remove
+              </button>
+            ) : null}
+          </div>
         </div>
         <input
-          id={inputId}
+          ref={inputRef}
           type="file"
           accept="image/*"
-          className="d-none"
           disabled={readOnly}
           onChange={(event) => {
             onPick(event);
@@ -719,7 +809,11 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
   const [savedAgentId, setSavedAgentId] = useState<number | null>(agentId && Number.isFinite(agentId) ? agentId : null);
 
   const title =
-    mode === 'view' ? 'View Agent' : mode === 'edit' ? 'Edit Agent Registration' : 'Agent Registration';
+    mode === 'view'
+      ? 'VIEW AGENT'
+      : mode === 'edit'
+        ? 'EDIT AGENT REGISTRATION'
+        : 'AGENT REGISTRATION';
   const loadBranches = useCallback(async () => {
     try {
       const branchResult = await branchApi.list({ page: 1, pageSize: 200 });
@@ -764,25 +858,17 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
 
   if (loadingRecord) {
     return (
-      <div className="emp-page">
-        <p className="text-muted mb-0">Loading agent...</p>
+      <div className="cg-entry-page agent-entry-page">
+        <p className="mb-0">Loading agent...</p>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="emp-page">
-        <div className="emp-page-header mb-3">
-          <Link to={LIST_PATH} className="text-decoration-none small text-muted">
-            ← Back to agents
-          </Link>
-          <h2 className="h4 mb-0 mt-1">{title}</h2>
-        </div>
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
+      <div className="cg-entry-page agent-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
       </div>
     );
   }
@@ -790,22 +876,7 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
   const autoCode = mode === 'create' && !savedAgentId;
 
   return (
-    <div className="sc-page">
-      <section className="sc-card">
-      <header className="sc-head">
-        <span className="lv-head-icon" aria-hidden="true">
-          <Handshake size={18} />
-        </span>
-        <div className="sc-head-text">
-          <h1 className="sc-title">{title}</h1>
-          <p className="sc-subtitle">Personal, address, employment and business details of the agent.</p>
-        </div>
-        <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
-          <List size={15} />
-          <span>Go To List</span>
-        </Link>
-      </header>
-
+    <div className="cg-entry-page agent-entry-page">
       <Formik
         initialValues={initialValues}
         enableReinitialize
@@ -825,10 +896,9 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
           status,
           setSubmitting,
         }) => {
-          const onDobChange = async (event: ChangeEvent<HTMLInputElement>) => {
-            const dob = event.target.value;
-            await setFieldValue('dateOfBirth', dob);
-            await setFieldValue('age', computeAgeFromDob(dob));
+          const onDobChange = async (iso: string) => {
+            await setFieldValue('dateOfBirth', iso);
+            await setFieldValue('age', computeAgeFromDob(iso));
           };
 
           const onSalaryFieldChange = async (
@@ -940,518 +1010,483 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
           };
 
           return (
-            <Form>
-                  {successMessage && (
-                    <div className="alert alert-success py-2 mx-3 mt-3 mb-0">{successMessage}</div>
-                  )}
-                  {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
+            <Form className="cg-entry-form">
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <Handshake size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  entity={mode === 'create' ? 'agent' : undefined}
+                  label="Agent Code"
+                  value={detail?.agentCode || values.agentCode}
+                />
+              </div>
 
-                  <div>
-                    <section className="sc-section">
-                      <h6 className="sc-section-title">
-                        <UserRound size={14} />
-                        Person / Contact Information
-                      </h6>
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>Branch Name</FieldLabel>
-                          <Field as="select" name="branchId" className="form-select" disabled={readOnly}>
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <FieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Agent Code</FieldLabel>
-                          <Field
-                            name="agentCode"
-                            className="form-control"
-                            placeholder="Select branch to generate"
-                            disabled
-                            readOnly
-                          />
-                          <AgentCodeAutofill enabled={autoCode} />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Password</FieldLabel>
-                          <Field
-                            name="password"
-                            maxLength={50}
-                            type="password"
-                            className="form-control"
-                            autoComplete="new-password"
-                            disabled={readOnly}
-                            placeholder={values.passwordSet ? 'Password is set (enter to change)' : ''}
-                          />
-                          <FieldError name="password" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required={Boolean(values.password)}>Confirm Password</FieldLabel>
-                          <Field
-                            name="confirmPassword"
-                            maxLength={50}
-                            type="password"
-                            className="form-control"
-                            autoComplete="new-password"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="confirmPassword" />
-                        </div>
-                        <div className="col-6 col-sm-3 col-lg-2">
-                          <FieldLabel>Prefix</FieldLabel>
-                          <Field as="select" name="namePrefix" className="form-select" disabled={readOnly}>
-                            <option value="">—</option>
-                            <option value="Mr.">Mr.</option>
-                            <option value="Mrs.">Mrs.</option>
-                            <option value="Ms.">Ms.</option>
-                            <option value="Dr.">Dr.</option>
-                          </Field>
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>First Name</FieldLabel>
-                          <Field name="agentName" maxLength={100} className="form-control" disabled={readOnly} />
-                          <FieldError name="agentName" />
-                        </div>
-                        <div className="col-6 col-sm-3 col-lg-2">
-                          <FieldLabel>Relation</FieldLabel>
-                          <Field as="select" name="relationType" className="form-select" disabled={readOnly}>
-                            <option value="">—</option>
-                            <option value="S/o">S/o</option>
-                            <option value="D/o">D/o</option>
-                            <option value="W/o">W/o</option>
-                          </Field>
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>Father / Husband Name</FieldLabel>
-                          <Field
-                            name="fatherHusbandName"
-                            maxLength={100}
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="fatherHusbandName" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Occupation</FieldLabel>
-                          <Field as="select" name="occupation" className="form-select" disabled={readOnly}>
-                            <option value="">Select</option>
-                            {MEMBER_OCCUPATION_OPTIONS.map((item) => (
-                              <option key={item} value={item}>
-                                {item}
-                              </option>
-                            ))}
-                          </Field>
-                        </div>
-                        {values.occupation === 'Other' && (
-                          <div className="col-12 col-sm-6 col-lg-3">
-                            <FieldLabel required>Occupation (Other)</FieldLabel>
-                            <Field
-                              name="occupationOther"
-                              maxLength={100}
-                              className="form-control"
-                              disabled={readOnly}
-                            />
-                            <FieldError name="occupationOther" />
-                          </div>
-                        )}
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required className="d-block">Gender</FieldLabel>
-                          <div className="d-flex gap-3 pt-1">
-                            <label className="form-check">
-                              <Field
-                                type="radio"
-                                name="gender"
-                                value="Male"
-                                className="form-check-input"
-                                disabled={readOnly}
-                              />
-                              <span className="form-check-label">Male</span>
-                            </label>
-                            <label className="form-check">
-                              <Field
-                                type="radio"
-                                name="gender"
-                                value="Female"
-                                className="form-check-input"
-                                disabled={readOnly}
-                              />
-                              <span className="form-check-label">Female</span>
-                            </label>
-                          </div>
-                          <FieldError name="gender" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>Date of Birth</FieldLabel>
-                          <Field
-                            name="dateOfBirth"
-                            type="date"
-                            max={todayIso()}
-                            className="form-control"
-                            disabled={readOnly}
-                            onChange={onDobChange}
-                          />
-                          <FieldError name="dateOfBirth" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>Entry Date</FieldLabel>
-                          <Field
-                            name="registrationDate"
-                            type="date"
-                            max={todayIso()}
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="registrationDate" />
-                        </div>
-                        <div className="col-6 col-sm-3 col-lg-2">
-                          <FieldLabel>Age</FieldLabel>
-                          <Field name="age" className="form-control" readOnly disabled />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel required>Mobile</FieldLabel>
-                          <MaskedField
-                            name="mobileNumber"
-                            mode="digits"
-                            maxLength={10}
-                            placeholder="10-digit mobile"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="mobileNumber" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Alternate Mobile</FieldLabel>
-                          <MaskedField name="alternateMobile" mode="digits" maxLength={10} disabled={readOnly} />
-                          <FieldError name="alternateMobile" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Email</FieldLabel>
-                          <Field name="email" type="email" maxLength={150} className="form-control" disabled={readOnly} />
-                          <FieldError name="email" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <MediaUpload
-                            label="Photo"
-                            kind="photo"
-                            src={values.photoDataUrl}
-                            fileName={values.photoFileName}
-                            readOnly={readOnly}
-                            onPick={(event) => {
-                              void onMediaPick('photoDataUrl', 'photoFileName', event);
-                            }}
-                            onClear={() => {
-                              void setFieldValue('photoDataUrl', '');
-                              void setFieldValue('photoFileName', '');
-                            }}
-                            onPreview={setPreview}
-                          />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <MediaUpload
-                            label="Signature"
-                            kind="signature"
-                            src={values.signatureDataUrl}
-                            fileName={values.signatureFileName}
-                            readOnly={readOnly}
-                            onPick={(event) => {
-                              void onMediaPick('signatureDataUrl', 'signatureFileName', event);
-                            }}
-                            onClear={() => {
-                              void setFieldValue('signatureDataUrl', '');
-                              void setFieldValue('signatureFileName', '');
-                            }}
-                            onPreview={setPreview}
-                          />
-                        </div>
-                      </div>
-                    </section>
+              {successMessage ? <div className="cg-entry-alert cg-entry-alert--ok">{successMessage}</div> : null}
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
 
-                    <section className="sc-section">
-                      <h6 className="sc-section-title">
-                        <MapPin size={14} />
-                        Address Information
-                      </h6>
-                      <div className="row g-2 g-md-3">
-                        <AddressColumnFields
-                          prefix="Residential"
-                          doorField="resDoorNo"
-                          streetField="resStreetName"
-                          addressField="currentAddressLine1"
-                          areaField="currentCity"
-                          districtField="currentDistrict"
-                          stateField="currentState"
-                          countryField="currentCountry"
-                          pinField="currentPincode"
-                          phoneField="resPhone"
-                          mobileField="mobileNumber"
-                          readOnly={readOnly}
-                          required
-                          showEmail
-                          emailValue={values.email}
-                        />
-                        <AddressColumnFields
-                          prefix="Office"
-                          doorField="offDoorNo"
-                          streetField="offStreetName"
-                          addressField="officeAddressLine1"
-                          areaField="officeCity"
-                          districtField="officeDistrict"
-                          stateField="officeState"
-                          countryField="officeCountry"
-                          pinField="officePincode"
-                          phoneField="officePhone"
-                          mobileField="officeMobile"
-                          faxField="officeFax"
-                          readOnly={readOnly}
-                        />
-                        <AddressColumnFields
-                          prefix="Corresponding"
-                          doorField="corrDoorNo"
-                          streetField="corrStreetName"
-                          addressField="correspondAddressLine1"
-                          areaField="correspondCity"
-                          districtField="correspondDistrict"
-                          stateField="correspondState"
-                          countryField="correspondCountry"
-                          pinField="correspondPincode"
-                          phoneField="correspondPhone"
-                          mobileField="correspondMobile"
-                          readOnly={readOnly}
-                        />
-                        <div className="col-12 mt-2 d-flex flex-wrap gap-3">
-                          <label className="form-check">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={values.copyResToOffice}
-                              disabled={readOnly}
-                              onChange={(event) => {
-                                void onCopyToggle('copyResToOffice', event.target.checked);
-                              }}
-                            />
-                            <span className="form-check-label">Copy Residential → Office</span>
-                          </label>
-                          <label className="form-check">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={values.copyResToCorrespond}
-                              disabled={readOnly}
-                              onChange={(event) => {
-                                void onCopyToggle('copyResToCorrespond', event.target.checked);
-                              }}
-                            />
-                            <span className="form-check-label">Copy Residential → Corresponding</span>
-                          </label>
-                          <label className="form-check">
-                            <input
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={values.copyOffToCorrespond}
-                              disabled={readOnly}
-                              onChange={(event) => {
-                                void onCopyToggle('copyOffToCorrespond', event.target.checked);
-                              }}
-                            />
-                            <span className="form-check-label">Copy Office → Corresponding</span>
-                          </label>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="sc-section">
-                      <h6 className="sc-section-title">
-                        <Briefcase size={14} />
-                        Employee Details
-                      </h6>
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Organization</FieldLabel>
-                          <Field name="organization" maxLength={150} className="form-control" disabled={readOnly} />
-                          <FieldError name="organization" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Department</FieldLabel>
-                          <Field name="department" maxLength={100} className="form-control" disabled={readOnly} />
-                          <FieldError name="department" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Designation</FieldLabel>
-                          <Field name="designation" maxLength={100} className="form-control" disabled={readOnly} />
-                          <FieldError name="designation" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>PF Number</FieldLabel>
-                          <Field name="pfNumber" maxLength={30} className="form-control" disabled={readOnly} />
-                          <FieldError name="pfNumber" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Date of Joining</FieldLabel>
-                          <Field
-                            name="dateOfJoining"
-                            type="date"
-                            max={todayIso()}
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="dateOfJoining" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Retirement Date</FieldLabel>
-                          <Field
-                            name="retirementDate"
-                            type="date"
-                            min={values.dateOfJoining || undefined}
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="retirementDate" />
-                        </div>
-                        {SALARY_FIELDS.map(([field, label]) => (
-                          <div key={field} className="col-12 col-sm-6 col-lg-3">
-                            <FieldLabel>{label}</FieldLabel>
-                            <Field name={field}>
-                              {({ field: input }: { field: { name: string; value: string } }) => (
-                                <input
-                                  {...input}
-                                  type="number"
-                                  min={0}
-                                  step="0.01"
-                                  inputMode="decimal"
-                                  className="form-control"
-                                  disabled={readOnly}
-                                  onChange={(event) => {
-                                    void onSalaryFieldChange(field, event);
-                                  }}
-                                />
-                              )}
-                            </Field>
-                            <FieldError name={field} />
-                          </div>
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <UserRound size={15} aria-hidden="true" />
+                  Person / Contact Information
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Branch Name" required>
+                      <Field as="select" name="branchId" disabled={readOnly}>
+                        <option value="">Select branch</option>
+                        {branches.map((branch) => (
+                          <option key={branch.branchID} value={String(branch.branchID)}>
+                            {branch.branchName}
+                          </option>
                         ))}
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Net Salary</FieldLabel>
-                          <Field
-                            name="netSalary"
-                            className="form-control"
-                            readOnly
-                            disabled
-                            value={computeNetSalary(values) || values.netSalary}
-                          />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>IT PAN</FieldLabel>
-                          <MaskedField
-                            name="itPan"
-                            mode="alnum-upper"
-                            maxLength={10}
-                            placeholder="ABCDE1234F"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="itPan" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>TAN Number</FieldLabel>
-                          <MaskedField
-                            name="tanNumber"
-                            mode="alnum-upper"
-                            maxLength={10}
-                            placeholder="ABCD12345E"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="tanNumber" />
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="sc-section">
-                      <h6 className="sc-section-title">
-                        <Building2 size={14} />
-                        Business Details
-                      </h6>
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Firm Name</FieldLabel>
-                          <Field name="firmName" maxLength={150} className="form-control" disabled={readOnly} />
-                          <FieldError name="firmName" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Nature of Business</FieldLabel>
-                          <Field name="businessNature" maxLength={150} className="form-control" disabled={readOnly} />
-                          <FieldError name="businessNature" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Business Capital</FieldLabel>
-                          <Field
-                            name="businessCapital"
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            inputMode="decimal"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="businessCapital" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>Business Income</FieldLabel>
-                          <Field
-                            name="businessIncome"
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            inputMode="decimal"
-                            className="form-control"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="businessIncome" />
-                        </div>
-                        <div className="col-12 col-sm-6 col-lg-3">
-                          <FieldLabel>IT PAN</FieldLabel>
-                          <MaskedField
-                            name="businessItPan"
-                            mode="alnum-upper"
-                            maxLength={10}
-                            placeholder="ABCDE1234F"
-                            disabled={readOnly}
-                          />
-                          <FieldError name="businessItPan" />
-                        </div>
-                      </div>
-                    </section>
+                      </Field>
+                      <FieldError name="branchId" />
+                    </EntryRow>
+                    <EntryRow label="Agent Code">
+                      <Field
+                        name="agentCode"
+                        placeholder="Select branch to generate"
+                        disabled
+                        readOnly
+                      />
+                      <AgentCodeAutofill enabled={autoCode} />
+                    </EntryRow>
+                    <EntryRow label="Password">
+                      <Field
+                        name="password"
+                        maxLength={50}
+                        type="password"
+                        autoComplete="new-password"
+                        disabled={readOnly}
+                        placeholder={values.passwordSet ? 'Password is set (enter to change)' : ''}
+                      />
+                      <FieldError name="password" />
+                    </EntryRow>
+                    <EntryRow label="Confirm Password" required={Boolean(values.password)}>
+                      <Field
+                        name="confirmPassword"
+                        maxLength={50}
+                        type="password"
+                        autoComplete="new-password"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="confirmPassword" />
+                    </EntryRow>
+                    <EntryRow label="Prefix">
+                      <Field as="select" name="namePrefix" disabled={readOnly}>
+                        <option value="">—</option>
+                        <option value="Mr.">Mr.</option>
+                        <option value="Mrs.">Mrs.</option>
+                        <option value="Ms.">Ms.</option>
+                        <option value="Dr.">Dr.</option>
+                      </Field>
+                    </EntryRow>
+                    <EntryRow label="First Name" required>
+                      <Field name="agentName" maxLength={100} disabled={readOnly} />
+                      <FieldError name="agentName" />
+                    </EntryRow>
+                    <EntryRow label="Relation">
+                      <Field as="select" name="relationType" disabled={readOnly}>
+                        <option value="">—</option>
+                        <option value="S/o">S/o</option>
+                        <option value="D/o">D/o</option>
+                        <option value="W/o">W/o</option>
+                      </Field>
+                    </EntryRow>
+                    <EntryRow label="Father / Husband" required>
+                      <Field name="fatherHusbandName" maxLength={100} disabled={readOnly} />
+                      <FieldError name="fatherHusbandName" />
+                    </EntryRow>
+                    <EntryRow label="Occupation">
+                      <Field as="select" name="occupation" disabled={readOnly}>
+                        <option value="">Select</option>
+                        {MEMBER_OCCUPATION_OPTIONS.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Field>
+                    </EntryRow>
+                    {values.occupation === 'Other' ? (
+                      <EntryRow label="Occupation (Other)" required>
+                        <Field name="occupationOther" maxLength={100} disabled={readOnly} />
+                        <FieldError name="occupationOther" />
+                      </EntryRow>
+                    ) : null}
+                    <EntryRow label="Mobile" required>
+                      <MaskedField
+                        name="mobileNumber"
+                        mode="digits"
+                        maxLength={10}
+                        placeholder="10-digit mobile"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="mobileNumber" />
+                    </EntryRow>
+                    <EntryRow label="Alternate Mobile">
+                      <MaskedField name="alternateMobile" mode="digits" maxLength={10} disabled={readOnly} />
+                      <FieldError name="alternateMobile" />
+                    </EntryRow>
+                    <EntryRow label="Email">
+                      <Field name="email" type="email" maxLength={150} disabled={readOnly} />
+                      <FieldError name="email" />
+                    </EntryRow>
                   </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Gender" required asDiv>
+                      <span className="agent-entry-radios">
+                        <span>
+                          <Field type="radio" name="gender" value="Male" disabled={readOnly} />
+                          Male
+                        </span>
+                        <span>
+                          <Field type="radio" name="gender" value="Female" disabled={readOnly} />
+                          Female
+                        </span>
+                      </span>
+                      <FieldError name="gender" />
+                    </EntryRow>
+                    <EntryRow label="Date of Birth" required>
+                      <DateBox
+                        value={values.dateOfBirth}
+                        disabled={readOnly}
+                        max={todayIso()}
+                        onChange={(iso) => {
+                          void onDobChange(iso);
+                        }}
+                      />
+                      <FieldError name="dateOfBirth" />
+                    </EntryRow>
+                    <EntryRow label="Entry Date" required>
+                      <DateBox
+                        value={values.registrationDate}
+                        disabled={readOnly}
+                        max={todayIso()}
+                        onChange={(iso) => {
+                          void setFieldValue('registrationDate', iso);
+                        }}
+                      />
+                      <FieldError name="registrationDate" />
+                    </EntryRow>
+                    <EntryRow label="Age">
+                      <Field name="age" readOnly disabled />
+                    </EntryRow>
+                    <EntryRow label="Photo" asDiv wide>
+                      <MediaUpload
+                        label="Photo"
+                        kind="photo"
+                        src={values.photoDataUrl}
+                        fileName={values.photoFileName}
+                        readOnly={readOnly}
+                        onPick={(event) => {
+                          void onMediaPick('photoDataUrl', 'photoFileName', event);
+                        }}
+                        onClear={() => {
+                          void setFieldValue('photoDataUrl', '');
+                          void setFieldValue('photoFileName', '');
+                        }}
+                        onPreview={setPreview}
+                      />
+                    </EntryRow>
+                    <EntryRow label="Signature" asDiv wide>
+                      <MediaUpload
+                        label="Signature"
+                        kind="signature"
+                        src={values.signatureDataUrl}
+                        fileName={values.signatureFileName}
+                        readOnly={readOnly}
+                        onPick={(event) => {
+                          void onMediaPick('signatureDataUrl', 'signatureFileName', event);
+                        }}
+                        onClear={() => {
+                          void setFieldValue('signatureDataUrl', '');
+                          void setFieldValue('signatureFileName', '');
+                        }}
+                        onPreview={setPreview}
+                      />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
 
-                  <footer className="sc-actions">
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <MapPin size={15} aria-hidden="true" />
+                  Address Information
+                </h3>
+                <div className="agent-address-grid">
+                  <AddressColumnFields
+                    prefix="Residential"
+                    doorField="resDoorNo"
+                    streetField="resStreetName"
+                    addressField="currentAddressLine1"
+                    areaField="currentCity"
+                    districtField="currentDistrict"
+                    stateField="currentState"
+                    countryField="currentCountry"
+                    pinField="currentPincode"
+                    phoneField="resPhone"
+                    mobileField="mobileNumber"
+                    readOnly={readOnly}
+                    required
+                    showEmail
+                    emailValue={values.email}
+                  />
+                  <AddressColumnFields
+                    prefix="Office"
+                    doorField="offDoorNo"
+                    streetField="offStreetName"
+                    addressField="officeAddressLine1"
+                    areaField="officeCity"
+                    districtField="officeDistrict"
+                    stateField="officeState"
+                    countryField="officeCountry"
+                    pinField="officePincode"
+                    phoneField="officePhone"
+                    mobileField="officeMobile"
+                    faxField="officeFax"
+                    readOnly={readOnly}
+                  />
+                  <AddressColumnFields
+                    prefix="Corresponding"
+                    doorField="corrDoorNo"
+                    streetField="corrStreetName"
+                    addressField="correspondAddressLine1"
+                    areaField="correspondCity"
+                    districtField="correspondDistrict"
+                    stateField="correspondState"
+                    countryField="correspondCountry"
+                    pinField="correspondPincode"
+                    phoneField="correspondPhone"
+                    mobileField="correspondMobile"
+                    readOnly={readOnly}
+                  />
+                </div>
+                <div className="agent-copy-row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={values.copyResToOffice}
+                      disabled={readOnly}
+                      onChange={(event) => {
+                        void onCopyToggle('copyResToOffice', event.target.checked);
+                      }}
+                    />
+                    Copy Residential → Office
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={values.copyResToCorrespond}
+                      disabled={readOnly}
+                      onChange={(event) => {
+                        void onCopyToggle('copyResToCorrespond', event.target.checked);
+                      }}
+                    />
+                    Copy Residential → Corresponding
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={values.copyOffToCorrespond}
+                      disabled={readOnly}
+                      onChange={(event) => {
+                        void onCopyToggle('copyOffToCorrespond', event.target.checked);
+                      }}
+                    />
+                    Copy Office → Corresponding
+                  </label>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Briefcase size={15} aria-hidden="true" />
+                  Employee Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Organization">
+                      <Field name="organization" maxLength={150} disabled={readOnly} />
+                      <FieldError name="organization" />
+                    </EntryRow>
+                    <EntryRow label="Department">
+                      <Field name="department" maxLength={100} disabled={readOnly} />
+                      <FieldError name="department" />
+                    </EntryRow>
+                    <EntryRow label="Designation">
+                      <Field name="designation" maxLength={100} disabled={readOnly} />
+                      <FieldError name="designation" />
+                    </EntryRow>
+                    <EntryRow label="PF Number">
+                      <Field name="pfNumber" maxLength={30} disabled={readOnly} />
+                      <FieldError name="pfNumber" />
+                    </EntryRow>
+                    <EntryRow label="Date of Joining">
+                      <DateBox
+                        value={values.dateOfJoining}
+                        disabled={readOnly}
+                        max={todayIso()}
+                        onChange={(iso) => {
+                          void setFieldValue('dateOfJoining', iso);
+                        }}
+                      />
+                      <FieldError name="dateOfJoining" />
+                    </EntryRow>
+                    <EntryRow label="Retirement Date">
+                      <DateBox
+                        value={values.retirementDate}
+                        disabled={readOnly}
+                        min={values.dateOfJoining || undefined}
+                        onChange={(iso) => {
+                          void setFieldValue('retirementDate', iso);
+                        }}
+                      />
+                      <FieldError name="retirementDate" />
+                    </EntryRow>
+                    <EntryRow label="IT PAN">
+                      <MaskedField
+                        name="itPan"
+                        mode="alnum-upper"
+                        maxLength={10}
+                        placeholder="ABCDE1234F"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="itPan" />
+                    </EntryRow>
+                    <EntryRow label="TAN Number">
+                      <MaskedField
+                        name="tanNumber"
+                        mode="alnum-upper"
+                        maxLength={10}
+                        placeholder="ABCD12345E"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="tanNumber" />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    {SALARY_FIELDS.map(([field, label]) => (
+                      <EntryRow key={field} label={label}>
+                        <Field name={field}>
+                          {({ field: input }: { field: { name: string; value: string } }) => (
+                            <input
+                              {...input}
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              inputMode="decimal"
+                              className="is-amount"
+                              disabled={readOnly}
+                              onChange={(event) => {
+                                void onSalaryFieldChange(field, event);
+                              }}
+                            />
+                          )}
+                        </Field>
+                        <FieldError name={field} />
+                      </EntryRow>
+                    ))}
+                    <EntryRow label="Net Salary">
+                      <Field
+                        name="netSalary"
+                        readOnly
+                        disabled
+                        value={computeNetSalary(values) || values.netSalary}
+                      />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Building2 size={15} aria-hidden="true" />
+                  Business Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Firm Name">
+                      <Field name="firmName" maxLength={150} disabled={readOnly} />
+                      <FieldError name="firmName" />
+                    </EntryRow>
+                    <EntryRow label="Nature of Business">
+                      <Field name="businessNature" maxLength={150} disabled={readOnly} />
+                      <FieldError name="businessNature" />
+                    </EntryRow>
+                    <EntryRow label="Business Capital">
+                      <Field
+                        name="businessCapital"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        className="is-amount"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="businessCapital" />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Business Income">
+                      <Field
+                        name="businessIncome"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        className="is-amount"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="businessIncome" />
+                    </EntryRow>
+                    <EntryRow label="IT PAN">
+                      <MaskedField
+                        name="businessItPan"
+                        mode="alnum-upper"
+                        maxLength={10}
+                        placeholder="ABCDE1234F"
+                        disabled={readOnly}
+                      />
+                      <FieldError name="businessItPan" />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
+
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  {!readOnly ? (
                     <button
                       type="button"
-                      className="sc-btn sc-btn--ghost"
-                      onClick={() => navigate(LIST_PATH)}
+                      className="cg-entry-save"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        void saveAgent();
+                      }}
                     >
-                      <X size={15} />
-                      {readOnly ? 'Close' : 'Cancel'}
+                      <Save size={14} />
+                      {isSubmitting ? 'Saving' : 'Save'}
                     </button>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        className="sc-btn sc-btn--success"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          void saveAgent();
-                        }}
-                      >
-                        <Save size={15} />
-                        {isSubmitting ? 'Saving...' : 'Save'}
-                      </button>
-                    )}
-                  </footer>
+                  ) : null}
+                  <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+                    <X size={14} />
+                    {readOnly ? 'Close' : 'Cancel'}
+                  </button>
+                  <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+                    <List size={14} />
+                    Go To List
+                  </button>
+                </div>
+              </div>
             </Form>
           );
         }}
       </Formik>
-      </section>
 
       {preview ? (
         <div
@@ -1480,5 +1515,3 @@ export default function AgentFormPage({ mode, agentId }: AgentFormPageProps) {
     </div>
   );
 }
-
-

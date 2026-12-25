@@ -1,0 +1,81 @@
+/* Group Subscriber list matched to Chit Group Entry List. */
+
+.cg-list-page--subscribers .cg-list-header {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  row-gap: 6px;
+}
+
+.cg-list-page--subscribers .cg-list-filters {
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+}
+
+.cg-list-page--subscribers .cg-list-filters .cg-filter-field {
+  flex: 1 1 196px;
+  min-width: 196px;
+}
+
+.cg-list-page--subscribers .cg-list-filters .cg-filter-field select {
+  min-width: 132px;
+}
+
+.cg-list-page--subscribers .cg-list-header-right {
+  margin-left: auto;
+}
+
+.cg-list-page--subscribers .cg-table-wrap {
+  overflow: auto;
+}
+
+.cg-list-page--subscribers .subscriber-list-summary {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5eaf2;
+  background: #fff;
+}
+
+.cg-list-page--subscribers .subscriber-list-summary .lv-summary {
+  width: 100%;
+}
+
+.cg-list-page--subscribers .subscriber-list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #e5eaf2;
+  background: #fff;
+}
+
+.cg-list-page--subscribers .subscriber-list-filters .cg-filter-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 168px;
+}
+
+.cg-list-page--subscribers .subscriber-list-filters .cg-filter-field span {
+  white-space: nowrap;
+}
+
+.cg-list-page--subscribers .cg-action-btn.is-view:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.cg-list-page--subscribers .cg-table--legacy .cg-action-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+@media (max-width: 1100px) {
+  .cg-list-page--subscribers .lv-toggle-btn span,
+  .cg-list-page--subscribers .lv-head-btn span {
+    display: none;
+  }
+}

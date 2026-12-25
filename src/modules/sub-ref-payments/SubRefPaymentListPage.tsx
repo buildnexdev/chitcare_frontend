@@ -16,13 +16,15 @@ const ENTRY_PATH = '/transactions/members/payments-to-sub-ref-entry';
 export default function SubRefPaymentListPage() {
   return (
     <TxnListPage<SubRefPaymentRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Payments to Sub.Ref. (Not Comm. Groups)"
       entityLabel="payment"
       entryPath={ENTRY_PATH}
       addLabel="New Payment"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        subRefPaymentApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        subRefPaymentApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.paymentId}
       columns={[

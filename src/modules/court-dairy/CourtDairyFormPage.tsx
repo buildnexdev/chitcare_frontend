@@ -5,18 +5,13 @@
  * @description This file contains the court dairy form page.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CalendarClock, FileText, Gavel, NotebookPen, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useState, type ChangeEvent, type FocusEvent } from 'react';
+import { FileText, Gavel, NotebookPen } from 'lucide-react';
+import { useRef, useCallback, useEffect, useState, type ChangeEvent, type FocusEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -28,8 +23,13 @@ import {
   type CourtDairyFormValues,
 } from '../../services/courtDairyService';
 import { suitFileApi, type SuitFileRecord } from '../../services/suitFileService';
-import '../../styles/member-receipt.css';
 import { money, num, todayIso } from '../member-receipts/receiptFormUtils';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import {
+  SuitFileEntrySide,
+  SuitFileEntryState,
+  SuitFileEntryTitle,
+} from '../suiteFileMasters/suitFileEntry';
 
 const LIST_PATH = '/transactions/suite-file/court-dairy-entry-list';
 const NOTE_MAX = 1000;
@@ -99,6 +99,8 @@ export default function CourtDairyFormPage() {
   const navigate = useNavigate();
   const dairyId = id ? Number(id) : null;
   const isEdit = dairyId !== null && !Number.isNaN(dairyId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<CourtDairyFormValues>(emptyCourtDairyForm());
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -203,325 +205,301 @@ export default function CourtDairyFormPage() {
     }
   };
 
+
+  const resetForNew = async (values: CourtDairyFormValues, helpers: FormikHelpers<CourtDairyFormValues>) => {
+    const blank = emptyCourtDairyForm();
+    const next: CourtDairyFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      entryDate: values.entryDate || blank.entryDate,
+      paymentSeries: values.paymentSeries || blank.paymentSeries,
+    };
+    if (next.branchId) {
+      void loadSuitFiles(next.branchId);
+      const numbered = await courtDairyApi.nextNumber(Number(next.branchId), next.paymentSeries || 'SFT').catch(() => null);
+      if (numbered) {
+        next.paymentSeries = numbered.paymentSeries;
+        next.paymentNo = String(numbered.paymentNo);
+      }
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setPreviewError(null);
+  };
+
   const handleSubmit = async (
     values: CourtDairyFormValues,
     helpers: FormikHelpers<CourtDairyFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildCourtDairyPayload(values);
       if (isEdit && dairyId) {
         await courtDairyApi.update(dairyId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Court dairy particulars updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Court dairy particulars updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await courtDairyApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `Court dairy particulars saved for suit file ${values.suitFileNo}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `Court dairy particulars saved for suit file ${values.suitFileNo}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save court dairy particulars.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<Gavel size={18} />}
-      title={isEdit ? 'Edit Court Dairy Particulars' : 'New Court Dairy Particulars'}
-      subtitle="Transactions → Suite File → Court Dairy Particulars Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={isEdit ? editSchema : createSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setFieldValue, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof CourtDairyFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<CourtDairyFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const suitFileListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
-            const hearingMin = isEdit
-              ? values.entryDate || undefined
-              : [values.entryDate, todayIso()].filter(Boolean).sort().pop();
+  const title = isEdit ? 'Edit Court Dairy Particulars' : 'Court Dairy Particulars Entry';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<FileText size={15} />} title="Suit File">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-5">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <SuitFileEntryState
+        loading={loadingRecord}
+        error={loadError}
+        label="Loading court dairy entry…"
+      />
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={isEdit ? editSchema : createSchema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, setFieldValue, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<CourtDairyFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const suitFileListed = suitFiles.some((file) => file.suitFileCode === values.suitFileNo);
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <SuitFileEntryTitle
+                icon={<Gavel size={18} aria-hidden="true" />}
+                title={title}
+                entity="courtDiary"
+                codeLabel="Diary Code"
+                recordId={dairyId}
+              />
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+
+              <div className="rc-entry-layout rc-entry-layout--classic">
+                <div className="rc-entry-main">
+                  <section>
+                    <h3 className="cg-entry-section-head">
+                      <FileText size={15} aria-hidden="true" />
+                      Court Dairy Particulars
+                    </h3>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const branchId = event.target.value;
+                            patch({ branchId, suitFileNo: '', ...clearedSuitFile });
+                            setPreviewError(null);
+                            void loadSuitFiles(branchId);
+                            if (branchId) {
+                              void courtDairyApi
+                                .nextNumber(Number(branchId), values.paymentSeries)
+                                .then((next) =>
+                                  patch({
+                                    paymentSeries: next.paymentSeries,
+                                    paymentNo: String(next.paymentNo),
+                                  })
+                                )
+                                .catch(() => undefined);
+                            }
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((branch) => (
+                            <option key={branch.branchID} value={String(branch.branchID)}>
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Suit File No" required>
+                        {suitFilesFailed ? (
+                          <Field
+                            name="suitFileNo"
+                            maxLength={40}
+                            placeholder="Suit file code or suit number"
+                            disabled={!values.branchId}
+                            onBlur={(event: FocusEvent<HTMLInputElement>) => {
+                              void setFieldValue('suitFileNo', event.target.value.trim());
+                              void loadPreview(values.branchId, event.target.value, patch);
+                            }}
+                          />
+                        ) : (
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
+                            name="suitFileNo"
+                            disabled={!values.branchId || loadingSuitFiles}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branchId = event.target.value;
-                              patch({ branchId, suitFileNo: '', ...clearedSuitFile });
-                              setPreviewError(null);
-                              void loadSuitFiles(branchId);
-                              if (branchId) {
-                                void courtDairyApi
-                                  .nextNumber(Number(branchId), values.paymentSeries)
-                                  .then((next) =>
-                                    patch({
-                                      paymentSeries: next.paymentSeries,
-                                      paymentNo: String(next.paymentNo),
-                                    })
-                                  )
-                                  .catch(() => undefined);
-                              }
+                              const suitFileNo = event.target.value;
+                              patch({ suitFileNo, ...clearedSuitFile });
+                              void loadPreview(values.branchId, suitFileNo, patch);
                             }}
                           >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
+                            <option value="">
+                              {!values.branchId
+                                ? 'Select branch first'
+                                : loadingSuitFiles
+                                  ? 'Loading suit files…'
+                                  : suitFiles.length
+                                    ? 'Select suit file'
+                                    : 'No active suit files in this branch'}
+                            </option>
+                            {values.suitFileNo && !suitFileListed ? (
+                              <option value={values.suitFileNo}>
+                                {values.suitFileNo}
+                                {values.subscriberName ? ` — ${values.subscriberName}` : ''}
                               </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-7">
-                          <ReqLabel required htmlFor="suitFileNo">Suit File No</ReqLabel>
-                          {suitFilesFailed ? (
-                            <Field
-                              id="suitFileNo"
-                              name="suitFileNo"
-                              maxLength={40}
-                              placeholder="Suit file code or suit number"
-                              disabled={!values.branchId}
-                              className={`form-control${invalid('suitFileNo') || invalid('suitFileId')}`}
-                              onBlur={(event: FocusEvent<HTMLInputElement>) => {
-                                void setFieldValue('suitFileNo', event.target.value.trim());
-                                void loadPreview(values.branchId, event.target.value, patch);
-                              }}
-                            />
-                          ) : (
-                            <Field
-                              as="select"
-                              id="suitFileNo"
-                              name="suitFileNo"
-                              disabled={!values.branchId || loadingSuitFiles}
-                              className={`form-select${invalid('suitFileNo') || invalid('suitFileId')}`}
-                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                                const suitFileNo = event.target.value;
-                                patch({ suitFileNo, ...clearedSuitFile });
-                                void loadPreview(values.branchId, suitFileNo, patch);
-                              }}
-                            >
-                              <option value="">
-                                {!values.branchId
-                                  ? 'Select branch first'
-                                  : loadingSuitFiles
-                                    ? 'Loading suit files…'
-                                    : suitFiles.length
-                                      ? 'Select suit file'
-                                      : 'No active suit files in this branch'}
-                              </option>
-                              {values.suitFileNo && !suitFileListed ? (
-                                <option value={values.suitFileNo}>
-                                  {values.suitFileNo}
-                                  {values.subscriberName ? ` — ${values.subscriberName}` : ''}
-                                </option>
-                              ) : null}
-                              {suitFiles.map((file) => (
-                                <option key={file.suitFileId} value={file.suitFileCode}>
-                                  {file.suitFileCode} — {file.subscriberName}
-                                  {file.chitReference ? ` (${file.chitReference})` : ''}
-                                </option>
-                              ))}
-                            </Field>
-                          )}
-                          <MasterFieldError name="suitFileNo" />
-                          {values.suitFileNo ? <MasterFieldError name="suitFileId" /> : null}
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<CalendarClock size={15} />} title="Hearing Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="paymentSeries">Series</ReqLabel>
-                          <Field id="paymentSeries" name="paymentSeries" className="form-control" readOnly />
-                        </div>
-                        <div className="col-6 col-md-3">
-                          <ReqLabel htmlFor="paymentNo">Doc No</ReqLabel>
-                          <Field
-                            id="paymentNo"
-                            name="paymentNo"
-                            placeholder="Auto"
-                            className={`form-control${invalid('paymentNo')}`}
-                            readOnly
-                          />
-                          <MasterFieldError name="paymentNo" />
-                        </div>
-                        <div className="col-12 col-md-7">
-                          <ReqLabel required htmlFor="entryDate">Transaction Date</ReqLabel>
-                          <Field
-                            id="entryDate"
-                            name="entryDate"
-                            type="date"
-                            max={todayIso()}
-                            min={values.sfDate || undefined}
-                            className={`form-control${invalid('entryDate')}`}
-                          />
-                          <MasterFieldError name="entryDate" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel required htmlFor="caseStatus">Case Status</ReqLabel>
-                          <Field
-                            as="select"
-                            id="caseStatus"
-                            name="caseStatus"
-                            className={`form-select${invalid('caseStatus')}`}
-                          >
-                            <option value="">Select status</option>
-                            {values.caseStatus &&
-                            !(CASE_STATUS_OPTIONS as readonly string[]).includes(values.caseStatus) ? (
-                              <option value={values.caseStatus}>{values.caseStatus}</option>
                             ) : null}
-                            {CASE_STATUS_OPTIONS.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
+                            {suitFiles.map((file) => (
+                              <option key={file.suitFileId} value={file.suitFileCode}>
+                                {file.suitFileCode} — {file.subscriberName}
+                                {file.chitReference ? ` (${file.chitReference})` : ''}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="caseStatus" />
-                        </div>
-                        <div className="col-12 col-md-6">
-                          <ReqLabel htmlFor="nextHearingDate">Next Hearing</ReqLabel>
-                          <Field
-                            id="nextHearingDate"
-                            name="nextHearingDate"
-                            type="date"
-                            min={hearingMin}
-                            className={`form-control${invalid('nextHearingDate')}`}
-                          />
-                          <MasterFieldError name="nextHearingDate" />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection icon={<NotebookPen size={15} />} title="Notes">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12">
-                          <ReqLabel htmlFor="caseStage">Case Stage</ReqLabel>
-                          <Field
-                            id="caseStage"
-                            name="caseStage"
-                            as="textarea"
-                            rows={2}
-                            maxLength={NOTE_MAX}
-                            placeholder="Current stage of the case"
-                            className={`form-control${invalid('caseStage')}`}
-                          />
-                          <div className="d-flex justify-content-between">
-                            <MasterFieldError name="caseStage" />
-                            <small className="text-muted ms-auto">
-                              {values.caseStage.length}/{NOTE_MAX}
-                            </small>
-                          </div>
-                        </div>
-                        <div className="col-12">
-                          <ReqLabel htmlFor="remarks">Remarks</ReqLabel>
-                          <Field
-                            id="remarks"
-                            name="remarks"
-                            as="textarea"
-                            rows={2}
-                            maxLength={NOTE_MAX}
-                            placeholder="Hearing remarks"
-                            className={`form-control${invalid('remarks')}`}
-                          />
-                          <div className="d-flex justify-content-between">
-                            <MasterFieldError name="remarks" />
-                            <small className="text-muted ms-auto">
-                              {values.remarks.length}/{NOTE_MAX}
-                            </small>
-                          </div>
-                        </div>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
+                        )}
+                        <EntryError name="suitFileNo" />
+                        {values.suitFileNo ? <EntryError name="suitFileId" /> : null}
+                      </EntryRow>
+                      <EntryRow label="Series & No">
+                        <span className="rc-series-pair">
+                          <Field name="paymentSeries" readOnly />
+                          <Field name="paymentNo" readOnly placeholder="Auto" />
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading suit file…'
-                              : values.subscriberName || 'No suit file selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.suitFileNo && values.subscriberName
-                              ? `Suit file ${values.suitFileNo}${values.chitReference ? ` · ${values.chitReference}` : ''}`
-                              : 'Pick a branch and suit file to see the details'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>SF Amount</span>
-                          <strong>₹{money(num(values.sfAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Case Status</span>
-                          <strong>{values.caseStatus || '—'}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Next Hearing</span>
-                        <strong>{formatDate(values.nextHearingDate)}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Doc No</dt>
-                        <dd>
-                          {values.paymentSeries} {values.paymentNo || '(auto)'}
-                        </dd>
-                        <dt>Tran date</dt>
-                        <dd>{formatDate(values.entryDate)}</dd>
-                        <dt>SF date</dt>
-                        <dd>{formatDate(values.sfDate)}</dd>
-                        <dt>Address</dt>
-                        <dd>{values.memberAddress || '—'}</dd>
-                      </dl>
+                        <EntryError name="paymentNo" />
+                      </EntryRow>
+                      <EntryRow label="Tran. Date" required>
+                        <DateField name="entryDate" />
+                        <EntryError name="entryDate" />
+                      </EntryRow>
+                      <EntryRow label="Case Status" required>
+                        <Field as="select" name="caseStatus">
+                          <option value="">Select status</option>
+                          {values.caseStatus &&
+                          !(CASE_STATUS_OPTIONS as readonly string[]).includes(values.caseStatus) ? (
+                            <option value={values.caseStatus}>{values.caseStatus}</option>
+                          ) : null}
+                          {CASE_STATUS_OPTIONS.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="caseStatus" />
+                      </EntryRow>
+                      <EntryRow label="Remarks">
+                        <Field
+                          as="textarea"
+                          name="remarks"
+                          rows={2}
+                          maxLength={NOTE_MAX}
+                          placeholder="Hearing remarks"
+                        />
+                        <EntryError name="remarks" />
+                      </EntryRow>
+                      <EntryRow label="Case Stage">
+                        <Field
+                          as="textarea"
+                          name="caseStage"
+                          rows={2}
+                          maxLength={NOTE_MAX}
+                          placeholder="Current stage of the case"
+                        />
+                        <EntryError name="caseStage" />
+                      </EntryRow>
+                      <EntryRow label="Next Hearing">
+                        <DateField name="nextHearingDate" />
+                        <EntryError name="nextHearingDate" />
+                      </EntryRow>
                     </div>
-                  </aside>
+                  </section>
+                  <p className="sf-entry-note">
+                    <NotebookPen size={13} aria-hidden="true" /> Notes max {NOTE_MAX} characters.
+                  </p>
                 </div>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Entry' : 'Save Entry'}
-                  onCancel={() => navigate(LIST_PATH)}
+                <SuitFileEntrySide
+                  sections={[
+                    {
+                      title: 'Member Information',
+                      lines: [
+                        ['Name', loadingPreview ? 'Loading…' : values.subscriberName],
+                        ['Chit Reference', values.chitReference],
+                        ['Address', values.memberAddress],
+                      ],
+                    },
+                    {
+                      title: 'Suit File Information',
+                      lines: [
+                        ['SF Date', formatDate(values.sfDate)],
+                        ['SF Amount', values.sfAmount ? money(num(values.sfAmount)) : '—'],
+                        ['Case Status', values.caseStatus],
+                        ['Next Hearing', formatDate(values.nextHearingDate)],
+                        ['Doc No', `${values.paymentSeries} ${values.paymentNo || '(auto)'}`.trim()],
+                        ['Tran. Date', formatDate(values.entryDate)],
+                      ],
+                    },
+                  ]}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip(title, [
+                    ['Suit File', values.suitFileNo],
+                    ['Member', values.subscriberName],
+                    ['Doc No', `${values.paymentSeries} ${values.paymentNo}`.trim()],
+                    ['Tran. Date', formatDate(values.entryDate)],
+                    ['Case Status', values.caseStatus],
+                    ['Next Hearing', formatDate(values.nextHearingDate)],
+                    ['Case Stage', values.caseStage],
+                    ['Remarks', values.remarks],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

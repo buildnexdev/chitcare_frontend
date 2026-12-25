@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LoadingSpinner, notifyError } from '../../components/ui';
+import { LoadingSpinner, notifyError, statusClass } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import {
@@ -64,21 +64,12 @@ const formatDate = (value: string | null | undefined) =>
 /*
  * This function is used to define the installmentStatusClass type.
 */
-const installmentStatusClass = (status: string) => {
-  if (status === 'Auctioned') return 'is-active';
-  if (status === 'Due') return 'is-pending';
-  return 'is-default';
-};
+const installmentStatusClass = (status: string) => statusClass(status);
 
 /*
  * This function is used to define the memberStatusClass type.
 */
-const memberStatusClass = (status: string | null) => {
-  if (status === 'Active') return 'is-active';
-  if (status === 'Withdrawn') return 'is-inactive';
-  if (status === 'Pending') return 'is-pending';
-  return 'is-default';
-};
+const memberStatusClass = (status: string | null) => statusClass(status);
 
 /*
  * This function is used to define the balanceClass type.
@@ -285,22 +276,33 @@ export default function GroupAccountStatementPage() {
   ];
 
   return (
-    <div className="cg-list-page">
+    <div className="cg-list-page gas-page">
       <section className="cg-list-panel">
-        <header className="cg-list-header">
+        <header className="cg-list-header gas-toolbar">
           <div className="cg-list-header-left">
             <span className="lv-head-icon" aria-hidden="true">
               <FileSpreadsheet size={18} />
             </span>
             <h2 className="cg-list-title">Group Account Statement</h2>
-            <span className="lv-head-sep" aria-hidden="true">|</span>
-            <span className="cg-list-total">
-              {group
-                ? `Installments: ${summary?.installmentsDue ?? 0} / ${group.duration}`
-                : 'Select a group'}
-            </span>
           </div>
-          <div className="cg-list-header-right gas-no-print">
+          <div className="gas-toolbar-right gas-no-print">
+            <label className="gas-group-select" htmlFor="gas-group">
+              <span className="visually-hidden">Chit Group</span>
+              <select
+                id="gas-group"
+                aria-label="Chit Group"
+                value={groupId}
+                onChange={(event) => selectGroup(event.target.value)}
+              >
+                <option value="">Select chit group</option>
+                {groups.map((item) => (
+                  <option key={item.groupId} value={String(item.groupId)}>
+                    {item.groupCode ? `${item.groupCode} — ` : ''}
+                    {item.groupName}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               className="lv-head-btn"
@@ -334,22 +336,8 @@ export default function GroupAccountStatementPage() {
           </div>
         </header>
 
-        <div className="lv-group-bar">
-          <label className="cg-filter-field">
-            <span>
-              Chit Group <span className="text-danger">*</span>
-            </span>
-            <select value={groupId} onChange={(event) => selectGroup(event.target.value)}>
-              <option value="">Select chit group</option>
-              {groups.map((item) => (
-                <option key={item.groupId} value={String(item.groupId)}>
-                  {item.groupCode ? `${item.groupCode} — ` : ''}
-                  {item.groupName}
-                </option>
-              ))}
-            </select>
-          </label>
-          {group ? (
+        {group ? (
+          <div className="lv-group-bar gas-group-summary">
             <dl className="lv-summary">
               {[
                 ['Branch', group.branchName || '—'],
@@ -366,12 +354,8 @@ export default function GroupAccountStatementPage() {
                 </div>
               ))}
             </dl>
-          ) : (
-            <span className="lv-summary-hint">
-              Choose a chit group to view its installment, subscriber and receipt statement.
-            </span>
-          )}
-        </div>
+          </div>
+        ) : null}
 
         {loading ? (
           <div className="gas-empty">
@@ -383,7 +367,7 @@ export default function GroupAccountStatementPage() {
               <FileSpreadsheet size={24} />
             </span>
             <strong>No group selected</strong>
-            <span>Select a chit group above to generate its account statement.</span>
+            <span>Select a chit group to generate its account statement.</span>
           </div>
         ) : (
           <>
@@ -508,8 +492,8 @@ export default function GroupAccountStatementPage() {
                       <th>Prized Subscriber</th>
                       <th className="is-end">Bid Amount</th>
                       <th className="is-end">Prize Amount</th>
-                      <th className="is-end">Commission</th>
-                      <th className="is-end">Dividend / Member</th>
+                      <th className="is-end gas-th-wide">Commission</th>
+                      <th className="is-end gas-th-wide">Dividend / Member</th>
                       <th className="is-end">Net Payable</th>
                       <th className="is-end">Demand</th>
                       <th className="is-end">Collected</th>

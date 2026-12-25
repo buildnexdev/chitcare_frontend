@@ -23,6 +23,7 @@ export type PermissionAction = {
 export type PermissionPage = {
   pageKey: string;
   pageName: string;
+  path?: string;
   actions: PermissionAction[];
 };
 
@@ -68,7 +69,24 @@ export type AccessAssignmentRecord = {
 /*
  * This function is used to define the accessControlApi object.
 */
+export type EffectiveAccess = {
+  unrestricted: boolean;
+  roleId: number | null;
+  roleName: string | null;
+  permissions: Array<{
+    permissionId: number;
+    moduleKey: string;
+    pageKey: string;
+    pageName: string;
+    path: string;
+    actionKey: string;
+  }>;
+};
+
 export const accessControlApi = {
+  getMyAccess: () =>
+    api.get('/access-control/me').then((response) => unwrapApiData<EffectiveAccess>(response.data)),
+
   getMatrix: (roleId?: number) =>
     api
       .get('/access-control/matrix', { params: { roleId: roleId || undefined } })

@@ -5,6 +5,7 @@
  * @description This file contains the court dairy list page.
  */
 import { Ban, Gavel } from 'lucide-react';
+import { StatusValue } from '../../components/ui';
 import TxnListPage, { txnDate, txnStatus } from '../../components/transactions/TxnListPage';
 import { courtDairyApi, type CourtDairyRecord } from '../../services/courtDairyService';
 
@@ -25,6 +26,7 @@ const clip = (value: string | null | undefined, length = 60) => {
 export default function CourtDairyListPage() {
   return (
     <TxnListPage<CourtDairyRecord>
+      classic
       defaultDateRange="all"
       icon={<Gavel size={18} />}
       title="Court Dairy Particulars"
@@ -53,7 +55,7 @@ export default function CourtDairyListPage() {
         { header: 'Suit File No', render: (row) => row.suitFileNo || '—' },
         { header: 'Subscriber', render: (row) => row.subscriberName || '—' },
         { header: 'Chit Ref', render: (row) => row.chitReference || '—' },
-        { header: 'Case Status', render: (row) => row.caseStatus || '—' },
+        { header: 'Case Status', render: (row) => <StatusValue value={row.caseStatus} /> },
         { header: 'Next Hearing', render: (row) => txnDate(row.nextHearingDate) },
         {
           header: 'Stage / Remarks',

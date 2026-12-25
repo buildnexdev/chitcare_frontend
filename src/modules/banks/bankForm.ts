@@ -26,42 +26,14 @@ export const bankMoney = (value: number | null | undefined) =>
 /*
  * This function is used to define the bankSchema type.
 */
-export const bankSchema = (isEdit: boolean) =>
+export const bankSchema = () =>
   Yup.object({
     bankName: Yup.string().trim().required('Bank name is required'),
-    bankType: Yup.string().required('Bank type is required'),
-    accountHolderName: Yup.string().trim().required('Account holder name is required'),
-    accountType: Yup.string().required('Account type is required'),
     ifscCode: Yup.string()
       .trim()
       .required('IFSC code is required')
       .matches(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/, 'Enter a valid 11-character IFSC code'),
     bankBranchName: Yup.string().trim().required('Bank branch name is required'),
-    accountNumber: isEdit
-      ? Yup.string().trim()
-      : Yup.string().trim().required('Account number is required'),
-    confirmAccountNumber: Yup.string().when('accountNumber', {
-      is: (value: string) => Boolean(value && value.trim()),
-      then: (s) =>
-        s
-          .required('Confirm the account number')
-          .oneOf([Yup.ref('accountNumber')], 'Account numbers must match'),
-      otherwise: (s) => s.nullable(),
-    }),
-    pincode: Yup.string()
-      .trim()
-      .matches(/^\d{6}$/, { message: 'Enter a 6-digit pincode', excludeEmptyString: true }),
-    bankEmail: Yup.string().trim().email('Enter a valid email'),
-    branchIds: Yup.array().when('branchScope', {
-      is: 'Selected Branches',
-      then: (s) => s.min(1, 'Select at least one branch'),
-      otherwise: (s) => s,
-    }),
-    approvalLevel: Yup.string().when('approvalRequired', {
-      is: true,
-      then: (s) => s.required('Approval level is required'),
-      otherwise: (s) => s.nullable(),
-    }),
   });
 
 /*

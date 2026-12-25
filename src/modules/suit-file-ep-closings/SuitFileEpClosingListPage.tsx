@@ -23,6 +23,7 @@ const ENTRY_PATH = '/transactions/suite-file/ep-closing-entry';
 export default function SuitFileEpClosingListPage() {
   return (
     <TxnListPage<SuitFileEpClosingRecord>
+      classic
       defaultDateRange="all"
       icon={<FolderCheck size={18} />}
       title="E.P Closings"

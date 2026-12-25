@@ -5,6 +5,8 @@
  * @description This file contains the app.
  */
 import { NotificationHost } from './components/ui';
+import SessionConflictModal from './modules/auth/SessionConflictModal';
+import { PermissionProvider } from './permissions/PermissionContext';
 import AppRoutes from './routes';
 
 /*
@@ -13,7 +15,10 @@ import AppRoutes from './routes';
 export default function App() {
   return (
     <>
-      <AppRoutes />
+      <PermissionProvider>
+        <AppRoutes />
+      </PermissionProvider>
+      <SessionConflictModal />
       <NotificationHost />
     </>
   );

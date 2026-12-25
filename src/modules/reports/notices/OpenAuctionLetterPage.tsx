@@ -165,6 +165,7 @@ export default function OpenAuctionLetterPage() {
         </div>
       </div>
       <NoticeActions
+        letters={letters}
         loading={loading}
         canPrint={letters.length > 0}
         onExportPdf={() => exportLettersPdf('Open Auction Letter', letters)}

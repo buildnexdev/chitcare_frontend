@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { agentApi, type AgentDetail } from '../../services/agentService';
+import { StatusBadge, StatusValue } from '../../components/ui';
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
@@ -276,7 +277,7 @@ export default function AgentProfilePage() {
                       <td>{member.memberCode}</td>
                       <td>{member.memberName}</td>
                       <td>{member.mobileNumber}</td>
-                      <td>{member.status}</td>
+                      <td><StatusBadge>{member.status}</StatusBadge></td>
                       <td>{member.registrationDate ?? '-'}</td>
                     </tr>
                   ))
@@ -309,7 +310,7 @@ export default function AgentProfilePage() {
                     <tr key={group.groupId}>
                       <td>{group.groupCode}</td>
                       <td>{group.groupName}</td>
-                      <td>{group.groupStatus}</td>
+                      <td><StatusBadge>{group.groupStatus}</StatusBadge></td>
                       <td>{group.groupStartDate ?? '-'}</td>
                     </tr>
                   ))
@@ -402,7 +403,7 @@ export default function AgentProfilePage() {
                     <tr key={doc.documentId}>
                       <td>{doc.documentType}</td>
                       <td>{doc.fileName}</td>
-                      <td>{doc.status}</td>
+                      <td><StatusBadge>{doc.status}</StatusBadge></td>
                       <td>{doc.uploadedAt ?? '-'}</td>
                     </tr>
                   ))
@@ -433,8 +434,8 @@ export default function AgentProfilePage() {
                 ) : (
                   detail.statusHistory.map((item) => (
                     <tr key={item.historyId}>
-                      <td>{item.fromStatus ?? '-'}</td>
-                      <td>{item.toStatus}</td>
+                      <td><StatusValue value={item.fromStatus} /></td>
+                      <td><StatusValue value={item.toStatus} /></td>
                       <td>{item.remarks ?? '-'}</td>
                       <td>{item.changedAt ?? '-'}</td>
                     </tr>

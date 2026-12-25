@@ -1,0 +1,239 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@500;600;700;800&display=swap");
+
+/* The app is zoomed to 85%, so 100vw/100vh only cover part of the window. */
+html:has(.session-setup-page),
+html:has(.session-setup-page) body,
+html:has(.session-setup-page) #root {
+  background: #040a16;
+  overflow: hidden;
+}
+
+.session-setup-page {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(100vw / 0.85);
+  height: calc(100vh / 0.85);
+  height: calc(100dvh / 0.85);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #040a16;
+  color: #e8eefc;
+  font-family: Manrope, "Segoe UI", sans-serif;
+}
+
+.session-setup-page .page-watermark {
+  z-index: 4;
+}
+
+.session-setup-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+}
+
+.session-setup-visual {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.session-setup-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.session-setup-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(4, 10, 22, 0.28) 0%, rgba(4, 10, 22, 0.55) 100%),
+    linear-gradient(180deg, rgba(4, 10, 22, 0.2) 0%, rgba(4, 10, 22, 0.78) 100%);
+}
+
+.session-setup-copy {
+  position: absolute;
+  left: clamp(28px, 5vw, 64px);
+  right: clamp(28px, 5vw, 64px);
+  bottom: clamp(28px, 6vh, 72px);
+  z-index: 2;
+  max-width: 560px;
+}
+
+.session-setup-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  object-position: center 9%;
+  border-radius: 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.session-setup-kicker {
+  margin: 0 0 8px;
+  color: #60a5fa;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.session-setup-copy h1 {
+  margin: 0 0 12px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+  line-height: 1.12;
+  color: #fff;
+}
+
+.session-setup-copy p:last-child {
+  margin: 0;
+  color: #dbe7fb;
+  font-size: 1rem;
+  line-height: 1.55;
+  max-width: 42ch;
+}
+
+.session-setup-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 28px 24px;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(59, 130, 246, 0.18), transparent 40%),
+    rgba(7, 16, 31, 0.82);
+}
+
+.session-setup-card {
+  width: min(420px, 100%);
+  padding: 28px 26px 24px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(20, 36, 66, 0.92), rgba(9, 18, 36, 0.96));
+  border: 1px solid rgba(147, 197, 253, 0.2);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.session-setup-card h2 {
+  margin: 0 0 6px;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.7rem;
+  color: #fff;
+}
+
+.session-setup-lead {
+  margin: 0 0 18px;
+  color: #94a3b8;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.session-setup-loading {
+  padding: 18px 0 8px;
+}
+
+.session-setup-form {
+  display: grid;
+  gap: 14px;
+}
+
+.session-setup-field {
+  display: grid;
+  gap: 6px;
+}
+
+.session-setup-field span {
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.session-setup-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(147, 197, 253, 0.24);
+  border-radius: 10px;
+  background: #0b1730;
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+.session-setup-field select:focus {
+  border-color: #60a5fa;
+  outline: 2px solid rgba(96, 165, 250, 0.2);
+}
+
+.session-setup-field select:disabled {
+  color: #94a3b8;
+}
+
+.session-setup-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.session-setup-meta p {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(147, 197, 253, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.session-setup-meta span {
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.session-setup-meta strong {
+  color: #fff;
+  font-size: 0.84rem;
+}
+
+.session-setup-next {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #e8c547;
+  color: #0b1d37;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.session-setup-next:hover {
+  background: #f0d36a;
+}
+
+.session-setup-next:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .session-setup-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 220px minmax(0, 1fr);
+  }
+
+  .session-setup-copy h1 {
+    font-size: 1.5rem;
+  }
+}

@@ -1,0 +1,211 @@
+/* Enrollment entry input layout matched to New Member Entry. */
+
+.app-content:has(.enrollment-entry-page) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.content-panel:has(.enrollment-entry-page) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: auto;
+}
+
+.enrollment-entry-page .cg-entry-form {
+  overflow: auto;
+}
+
+.enrollment-entry-page .cg-entry-grid {
+  gap: 3px 16px;
+  padding: 4px 8px 6px;
+}
+
+.enrollment-entry-page .cg-entry-col {
+  gap: 3px;
+}
+
+.enrollment-entry-page .cg-entry-row {
+  grid-template-columns: 148px 8px minmax(0, 1fr);
+  gap: 4px;
+  min-height: 28px;
+  width: 100%;
+}
+
+.enrollment-entry-page .cg-entry-label {
+  text-align: left;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.enrollment-entry-page .cg-entry-control,
+.enrollment-entry-page .cg-entry-control.enrollment-entry-inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  max-width: none;
+}
+
+.enrollment-entry-page .cg-entry-control {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.enrollment-entry-page .cg-entry-control > input,
+.enrollment-entry-page .cg-entry-control > select,
+.enrollment-entry-page .cg-entry-control > textarea {
+  width: 100%;
+}
+
+.enrollment-entry-page .cg-entry-check {
+  justify-content: flex-start;
+}
+
+.enrollment-entry-page .cg-entry-check-text {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.enrollment-entry-inline .cg-entry-check {
+  flex: 0 0 auto;
+}
+
+.enrollment-entry-inline input[type='date'],
+.enrollment-entry-inline select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.enrollment-entry-page .cg-entry-form input[type='text'],
+.enrollment-entry-page .cg-entry-form input[type='number'],
+.enrollment-entry-page .cg-entry-form input[type='date'],
+.enrollment-entry-page .cg-entry-form select,
+.enrollment-entry-page .cg-entry-form textarea {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  text-align: left;
+  box-shadow: none;
+  outline: none;
+}
+
+.enrollment-entry-page .cg-entry-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-left: 8px;
+  padding-right: 24px;
+  text-align: left;
+  text-align-last: left;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+}
+
+.enrollment-entry-page .cg-entry-form textarea {
+  height: 28px;
+  resize: none;
+  line-height: 26px;
+}
+
+.enrollment-entry-page .cg-entry-form input:not([type='checkbox']):not([type='radio']):hover,
+.enrollment-entry-page .cg-entry-form select:hover,
+.enrollment-entry-page .cg-entry-form textarea:hover {
+  border-color: #64748b;
+  background: #ffffff;
+}
+
+.enrollment-entry-page .cg-entry-form input:not([type='checkbox']):not([type='radio']):focus,
+.enrollment-entry-page .cg-entry-form select:focus,
+.enrollment-entry-page .cg-entry-form textarea:focus {
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.enrollment-entry-page .cg-entry-form input:disabled,
+.enrollment-entry-page .cg-entry-form select:disabled,
+.enrollment-entry-page .cg-entry-form textarea:disabled {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+.enrollment-entry-radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  width: 100%;
+  min-height: 28px;
+}
+
+.enrollment-entry-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.enrollment-entry-page .cg-entry-form input[type='radio'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #2563eb;
+}
+
+.enrollment-entry-page .cg-entry-actions {
+  flex: 0 0 auto;
+  background: #ffffff;
+}
+
+.enrollment-entry-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+  text-align: left;
+}
+
+@media (max-width: 1100px) {
+  .enrollment-entry-page .cg-entry-row {
+    grid-template-columns: 132px 8px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .content-panel:has(.enrollment-entry-page),
+  .enrollment-entry-page,
+  .enrollment-entry-page .cg-entry-form {
+    overflow: auto;
+  }
+
+  .enrollment-entry-page .cg-entry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .enrollment-entry-page .cg-entry-grid::before {
+    display: none;
+  }
+}

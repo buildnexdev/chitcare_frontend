@@ -11,6 +11,7 @@ import {
   findMenuParentLabel,
   findMenuSection,
 } from '../../config/appMenu';
+import { isFingerprintComplete } from '../../modules/auth/fingerprintGate';
 import { useAppSelector } from '../../store/hooks';
 import Header from './Header';
 import Sidebar from './Sidebar';
@@ -36,6 +37,10 @@ export default function AppLayout() {
     return <Navigate to="/login" replace />;
   }
 
+  if (!isFingerprintComplete(token)) {
+    return <Navigate to="/fingerprint" replace />;
+  }
+
   const leaf = findMenuLeaf(location.pathname);
   const section = findMenuSection(location.pathname);
   const title =
@@ -44,7 +49,7 @@ export default function AppLayout() {
       : leaf?.label ?? section?.label ?? 'Dashboard';
   const breadcrumb =
     location.pathname.endsWith('/new')
-      ? 'HR Management'
+      ? 'Human Resource'
       : findMenuParentLabel(location.pathname) ?? section?.label;
 
   return (
@@ -69,7 +74,7 @@ export default function AppLayout() {
         />
 
         <div className="app-content">
-          <div className="content-panel">
+          <div className="content-panel" key={location.pathname}>
             <Outlet />
           </div>
         </div>

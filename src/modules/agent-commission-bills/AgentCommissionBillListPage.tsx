@@ -53,6 +53,7 @@ export default function AgentCommissionBillListPage() {
 
   return (
     <TxnListPage<AgentCommissionBillRecord>
+      classic
       icon={<ReceiptText size={18} />}
       title="Agent Commission Bills"
       entityLabel="commission bill"

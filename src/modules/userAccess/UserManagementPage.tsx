@@ -28,6 +28,8 @@ import {
   type AccessUserFormValues,
   type AccessUserRecord,
 } from '../../services/accessUserService';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { StatusBadge } from '../../components/ui';
 import '../../styles/employee-form.css';
 import '../../styles/employee-list.css';
 
@@ -164,6 +166,11 @@ export default function UserManagementPage() {
     }
   };
 
+  const uniqueCode = useEntryUniqueCode(
+    panelOpen && panelMode === 'create' ? 'staff' : undefined,
+    editing?.employeeId
+  );
+
   const initialValues: AccessUserFormValues = editing
     ? {
         employeeName: editing.employeeName ?? '',
@@ -177,7 +184,7 @@ export default function UserManagementPage() {
         defaultBranchId: editing.defaultBranchId ? String(editing.defaultBranchId) : '',
         status: editing.status,
       }
-    : emptyAccessUserForm();
+    : { ...emptyAccessUserForm(), employeeId: uniqueCode.code };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -272,13 +279,7 @@ export default function UserManagementPage() {
                   <td>{record.mobileNumber || '-'}</td>
                   <td>{record.defaultBranchName || '-'}</td>
                   <td>
-                    <span
-                      className={`badge ${
-                        record.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'
-                      }`}
-                    >
-                      {record.status}
-                    </span>
+                    <StatusBadge>{record.status}</StatusBadge>
                   </td>
                   <td className="text-end">
                     <div className="role-table-actions">
@@ -372,6 +373,7 @@ export default function UserManagementPage() {
               </p>
             </div>
           </div>
+          <EntryUniqueCode label="Staff Code" value={editing?.employeeId || uniqueCode.code} />
           <button
             type="button"
             className="btn btn-sm btn-light branch-offcanvas-close"

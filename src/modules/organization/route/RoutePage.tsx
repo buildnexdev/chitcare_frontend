@@ -33,6 +33,8 @@ import {
   type RouteFormValues,
   type RouteRecord,
 } from '../../../services/routeService';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../../components/layout/EntryUniqueCode';
+import { StatusBadge } from '../../../components/ui';
 import '../../../styles/employee-form.css';
 import '../../../styles/employee-list.css';
 
@@ -224,6 +226,11 @@ export default function RoutePage() {
     }
   };
 
+  const uniqueCode = useEntryUniqueCode(
+    panelOpen && panelMode === 'create' ? 'orgRoute' : undefined,
+    editing?.routeCode
+  );
+
   const initialValues: RouteFormValues = editing
     ? {
         routeCode: editing.routeCode ?? '',
@@ -248,7 +255,7 @@ export default function RoutePage() {
           .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
           .map((item) => String(item.areaId)),
       }
-    : emptyRouteForm();
+    : { ...emptyRouteForm(), routeCode: uniqueCode.code };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const panelTitle =
@@ -363,13 +370,7 @@ export default function RoutePage() {
                     </td>
                     <td>{formatDuration(record.estimatedDuration)}</td>
                     <td>
-                      <span
-                        className={`badge ${
-                          record.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'
-                        }`}
-                      >
-                        {record.status}
-                      </span>
+                      <StatusBadge>{record.status}</StatusBadge>
                     </td>
                     <td>
                       <div className="d-flex justify-content-end gap-2">
@@ -465,6 +466,7 @@ export default function RoutePage() {
               </p>
             </div>
           </div>
+          <EntryUniqueCode label="Route Code" value={editing?.routeCode || uniqueCode.code} />
           <button
             type="button"
             className="btn btn-sm btn-light branch-offcanvas-close"

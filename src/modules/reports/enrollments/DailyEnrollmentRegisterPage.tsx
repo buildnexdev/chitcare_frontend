@@ -15,8 +15,8 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
-import { CalendarDays, ClipboardList, SlidersHorizontal } from 'lucide-react';
-import { exportReportExcel, exportReportPdf, type ReportExportInput } from './reportExport';
+import { CalendarDays } from 'lucide-react';
+import { exportReportExcel, exportReportPdf, sendReportWhatsApp, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
@@ -157,7 +157,7 @@ export default function DailyEnrollmentRegisterPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Daily Enroll Report Register"
         description="Group-wise enrollment position for a branch on a selected date."
@@ -166,15 +166,10 @@ export default function DailyEnrollmentRegisterPage() {
         backLabel={nav ? `Back to ${nav.backLabel}` : 'Back'}
       />
 
-      <ReportCard
-        title="Report Filters"
-        subtitle="Choose branch, date and options, then generate the register."
-        icon={SlidersHorizontal}
-        className="d-print-none"
-      >
+      <ReportCard className="d-print-none">
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}
 
-        <div className="row g-3">
+        <div className="row g-2 daily-enroll-filters">
           <div className="col-lg-4 col-md-6">
             <label className="form-label small mb-1">
               <span className="text-danger">*</span> Branch
@@ -266,6 +261,7 @@ export default function DailyEnrollmentRegisterPage() {
           canPrint={generated && !loading && rows.length > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -273,16 +269,7 @@ export default function DailyEnrollmentRegisterPage() {
       </ReportCard>
 
       {generated ? (
-        <ReportCard
-          title="Daily Enrollment Register Report"
-          subtitle={
-            <>
-              Branch <strong>{branchName || '—'}</strong> · Date{' '}
-              <strong>{formatDate(date)}</strong> · {reportOrder} order · {reportChoice}
-            </>
-          }
-          icon={ClipboardList}
-        >
+        <ReportCard>
           {!loading && rows.length > 0 ? (
             <div className="rpt-stats">
               <ReportStat label="Groups" value={rows.length} />

@@ -26,6 +26,7 @@ const pledgeTotal = (row: ChitPledgeRecord) =>
 export default function ChitPledgeListPage() {
   return (
     <TxnListPage<ChitPledgeRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Chit Pledge Information"
       entityLabel="chit pledge"

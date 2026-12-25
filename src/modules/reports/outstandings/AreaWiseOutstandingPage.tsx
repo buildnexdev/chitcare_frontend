@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPinned, SlidersHorizontal, Wallet } from 'lucide-react';
-import { PageHeader } from '../../../components/ui';
+import { PageHeader, StatusBadge } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   outstandingReportApi,
@@ -18,7 +18,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -179,7 +179,7 @@ export default function AreaWiseOutstandingPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="Area Wise Outstanding"
         description="Group-wise dues of members living in a selected area."
@@ -248,6 +248,7 @@ export default function AreaWiseOutstandingPage() {
           canPrint={generated && !loading && memberCount > 0}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -311,7 +312,7 @@ export default function AreaWiseOutstandingPage() {
                           {row.address ? <div className="small text-muted">{row.address}</div> : null}
                         </td>
                         <td>
-                          <span className="rpt-pill">{row.status}</span>
+                          <StatusBadge>{row.status}</StatusBadge>
                         </td>
                         <td>{row.inst}</td>
                         <td className="text-end">{money(row.prevDue)}</td>

@@ -5,27 +5,15 @@
  * @description This file contains the chit pledge form page for the chit pledges.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import {
-  HandCoins,
-  Layers,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Ticket,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { HandCoins, Layers, Ticket } from 'lucide-react';
+import { useRef, useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -38,7 +26,14 @@ import {
   type ChitPledgeLine,
 } from '../../services/chitPledgeService';
 import { memberReceiptApi, type GroupMemberOption } from '../../services/memberReceiptService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import {
   MAX_AMOUNT,
   money,
@@ -97,6 +92,8 @@ export default function ChitPledgeFormPage() {
   const navigate = useNavigate();
   const pledgeId = id ? Number(id) : null;
   const isEdit = pledgeId !== null && !Number.isNaN(pledgeId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<ChitPledgeFormValues>(emptyChitPledgeForm());
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -308,104 +305,150 @@ export default function ChitPledgeFormPage() {
     if (name) patch({ holderSubscriberName: name });
   };
 
+
+  const resetForNew = async (values: ChitPledgeFormValues, helpers: FormikHelpers<ChitPledgeFormValues>) => {
+    const blank = emptyChitPledgeForm();
+    const next: ChitPledgeFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      pledgeDate: values.pledgeDate || blank.pledgeDate,
+    };
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setTickets([]);
+    setPreviewError(null);
+    setEditIndex(null);
+  };
+
   const handleSubmit = async (
     values: ChitPledgeFormValues,
     helpers: FormikHelpers<ChitPledgeFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildChitPledgePayload(values);
       if (isEdit && pledgeId) {
         await chitPledgeApi.update(pledgeId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Chit pledge updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Chit pledge updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await chitPledgeApi.create(payload);
-      navigate(LIST_PATH, {
-        state: { flash: `Chit pledge saved for ${values.subscriberName}.` },
-      });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `Chit pledge saved for ${values.subscriberName}.`,
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save chit pledge.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
-  return (
-    <MasterFormShell
-      icon={<HandCoins size={18} />}
-      title={isEdit ? 'Edit Chit Pledge Information' : 'New Chit Pledge Information'}
-      subtitle="Transactions → Guarantors → Chit Pledge Information Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={editSchema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, submitCount, setValues, isSubmitting, status }) => {
-            const invalid = (name: keyof ChitPledgeFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<ChitPledgeFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const editLine = (next: Partial<ChitPledgeFormValues>) => {
-              patch(next);
-              setLineError(null);
-            };
-            const totalValue = values.lines.reduce(
-              (sum, row) => sum + Number(row.pledgeValue || 0),
-              0
-            );
-            const group = allGroups.find((item) => String(item.groupId) === values.groupId);
-            const branch = branches.find((item) => String(item.branchID) === values.branchId);
-            const linesError =
-              submitCount > 0 && typeof errors.lines === 'string' ? errors.lines : null;
+  const title = isEdit ? 'Edit Chit Pledge Information' : 'Chit Pledge Information';
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Ticket size={15} />} title="Subscriber">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading chit pledge…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={editSchema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, errors, submitCount, setValues, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<ChitPledgeFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const editLine = (next: Partial<ChitPledgeFormValues>) => {
+            patch(next);
+            setLineError(null);
+          };
+          const totalValue = values.lines.reduce((sum, row) => sum + Number(row.pledgeValue || 0), 0);
+          const group = allGroups.find((item) => String(item.groupId) === values.groupId);
+          const linesError =
+            submitCount > 0 && typeof errors.lines === 'string' ? errors.lines : null;
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <HandCoins size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="chitPledge" label="Pledge Code" recordId={pledgeId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {previewError ? <div className="cg-entry-alert">{previewError}</div> : null}
+              {holderPreviewError ? <div className="cg-entry-alert">{holderPreviewError}</div> : null}
+
+              <div className="rc-surety-stack">
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <Ticket size={15} aria-hidden="true" />
+                    Subscriber Selection
+                  </h3>
+                  <div className="rc-surety-grid">
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Branch" required>
+                        <Field
+                          as="select"
+                          name="branchId"
+                          disabled={isEdit}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            patch({
+                              branchId: event.target.value,
+                              groupId: '',
+                              ticketNumber: '',
+                              subscriberName: '',
+                            });
+                            setTickets([]);
+                            setPreviewError(null);
+                          }}
+                        >
+                          <option value="">Select branch</option>
+                          {branches.map((item) => (
+                            <option key={item.branchID} value={String(item.branchID)}>
+                              {item.branchName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="branchId" />
+                      </EntryRow>
+                      <EntryRow label="Chit Reference" required>
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              patch({
-                                branchId: event.target.value,
-                                groupId: '',
-                                ticketNumber: '',
-                                subscriberName: '',
-                              });
-                              setTickets([]);
-                              setPreviewError(null);
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((item) => (
-                              <option key={item.branchID} value={String(item.branchID)}>
-                                {item.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="groupId">Group</ReqLabel>
-                          <Field
-                            as="select"
-                            id="groupId"
                             name="groupId"
                             disabled={isEdit || !values.branchId}
-                            className={`form-select${invalid('groupId')}`}
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               patch({ groupId, ticketNumber: '', subscriberName: '' });
@@ -418,116 +461,124 @@ export default function ChitPledgeFormPage() {
                             </option>
                             {groupsForBranch(values.branchId).map((item) => (
                               <option key={item.groupId} value={String(item.groupId)}>
-                                {item.groupCode} — {item.groupName}
+                                {item.groupCode}
                               </option>
                             ))}
                           </Field>
-                          <MasterFieldError name="groupId" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="ticketNumber">Ticket</ReqLabel>
-                          <Field
-                            as="select"
-                            id="ticketNumber"
-                            name="ticketNumber"
-                            disabled={isEdit || !values.groupId || loadingTickets}
-                            className={`form-select${invalid('ticketNumber')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const ticketNumber = event.target.value;
-                              patch({ ticketNumber, subscriberName: '' });
-                              void loadSubscriberPreview(
-                                values.branchId,
-                                values.groupId,
-                                ticketNumber,
-                                patch
-                              );
-                            }}
-                          >
-                            <option value="">
-                              {!values.groupId
-                                ? 'Select group first'
-                                : loadingTickets
-                                  ? 'Loading tickets…'
-                                  : tickets.length
-                                    ? 'Select ticket'
-                                    : 'No tickets in this group'}
-                            </option>
-                            {values.ticketNumber &&
-                            !tickets.some(
-                              (t) => (t.ticketNumber || t.chitNumber) === values.ticketNumber
-                            ) ? (
-                              <option value={values.ticketNumber}>{values.ticketNumber}</option>
-                            ) : null}
+                          <Field name="ticketNumber">
+                            {({
+                              field,
+                            }: {
+                              field: {
+                                name: string;
+                                value: string;
+                                onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+                                onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                              };
+                            }) => (
+                              <input
+                                {...field}
+                                type="text"
+                                disabled={isEdit || !values.groupId || loadingTickets}
+                                aria-label="Ticket number"
+                                list="chit-pledge-tickets"
+                                onChange={(event) => {
+                                  field.onChange(event);
+                                  patch({ ticketNumber: event.target.value, subscriberName: '' });
+                                  void loadSubscriberPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                                onBlur={(event) => {
+                                  field.onBlur(event);
+                                  void loadSubscriberPreview(
+                                    values.branchId,
+                                    values.groupId,
+                                    event.target.value,
+                                    patch
+                                  );
+                                }}
+                              />
+                            )}
+                          </Field>
+                          <datalist id="chit-pledge-tickets">
                             {tickets.map((ticket) => {
                               const value = ticket.ticketNumber || ticket.chitNumber || '';
-                              return value ? (
-                                <option key={ticket.groupMemberId} value={value}>
-                                  {value} — {ticket.subscriberName}
-                                </option>
-                              ) : null;
+                              return value ? <option key={ticket.groupMemberId} value={value} /> : null;
                             })}
-                          </Field>
-                          <MasterFieldError name="ticketNumber" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="subscriberName">Subscriber</ReqLabel>
-                          <Field
-                            id="subscriberName"
-                            name="subscriberName"
-                            maxLength={NAME_MAX}
-                            placeholder={loadingPreview ? 'Loading…' : 'Filled from ticket'}
-                            className={`form-control${invalid('subscriberName')}`}
-                          />
-                          <MasterFieldError name="subscriberName" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="pledgeDate">Pledge Date</ReqLabel>
-                          <Field
-                            id="pledgeDate"
-                            name="pledgeDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('pledgeDate')}`}
-                          />
-                          <MasterFieldError name="pledgeDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="pledgeType">Pledge Type</ReqLabel>
-                          <Field
-                            as="select"
-                            id="pledgeType"
-                            name="pledgeType"
-                            className={`form-select${invalid('pledgeType')}`}
-                          >
-                            {PLEDGE_TYPES.map((type) => (
-                              <option key={type} value={type}>
-                                {type}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="pledgeType" />
-                        </div>
-                        {previewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{previewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
+                          </datalist>
+                        </span>
+                        <EntryError name="groupId" />
+                        <EntryError name="ticketNumber" />
+                      </EntryRow>
+                      <EntryRow label="Subscriber" required>
+                        <Field
+                          name="subscriberName"
+                          maxLength={NAME_MAX}
+                          placeholder={loadingPreview ? 'Loading…' : 'Filled from ticket'}
+                        />
+                        <EntryError name="subscriberName" />
+                      </EntryRow>
+                    </div>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Pledge Date" required>
+                        <DateField name="pledgeDate" />
+                        <EntryError name="pledgeDate" />
+                      </EntryRow>
+                      <EntryRow label="Pledge Type" required>
+                        <Field as="select" name="pledgeType">
+                          {PLEDGE_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                              {type}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="pledgeType" />
+                      </EntryRow>
+                    </div>
+                  </div>
+                  <p className="rc-surety-note">
+                    Pledge Type means what type of surety is produced by SB
+                  </p>
+                </section>
 
-                    <MasterSection
-                      icon={<Layers size={15} />}
-                      title="Pledges"
-                      hint="Pick the pledged chit by group and Chit No to auto-fill the holder, or type the holder name."
-                    >
-                      <div className="row g-2 g-md-3 align-items-end">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="holderGroupId">Group</ReqLabel>
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <Layers size={15} aria-hidden="true" />
+                    Pledge Selection
+                  </h3>
+                  <div className="rc-surety-grid">
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Subscriber">
+                        <Field
+                          name="holderSubscriberName"
+                          maxLength={NAME_MAX}
+                          placeholder={resolvingHolder ? 'Looking up…' : 'Subscriber holding the pledge'}
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            editLine({ holderSubscriberName: event.target.value })
+                          }
+                        />
+                      </EntryRow>
+                      <EntryRow label="Pledge Value" required>
+                        <Field
+                          name="linePledgeValue"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            editLine({ linePledgeValue: sanitizeMoney(event.target.value) })
+                          }
+                        />
+                      </EntryRow>
+                    </div>
+                    <div className="cg-entry-col rc-refund-form">
+                      <EntryRow label="Chit Reference">
+                        <span className="rc-group-ticket">
                           <Field
                             as="select"
-                            id="holderGroupId"
                             name="holderGroupId"
-                            className="form-select"
                             onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                               const groupId = event.target.value;
                               editLine({
@@ -539,264 +590,184 @@ export default function ChitPledgeFormPage() {
                             <option value="">Select group</option>
                             {allGroups.map((item) => (
                               <option key={item.groupId} value={String(item.groupId)}>
-                                {item.groupCode} — {item.groupName}
+                                {item.groupCode}
                               </option>
                             ))}
                           </Field>
-                        </div>
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="holderGroupCode">Group Code</ReqLabel>
                           <Field
-                            id="holderGroupCode"
-                            name="holderGroupCode"
-                            maxLength={TICKET_MAX}
-                            placeholder="Code"
-                            className="form-control"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              editLine({ holderGroupCode: event.target.value, holderGroupId: '' })
-                            }
-                          />
-                        </div>
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="holderTicket">Chit No</ReqLabel>
-                          <Field
-                            id="holderTicket"
                             name="holderTicket"
                             maxLength={TICKET_MAX}
-                            className="form-control"
                             onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              editLine({ holderTicket: event.target.value.replace(/[^A-Za-z0-9/-]/g, '') })
+                              editLine({
+                                holderTicket: event.target.value.replace(/[^A-Za-z0-9/-]/g, ''),
+                              })
                             }
                             onBlur={() => void lookupHolder(values, patch)}
                           />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="holderSubscriberName">Holder Name</ReqLabel>
-                          <Field
-                            id="holderSubscriberName"
-                            name="holderSubscriberName"
-                            maxLength={NAME_MAX}
-                            placeholder={resolvingHolder ? 'Looking up…' : 'Subscriber holding the pledge'}
-                            className="form-control"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              editLine({ holderSubscriberName: event.target.value })
-                            }
-                          />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="linePledgeValue">Pledge Value</ReqLabel>
-                          <Field
-                            id="linePledgeValue"
-                            name="linePledgeValue"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            className="form-control"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              editLine({ linePledgeValue: sanitizeMoney(event.target.value) })
-                            }
-                          />
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel htmlFor="lineDetail">Detail</ReqLabel>
-                          <Field
-                            id="lineDetail"
-                            name="lineDetail"
-                            maxLength={DETAIL_MAX}
-                            className="form-control"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              editLine({ lineDetail: event.target.value })
-                            }
-                          />
-                        </div>
-                        {lineError ? (
-                          <div className="col-12 mt-1">
-                            <div className="gr-field-error">{lineError}</div>
-                          </div>
-                        ) : null}
-                        <div className="col-12 d-flex flex-wrap justify-content-end gap-2">
-                          <button
-                            type="button"
-                            className="sc-btn sc-btn--soft-primary"
-                            disabled={resolvingHolder}
-                            onClick={() => void addPledgeLine(values, patch)}
-                          >
-                            {editIndex !== null ? <Pencil size={15} /> : <Plus size={15} />}
-                            {editIndex !== null ? 'Update Pledge' : 'Add Pledge'}
-                          </button>
-                          <button
-                            type="button"
-                            className="sc-btn sc-btn--ghost"
-                            onClick={() => resetLineInputs(patch)}
-                          >
-                            <RotateCcw size={15} />
-                            Clear
-                          </button>
-                        </div>
-                        {holderPreviewError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{holderPreviewError}</div>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="cg-table-wrap rc-lines-wrap mt-3">
-                        <table className="cg-table enr-table rc-lines-table" style={{ minWidth: 0 }}>
-                          <thead>
-                            <tr>
-                              <th className="is-center">#</th>
-                              <th>Pledge Date</th>
-                              <th>Holder</th>
-                              <th>Chit Ref.</th>
-                              <th>Detail</th>
-                              <th className="is-num">Pledge Value</th>
-                              <th>Type</th>
-                              <th className="is-center">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {!values.lines.length ? (
-                              <tr className={linesError ? 'rc-line-error' : undefined}>
-                                <td colSpan={8} className="cg-table-state">
-                                  No pledges added yet.
-                                </td>
-                              </tr>
-                            ) : (
-                              values.lines.map((row, index) => {
-                                const ref = [groupLabel(row.holderGroupId, row.holderGroupCode), row.holderTicket]
-                                  .filter(Boolean)
-                                  .join(' / ');
-                                return (
-                                  <tr
-                                    key={`${row.holderName}-${index}`}
-                                    className={editIndex === index ? 'table-active' : undefined}
-                                  >
-                                    <td className="is-center">{index + 1}</td>
-                                    <td>{formatDate(row.pledgeDate)}</td>
-                                    <td className="fw-semibold">{row.holderName}</td>
-                                    <td>{ref || '—'}</td>
-                                    <td>{row.detail || '—'}</td>
-                                    <td className="is-num">{money(row.pledgeValue)}</td>
-                                    <td>{row.pledgeType || 'Chit'}</td>
-                                    <td className="is-center text-nowrap">
-                                      <button
-                                        type="button"
-                                        className="cg-action-btn is-edit me-1"
-                                        title="Edit pledge"
-                                        onClick={() => {
-                                          setEditIndex(index);
-                                          setLineError(null);
-                                          setHolderPreviewError(null);
-                                          patch({
-                                            holderSubscriberName: row.holderName,
-                                            holderGroupId: row.holderGroupId ? String(row.holderGroupId) : '',
-                                            holderGroupCode:
-                                              row.holderGroupCode || groupLabel(row.holderGroupId) || '',
-                                            holderTicket: row.holderTicket || '',
-                                            lineDetail: row.detail || '',
-                                            linePledgeValue:
-                                              row.pledgeValue != null ? String(row.pledgeValue) : '',
-                                          });
-                                        }}
-                                      >
-                                        <Pencil size={14} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="cg-action-btn is-close"
-                                        title="Remove pledge"
-                                        onClick={() => {
-                                          const lines = values.lines.filter((_, i) => i !== index);
-                                          if (editIndex === index) {
-                                            patch({ lines, ...clearedLine });
-                                            resetLineState();
-                                            return;
-                                          }
-                                          patch({ lines });
-                                          if (editIndex !== null && editIndex > index)
-                                            setEditIndex(editIndex - 1);
-                                        }}
-                                      >
-                                        <Trash2 size={14} />
-                                      </button>
-                                    </td>
-                                  </tr>
-                                );
-                              })
-                            )}
-                          </tbody>
-                          {values.lines.length > 1 ? (
-                            <tfoot>
-                              <tr>
-                                <th colSpan={5}>Total</th>
-                                <th className="is-num">{money(totalValue)}</th>
-                                <th colSpan={2} />
-                              </tr>
-                            </tfoot>
-                          ) : null}
-                        </table>
-                      </div>
-                      {linesError ? <div className="gr-field-error">{linesError}</div> : null}
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
                         </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {loadingPreview
-                              ? 'Loading subscriber…'
-                              : values.subscriberName.trim() || 'No ticket selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {values.ticketNumber
-                              ? `${group?.groupCode || 'Group'} · Ticket ${values.ticketNumber}`
-                              : 'Pick a group and ticket to load the subscriber'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Pledges</span>
-                          <strong>{values.lines.length}</strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>Type</span>
-                          <strong>{values.pledgeType || 'Chit'}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Total Pledge Value</span>
-                        <strong>₹{money(totalValue)}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Branch</dt>
-                        <dd>{branch?.branchName || '—'}</dd>
-                        <dt>Group</dt>
-                        <dd>{group ? `${group.groupCode} — ${group.groupName}` : '—'}</dd>
-                        <dt>Pledge date</dt>
-                        <dd>{formatDate(values.pledgeDate)}</dd>
-                      </dl>
+                      </EntryRow>
+                      <EntryRow label="Detail">
+                        <Field
+                          name="lineDetail"
+                          maxLength={DETAIL_MAX}
+                          onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            editLine({ lineDetail: event.target.value })
+                          }
+                        />
+                      </EntryRow>
                     </div>
-                  </aside>
-                </div>
+                  </div>
+                  {lineError ? <div className="gr-field-error">{lineError}</div> : null}
+                  <div className="rc-surety-actions">
+                    <button
+                      type="button"
+                      disabled={resolvingHolder}
+                      onClick={() => void addPledgeLine(values, patch)}
+                    >
+                      {editIndex !== null ? 'Update Pledge' : 'Add Pledge'}
+                    </button>
+                    <button type="button" onClick={() => resetLineInputs(patch)}>
+                      Clear
+                    </button>
+                  </div>
+                </section>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Pledge' : 'Save Pledge'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <HandCoins size={15} aria-hidden="true" />
+                    Pledge Information
+                  </h3>
+                  <table className="rc-surety-table">
+                    <thead>
+                      <tr>
+                        <th>Operations</th>
+                        <th>Pledge Date</th>
+                        <th>Holder Name</th>
+                        <th>Detail</th>
+                        <th className="is-num">Pledge Value</th>
+                        <th>Pledge Type</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {!values.lines.length ? (
+                        <tr className={linesError ? 'rc-line-error' : undefined}>
+                          <td colSpan={6} className="cg-table-state">
+                            No pledges added yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        values.lines.map((row, index) => {
+                          const ref = [
+                            groupLabel(row.holderGroupId, row.holderGroupCode),
+                            row.holderTicket,
+                          ]
+                            .filter(Boolean)
+                            .join(' / ');
+                          return (
+                            <tr
+                              key={`${row.holderName}-${index}`}
+                              className={editIndex === index ? 'table-active' : undefined}
+                            >
+                              <td>
+                                <button
+                                  type="button"
+                                  className="rc-line-link"
+                                  onClick={() => {
+                                    setEditIndex(index);
+                                    setLineError(null);
+                                    setHolderPreviewError(null);
+                                    patch({
+                                      holderSubscriberName: row.holderName,
+                                      holderGroupId: row.holderGroupId ? String(row.holderGroupId) : '',
+                                      holderGroupCode:
+                                        row.holderGroupCode || groupLabel(row.holderGroupId) || '',
+                                      holderTicket: row.holderTicket || '',
+                                      lineDetail: row.detail || '',
+                                      linePledgeValue:
+                                        row.pledgeValue != null ? String(row.pledgeValue) : '',
+                                    });
+                                  }}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="rc-line-link"
+                                  onClick={() => {
+                                    const lines = values.lines.filter((_, i) => i !== index);
+                                    if (editIndex === index) {
+                                      patch({ lines, ...clearedLine });
+                                      resetLineState();
+                                      return;
+                                    }
+                                    patch({ lines });
+                                    if (editIndex !== null && editIndex > index)
+                                      setEditIndex(editIndex - 1);
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              </td>
+                              <td>{formatDate(row.pledgeDate)}</td>
+                              <td>{row.holderName}</td>
+                              <td>{row.detail || ref || '—'}</td>
+                              <td className="is-num">{money(row.pledgeValue)}</td>
+                              <td>{row.pledgeType || 'Chit'}</td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                    {values.lines.length > 1 ? (
+                      <tfoot>
+                        <tr>
+                          <th colSpan={4}>Total</th>
+                          <th className="is-num">{money(totalValue)}</th>
+                          <th />
+                        </tr>
+                      </tfoot>
+                    ) : null}
+                  </table>
+                  {linesError ? <div className="gr-field-error">{linesError}</div> : null}
+                </section>
+              </div>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip('Chit Pledge Information', [
+                    [
+                      'Branch',
+                      branches.find((row) => String(row.branchID) === values.branchId)?.branchName || '',
+                    ],
+                    ['Chit Reference', `${group?.groupCode || ''} ${values.ticketNumber}`.trim()],
+                    ['Subscriber', values.subscriberName],
+                    ['Pledge Date', formatDate(values.pledgeDate)],
+                    ['Pledge Type', values.pledgeType],
+                    [
+                      'Pledges',
+                      values.lines
+                        .map(
+                          (row) =>
+                            `${row.holderName} ${money(row.pledgeValue)} ${row.pledgeType || 'Chit'}`.trim()
+                        )
+                        .join(', '),
+                    ],
+                    ['Total', money(totalValue)],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }

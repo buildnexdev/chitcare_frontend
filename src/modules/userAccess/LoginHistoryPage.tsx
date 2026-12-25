@@ -4,16 +4,7 @@
  * @since 14/12/2026
  * @description This file contains the login history page for the user access.
  */
-import {
-  Eye,
-  FileDown,
-  FileSpreadsheet,
-  History,
-  ListFilter,
-  Monitor,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
+import { Eye, FileDown, FileSpreadsheet, History, RotateCcw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader, showNotification } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -35,6 +26,7 @@ import {
 } from '../reports/enrollments/reportShared';
 import { browserLabel, SecurityModal, SecurityPager, SecuritySearch } from './securityShared';
 import '../../styles/employee-list.css';
+import '../../styles/report-page.css';
 
 /*
  * This function is used to define the LookupState type.
@@ -238,22 +230,14 @@ export default function LoginHistoryPage() {
   const activeSessions = records.filter((row) => row.loginStatus === 'Success' && !row.logoutTime).length;
 
   return (
-    <div className="emp-list-page">
-      <PageHeader
-        title="Login History"
-        description="Who signed in, when, from where — including failed attempts. Read only."
-        icon={History}
-      />
+    <div className="emp-list-page rpt-page sec-log-page">
+      <PageHeader title="Login History" icon={History} />
 
-      <ReportCard
-        title="Filters"
-        subtitle="Narrow the history by user, branch, date range or status."
-        icon={ListFilter}
-      >
-        <div className="row g-3">
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="lh-user">User</label>
-            <select id="lh-user" className="form-select" value={filters.userId} onChange={(event) => setFilter('userId', event.target.value)}>
+      <ReportCard className="d-print-none">
+        <div className="sec-log-filters">
+          <label>
+            <span>User</span>
+            <select className="form-select" value={filters.userId} onChange={(event) => setFilter('userId', event.target.value)}>
               <option value="">All users</option>
               {lookups.users.map((user) => (
                 <option key={user.userId} value={String(user.userId)}>
@@ -261,10 +245,10 @@ export default function LoginHistoryPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <label className="form-label" htmlFor="lh-branch">Branch</label>
-            <select id="lh-branch" className="form-select" value={filters.branchId} onChange={(event) => setFilter('branchId', event.target.value)}>
+          </label>
+          <label>
+            <span>Branch</span>
+            <select className="form-select" value={filters.branchId} onChange={(event) => setFilter('branchId', event.target.value)}>
               <option value="">All branches</option>
               {lookups.branches.map((branch) => (
                 <option key={branch.branchId} value={String(branch.branchId)}>
@@ -272,18 +256,18 @@ export default function LoginHistoryPage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="col-lg-2 col-md-4 col-6">
-            <label className="form-label" htmlFor="lh-from">Date From</label>
-            <input id="lh-from" type="date" className="form-control" value={filters.dateFrom} onChange={(event) => setFilter('dateFrom', event.target.value)} />
-          </div>
-          <div className="col-lg-2 col-md-4 col-6">
-            <label className="form-label" htmlFor="lh-to">Date To</label>
-            <input id="lh-to" type="date" className="form-control" value={filters.dateTo} onChange={(event) => setFilter('dateTo', event.target.value)} />
-          </div>
-          <div className="col-lg-2 col-md-4">
-            <label className="form-label" htmlFor="lh-status">Status</label>
-            <select id="lh-status" className="form-select" value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
+          </label>
+          <label>
+            <span>Date From</span>
+            <input type="date" className="form-control" value={filters.dateFrom} onChange={(event) => setFilter('dateFrom', event.target.value)} />
+          </label>
+          <label>
+            <span>Date To</span>
+            <input type="date" className="form-control" value={filters.dateTo} onChange={(event) => setFilter('dateTo', event.target.value)} />
+          </label>
+          <label>
+            <span>Status</span>
+            <select className="form-select" value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
               <option value="">All</option>
               {lookups.statuses.map((status) => (
                 <option key={status} value={status}>
@@ -291,40 +275,25 @@ export default function LoginHistoryPage() {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="sec-log-search">
+            <span>Search</span>
+            <SecuritySearch
+              value={filters.search}
+              placeholder="Search"
+              onChange={(value) => setFilter('search', value)}
+              onSubmit={applySearch}
+            />
+          </label>
+        </div>
+        <div className="rpt-actions">
+          <div className="rpt-actions-nav">
+            <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
+              <RotateCcw size={15} />
+              Reset
+            </button>
           </div>
-        </div>
-        <div className="sec-filter-actions">
-          <button type="button" className="btn btn-light rpt-btn" onClick={resetFilters}>
-            <RotateCcw size={15} />
-            Reset
-          </button>
-          <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={applySearch}>
-            <Search size={15} />
-            Search
-          </button>
-        </div>
-      </ReportCard>
-
-      <div className="rpt-stats">
-        <ReportStat label="Total Records" value={total} tone="primary" />
-        <ReportStat label="Successful (page)" value={records.length - failedOnPage} tone="success" />
-        <ReportStat label="Failed (page)" value={failedOnPage} tone="warning" />
-        <ReportStat label="Not Logged Out (page)" value={activeSessions} />
-      </div>
-
-      <ReportCard
-        title="Login Activity"
-        subtitle="Click the eye icon for full details of a login."
-        icon={Monitor}
-      >
-        <div className="sec-toolbar">
-          <SecuritySearch
-            value={filters.search}
-            placeholder="Search user, employee ID or IP, then press Enter…"
-            onChange={(value) => setFilter('search', value)}
-            onSubmit={applySearch}
-          />
-          <div className="sec-toolbar-actions">
+          <div className="rpt-actions-main">
             <button type="button" className="btn btn-outline-success rpt-btn" disabled={exporting !== null || total === 0} onClick={() => void runExport('excel')}>
               {exporting === 'excel' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileSpreadsheet size={15} />}
               Excel
@@ -333,7 +302,20 @@ export default function LoginHistoryPage() {
               {exporting === 'pdf' ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <FileDown size={15} />}
               PDF
             </button>
+            <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={applySearch}>
+              <Search size={15} />
+              Search
+            </button>
           </div>
+        </div>
+      </ReportCard>
+
+      <ReportCard>
+        <div className="rpt-stats">
+          <ReportStat label="Total Records" value={total} tone="primary" />
+          <ReportStat label="Successful (page)" value={records.length - failedOnPage} tone="success" />
+          <ReportStat label="Failed (page)" value={failedOnPage} tone="warning" />
+          <ReportStat label="Not Logged Out (page)" value={activeSessions} />
         </div>
 
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}

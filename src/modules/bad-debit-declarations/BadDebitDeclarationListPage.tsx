@@ -29,6 +29,7 @@ const chitRef = (row: BadDebitDeclarationRecord) =>
 export default function BadDebitDeclarationListPage() {
   return (
     <TxnListPage<BadDebitDeclarationRecord>
+      classic
       icon={<ShieldAlert size={18} />}
       title="Bad Debtor Declarations"
       entityLabel="bad debtor declaration"

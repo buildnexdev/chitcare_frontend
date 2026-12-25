@@ -1,22 +1,16 @@
 /**
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
- * @since 14/12/2026
- * @description This file contains the advocate form page for the suite file masters advocates.
+ * @since 23/12/2026
+ * @description Advocate entry matched to Chit Group Entry.
  */
 import { Formik, Form, Field } from 'formik';
 import { MapPin, Phone, Scale, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../../components/masters/MasterForm';
+import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
+import { LoadingSpinner } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   advocateApi,
@@ -25,10 +19,13 @@ import {
   type AdvocateRecord,
 } from '../../../services/advocateService';
 import { branchApi, type BranchRecord } from '../../../services/branchService';
+import '../../../styles/chit-group-entry.css';
+import '../../../styles/legal-entry.css';
+import { DateField, EntryError, EntryRow, LegalEntryActions } from '../legalEntry';
 
 const LIST_PATH = '/suite-file-masters/advocates';
-const COL = 'col-12 col-md-6 col-lg-4';
 
+/* Advocate schema */     
 const schema = Yup.object({
   branchId: Yup.string().required('Branch is required'),
   advocateName: Yup.string().trim().required('Advocate name is required').max(150),
@@ -40,9 +37,6 @@ const schema = Yup.object({
   email: Yup.string().trim().email('Enter a valid email').max(150).nullable(),
 });
 
-/*
- * This function is used to define the recordToForm type.
-*/
 const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   advocateCode: record.advocateCode ?? '',
   advocateName: record.advocateName ?? '',
@@ -63,9 +57,6 @@ const recordToForm = (record: AdvocateRecord): AdvocateFormValues => ({
   status: record.status ?? 'Active',
 });
 
-/*
- * This function is used to define the TextField type.
-*/
 function TextField({
   name,
   label,
@@ -82,26 +73,13 @@ function TextField({
   placeholder?: string;
 }) {
   return (
-    <div className={COL}>
-      <ReqLabel required={required} htmlFor={name}>
-        {label}
-      </ReqLabel>
-      <Field
-        id={name}
-        name={name}
-        type={type}
-        className="form-control"
-        placeholder={placeholder}
-        disabled={readOnly}
-      />
-      <MasterFieldError name={name} />
-    </div>
+    <EntryRow label={label} required={required}>
+      <Field name={name} type={type} placeholder={placeholder} disabled={readOnly} />
+      <EntryError name={name} />
+    </EntryRow>
   );
 }
 
-/*
- * This function is used to define the AdvocateFormPage type.
-*/
 export default function AdvocateFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -154,84 +132,96 @@ export default function AdvocateFormPage() {
     [record]
   );
 
+  if (isEdit && loadingRecord) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="legal-entry-state">
+          <LoadingSpinner label="Loading advocate…" size="sm" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<Scale size={18} />}
-      title={title}
-      subtitle="Advocates appointed branch-wise to handle suit cases."
-      listPath={LIST_PATH}
-      listLabel="Advocates"
-    >
-      <MasterFormState loading={isEdit && loadingRecord} error={loadError} />
-      {!(isEdit && loadingRecord) && !loadError ? (
-        <Formik
-          enableReinitialize
-          initialValues={initialValues}
-          validationSchema={schema}
-          onSubmit={async (values, helpers) => {
-            if (readOnly) return;
-            helpers.setStatus(null);
-            try {
-              const payload = {
-                advocateCode: values.advocateCode.trim() || null,
-                advocateName: values.advocateName.trim(),
-                advocateShort: values.advocateShort.trim(),
-                branchId: Number(values.branchId),
-                appointmentDate: values.appointmentDate,
-                cityId: values.cityId ? Number(values.cityId) : null,
-                cityName: values.cityName.trim() || null,
-                address1: values.address1.trim() || null,
-                address2: values.address2.trim() || null,
-                address3: values.address3.trim() || null,
-                phoneOff1: values.phoneOff1.trim() || null,
-                phoneOff2: values.phoneOff2.trim() || null,
-                phoneRes1: values.phoneRes1.trim() || null,
-                phoneRes2: values.phoneRes2.trim() || null,
-                mobile: values.mobile.trim() || null,
-                email: values.email.trim() || null,
-                status: values.status || 'Active',
-              };
-              if (isEdit && advocateId) {
-                await advocateApi.update(advocateId, payload);
-              } else {
-                await advocateApi.create(payload);
-              }
-              navigate(LIST_PATH, {
-                state: { flash: `Advocate ${isEdit ? 'updated' : 'created'} successfully.` },
-              });
-            } catch (err: unknown) {
-              helpers.setStatus(getApiMessage(err, 'Unable to save advocate.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page legal-entry-page">
+      <Formik
+        enableReinitialize
+        initialValues={initialValues}
+        validationSchema={schema}
+        onSubmit={async (values, helpers) => {
+          if (readOnly) return;
+          helpers.setStatus(null);
+          try {
+            const payload = {
+              advocateCode: values.advocateCode.trim() || null,
+              advocateName: values.advocateName.trim(),
+              advocateShort: values.advocateShort.trim(),
+              branchId: Number(values.branchId),
+              appointmentDate: values.appointmentDate,
+              cityId: values.cityId ? Number(values.cityId) : null,
+              cityName: values.cityName.trim() || null,
+              address1: values.address1.trim() || null,
+              address2: values.address2.trim() || null,
+              address3: values.address3.trim() || null,
+              phoneOff1: values.phoneOff1.trim() || null,
+              phoneOff2: values.phoneOff2.trim() || null,
+              phoneRes1: values.phoneRes1.trim() || null,
+              phoneRes2: values.phoneRes2.trim() || null,
+              mobile: values.mobile.trim() || null,
+              email: values.email.trim() || null,
+              status: values.status || 'Active',
+            };
+            if (isEdit && advocateId) {
+              await advocateApi.update(advocateId, payload);
+            } else {
+              await advocateApi.create(payload);
             }
-          }}
-        >
-          {({ isSubmitting, status }) => (
-            <Form noValidate>
-              <MasterSection icon={<UserRound size={15} />} title="Advocate Details">
-                <div className="row g-2 g-md-3">
-                  {isEdit ? (
-                    <div className={COL}>
-                      <ReqLabel htmlFor="advocateCode">Advocate Code</ReqLabel>
-                      <Field
-                        id="advocateCode"
-                        name="advocateCode"
-                        className="form-control"
-                        disabled
-                      />
-                    </div>
-                  ) : null}
-                  <div className={COL}>
-                    <ReqLabel required htmlFor="branchId">
-                      Branch
-                    </ReqLabel>
-                    <Field
-                      as="select"
-                      id="branchId"
-                      name="branchId"
-                      className="form-select"
-                      disabled={readOnly}
-                    >
+            navigate(LIST_PATH, {
+              state: { flash: `Advocate ${isEdit ? 'updated' : 'created'} successfully.` },
+            });
+          } catch (err: unknown) {
+            helpers.setStatus(getApiMessage(err, 'Unable to save advocate.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ isSubmitting, status }) => (
+          <Form className="cg-entry-form" noValidate>
+            <div className="entry-titlebar">
+              <h2 className="cg-entry-title">
+                <span className="cg-entry-title-line" aria-hidden="true" />
+                <Scale size={18} aria-hidden="true" />
+                <span>{title}</span>
+                <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+              </h2>
+              <EntryUniqueCode
+                entity="advocate"
+                label="Advocate Code"
+                value={record?.advocateCode}
+                recordId={advocateId}
+              />
+            </div>
+
+            {status ? <div className="cg-entry-alert">{status}</div> : null}
+
+            <section>
+              <h3 className="cg-entry-section-head">
+                <UserRound size={15} aria-hidden="true" />
+                Advocate Details
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
+                  <EntryRow label="Branch" required>
+                    <Field as="select" name="branchId" disabled={readOnly}>
                       <option value="">Select branch</option>
                       {branches.map((branch) => (
                         <option key={branch.branchID} value={String(branch.branchID)}>
@@ -239,61 +229,60 @@ export default function AdvocateFormPage() {
                         </option>
                       ))}
                     </Field>
-                    <MasterFieldError name="branchId" />
-                  </div>
-                  <TextField
-                    name="advocateName"
-                    label="Advocate Name"
-                    required
-                    readOnly={readOnly}
-                  />
-                  <TextField
-                    name="advocateShort"
-                    label="Short Name"
-                    required
-                    readOnly={readOnly}
-                  />
-                  <TextField
-                    name="appointmentDate"
-                    label="Appointment Date"
-                    type="date"
-                    required
-                    readOnly={readOnly}
-                  />
+                    <EntryError name="branchId" />
+                  </EntryRow>
+                  <TextField name="advocateName" label="Advocate Name" required readOnly={readOnly} />
                 </div>
-              </MasterSection>
+                <div className="cg-entry-col">
+                  <TextField name="advocateShort" label="Short Name" required readOnly={readOnly} />
+                  <EntryRow label="Appointment Date" required>
+                    <DateField name="appointmentDate" disabled={readOnly} />
+                    <EntryError name="appointmentDate" />
+                  </EntryRow>
+                </div>
+              </div>
+            </section>
 
-              <MasterSection icon={<MapPin size={15} />} title="Address">
-                <div className="row g-2 g-md-3">
+            <section>
+              <h3 className="cg-entry-section-head">
+                <MapPin size={15} aria-hidden="true" />
+                Address
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
                   <TextField name="address1" label="Address Line 1" readOnly={readOnly} />
                   <TextField name="address2" label="Address Line 2" readOnly={readOnly} />
+                </div>
+                <div className="cg-entry-col">
                   <TextField name="address3" label="Address Line 3" readOnly={readOnly} />
                   <TextField name="cityName" label="City" readOnly={readOnly} />
                 </div>
-              </MasterSection>
+              </div>
+            </section>
 
-              <MasterSection icon={<Phone size={15} />} title="Contact">
-                <div className="row g-2 g-md-3">
+            <section>
+              <h3 className="cg-entry-section-head">
+                <Phone size={15} aria-hidden="true" />
+                Contact
+              </h3>
+              <div className="cg-entry-grid">
+                <div className="cg-entry-col">
                   <TextField name="mobile" label="Mobile" readOnly={readOnly} />
-                  <TextField name="email" label="Email" type="email" readOnly={readOnly} />
                   <TextField name="phoneOff1" label="Office Phone 1" readOnly={readOnly} />
-                  <TextField name="phoneOff2" label="Office Phone 2" readOnly={readOnly} />
                   <TextField name="phoneRes1" label="Residence Phone 1" readOnly={readOnly} />
+                </div>
+                <div className="cg-entry-col">
+                  <TextField name="email" label="Email" type="email" readOnly={readOnly} />
+                  <TextField name="phoneOff2" label="Office Phone 2" readOnly={readOnly} />
                   <TextField name="phoneRes2" label="Residence Phone 2" readOnly={readOnly} />
                 </div>
-              </MasterSection>
+              </div>
+            </section>
 
-              <MasterFormActions
-                readOnly={readOnly}
-                submitting={isSubmitting}
-                status={status}
-                saveLabel={isEdit ? 'Update Advocate' : 'Save Advocate'}
-                onCancel={() => navigate(LIST_PATH)}
-              />
-            </Form>
-          )}
-        </Formik>
-      ) : null}
-    </MasterFormShell>
+            <LegalEntryActions readOnly={readOnly} submitting={isSubmitting} listPath={LIST_PATH} />
+          </Form>
+        )}
+      </Formik>
+    </div>
   );
 }

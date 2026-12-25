@@ -1,40 +1,98 @@
 /* Member list overrides on top of chit-group-list.css */
 
-.mm-table.cg-table th,
-.mm-table.cg-table td {
-  border: 0;
-  border-bottom: 1px solid #eef2f7;
+.cg-list-page--members .cg-list-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
 }
 
-.mm-table.cg-table thead th {
-  border-bottom: 0;
+.cg-list-page--members .cg-list-header-left,
+.cg-list-page--members .cg-list-header-left:has(.lv-count-pill) {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
-.mm-table.cg-table tbody tr:last-child td {
-  border-bottom: 0;
+.cg-list-page--members .cg-list-title {
+  font-size: 0.92rem;
+  white-space: nowrap;
 }
 
-.mm-name-btn {
+.cg-list-page--members .cg-list-total,
+.cg-list-page--members .lv-count-pill {
+  white-space: nowrap;
+}
+
+.cg-list-page--members .cg-list-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
   border: 0;
   background: transparent;
-  padding: 0;
-  color: #0b1d37;
-  font-size: inherit;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
 }
 
-.mm-name-btn:hover {
-  color: #1d4ed8;
-  text-decoration: underline;
+.cg-list-page--members .cg-filter-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 132px;
+}
+
+.cg-list-page--members .cg-filter-field span {
+  white-space: nowrap;
+}
+
+.cg-list-page--members .cg-filter-field select,
+.cg-list-page--members .cg-filter-field input {
+  min-width: 0;
+}
+
+.cg-list-page--members .cg-filter-actions {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.cg-list-page--members .cg-list-header-right {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.cg-list-page--members .cg-view-btn {
+  width: auto;
+  min-width: 68px;
+}
+
+@media (max-width: 767.98px) {
+  .cg-list-page--members .cg-list-header,
+  .cg-list-page--members .cg-list-filters {
+    flex-wrap: nowrap;
+  }
+
+  .cg-list-page--members .cg-list-filters {
+    display: flex;
+    padding: 0;
+  }
+
+  .cg-list-page--members .cg-list-header-right {
+    width: auto;
+  }
+}
+
+.cg-list-page--members .cg-table-wrap {
+  background: #ffffff;
 }
 
 .mm-status-select {
   appearance: none;
   -webkit-appearance: none;
-  min-width: 108px;
-  height: 30px;
+  min-width: 96px;
+  height: 24px;
   border: 0;
   border-radius: 999px;
   padding: 0 28px 0 12px;
@@ -45,8 +103,8 @@
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position:
-    calc(100% - 13px) 12px,
-    calc(100% - 8px) 12px;
+    calc(100% - 13px) 9px,
+    calc(100% - 8px) 9px;
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
@@ -57,8 +115,8 @@
 }
 
 .mm-status-select.is-inactive {
-  background-color: #ffedd5;
-  color: #c2410c;
+  background-color: #fee2e2;
+  color: #991b1b;
 }
 
 .mm-status-select:disabled {
@@ -66,38 +124,22 @@
   cursor: not-allowed;
 }
 
-.mm-table .cg-action-btn.is-edit {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
+.lv-table .cg-action-btn.is-view:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
 }
 
-.mm-table .cg-action-btn.is-edit:hover:not(:disabled) {
-  background: #dbeafe;
-  border-color: #60a5fa;
-  color: #1e40af;
-}
-
-.mm-table .cg-action-btn.is-delete {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
-}
-
-.mm-table .cg-action-btn.is-delete:hover:not(:disabled) {
-  background: #fee2e2;
-  border-color: #fca5a5;
-  color: #b91c1c;
-}
-
-.mm-table .cg-action-btn.is-view:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
-}
-
-.mm-table .cg-action-btn.is-groups:hover:not(:disabled) {
+.lv-table .cg-action-btn.is-groups:not(:disabled) {
   background: #f5f3ff;
-  border-color: #c4b5fd;
   color: #6d28d9;
 }
+.lv-table .cg-action-btn.is-view:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.lv-table .cg-action-btn.is-groups:not(:disabled) {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+

@@ -1,0 +1,333 @@
+/* Agent Registration entry matched to Chit Group Entry. */
+
+.agent-entry-page .cg-entry-row {
+  grid-template-columns: 168px 10px minmax(0, 1fr);
+  min-height: 28px;
+  align-items: center;
+}
+
+.agent-entry-page .cg-entry-control {
+  display: block;
+  width: min(260px, 100%);
+  max-width: 260px;
+}
+
+.agent-entry-page .cg-entry-control.is-wide {
+  width: 100%;
+  max-width: none;
+}
+
+.agent-entry-page .cg-entry-control > input,
+.agent-entry-page .cg-entry-control > select,
+.agent-entry-page .cg-entry-control .cg-entry-date,
+.agent-entry-page .cg-entry-control .gr-media,
+.agent-entry-page .cg-entry-date {
+  width: 100%;
+  min-width: 0;
+}
+
+.agent-entry-page .cg-entry-form input[type='radio'],
+.agent-entry-page .cg-entry-form input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  accent-color: #2563eb;
+}
+
+.agent-entry-page .gr-media input[type='file'] {
+  display: none;
+}
+
+.agent-entry-page .cg-entry-form input:not([type]),
+.agent-entry-page .cg-entry-form input[type='text'],
+.agent-entry-page .cg-entry-form input[type='password'],
+.agent-entry-page .cg-entry-form input[type='email'],
+.agent-entry-page .cg-entry-form input[type='number'] {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 26px;
+  text-align: center;
+  box-shadow: none;
+  outline: none;
+}
+
+.agent-entry-page .cg-entry-form select {
+  height: 28px;
+  min-height: 28px;
+  line-height: 26px;
+}
+
+.agent-entry-page .cg-entry-date input[type='date'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agent-entry-page .agent-entry-radios {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 28px;
+}
+
+.agent-entry-page .agent-entry-radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.agent-entry-page .agent-address-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 4px 8px 8px;
+}
+
+.agent-entry-page .agent-address-col {
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.agent-entry-page .agent-address-col h4 {
+  margin: 0 0 4px;
+  padding: 2px 4px 4px;
+  border-bottom: 1px solid #94a3b8;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.agent-entry-page .agent-address-col .cg-entry-row {
+  grid-template-columns: 92px 8px minmax(0, 1fr);
+}
+
+.agent-entry-page .agent-address-col .cg-entry-control {
+  width: 100%;
+  max-width: none;
+}
+
+.agent-entry-page .agent-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  padding: 4px 10px 8px;
+}
+
+.agent-entry-page .agent-copy-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.agent-entry-error,
+.gr-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #dc2626;
+  font-size: 11px;
+  text-align: center;
+}
+
+.gr-pin-status {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.gr-pin-status.is-loading,
+.gr-pin-status.is-done {
+  color: #15803d;
+}
+
+.gr-pin-status.is-error {
+  color: #dc2626;
+}
+
+.gr-media {
+  width: 100%;
+}
+
+.gr-media-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 6px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.gr-media-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #94a3b8;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.gr-media-box.is-signature .gr-media-thumb {
+  width: 78px;
+}
+
+.gr-media-thumb:disabled {
+  cursor: default;
+}
+
+.gr-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gr-media-box.is-signature .gr-media-thumb img {
+  object-fit: contain;
+}
+
+.gr-media-zoom {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+  color: #fff;
+  opacity: 0;
+}
+
+.gr-media-thumb:hover .gr-media-zoom {
+  opacity: 1;
+}
+
+.gr-media-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gr-media-name {
+  font-size: 11px;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gr-media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gr-media-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gr-media-btn.is-danger {
+  color: #dc2626;
+}
+
+.gr-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.gr-lightbox-card {
+  display: flex;
+  flex-direction: column;
+  max-width: min(640px, 100%);
+  max-height: 90vh;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.gr-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e5eaf2;
+  font-size: 0.85rem;
+}
+
+.gr-lightbox-card img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(90vh - 48px);
+  object-fit: contain;
+  background: #f8fafc;
+}
+
+@media (max-width: 1100px) {
+  .agent-entry-page .agent-address-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .agent-entry-page .cg-entry-row {
+    grid-template-columns: 148px 8px minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 760px) and (min-width: 861px) {
+  .agent-entry-page .cg-entry-form select {
+    height: 24px;
+    min-height: 24px;
+    line-height: 22px;
+  }
+
+  .agent-entry-page .cg-entry-row {
+    min-height: 24px;
+  }
+}

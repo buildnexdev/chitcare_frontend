@@ -16,6 +16,7 @@ import { Formik, Form, Field, ErrorMessage } from 'formik';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import * as Yup from 'yup';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { StatusBadge } from '../../components/ui';
 import {
   accessControlApi,
   type AccessAssignmentRecord,
@@ -631,7 +632,7 @@ export default function AssignUserRightsPage() {
                             <tr key={`${item.assignmentId}-${item.updatedAt}`}>
                               <td>{item.roleName || '-'}</td>
                               <td>{item.branchName || '-'}</td>
-                              <td>{item.status}</td>
+                              <td><StatusBadge>{item.status}</StatusBadge></td>
                               <td>{item.effectiveFrom || '-'}</td>
                               <td>{item.effectiveTo || '-'}</td>
                               <td>{item.updatedAt ? String(item.updatedAt).slice(0, 19) : '-'}</td>
@@ -686,13 +687,7 @@ export default function AssignUserRightsPage() {
                     {(record.effectiveFrom || '-') + ' → ' + (record.effectiveTo || '-')}
                   </td>
                   <td>
-                    <span
-                      className={`badge ${
-                        record.status === 'Active' ? 'text-bg-success' : 'text-bg-secondary'
-                      }`}
-                    >
-                      {record.status}
-                    </span>
+                    <StatusBadge>{record.status}</StatusBadge>
                   </td>
                 </tr>
               ))}

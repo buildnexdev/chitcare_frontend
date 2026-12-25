@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, ListChecks, SlidersHorizontal } from 'lucide-react';
-import { PageHeader } from '../../../components/ui';
+import { PageHeader, StatusBadge } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
   accountReportApi,
@@ -17,7 +17,7 @@ import {
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
 import {
-  exportReportExcel,
+  exportReportExcel, sendReportWhatsApp,
   exportReportPdf,
   type ReportExportInput,
 } from '../enrollments/reportExport';
@@ -189,7 +189,7 @@ export default function BrsPage() {
   });
 
   return (
-    <div className="emp-list-page">
+    <div className="emp-list-page rpt-page">
       <PageHeader
         title="B.R.S"
         description="Bank reconciliation of book balance against deposited, issued and cleared cheques."
@@ -260,6 +260,7 @@ export default function BrsPage() {
           canPrint={generated && !loading && (rows.length > 0 || summary !== null)}
           onExportPdf={() => exportReportPdf(exportInput())}
           onExportExcel={() => exportReportExcel(exportInput())}
+          onSendWhatsApp={() => sendReportWhatsApp(exportInput())}
           onGenerate={() => void generate()}
           onBack={() => navigate(nav?.backTo || '/')}
           onMainMenu={() => navigate('/')}
@@ -323,7 +324,7 @@ export default function BrsPage() {
                   rows.map((row, idx) => (
                     <tr key={`${row.chequeNo}-${idx}`}>
                       <td>{formatDate(row.date)}</td>
-                      <td>{row.status ? <span className="rpt-pill">{row.status}</span> : null}</td>
+                      <td>{row.status ? <StatusBadge>{row.status}</StatusBadge> : null}</td>
                       <td>{row.account}</td>
                       <td className="fw-semibold">{row.chequeNo}</td>
                       <td>{row.bank}</td>

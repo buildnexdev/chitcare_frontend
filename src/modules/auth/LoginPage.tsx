@@ -2,134 +2,84 @@
  * @author Buildnexdev <buildnexdev.in>
  * @version 0.0.1
  * @since 14/12/2026
- * @description This file contains the login page for the auth.
+ * @description Staff sign-in with username and password.
  */
 import { Formik, Form, Field, ErrorMessage } from 'formik';
-import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import LoginSceneSafe from '../../components/common/login/LoginSceneSafe';
+import PageWatermark from '../../components/layout/PageWatermark';
 import { useAppDispatch, useAppSelector } from '../../stores/hooks';
 import { clearError, login } from '../../stores/slices/authSlice';
 import '../../styles/login.css';
+import { isFingerprintComplete } from './fingerprintGate';
+import { isSessionSetupComplete } from './sessionSetup';
 
+/* Login schema */
 const loginSchema = Yup.object({
   username: Yup.string().trim().required('Username is required'),
   password: Yup.string().required('Password is required'),
-  captcha: Yup.string().trim().required('Captcha is required'),
 });
 
+/* Forgot password schema */
 const forgotSchema = Yup.object({
   identifier: Yup.string().trim().required('Username or email is required'),
 });
 
-/*
- * This function is used to define the makeCaptchaCode type.
-*/
-const makeCaptchaCode = () => {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 5; i += 1) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)]!;
-  }
-  return code;
-};
-
-/*
- * This function is used to define the LoginPage type.
-*/
 export default function LoginPage() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const forgotRequested = searchParams.get('forgot') === '1';
   const { token, loading, error } = useAppSelector((state) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
-  const [mode, setMode] = useState<'login' | 'forgot'>('login');
-  const [captchaCode, setCaptchaCode] = useState(makeCaptchaCode);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'login' | 'forgot'>(forgotRequested ? 'forgot' : 'login');
   const [forgotDone, setForgotDone] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  const drawCaptcha = useCallback((code: string) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const width = canvas.width;
-    const height = canvas.height;
-    ctx.clearRect(0, 0, width, height);
-
-    const gradient = ctx.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, '#dbeafe');
-    gradient.addColorStop(1, '#eff6ff');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-
-    for (let i = 0; i < 5; i += 1) {
-      ctx.strokeStyle = `rgba(30, 64, 175, ${0.18 + Math.random() * 0.25})`;
-      ctx.beginPath();
-      ctx.moveTo(Math.random() * width, Math.random() * height);
-      ctx.lineTo(Math.random() * width, Math.random() * height);
-      ctx.stroke();
-    }
-
-    for (let i = 0; i < 24; i += 1) {
-      ctx.fillStyle = `rgba(15, 23, 42, ${0.08 + Math.random() * 0.18})`;
-      ctx.beginPath();
-      ctx.arc(Math.random() * width, Math.random() * height, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    const step = width / (code.length + 1);
-    for (let i = 0; i < code.length; i += 1) {
-      const char = code[i]!;
-      const size = 20 + Math.floor(Math.random() * 6);
-      ctx.font = `700 ${size}px Manrope, Segoe UI, sans-serif`;
-      ctx.fillStyle = i % 2 === 0 ? '#0f172a' : '#1d4ed8';
-      ctx.save();
-      ctx.translate(step * (i + 1), height / 2 + (Math.random() * 6 - 3));
-      ctx.rotate((Math.random() * 22 - 11) * (Math.PI / 180));
-      ctx.fillText(char, 0, 0);
-      ctx.restore();
-    }
-  }, []);
-
-  const refreshCaptcha = useCallback(() => {
-    const next = makeCaptchaCode();
-    setCaptchaCode(next);
-    setCaptchaError(null);
-    requestAnimationFrame(() => drawCaptcha(next));
-  }, [drawCaptcha]);
 
   useEffect(() => {
-    drawCaptcha(captchaCode);
-  }, [captchaCode, drawCaptcha]);
+    if (!forgotRequested) return;
+    setMode('forgot');
+    setForgotDone(false);
+  }, [forgotRequested]);
 
-  if (token) {
-    return <Navigate to="/dashboard/overview" replace />;
+  if (token && !forgotRequested) {
+    if (!isFingerprintComplete(token)) return <Navigate to="/fingerprint" replace />;
+    return <Navigate to={isSessionSetupComplete(token) ? '/dashboard/overview' : '/session-setup'} replace />;
   }
+
+  const startPasswordLogin = async (username: string, password: string) => {
+    dispatch(clearError());
+    const result = await dispatch(login({ username, password }));
+    if (login.fulfilled.match(result)) {
+      navigate('/fingerprint', { replace: true });
+    }
+  };
 
   return (
     <div className="login-page">
-      <section className="login-visual" aria-hidden="true">
-        <LoginSceneSafe />
+      <PageWatermark tone="light" />
+      <section className="login-visual">
+        <img src="/brand/login-panel.jpg" alt="" className="login-visual-photo" />
         <div className="login-visual-shade" />
-        <div className="login-stage-glow" />
+        <div className="login-visual-copy">
+          <img src="/brand/chit-solution-logo.png" alt="" className="login-visual-logo" />
+          <p className="login-kicker">Chit Fund ERP</p>
+          <h1>Every Chit Operation. One Connected Platform.</h1>
+          <p>
+            Manage members, chit groups, collections, auctions and accounts from one secure workspace.
+          </p>
+        </div>
       </section>
 
       <section className="login-auth">
         <div className="login-form-wrap">
-          <div className="login-emblem" aria-hidden="true">
-            <img src="/brand/chit-solution-logo.png" alt="" decoding="async" />
-          </div>
           <div className="login-wordmark">
             <span className="login-wordmark-name">
               <span className="login-wordmark-chit">Chit</span>{' '}
               <span className="login-wordmark-solution">Solution</span>
             </span>
-            <span className="login-wordmark-tag">Chit Fund ERP</span>
+            <span className="login-wordmark-tag">Staff sign in</span>
           </div>
 
           {mode === 'login' ? (
@@ -147,27 +97,10 @@ export default function LoginPage() {
               ) : null}
 
               <Formik
-                initialValues={{ username: '', password: '', captcha: '' }}
+                initialValues={{ username: '', password: '' }}
                 validationSchema={loginSchema}
-                onSubmit={async (values, helpers) => {
-                  if (values.captcha.trim().toUpperCase() !== captchaCode) {
-                    setCaptchaError('Captcha does not match. Try again.');
-                    refreshCaptcha();
-                    helpers.setFieldValue('captcha', '');
-                    return;
-                  }
-                  setCaptchaError(null);
-                  dispatch(clearError());
-                  const result = await dispatch(
-                    login({
-                      username: values.username.trim(),
-                      password: values.password,
-                    })
-                  );
-                  if (login.rejected.match(result)) {
-                    refreshCaptcha();
-                    helpers.setFieldValue('captcha', '');
-                  }
+                onSubmit={async (values) => {
+                  await startPasswordLogin(values.username.trim(), values.password);
                 }}
               >
                 {({ isSubmitting }) => (
@@ -227,60 +160,8 @@ export default function LoginPage() {
                       </div>
                     </div>
 
-                    <div className="login-field">
-                      <label htmlFor="captcha">Captcha</label>
-                      <div className="login-captcha">
-                        <canvas
-                          ref={canvasRef}
-                          className="login-captcha-canvas"
-                          width={148}
-                          height={44}
-                          aria-label="Captcha image"
-                        />
-                        <button
-                          type="button"
-                          className="login-captcha-refresh"
-                          onClick={refreshCaptcha}
-                          aria-label="Refresh captcha"
-                          title="Refresh captcha"
-                        >
-                          <RefreshCw size={15} />
-                        </button>
-                        <div className="login-input-shell login-captcha-input">
-                          <ShieldCheck size={17} />
-                          <Field
-                            id="captcha"
-                            name="captcha"
-                            type="text"
-                            placeholder="Enter captcha"
-                            autoComplete="off"
-                            autoCapitalize="characters"
-                            spellCheck={false}
-                            onInput={() => setCaptchaError(null)}
-                          />
-                        </div>
-                      </div>
-                      <div className="login-error">
-                        {captchaError || <ErrorMessage name="captcha" />}
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="login-submit"
-                      disabled={loading || isSubmitting}
-                    >
-                      {loading || isSubmitting ? (
-                        <>
-                          <span
-                            className="ui-loading-spinner-ring login-submit-spinner"
-                            aria-hidden="true"
-                          />
-                          Signing in...
-                        </>
-                      ) : (
-                        'Sign in'
-                      )}
+                    <button type="submit" className="login-submit" disabled={loading || isSubmitting}>
+                      {loading || isSubmitting ? 'Signing in...' : 'Sign in'}
                     </button>
                   </Form>
                 )}
@@ -291,15 +172,12 @@ export default function LoginPage() {
               <div className="login-form-head">
                 <p className="login-kicker">Account recovery</p>
                 <h2>Forgot password</h2>
-                <p className="lead">
-                  Enter your username or email. Your administrator can help reset access.
-                </p>
+                <p className="lead">Enter your username or email. Your administrator can help reset access.</p>
               </div>
 
               {forgotDone ? (
                 <div className="login-alert login-alert--success" role="status">
-                  If an account matches, your administrator will be notified to reset the
-                  password.
+                  If an account matches, your administrator will be notified to reset the password.
                 </div>
               ) : (
                 <Formik
@@ -317,31 +195,14 @@ export default function LoginPage() {
                         <label htmlFor="identifier">Username or email</label>
                         <div className="login-input-shell">
                           <UserRound size={17} />
-                          <Field
-                            id="identifier"
-                            name="identifier"
-                            type="text"
-                            placeholder="Username or email"
-                            autoComplete="username"
-                          />
+                          <Field id="identifier" name="identifier" type="text" placeholder="Username or email" autoComplete="username" />
                         </div>
                         <div className="login-error">
                           <ErrorMessage name="identifier" />
                         </div>
                       </div>
-
                       <button type="submit" className="login-submit" disabled={isSubmitting}>
-                        {isSubmitting ? (
-                          <>
-                            <span
-                              className="ui-loading-spinner-ring login-submit-spinner"
-                              aria-hidden="true"
-                            />
-                            Submitting...
-                          </>
-                        ) : (
-                          'Submit request'
-                        )}
+                        {isSubmitting ? 'Submitting...' : 'Submit request'}
                       </button>
                     </Form>
                   )}
@@ -352,12 +213,15 @@ export default function LoginPage() {
                 type="button"
                 className="login-back-link"
                 onClick={() => {
+                  if (token) {
+                    navigate(isFingerprintComplete(token) ? (isSessionSetupComplete(token) ? '/dashboard/overview' : '/session-setup') : '/fingerprint');
+                    return;
+                  }
                   setMode('login');
                   setForgotDone(false);
-                  refreshCaptcha();
                 }}
               >
-                Back to sign in
+                {token ? 'Back to workspace' : 'Back to sign in'}
               </button>
             </>
           )}

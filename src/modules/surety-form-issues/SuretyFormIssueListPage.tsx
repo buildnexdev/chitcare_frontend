@@ -25,6 +25,7 @@ const guarantorNames = (row: SuretyFormIssueRecord) =>
 export default function SuretyFormIssueListPage() {
   return (
     <TxnListPage<SuretyFormIssueRecord>
+      classic
       icon={<FileSignature size={18} />}
       title="Surety Forms Issue Entry List"
       entityLabel="surety form issue"

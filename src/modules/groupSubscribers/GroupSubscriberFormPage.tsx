@@ -4,11 +4,13 @@
  * @since 14/12/2026
  * @description This file contains the group subscriber form page for the group subscribers.
  */
-import { Formik, Form, Field, ErrorMessage } from 'formik';
+import { Formik, Form, Field } from 'formik';
 import {
-  FileText,
+  Calendar,
+  History,
   Layers3,
   List,
+  Loader2,
   Save,
   Shield,
   Ticket,
@@ -21,6 +23,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -45,9 +48,10 @@ import {
   type GroupSubscriberRecord,
   type GroupSummary,
 } from '../../services/groupSubscriberService';
-import '../../styles/employee-form.css';
-import '../../styles/list-views.css';
-import '../../styles/self-chit-form.css';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { FileUploadField, StatusValue } from '../../components/ui';
+import '../../styles/chit-group-entry.css';
+import '../../styles/subscriber-entry.css';
 
 const LIST_PATH = '/chit-group/group-subscribers';
 
@@ -105,14 +109,113 @@ const formatDateTime = (value: string | null | undefined) => {
   return date.toLocaleString('en-IN');
 };
 
+const toDisplayDate = (iso: string) => {
+  const match = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const fromDisplayDate = (text: string) => {
+  const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return '';
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return '';
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
+
+const validationMessage = (errors: Record<string, unknown>) =>
+  Object.values(errors)
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .join('. ');
+
 /*
- * This function is used to define the FieldError type.
+ * This function is used to define the DateBox type.
 */
-function FieldError({ name }: { name: string }) {
+function DateBox({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string;
+  disabled?: boolean;
+  onChange: (iso: string) => void;
+}) {
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const isoValue = String(value || '').slice(0, 10);
+  const [text, setText] = useState(toDisplayDate(isoValue));
+
+  useEffect(() => {
+    setText(toDisplayDate(isoValue));
+  }, [isoValue]);
+
+  const commit = (next: string) => {
+    setText(next);
+    const iso = fromDisplayDate(next);
+    if (iso || next.trim() === '') onChange(iso);
+  };
+
   return (
-    <div className="text-danger small">
-      <ErrorMessage name={name} />
-    </div>
+    <span className="cg-entry-date">
+      <input
+        type="text"
+        value={text}
+        placeholder="DD/MM/YYYY"
+        disabled={disabled}
+        onChange={(event) => commit(event.target.value)}
+      />
+      <button
+        type="button"
+        className="cg-entry-cal"
+        disabled={disabled}
+        aria-label="Choose date"
+        onClick={() => pickerRef.current?.showPicker?.()}
+      >
+        <Calendar size={14} />
+      </button>
+      <input
+        ref={pickerRef}
+        type="date"
+        value={isoValue}
+        disabled={disabled}
+        tabIndex={-1}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
+}
+
+/*
+ * This function is used to define the EntryRow type.
+*/
+function EntryRow({
+  label,
+  required,
+  wide,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="cg-entry-row">
+      <span className="cg-entry-label">
+        {label}
+        {required ? <em>*</em> : null}
+      </span>
+      <span className="cg-entry-colon">:</span>
+      <span className={`cg-entry-control${wide ? ' is-wide' : ''}`}>{children}</span>
+    </label>
   );
 }
 
@@ -140,13 +243,17 @@ export default function GroupSubscriberFormPage({
   const [groupSummary, setGroupSummary] = useState<GroupSummary | null>(null);
   const [prefillGroupId] = useState(queryGroupId);
   const [ticketOptions, setTicketOptions] = useState<string[]>([]);
+  const uniqueCode = useEntryUniqueCode(
+    mode === 'create' ? 'enrollment' : undefined,
+    record?.enrollmentCode
+  );
 
   const title =
     mode === 'view'
-      ? 'View Group Subscriber'
+      ? 'VIEW GROUP SUBSCRIBER'
       : mode === 'edit'
-        ? 'Edit Group Subscriber'
-        : 'Add Group Subscriber';
+        ? 'EDIT GROUP SUBSCRIBER'
+        : 'ADD GROUP SUBSCRIBER';
 
   const locked = record?.memberStatus === 'Withdrawn';
   const fieldsDisabled = readOnly || locked;
@@ -460,20 +567,17 @@ export default function GroupSubscriberFormPage({
 
   if (isEdit && loadingRecord) {
     return (
-      <div className="emp-page">
-        <p className="text-muted">Loading group subscriber...</p>
+      <div className="cg-entry-page subscriber-entry-page">
+        <p className="mb-0">Loading group subscriber...</p>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="emp-page">
-        <FormPageHeader title={title} />
-        <div className="alert alert-danger">{loadError}</div>
-        <Link to={LIST_PATH} className="btn btn-outline-secondary">
-          Back to list
-        </Link>
+      <div className="cg-entry-page subscriber-entry-page">
+        <div className="cg-entry-alert">{loadError}</div>
+        <Link to={LIST_PATH}>Go To List</Link>
       </div>
     );
   }
@@ -482,61 +586,72 @@ export default function GroupSubscriberFormPage({
   const existingDocumentUrl = resolveUploadUrl(record?.documentFilePath);
 
   return (
-    <div className="sc-page">
-      <section className="sc-card">
-        <FormPageHeader title={title} />
-        <Formik
-          initialValues={initialValues}
-          validationSchema={schema}
-          enableReinitialize
-          onSubmit={async (values, helpers) => {
-            if (readOnly || locked) return;
-            try {
-              const formData = buildGroupSubscriberFormData(values);
-              if (mode === 'edit' && groupMemberId) {
-                await groupSubscriberApi.update(groupMemberId, formData);
-              } else {
-                await groupSubscriberApi.create(formData);
-              }
-              navigate(LIST_PATH);
-            } catch (err: unknown) {
-              helpers.setStatus(apiErrorMessage(err, 'Unable to save group subscriber.'));
-            } finally {
-              helpers.setSubmitting(false);
+    <div className="cg-entry-page subscriber-entry-page">
+      <Formik
+        initialValues={initialValues}
+        validationSchema={schema}
+        enableReinitialize
+        validateOnBlur={false}
+        validateOnChange={false}
+        onSubmit={async (values, helpers) => {
+          if (readOnly || locked) return;
+          try {
+            const formData = buildGroupSubscriberFormData(values);
+            if (mode === 'edit' && groupMemberId) {
+              await groupSubscriberApi.update(groupMemberId, formData);
+            } else {
+              await groupSubscriberApi.create(formData);
             }
-          }}
-        >
-          {({ values, setFieldValue, isSubmitting, status }) => {
-            const selectableTickets = ticketOptions.length
-              ? ticketOptions
-              : values.ticketNumber
-                ? [values.ticketNumber]
-                : [];
+            navigate(LIST_PATH);
+          } catch (err: unknown) {
+            helpers.setStatus(apiErrorMessage(err, 'Unable to save group subscriber.'));
+          } finally {
+            helpers.setSubmitting(false);
+          }
+        }}
+      >
+        {({ values, setFieldValue, isSubmitting, status, errors, submitCount }) => {
+          const selectableTickets = ticketOptions.length
+            ? ticketOptions
+            : values.ticketNumber
+              ? [values.ticketNumber]
+              : [];
+          const formError = submitCount > 0 ? validationMessage(errors) : '';
+          const alertMessage = formError || status;
 
-            return (
-              <Form>
-                {status && <div className="alert alert-danger py-2 mx-3 mt-3 mb-0">{status}</div>}
-                {locked && (
-                  <div className="alert alert-warning py-2 mx-3 mt-3 mb-0">
-                    This subscriber has been withdrawn. Enrollment details are locked.
-                  </div>
-                )}
+          return (
+            <Form className="cg-entry-form">
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <UserPlus size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode
+                  label="Enrollment Code"
+                  value={record?.enrollmentCode || uniqueCode.code}
+                />
+              </div>
 
-                <section className="sc-section">
-                  <h6 className="sc-section-title">A. Group Details</h6>
-                  <FormSectionHint
-                    icon={<Layers3 size={13} />}
-                    subtitle="Select chit group to load capacity and default subscription"
-                  />
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-lg-6">
-                      <label className="form-label branch-form-label">
-                        Chit Group <span className="req">*</span>
-                      </label>
+              {alertMessage ? <div className="cg-entry-alert">{alertMessage}</div> : null}
+              {locked ? (
+                <div className="cg-entry-alert cg-entry-alert--warn">
+                  This subscriber has been withdrawn. Enrollment details are locked.
+                </div>
+              ) : null}
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Layers3 size={15} aria-hidden="true" />
+                  Group Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Chit Group" required>
                       <Field
                         as="select"
                         name="groupId"
-                        className="form-select"
                         disabled={fieldsDisabled || mode === 'edit'}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void handleGroupChange(event.target.value, setFieldValue);
@@ -550,60 +665,52 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                      <FieldError name="groupId" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Group Code</label>
-                      <Field name="groupCode" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Branch</label>
-                      <Field name="branchName" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Chit Value</label>
-                      <Field name="chitValue" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Total Tickets</label>
-                      <Field name="totalTickets" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Enrolled Tickets</label>
-                      <Field name="enrolledTickets" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Available Tickets</label>
-                      <Field name="availableTickets" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Group Status</label>
-                      <Field name="groupStatus" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        Monthly Subscription
-                      </label>
-                      <Field name="monthlySubscription" className="form-control" disabled />
-                    </div>
+                    </EntryRow>
+                    <EntryRow label="Group Code">
+                      <Field type="text" name="groupCode" disabled />
+                    </EntryRow>
+                    <EntryRow label="Branch">
+                      <Field type="text" name="branchName" disabled />
+                    </EntryRow>
+                    <EntryRow label="Chit Value">
+                      <Field type="text" name="chitValue" disabled />
+                    </EntryRow>
+                    <EntryRow label="Total Tickets">
+                      <Field type="text" name="totalTickets" disabled />
+                    </EntryRow>
                   </div>
-                </section>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Enrolled Tickets">
+                      <Field type="text" name="enrolledTickets" disabled />
+                    </EntryRow>
+                    <EntryRow label="Available Tickets">
+                      <Field type="text" name="availableTickets" disabled />
+                    </EntryRow>
+                    <EntryRow label="Group Status">
+                      {values.groupStatus ? (
+                        <StatusValue value={values.groupStatus} />
+                      ) : (
+                        <Field type="text" name="groupStatus" disabled />
+                      )}
+                    </EntryRow>
+                    <EntryRow label="Monthly Sub.">
+                      <Field type="text" name="monthlySubscription" disabled />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
 
-                <section className="sc-section">
-                  <h6 className="sc-section-title">B. Subscriber</h6>
-                  <FormSectionHint
-                    icon={<UserRound size={13} />}
-                    subtitle="Select an existing member; contact and agent details autofill"
-                  />
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-lg-6">
-                      <label className="form-label branch-form-label">
-                        Subscriber <span className="req">*</span>
-                      </label>
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <UserRound size={15} aria-hidden="true" />
+                  Subscriber Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Subscriber" required>
                       <Field
                         as="select"
                         name="memberId"
-                        className="form-select"
                         disabled={fieldsDisabled || mode === 'edit'}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void applyMemberDefaults(event.target.value, setFieldValue);
@@ -616,30 +723,22 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                      <FieldError name="memberId" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Subscriber Code</label>
-                      <Field name="memberCode" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Subscriber Name</label>
-                      <Field name="memberName" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Mobile</label>
-                      <Field
-                        name="mobileNumber"
-                        className="form-control"
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Area</label>
+                    </EntryRow>
+                    <EntryRow label="Subscriber Code">
+                      <Field type="text" name="memberCode" disabled />
+                    </EntryRow>
+                    <EntryRow label="Subscriber Name">
+                      <Field type="text" name="memberName" disabled />
+                    </EntryRow>
+                    <EntryRow label="Mobile">
+                      <Field type="text" name="mobileNumber" disabled={fieldsDisabled} />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Area">
                       <Field
                         as="select"
                         name="areaId"
-                        className="form-select"
                         disabled={fieldsDisabled}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           const next = event.target.value;
@@ -657,15 +756,9 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Agent</label>
-                      <Field
-                        as="select"
-                        name="agentId"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+                    </EntryRow>
+                    <EntryRow label="Agent">
+                      <Field as="select" name="agentId" disabled={fieldsDisabled}>
                         <option value="">Select agent</option>
                         {agents.map((agent) => (
                           <option key={agent.agentId} value={String(agent.agentId)}>
@@ -673,37 +766,23 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label branch-form-label">Address</label>
-                      <Field
-                        as="textarea"
-                        name="addressText"
-                        className="form-control"
-                        rows={2}
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
+                    </EntryRow>
+                    <EntryRow label="Address" wide>
+                      <Field as="textarea" name="addressText" rows={2} disabled={fieldsDisabled} />
+                    </EntryRow>
                   </div>
-                </section>
+                </div>
+              </section>
 
-                <section className="sc-section">
-                  <h6 className="sc-section-title">C. Ticket</h6>
-                  <FormSectionHint
-                    icon={<Ticket size={13} />}
-                    subtitle="Assign an available ticket and enrollment amounts"
-                  />
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        Ticket Number <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="ticketNumber"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Ticket size={15} aria-hidden="true" />
+                  Ticket Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Ticket Number" required>
+                      <Field as="select" name="ticketNumber" disabled={fieldsDisabled}>
                         <option value="">Select ticket</option>
                         {selectableTickets.map((ticket) => (
                           <option key={ticket} value={ticket}>
@@ -711,68 +790,59 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                      <FieldError name="ticketNumber" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        Enrollment Date <span className="req">*</span>
-                      </label>
-                      <Field
-                        type="date"
-                        name="enrollmentDate"
-                        className="form-control"
+                    </EntryRow>
+                    <EntryRow label="Enrollment Date" required>
+                      <DateBox
+                        value={values.enrollmentDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('enrollmentDate', iso);
+                        }}
                       />
-                      <FieldError name="enrollmentDate" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        Subscription Amount <span className="req">*</span>
-                      </label>
+                    </EntryRow>
+                    <EntryRow label="Subscription" required>
                       <Field
                         name="subscriptionAmount"
-                        className="form-control"
+                        type="text"
+                        inputMode="decimal"
+                        className="is-amount"
                         disabled={fieldsDisabled}
                       />
-                      <FieldError name="subscriptionAmount" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        First Installment Due
-                      </label>
-                      <Field
-                        type="date"
-                        name="firstInstallmentDueDate"
-                        className="form-control"
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="First Inst. Due">
+                      <DateBox
+                        value={values.firstInstallmentDueDate}
                         disabled={fieldsDisabled}
+                        onChange={(iso) => {
+                          void setFieldValue('firstInstallmentDueDate', iso);
+                        }}
                       />
-                      <FieldError name="firstInstallmentDueDate" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Enrollment Fee</label>
+                    </EntryRow>
+                    <EntryRow label="Enrollment Fee">
                       <Field
                         name="enrollmentFee"
-                        className="form-control"
+                        type="text"
+                        inputMode="decimal"
                         disabled={fieldsDisabled}
                       />
-                      <FieldError name="enrollmentFee" />
-                    </div>
+                    </EntryRow>
                   </div>
-                </section>
+                </div>
+              </section>
 
-                <section className="sc-section">
-                  <h6 className="sc-section-title">D. Guarantor</h6>
-                  <FormSectionHint
-                    icon={<Users size={13} />}
-                    subtitle="Optional guarantor with verification status"
-                  />
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-lg-6">
-                      <label className="form-label branch-form-label">Guarantor</label>
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Users size={15} aria-hidden="true" />
+                  Guarantor Details
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="Guarantor">
                       <Field
                         as="select"
                         name="guarantorId"
-                        className="form-select"
                         disabled={fieldsDisabled}
                         onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                           void applyGuarantorDefaults(event.target.value, setFieldValue);
@@ -788,220 +858,163 @@ export default function GroupSubscriberFormPage({
                           </option>
                         ))}
                       </Field>
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Guarantor Name</label>
-                      <Field name="guarantorName" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Contact</label>
+                    </EntryRow>
+                    <EntryRow label="Guarantor Name">
+                      <Field type="text" name="guarantorName" disabled />
+                    </EntryRow>
+                    <EntryRow label="Contact">
+                      <Field type="text" name="guarantorContact" disabled={fieldsDisabled} />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Relationship">
                       <Field
-                        name="guarantorContact"
-                        className="form-control"
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Relationship</label>
-                      <Field
+                        type="text"
                         name="guarantorRelationship"
-                        className="form-control"
                         disabled={fieldsDisabled}
                       />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        Verification Status
-                      </label>
+                    </EntryRow>
+                    <EntryRow label="Verification">
                       <Field
                         as="select"
                         name="guarantorVerificationStatus"
-                        className="form-select"
                         disabled={fieldsDisabled}
                       >
-                        {GUARANTOR_VERIFICATION_STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
+                        {GUARANTOR_VERIFICATION_STATUSES.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
                           </option>
                         ))}
                       </Field>
-                    </div>
+                    </EntryRow>
                   </div>
-                </section>
+                </div>
+              </section>
 
-                <section className="sc-section">
-                  <h6 className="sc-section-title">E. Documents & Approval</h6>
-                  <FormSectionHint
-                    icon={<Shield size={13} />}
-                    subtitle="KYC, enrollment document, and approval status"
-                  />
-                  <div className="row g-2 g-md-3">
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">
-                        KYC Status <span className="req">*</span>
-                      </label>
-                      <Field
-                        as="select"
-                        name="kycStatus"
-                        className="form-select"
-                        disabled={fieldsDisabled}
-                      >
-                        {KYC_STATUSES.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Shield size={15} aria-hidden="true" />
+                  Documents And Approval
+                </h3>
+                <div className="cg-entry-grid">
+                  <div className="cg-entry-col">
+                    <EntryRow label="KYC Status" required>
+                      <Field as="select" name="kycStatus" disabled={fieldsDisabled}>
+                        {KYC_STATUSES.map((item) => (
+                          <option key={item} value={item}>
+                            {item}
                           </option>
                         ))}
                       </Field>
-                      <FieldError name="kycStatus" />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Approval Status</label>
-                      <Field name="approvalStatus" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Approved By</label>
-                      <Field name="approvedByName" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Approved Date</label>
-                      <Field name="approvedAt" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-sm-6 col-lg-3">
-                      <label className="form-label branch-form-label">Member Status</label>
-                      <Field name="memberStatus" className="form-control" disabled />
-                    </div>
-                    <div className="col-12 col-lg-6">
-                      <label className="form-label branch-form-label">
-                        Enrollment Document
-                      </label>
+                    </EntryRow>
+                    <EntryRow label="Approval Status">
+                      {values.approvalStatus ? (
+                        <StatusValue value={values.approvalStatus} />
+                      ) : (
+                        <Field type="text" name="approvalStatus" disabled />
+                      )}
+                    </EntryRow>
+                    <EntryRow label="Approved By">
+                      <Field type="text" name="approvedByName" disabled />
+                    </EntryRow>
+                    <EntryRow label="Approved Date">
                       <input
-                        type="file"
-                        className="form-control"
+                        type="text"
+                        value={toDisplayDate(values.approvedAt) || ''}
+                        disabled
+                        readOnly
+                      />
+                    </EntryRow>
+                  </div>
+                  <div className="cg-entry-col">
+                    <EntryRow label="Member Status">
+                      {values.memberStatus ? (
+                        <StatusValue value={values.memberStatus} />
+                      ) : (
+                        <Field type="text" name="memberStatus" disabled />
+                      )}
+                    </EntryRow>
+                    <EntryRow label="Enrollment Doc" wide>
+                      <FileUploadField
                         accept=".pdf,.png,.jpg,.jpeg,.webp"
-                        disabled={fieldsDisabled}
-                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                          const file = event.target.files?.[0] ?? null;
+                        readOnly={fieldsDisabled}
+                        file={values.enrollmentDocument}
+                        existingFileName={record?.documentFileName}
+                        existingUrl={existingDocumentUrl}
+                        existingRemoved={values.removeDocument}
+                        emptyLabel="No document chosen"
+                        onFileChange={(file) => {
                           void setFieldValue('enrollmentDocument', file);
+                          if (file) void setFieldValue('removeDocument', false);
+                        }}
+                        onRemoveExisting={() => {
+                          void setFieldValue('enrollmentDocument', null);
+                          void setFieldValue('removeDocument', true);
                         }}
                       />
-                      {record?.documentFileName ? (
-                        <div className="mt-1">
-                          <small className="text-muted d-block">
-                            Current: {record.documentFileName}
-                          </small>
-                          {existingDocumentUrl ? (
-                            <a
-                              href={existingDocumentUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="small"
-                            >
-                              Download current document
-                            </a>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label branch-form-label">Remarks</label>
-                      <Field
-                        as="textarea"
-                        name="remarks"
-                        className="form-control"
-                        rows={2}
-                        disabled={fieldsDisabled}
-                      />
-                    </div>
+                    </EntryRow>
+                    <EntryRow label="Remarks" wide>
+                      <Field as="textarea" name="remarks" rows={2} disabled={fieldsDisabled} />
+                    </EntryRow>
+                  </div>
+                </div>
+              </section>
+
+              {history.length > 0 ? (
+                <section>
+                  <h3 className="cg-entry-section-head">
+                    <History size={15} aria-hidden="true" />
+                    Change History
+                  </h3>
+                  <div className="subscriber-entry-history">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>When</th>
+                          <th>Change</th>
+                          <th>From</th>
+                          <th>To</th>
+                          <th>Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {history.map((item) => (
+                          <tr key={item.historyId}>
+                            <td>{formatDateTime(item.changedAt)}</td>
+                            <td>{item.changeType}</td>
+                            <td><StatusValue value={item.fromStatus} /></td>
+                            <td><StatusValue value={item.toStatus} /></td>
+                            <td>{item.remarks || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </section>
+              ) : null}
 
-                {history.length > 0 && (
-                  <section className="sc-section">
-                    <h6 className="sc-section-title">
-                      <FileText size={14} />
-                      Change history
-                    </h6>
-                    <div className="sc-table-wrap">
-                      <table className="sc-table">
-                        <thead>
-                          <tr>
-                            <th>When</th>
-                            <th>Change</th>
-                            <th>From</th>
-                            <th>To</th>
-                            <th>Remarks</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {history.map((item) => (
-                            <tr key={item.historyId}>
-                              <td data-label="When">{formatDateTime(item.changedAt)}</td>
-                              <td data-label="Change">{item.changeType}</td>
-                              <td data-label="From">{item.fromStatus || '-'}</td>
-                              <td data-label="To">{item.toStatus || '-'}</td>
-                              <td data-label="Remarks">{item.remarks || '-'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                )}
-
-                <footer className="sc-actions">
-                  <button
-                    type="button"
-                    className="sc-btn sc-btn--ghost"
-                    onClick={() => navigate(LIST_PATH)}
-                  >
-                    <X size={15} />
-                    {readOnly ? 'Back' : 'Cancel'}
-                  </button>
-                  {!readOnly && !locked && (
-                    <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
-                      <Save size={15} />
-                      {isSubmitting ? 'Saving...' : 'Save'}
+              <div className="cg-entry-actions">
+                <div className="cg-entry-buttons">
+                  {!readOnly && !locked ? (
+                    <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
+                      {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
+                      {isSubmitting ? 'Saving' : 'Save'}
                     </button>
-                  )}
-                </footer>
-              </Form>
-            );
-          }}
-        </Formik>
-      </section>
+                  ) : null}
+                  <button type="button" className="cg-entry-cancel" onClick={() => navigate(LIST_PATH)}>
+                    <X size={14} />
+                    {readOnly ? 'Close' : 'Cancel'}
+                  </button>
+                  <button type="button" className="cg-entry-list" onClick={() => navigate(LIST_PATH)}>
+                    <List size={14} />
+                    Go To List
+                  </button>
+                </div>
+              </div>
+            </Form>
+          );
+        }}
+      </Formik>
     </div>
-  );
-}
-
-/*
- * This function is used to define the FormPageHeader type.
-*/
-function FormPageHeader({ title }: { title: string }) {
-  return (
-    <header className="sc-head">
-      <span className="lv-head-icon" aria-hidden="true">
-        <UserPlus size={18} />
-      </span>
-      <div className="sc-head-text">
-        <h1 className="sc-title">{title}</h1>
-        <p className="sc-subtitle">Enroll a member into a chit group with ticket, guarantor and KYC.</p>
-      </div>
-      <Link to={LIST_PATH} className="sc-btn sc-btn--ghost">
-        <List size={15} />
-        <span>Go To List</span>
-      </Link>
-    </header>
-  );
-}
-
-/*
- * This function is used to define the FormSectionHint type.
-*/
-function FormSectionHint({ icon, subtitle }: { icon: ReactNode; subtitle: string }) {
-  return (
-    <p className="sc-section-hint">
-      {icon}
-      {subtitle}
-    </p>
   );
 }

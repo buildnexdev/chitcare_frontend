@@ -10,6 +10,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { masterStatusClass } from '../../components/masters/MasterCrudList';
 import { MasterFormShell, MasterFormState } from '../../components/masters/MasterForm';
 import { costCenterApi, type CostCenterDetail } from '../../services/costCenterService';
+import { StatusBadge, StatusValue } from '../../components/ui';
 import '../../styles/enrollment-list.css';
 
 const LIST_PATH = '/masters/cost-centers';
@@ -142,7 +143,7 @@ export default function CostCenterProfilePage() {
           <div className="d-flex gap-2">
             <button
               type="button"
-              className="sc-btn sc-btn--ghost"
+              className="sc-btn sc-btn--list"
               onClick={() => navigate(LIST_PATH)}
             >
               <List size={15} />
@@ -217,7 +218,7 @@ export default function CostCenterProfilePage() {
                           <td>{child.costCenterCode}</td>
                           <td>{child.costCenterName}</td>
                           <td>{child.costCenterType}</td>
-                          <td>{child.status}</td>
+                          <td><StatusBadge>{child.status}</StatusBadge></td>
                         </tr>
                       ))}
                     </tbody>
@@ -337,8 +338,8 @@ export default function CostCenterProfilePage() {
                   {detail.statusHistory.map((item) => (
                     <tr key={item.historyId}>
                       <td>{item.changedAt}</td>
-                      <td>{item.fromStatus ?? '-'}</td>
-                      <td>{item.toStatus}</td>
+                      <td><StatusValue value={item.fromStatus} /></td>
+                      <td><StatusValue value={item.toStatus} /></td>
                       <td>{item.remarks ?? '-'}</td>
                       <td>{item.changedBy ?? '-'}</td>
                     </tr>

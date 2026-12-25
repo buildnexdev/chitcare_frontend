@@ -104,10 +104,7 @@ export const resolveBackNavigation = (pathname: string): BackNavigation | null =
       return {
         backTo: '/dashboard/overview',
         backLabel: 'Dashboard',
-        crumbs: [
-          { label: 'Dashboard', to: '/dashboard/overview' },
-          { label: 'Favourites' },
-        ],
+        crumbs: [{ label: 'Favourites' }],
       };
     }
 
@@ -123,7 +120,6 @@ export const resolveBackNavigation = (pathname: string): BackNavigation | null =
         backTo: `/hub/${sectionId}`,
         backLabel: sectionLabel,
         crumbs: [
-          { label: 'Dashboard', to: '/dashboard/overview' },
           { label: sectionLabel, to: `/hub/${sectionId}` },
           { label: group?.label ?? groupSlug },
         ],
@@ -133,10 +129,10 @@ export const resolveBackNavigation = (pathname: string): BackNavigation | null =
     return {
       backTo: '/dashboard/overview',
       backLabel: 'Dashboard',
-      crumbs: [
-        { label: 'Dashboard', to: '/dashboard/overview' },
-        { label: sectionLabel },
-      ],
+      crumbs:
+        sectionId === 'consolidation'
+          ? [{ label: sectionLabel }, { label: sectionLabel }]
+          : [{ label: sectionLabel }],
     };
   }
 

@@ -141,6 +141,10 @@ export default function AccountGroupFormPage({ mode, groupId }: AccountGroupForm
 
   return (
     <MasterFormShell
+      codeEntity="accountGroup"
+      codeRecordId={groupId}
+      uniqueCodeLabel="Account Group Code"
+      uniqueCode={detail?.groupCode}
       icon={<Layers3 size={18} />}
       title={title}
       subtitle={subtitle}

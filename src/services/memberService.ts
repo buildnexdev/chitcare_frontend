@@ -491,7 +491,7 @@ export const computeNetSalary = (values: Pick<
 */
 export const generateMemberCode = (memberId?: number) => {
   if (memberId && Number.isInteger(memberId) && memberId > 0) {
-    return `MEM-${String(memberId).padStart(6, '0')}`;
+    return `MEM${String(memberId).padStart(3, '0')}`;
   }
   return '';
 };
@@ -696,11 +696,11 @@ const metaFromValues = (values: MemberFormValues): MemberRemarksMeta => {
     photoFileName: photo.fileName,
     signatureDataUrl: signature.dataUrl,
     signatureFileName: signature.fileName,
-    introducedAsAll: false,
-    introducedAsMember: true,
-    introducedAsAgent: false,
-    introducedAsGuarantor: false,
-    introducedAsStaff: false,
+    introducedAsAll: values.introducedAsAll,
+    introducedAsMember: values.introducedAsMember,
+    introducedAsAgent: values.introducedAsAgent,
+    introducedAsGuarantor: values.introducedAsGuarantor,
+    introducedAsStaff: values.introducedAsStaff,
     resDoorNo: values.resDoorNo,
     resStreetName: values.resStreetName,
     resPhone: values.resPhone,
@@ -801,11 +801,11 @@ export const detailToMemberForm = (detail: MemberDetail): MemberFormValues => {
     photoFileName: meta.photoFileName,
     signatureDataUrl: meta.signatureDataUrl,
     signatureFileName: meta.signatureFileName,
-    introducedAsAll: false,
-    introducedAsMember: true,
-    introducedAsAgent: false,
-    introducedAsGuarantor: false,
-    introducedAsStaff: false,
+    introducedAsAll: Boolean(meta.introducedAsAll),
+    introducedAsMember: meta.introducedAsMember !== false,
+    introducedAsAgent: Boolean(meta.introducedAsAgent),
+    introducedAsGuarantor: Boolean(meta.introducedAsGuarantor),
+    introducedAsStaff: Boolean(meta.introducedAsStaff),
     sameAsCurrentAddress: meta.sameAsCurrentAddress,
     resDoorNo: meta.resDoorNo,
     resStreetName: meta.resStreetName,

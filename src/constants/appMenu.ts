@@ -64,13 +64,6 @@ export type AppMenuLeaf = {
     | 'suitCause'
     | 'legalHandover'
     | 'suitFile'
-    | 'placeCountry'
-    | 'placeState'
-    | 'placeDistrict'
-    | 'placeCity'
-    | 'placeRoute'
-    | 'placeArea'
-    | 'placeBank'
     | 'generalSettings'
     | 'accountsPosting'
     | 'footerConfiguration'
@@ -1302,18 +1295,6 @@ export const appMenu: AppMenuSection[] = [
         ],
       },
       {
-        label: 'Places',
-        children: [
-          pathLeaf('/places/countries', 'Countries', 'placeCountry'),
-          pathLeaf('/places/states', 'States', 'placeState'),
-          pathLeaf('/places/districts', 'Districts', 'placeDistrict'),
-          pathLeaf('/places/cities', 'Cities', 'placeCity'),
-          pathLeaf('/places/routes', 'Routes', 'placeRoute'),
-          pathLeaf('/places/areas', 'Areas', 'placeArea'),
-          pathLeaf('/places/banks', 'Banks', 'placeBank'),
-        ],
-      },
-      {
         label: 'Banks',
         children: [
           pathLeaf('/masters/banks', 'Bank Accounts', 'bank'),
@@ -1343,6 +1324,8 @@ export const appMenu: AppMenuSection[] = [
           pathLeaf('/user-access/role-management/add', 'Roles Entry', 'role'),
           pathLeaf('/user-access/role-management', 'Roles Entry List', 'role'),
           pathLeaf('/user-access/user-access-control', 'Role Permission Entry', 'userAccessControl'),
+          pathLeaf('/user-access/user-creation/add', 'User Creation', 'userManagement'),
+          pathLeaf('/user-access/user-creation', 'User Creation List', 'userManagement'),
         ],
       },
       {
@@ -1386,7 +1369,7 @@ export const appMenu: AppMenuSection[] = [
   },
   {
     id: 'hr',
-    label: 'HR Management',
+    label: 'Human Resource',
     children: [
       {
         label: 'Employee Management',
@@ -1394,7 +1377,10 @@ export const appMenu: AppMenuSection[] = [
       },
       {
         label: 'Department',
-        children: [pathLeaf('/organization/department-management', 'Department', 'department')],
+        children: [
+          pathLeaf('/organization/department-management/add', 'Department Entry', 'department'),
+          pathLeaf('/organization/department-management', 'Department Entry List', 'department'),
+        ],
       },
       { label: 'Attendance', children: hrAttendanceLeaves() },
       { label: 'Leave Management', children: hrLeaveLeaves() },

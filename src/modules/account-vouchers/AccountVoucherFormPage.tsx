@@ -5,19 +5,17 @@
  * @description This file contains the account voucher form page for the account vouchers.
  */
 import { Field, FieldArray, Form, Formik, getIn, type FormikHelpers } from 'formik';
-import { FileText, ListOrdered, Plus, Receipt, Save, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ListOrdered, Minus, Plus, Receipt } from 'lucide-react';
+import { useRef, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
-import { notifySuccess } from '../../components/ui';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { useChitReceiptModal } from '../../components/receipts/ChitReceiptModal';
+import { loadReceiptCompany, slipFromVoucherForm } from '../../components/receipts/chitReceiptModel';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { LoadingSpinner } from '../../components/ui';
 import { accountApi, type AccountListRecord } from '../../services/accountService';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
@@ -35,6 +33,14 @@ import {
   type AccountVoucherType,
 } from '../../services/accountVoucherService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
+import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import {
   MAX_AMOUNT,
   money,
@@ -58,18 +64,6 @@ const MONEY_RE = /^\d+(\.\d{1,2})?$/;
 const CHEQUE_RE = /^[A-Za-z0-9/-]*$/;
 const NARRATION_MAX = 250;
 const HEADER_NARRATION_MAX = 500;
-
-const BANK_TYPES: AccountVoucherType[] = ['BankDeposit', 'BankPayment'];
-
-const ACCOUNT_LABEL: Record<AccountVoucherType, string> = {
-  CashReceipt: 'Cash Account',
-  CashPayment: 'Cash Account',
-  PettyCashReceipt: 'Petty Cash Account',
-  PettyCashPayment: 'Petty Cash Account',
-  BankDeposit: 'Bank Account',
-  BankPayment: 'Bank Account',
-  Journal: 'Account',
-};
 
 const ACCOUNT_PATTERN: Partial<Record<AccountVoucherType, RegExp>> = {
   CashReceipt: /cash/i,
@@ -101,6 +95,12 @@ const lineIsBlank = (line: AccountVoucherLine) =>
 */
 const lineHasCheque = (line: AccountVoucherLine) =>
   Boolean(line.chequeNumber || line.chequeDate || line.chequeBank || line.chequePlace);
+
+/*
+ * This function is used to define the formatDate type.
+*/
+const formatDate = (value: string | null | undefined) =>
+  value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
 
 /*
  * This function is used to define the moneyText type.
@@ -196,7 +196,17 @@ export default function AccountVoucherFormPage({
   const navigate = useNavigate();
   const voucherId = id ? Number(id) : null;
   const isEdit = voucherId !== null && !Number.isNaN(voucherId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
   const isJournal = voucherType === 'Journal';
+  const isReceiptVoucher = voucherType === 'CashReceipt' || voucherType === 'PettyCashReceipt';
+  const [printFlash, setPrintFlash] = useState<string | null>(null);
+  const receiptModal = useChitReceiptModal(() => {
+    if (!printFlash) return;
+    const flash = printFlash;
+    setPrintFlash(null);
+    navigate(listPath, { state: { flash } });
+  });
   const singular = transactionLabel.replace(/s$/, '');
 
   const schema = useMemo(() => buildSchema(isJournal), [isJournal]);
@@ -208,8 +218,6 @@ export default function AccountVoucherFormPage({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [allAccounts, setAllAccounts] = useState<AccountListRecord[]>([]);
-  const [showCheque, setShowCheque] = useState(isJournal || BANK_TYPES.includes(voucherType));
-  const saveAndNew = useRef(false);
 
   const headerAccounts = useMemo(() => {
     const pattern = ACCOUNT_PATTERN[voucherType];
@@ -265,9 +273,7 @@ export default function AccountVoucherFormPage({
       try {
         const record = await accountVoucherApi.get(voucherId);
         if (cancelled) return;
-        const form = recordToAccountVoucherForm(record);
-        setInitialValues(form);
-        if (form.lines.some(lineHasCheque)) setShowCheque(true);
+        setInitialValues(recordToAccountVoucherForm(record));
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load voucher.'));
       } finally {
@@ -279,540 +285,516 @@ export default function AccountVoucherFormPage({
     };
   }, [isEdit, voucherId]);
 
+
+  const resetForNew = async (values: AccountVoucherFormValues, helpers: FormikHelpers<AccountVoucherFormValues>) => {
+    const blank = emptyAccountVoucherForm(voucherType);
+    const next: AccountVoucherFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      voucherDate: values.voucherDate || blank.voucherDate,
+      voucherSeries: values.voucherSeries || blank.voucherSeries,
+    };
+    if (next.branchId) {
+      const numbered = await fetchNextNumber(next.branchId, next.voucherSeries || defaultVoucherSeries(voucherType));
+      if (numbered) {
+        next.voucherSeries = numbered.voucherSeries;
+        next.voucherNo = numbered.voucherNo;
+      }
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+
+  };
+
   const handleSubmit = async (
     values: AccountVoucherFormValues,
     helpers: FormikHelpers<AccountVoucherFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     const payload = buildAccountVoucherPayload(voucherType, values);
     try {
       if (isEdit && voucherId) {
         await accountVoucherApi.update(voucherId, payload);
-        navigate(listPath, { state: { flash: `Voucher ${values.voucherSeries} ${values.voucherNo} updated.` } });
+        if (isReceiptVoucher && mode === 'print') {
+          setPrintFlash(`Voucher ${values.voucherSeries} ${values.voucherNo} updated.`);
+          printEntry.current();
+          return;
+        }
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: `Voucher ${values.voucherSeries} ${values.voucherNo} updated.`,
+          listPath: listPath,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       const saved = await accountVoucherApi.create(payload);
       const label = `${saved?.voucherSeries ?? values.voucherSeries} ${saved?.voucherNo ?? values.voucherNo}`.trim();
-      if (saveAndNew.current) {
-        saveAndNew.current = false;
-        notifySuccess(`Voucher ${label} posted.`);
-        const next = await fetchNextNumber(values.branchId, values.voucherSeries);
-        helpers.resetForm({
-          values: {
-            ...emptyAccountVoucherForm(voucherType),
-            branchId: values.branchId,
-            voucherDate: values.voucherDate,
-            headerAccountId: values.headerAccountId,
-            headerAccountName: values.headerAccountName,
-            currentBalanceLabel: values.currentBalanceLabel,
-            ...(next ?? {}),
-          },
-        });
+      if (isReceiptVoucher && mode === 'print') {
+        setPrintFlash(`Voucher ${label} posted.`);
+        printEntry.current();
         return;
       }
-      navigate(listPath, { state: { flash: `Voucher ${label} posted.` } });
+      await finishTxnSave({
+          mode,
+          isEdit: false,
+          flash: `Voucher ${label} posted.`,
+          listPath: listPath,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
-      saveAndNew.current = false;
       helpers.setStatus(getApiMessage(err, 'Unable to save voucher.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? `Edit ${singular}` : transactionLabel;
+
+  const balanceTag = (accountId: string) => {
+    const account = accountById.get(accountId);
+    if (!account) return '';
+    const balance = Number(account.currentBalance || 0);
+    const amount = money(Math.abs(balance));
+    return balance < 0 ? `${amount} Dr` : `${amount} Cr`;
+  };
+
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading voucher…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={voucherIcon(voucherType)}
-      title={isEdit ? `Edit ${singular}` : `New ${singular}`}
-      subtitle={`Transactions → Accounts → ${transactionLabel}`}
-      listPath={listPath}
-    >
-      <MasterFormState loading={loadingRecord} error={loadError} />
-      {loadingRecord || loadError ? null : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({ values, errors, touched, setValues, submitForm, submitCount, isSubmitting, status }) => {
-            const invalid = (name: string) =>
-              getIn(touched, name) && getIn(errors, name) ? ' is-invalid' : '';
-            const patch = (next: Partial<AccountVoucherFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const patchLine = (index: number, next: Partial<AccountVoucherLine>) =>
-              void setValues(
-                (current) => ({
-                  ...current,
-                  lines: current.lines.map((row, i) => (i === index ? { ...row, ...next } : row)),
-                }),
-                true
-              );
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({ values, errors, touched, setValues, submitCount, isSubmitting, submitForm, status }) => {
+          const patch = (next: Partial<AccountVoucherFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const patchLine = (index: number, next: Partial<AccountVoucherLine>) =>
+            void setValues(
+              (current) => ({
+                ...current,
+                lines: current.lines.map((row, i) => (i === index ? { ...row, ...next } : row)),
+              }),
+              true
+            );
 
-            const grandTotal = sumVoucherLineAmounts(values.lines);
-            const debitTotal = sumVoucherLineDebits(values.lines);
-            const creditTotal = sumVoucherLineCredits(values.lines);
-            const difference = debitTotal - creditTotal;
-            const filledLines = values.lines.filter((row) => !lineIsBlank(row)).length;
-            const headerAccount = accountById.get(values.headerAccountId);
-            const branchName =
-              branches.find((row) => String(row.branchID) === values.branchId)?.branchName ?? '—';
-            const linesError = typeof errors.lines === 'string' ? errors.lines : null;
-            const lineAccounts = isJournal
-              ? allAccounts
-              : allAccounts.filter((row) => String(row.accountId) !== values.headerAccountId);
+          const grandTotal = sumVoucherLineAmounts(values.lines);
+          const debitTotal = sumVoucherLineDebits(values.lines);
+          const creditTotal = sumVoucherLineCredits(values.lines);
+          const difference = debitTotal - creditTotal;
+          const headerAccount = accountById.get(values.headerAccountId);
+          const linesError = typeof errors.lines === 'string' ? errors.lines : null;
+          const lineAccounts = isJournal
+            ? allAccounts
+            : allAccounts.filter((row) => String(row.accountId) !== values.headerAccountId);
+          const hasEnteredAmount = values.lines.some((row) =>
+            isJournal ? num(row.debitAmount) > 0 || num(row.creditAmount) > 0 : num(row.amount) > 0
+          );
+          const currentBalanceText = headerAccount
+            ? money(headerAccount.currentBalance)
+            : values.currentBalanceLabel
+              ? money(num(values.currentBalanceLabel))
+              : '—';
 
-            const rowErrors = (Array.isArray(errors.lines) ? errors.lines : []) as Array<
-              Partial<Record<keyof AccountVoucherLine, string>> | undefined
-            >;
-            const lineField = (index: number, key: keyof AccountVoucherLine) => `lines.${index}.${key}`;
-            const lineError = (index: number, key: keyof AccountVoucherLine) => {
-              const message = rowErrors[index]?.[key];
-              return message && (getIn(touched, lineField(index, key)) || submitCount > 0)
-                ? message
-                : undefined;
-            };
-            const lineInvalid = (index: number, key: keyof AccountVoucherLine) =>
-              lineError(index, key) ? ' is-invalid' : '';
-            const rowHasError = (index: number) =>
-              Boolean(rowErrors[index]) && (Boolean(getIn(touched, `lines.${index}`)) || submitCount > 0);
+          const rowErrors = (Array.isArray(errors.lines) ? errors.lines : []) as Array<
+            Partial<Record<keyof AccountVoucherLine, string>> | undefined
+          >;
+          const lineField = (index: number, key: keyof AccountVoucherLine) => `lines.${index}.${key}`;
+          const lineError = (index: number, key: keyof AccountVoucherLine) => {
+            const message = rowErrors[index]?.[key];
+            return message && (getIn(touched, lineField(index, key)) || submitCount > 0)
+              ? message
+              : undefined;
+          };
+          const rowHasError = (index: number) =>
+            Boolean(rowErrors[index]) && (Boolean(getIn(touched, `lines.${index}`)) || submitCount > 0);
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<Receipt size={15} />} title="Voucher Details">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                              const branchId = event.target.value;
-                              patch({ branchId, voucherNo: '' });
-                              if (!isEdit && branchId) {
-                                void fetchNextNumber(
-                                  branchId,
-                                  values.voucherSeries || defaultVoucherSeries(voucherType)
-                                ).then((next) => next && patch(next));
-                              }
-                            }}
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((branch) => (
-                              <option key={branch.branchID} value={String(branch.branchID)}>
-                                {branch.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
+          const printSlip = () => {
+            if (isReceiptVoucher) {
+              void receiptModal.showAsync(async () => {
+                const company = await loadReceiptCompany();
+                return slipFromVoucherForm(values, company, { grandTotal });
+              });
+              return;
+            }
+            const rows: Array<[string, string]> = [
+              ['Transaction', transactionLabel],
+              [
+                'Branch',
+                branches.find((row) => String(row.branchID) === values.branchId)?.branchName || '',
+              ],
+            ];
+            if (!isJournal) {
+              rows.push(['Account', values.headerAccountName]);
+              rows.push(['Cur. Bal', currentBalanceText === '—' ? '' : currentBalanceText]);
+            }
+            rows.push(['Transaction Date', formatDate(values.voucherDate)]);
+            rows.push(['Voucher No', `${values.voucherSeries} ${values.voucherNo}`.trim()]);
+            values.lines.forEach((line, index) => {
+              if (lineIsBlank(line) && !lineHasCheque(line)) return;
+              const particular = [line.accountName, line.narration].filter(Boolean).join(' / ');
+              if (isJournal) {
+                rows.push([`Line ${index + 1}`, particular]);
+                rows.push([`Line ${index + 1} Debit`, line.debitAmount ? money(num(line.debitAmount)) : '']);
+                rows.push([
+                  `Line ${index + 1} Credit`,
+                  line.creditAmount ? money(num(line.creditAmount)) : '',
+                ]);
+              } else {
+                rows.push([`Line ${index + 1}`, particular]);
+                rows.push([`Line ${index + 1} Amount`, line.amount ? money(num(line.amount)) : '']);
+              }
+              if (lineHasCheque(line)) {
+                rows.push([`Line ${index + 1} Cheque`, line.chequeNumber]);
+                rows.push([`Line ${index + 1} Cheque Date`, formatDate(line.chequeDate)]);
+                rows.push([`Line ${index + 1} Bank`, line.chequeBank]);
+                rows.push([`Line ${index + 1} Place`, line.chequePlace]);
+              }
+            });
+            if (isJournal) {
+              rows.push(['Total Debit', hasEnteredAmount ? money(debitTotal) : '']);
+              rows.push(['Total Credit', hasEnteredAmount ? money(creditTotal) : '']);
+            } else {
+              rows.push(['Grand Total', hasEnteredAmount ? money(grandTotal) : '']);
+            }
+            rows.push(['Narration', values.headerNarration]);
+            printTransactionSlip(transactionLabel, rows);
+          };
 
-                        {!isJournal ? (
-                          <div className="col-12 col-md-4">
-                            <ReqLabel required htmlFor="headerAccountId">
-                              {ACCOUNT_LABEL[voucherType]}
-                            </ReqLabel>
-                            <Field
-                              as="select"
-                              id="headerAccountId"
-                              name="headerAccountId"
-                              className={`form-select${invalid('headerAccountId')}`}
-                              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                                const account = accountById.get(event.target.value);
-                                patch({
-                                  headerAccountId: event.target.value,
-                                  headerAccountName: account?.accountName ?? '',
-                                  currentBalanceLabel: account ? money(account.currentBalance) : '',
-                                });
-                              }}
-                            >
-                              <option value="">Select account</option>
-                              {headerAccounts.map((account) => (
-                                <option key={account.accountId} value={String(account.accountId)}>
-                                  {account.accountName}
-                                </option>
-                              ))}
-                            </Field>
-                            <MasterFieldError name="headerAccountId" />
-                          </div>
-                        ) : null}
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  {voucherIcon(voucherType, 18)}
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="accountVoucher" label="Voucher Code" recordId={voucherId} />
+              </div>
 
-                        <div className="col-6 col-md-2">
-                          <ReqLabel required htmlFor="voucherDate">Date</ReqLabel>
-                          <Field
-                            type="date"
-                            id="voucherDate"
-                            name="voucherDate"
-                            max={todayIso()}
-                            className={`form-control${invalid('voucherDate')}`}
-                          />
-                          <MasterFieldError name="voucherDate" />
-                        </div>
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
 
-                        <div className="col-6 col-md-2">
-                          <ReqLabel htmlFor="voucherNo">Voucher No</ReqLabel>
-                          <input
-                            id="voucherNo"
-                            className="form-control"
-                            value={`${values.voucherSeries} ${values.voucherNo || '—'}`.trim()}
-                            readOnly
-                            title="Generated automatically"
-                          />
-                        </div>
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<ListOrdered size={15} />}
-                      title="Particulars"
-                      hint={
-                        isJournal
-                          ? 'Enter each account with its debit or credit. Total debit must equal total credit.'
-                          : `Enter each account ${voucherType.endsWith('Receipt') || voucherType === 'BankDeposit' ? 'received from' : 'paid to'} with its amount.`
-                      }
-                    >
-                      {!isJournal && !BANK_TYPES.includes(voucherType) ? (
-                        <label className="mc-choice mb-2">
-                          <input
-                            type="checkbox"
-                            checked={showCheque}
-                            disabled={values.lines.some(lineHasCheque)}
-                            onChange={(event) => setShowCheque(event.target.checked)}
-                          />
-                          <span>Cheque details</span>
-                        </label>
-                      ) : null}
-
-                      <FieldArray name="lines">
-                        {({ push, remove }) => (
-                          <>
-                            <div className="cg-table-wrap rc-lines-wrap">
-                              <table
-                                className="cg-table enr-table rc-lines-table"
-                                style={showCheque ? undefined : { minWidth: 0 }}
-                              >
-                                <thead>
-                                  <tr>
-                                    <th className="is-center" style={{ width: 44 }}>#</th>
-                                    <th style={{ minWidth: 200 }}>Account</th>
-                                    <th style={{ minWidth: 180 }}>Narration</th>
-                                    {isJournal ? (
-                                      <>
-                                        <th className="is-num" style={{ width: 130 }}>Debit</th>
-                                        <th className="is-num" style={{ width: 130 }}>Credit</th>
-                                      </>
-                                    ) : (
-                                      <th className="is-num" style={{ width: 140 }}>Amount</th>
-                                    )}
-                                    {showCheque ? (
-                                      <>
-                                        <th style={{ minWidth: 120 }}>Chq No</th>
-                                        <th style={{ minWidth: 140 }}>Chq Date</th>
-                                        <th style={{ minWidth: 130 }}>Bank</th>
-                                        <th style={{ minWidth: 110 }}>Place</th>
-                                      </>
-                                    ) : null}
-                                    <th className="is-center" style={{ width: 56 }} />
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {values.lines.map((row, index) => (
-                                    <tr key={row.lineId ?? `line-${index}`} className={rowHasError(index) ? 'rc-line-error' : undefined}>
-                                      <td className="is-center">{index + 1}</td>
-                                      <td>
-                                        <Field
-                                          as="select"
-                                          name={lineField(index, 'accountId')}
-                                          className={`form-select form-select-sm${lineInvalid(index, 'accountId')}`}
-                                          title={lineError(index, 'accountId')}
-                                          onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                                            patchLine(index, {
-                                              accountId: event.target.value,
-                                              accountName:
-                                                accountById.get(event.target.value)?.accountName ?? '',
-                                            })
-                                          }
-                                        >
-                                          <option value="">Select account</option>
-                                          {lineAccounts.map((account) => (
-                                            <option key={account.accountId} value={String(account.accountId)}>
-                                              {account.accountName}
-                                            </option>
-                                          ))}
-                                        </Field>
-                                      </td>
-                                      <td>
-                                        <Field
-                                          name={lineField(index, 'narration')}
-                                          maxLength={NARRATION_MAX}
-                                          placeholder="Particulars"
-                                          className={`form-control form-control-sm${lineInvalid(index, 'narration')}`}
-                                        />
-                                      </td>
-                                      {isJournal ? (
-                                        <>
-                                          <td>
-                                            <input
-                                              inputMode="decimal"
-                                              placeholder="0.00"
-                                              value={row.debitAmount}
-                                              title={lineError(index, 'debitAmount')}
-                                              className={`form-control form-control-sm text-end${lineInvalid(index, 'debitAmount')}`}
-                                              onChange={(event) =>
-                                                patchLine(index, { debitAmount: sanitizeMoney(event.target.value) })
-                                              }
-                                            />
-                                          </td>
-                                          <td>
-                                            <input
-                                              inputMode="decimal"
-                                              placeholder="0.00"
-                                              value={row.creditAmount}
-                                              title={lineError(index, 'creditAmount')}
-                                              className={`form-control form-control-sm text-end${lineInvalid(index, 'creditAmount')}`}
-                                              onChange={(event) =>
-                                                patchLine(index, { creditAmount: sanitizeMoney(event.target.value) })
-                                              }
-                                            />
-                                          </td>
-                                        </>
-                                      ) : (
-                                        <td>
-                                          <input
-                                            inputMode="decimal"
-                                            placeholder="0.00"
-                                            value={row.amount}
-                                            title={lineError(index, 'amount')}
-                                            className={`form-control form-control-sm text-end${lineInvalid(index, 'amount')}`}
-                                            onChange={(event) =>
-                                              patchLine(index, { amount: sanitizeMoney(event.target.value) })
-                                            }
-                                          />
-                                        </td>
-                                      )}
-                                      {showCheque ? (
-                                        <>
-                                          <td>
-                                            <Field
-                                              name={lineField(index, 'chequeNumber')}
-                                              maxLength={20}
-                                              className={`form-control form-control-sm${lineInvalid(index, 'chequeNumber')}`}
-                                              title={lineError(index, 'chequeNumber')}
-                                            />
-                                          </td>
-                                          <td>
-                                            <Field
-                                              type="date"
-                                              name={lineField(index, 'chequeDate')}
-                                              className={`form-control form-control-sm${lineInvalid(index, 'chequeDate')}`}
-                                              title={lineError(index, 'chequeDate')}
-                                            />
-                                          </td>
-                                          <td>
-                                            <Field
-                                              name={lineField(index, 'chequeBank')}
-                                              maxLength={100}
-                                              className="form-control form-control-sm"
-                                            />
-                                          </td>
-                                          <td>
-                                            <Field
-                                              name={lineField(index, 'chequePlace')}
-                                              maxLength={60}
-                                              className="form-control form-control-sm"
-                                            />
-                                          </td>
-                                        </>
-                                      ) : null}
-                                      <td className="is-center">
-                                        <button
-                                          type="button"
-                                          className="cg-action-btn is-close"
-                                          title="Remove line"
-                                          disabled={values.lines.length <= 1}
-                                          onClick={() => remove(index)}
-                                        >
-                                          <Trash2 size={14} />
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                                <tfoot>
-                                  <tr>
-                                    <th colSpan={3} className="text-end">Total</th>
-                                    {isJournal ? (
-                                      <>
-                                        <th className="is-num">₹{money(debitTotal)}</th>
-                                        <th className={`is-num${Math.abs(difference) >= 0.01 ? ' text-danger' : ''}`}>
-                                          ₹{money(creditTotal)}
-                                        </th>
-                                      </>
-                                    ) : (
-                                      <th className="is-num">₹{money(grandTotal)}</th>
-                                    )}
-                                    {showCheque ? <th colSpan={4} /> : null}
-                                    <th />
-                                  </tr>
-                                </tfoot>
-                              </table>
-                            </div>
-                            {values.lines.some((_, index) => rowHasError(index)) ? (
-                              <div className="gr-field-error mt-2">
-                                {(() => {
-                                  const index = values.lines.findIndex((_, i) => rowHasError(i));
-                                  const first = Object.values(rowErrors[index] ?? {}).find(Boolean);
-                                  return first ? `Line ${index + 1}: ${first}` : null;
-                                })()}
-                              </div>
-                            ) : null}
-                            {linesError && submitCount > 0 ? (
-                              <div className="gr-field-error mt-2">{linesError}</div>
-                            ) : null}
-                            <button
-                              type="button"
-                              className="sc-btn sc-btn--ghost mt-2"
-                              onClick={() => push(emptyVoucherLine())}
-                            >
-                              <Plus size={15} />
-                              Add Line
-                            </button>
-                          </>
-                        )}
-                      </FieldArray>
-                    </MasterSection>
-
-                    <MasterSection icon={<FileText size={15} />} title="Narration">
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Receipt size={15} aria-hidden="true" />
+                  Voucher Details
+                </h3>
+                <div className="rc-voucher-grid">
+                  <div className="cg-entry-col rc-refund-form">
+                    <EntryRow label="Transaction" required>
+                      <input readOnly value={transactionLabel} aria-label="Transaction" />
+                    </EntryRow>
+                    <EntryRow label="Branch" required>
                       <Field
-                        as="textarea"
-                        id="headerNarration"
-                        name="headerNarration"
-                        rows={2}
-                        maxLength={HEADER_NARRATION_MAX}
-                        placeholder="Overall narration for this voucher"
-                        className={`form-control${invalid('headerNarration')}`}
-                      />
-                      <div className="d-flex justify-content-between">
-                        <MasterFieldError name="headerNarration" />
-                        <small className="text-muted ms-auto">
-                          {values.headerNarration.length}/{HEADER_NARRATION_MAX}
-                        </small>
-                      </div>
-                    </MasterSection>
-                  </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          {voucherIcon(voucherType, 16)}
-                        </span>
-                        <div>
-                          <div className="rc-side-name">
-                            {isJournal ? singular : values.headerAccountName || 'No account selected'}
-                          </div>
-                          <div className="rc-side-sub">
-                            {`${values.voucherSeries} ${values.voucherNo || ''}`.trim()} · {transactionLabel}
-                          </div>
-                        </div>
-                      </div>
-
-                      {isJournal ? (
-                        <>
-                          <div className="rc-side-stats">
-                            <div className="rc-side-stat is-blue">
-                              <span>Total Debit</span>
-                              <strong>₹{money(debitTotal)}</strong>
-                            </div>
-                            <div className="rc-side-stat is-amber">
-                              <span>Total Credit</span>
-                              <strong>₹{money(creditTotal)}</strong>
-                            </div>
-                          </div>
-                          <div
-                            className={`rc-side-stat rc-side-stat--wide ${
-                              Math.abs(difference) < 0.01 && debitTotal > 0 ? 'is-green' : 'is-red'
-                            }`}
-                          >
-                            <span>{Math.abs(difference) < 0.01 && debitTotal > 0 ? 'Balanced' : 'Difference'}</span>
-                            <strong>₹{money(Math.abs(difference))}</strong>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="rc-side-stats">
-                            <div className="rc-side-stat is-blue">
-                              <span>Current Balance</span>
-                              <strong>
-                                {headerAccount
-                                  ? `₹${money(headerAccount.currentBalance)}`
-                                  : values.currentBalanceLabel
-                                    ? `₹${values.currentBalanceLabel}`
-                                    : '—'}
-                              </strong>
-                            </div>
-                            <div className="rc-side-stat is-amber">
-                              <span>Lines</span>
-                              <strong>{filledLines}</strong>
-                            </div>
-                          </div>
-                          <div className="rc-side-stat is-green rc-side-stat--wide">
-                            <span>Voucher Total</span>
-                            <strong>₹{money(grandTotal)}</strong>
-                          </div>
-                        </>
-                      )}
-
-                      <dl className="rc-side-meta">
-                        <dt>Branch</dt>
-                        <dd>{branchName}</dd>
-                        <dt>Date</dt>
-                        <dd>{values.voucherDate ? values.voucherDate.split('-').reverse().join('/') : '—'}</dd>
-                        {isJournal ? (
-                          <>
-                            <dt>Lines</dt>
-                            <dd>{filledLines}</dd>
-                          </>
-                        ) : null}
-                        <dt>Narration</dt>
-                        <dd>{values.headerNarration.trim() || '—'}</dd>
-                      </dl>
-                    </div>
-                  </aside>
-                </div>
-
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Voucher' : 'Post Voucher'}
-                  onCancel={() => navigate(listPath)}
-                  extra={
-                    !isEdit ? (
-                      <button
-                        type="button"
-                        className="sc-btn sc-btn--ghost"
-                        disabled={isSubmitting}
-                        onClick={() => {
-                          saveAndNew.current = true;
-                          void submitForm().then(() => {
-                            saveAndNew.current = false;
-                          });
+                        as="select"
+                        name="branchId"
+                        disabled={isEdit}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                          const branchId = event.target.value;
+                          patch({ branchId, voucherNo: '' });
+                          if (!isEdit && branchId) {
+                            void fetchNextNumber(
+                              branchId,
+                              values.voucherSeries || defaultVoucherSeries(voucherType)
+                            ).then((next) => next && patch(next));
+                          }
                         }}
                       >
-                        <Save size={15} />
-                        Post &amp; New
-                      </button>
-                    ) : null
-                  }
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+                        <option value="">Select branch</option>
+                        {branches.map((branch) => (
+                          <option key={branch.branchID} value={String(branch.branchID)}>
+                            {branch.branchName}
+                          </option>
+                        ))}
+                      </Field>
+                      <EntryError name="branchId" />
+                    </EntryRow>
+                    {!isJournal ? (
+                      <EntryRow label="Account" required>
+                        <Field
+                          as="select"
+                          name="headerAccountId"
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                            const account = accountById.get(event.target.value);
+                            patch({
+                              headerAccountId: event.target.value,
+                              headerAccountName: account?.accountName ?? '',
+                              currentBalanceLabel: account ? String(account.currentBalance ?? '') : '',
+                            });
+                          }}
+                        >
+                          <option value="">Select account</option>
+                          {headerAccounts.map((account) => (
+                            <option key={account.accountId} value={String(account.accountId)}>
+                              {account.accountName}
+                            </option>
+                          ))}
+                        </Field>
+                        <EntryError name="headerAccountId" />
+                      </EntryRow>
+                    ) : null}
+                  </div>
+                  <div className="cg-entry-col rc-refund-form">
+                    <EntryRow label="Transaction Date" required>
+                      <DateField name="voucherDate" />
+                      <EntryError name="voucherDate" />
+                    </EntryRow>
+                    <EntryRow label="Voucher No" required>
+                      <span className="rc-series-pair">
+                        <Field name="voucherSeries" readOnly maxLength={40} />
+                        <Field name="voucherNo" readOnly placeholder="Auto" />
+                      </span>
+                    </EntryRow>
+                    {!isJournal ? (
+                      <EntryRow label="Cur. Bal">
+                        <input readOnly value={currentBalanceText} aria-label="Current balance" />
+                      </EntryRow>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <ListOrdered size={15} aria-hidden="true" />
+                  Particulars (Account:Narration)
+                </h3>
+                <FieldArray name="lines">
+                  {({ push, remove }) => (
+                    <div className="rc-voucher-lines">
+                      <div className={`rc-voucher-board${isJournal ? ' is-journal' : ''}`}>
+                        <div className={`rc-voucher-head${isJournal ? ' is-journal' : ''}`}>
+                          <span className="is-index">#</span>
+                          <span>Particulars</span>
+                          {isJournal ? (
+                            <span className="rc-voucher-head-amounts is-journal">
+                              <span className="is-num">Debit</span>
+                              <span className="is-num">Credit</span>
+                            </span>
+                          ) : (
+                            <span className="is-num">Amount</span>
+                          )}
+                          <span className="is-actions"> </span>
+                          <span>Cheque</span>
+                        </div>
+                        {values.lines.map((row, index) => (
+                          <div
+                            key={row.lineId ?? `line-${index}`}
+                            className={`rc-voucher-line${isJournal ? ' is-journal' : ''}${
+                              rowHasError(index) ? ' is-error' : ''
+                            }`}
+                          >
+                            <div className="rc-voucher-index" aria-hidden="true">
+                              {index + 1}
+                            </div>
+                            <div className="rc-voucher-particulars">
+                              <span className="rc-voucher-account">
+                                <Field
+                                  as="select"
+                                  name={lineField(index, 'accountId')}
+                                  title={lineError(index, 'accountId')}
+                                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                                    patchLine(index, {
+                                      accountId: event.target.value,
+                                      accountName:
+                                        accountById.get(event.target.value)?.accountName ?? '',
+                                    })
+                                  }
+                                >
+                                  <option value="">Select account</option>
+                                  {lineAccounts.map((account) => (
+                                    <option key={account.accountId} value={String(account.accountId)}>
+                                      {account.accountName}
+                                    </option>
+                                  ))}
+                                </Field>
+                                {row.accountId ? <em>{balanceTag(row.accountId)}</em> : null}
+                              </span>
+                              <Field
+                                as="textarea"
+                                name={lineField(index, 'narration')}
+                                rows={2}
+                                maxLength={NARRATION_MAX}
+                                placeholder="Narration"
+                              />
+                              {rowHasError(index) ? (
+                                <div className="gr-field-error">
+                                  {Object.values(rowErrors[index] ?? {}).find(Boolean)}
+                                </div>
+                              ) : null}
+                            </div>
+                            <div className={`rc-voucher-amounts${isJournal ? ' is-journal' : ''}`}>
+                              {isJournal ? (
+                                <>
+                                  <label className="rc-voucher-amount">
+                                    <span>Debit</span>
+                                    <input
+                                      inputMode="decimal"
+                                      placeholder="0.00"
+                                      value={row.debitAmount}
+                                      title={lineError(index, 'debitAmount')}
+                                      className="is-amount"
+                                      onChange={(event) =>
+                                        patchLine(index, {
+                                          debitAmount: sanitizeMoney(event.target.value),
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                  <label className="rc-voucher-amount">
+                                    <span>Credit</span>
+                                    <input
+                                      inputMode="decimal"
+                                      placeholder="0.00"
+                                      value={row.creditAmount}
+                                      title={lineError(index, 'creditAmount')}
+                                      className="is-amount"
+                                      onChange={(event) =>
+                                        patchLine(index, {
+                                          creditAmount: sanitizeMoney(event.target.value),
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                </>
+                              ) : (
+                                <label className="rc-voucher-amount">
+                                  <span>Amount</span>
+                                  <input
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    value={row.amount}
+                                    title={lineError(index, 'amount')}
+                                    className="is-amount"
+                                    onChange={(event) =>
+                                      patchLine(index, { amount: sanitizeMoney(event.target.value) })
+                                    }
+                                  />
+                                </label>
+                              )}
+                            </div>
+                            <div className="rc-voucher-line-actions">
+                              <button
+                                type="button"
+                                className="rc-voucher-add"
+                                title="Add line"
+                                onClick={() => push(emptyVoucherLine())}
+                              >
+                                <Plus size={14} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="rc-voucher-remove"
+                                title="Remove line"
+                                disabled={values.lines.length <= 1}
+                                onClick={() => remove(index)}
+                              >
+                                <Minus size={14} aria-hidden="true" />
+                              </button>
+                            </div>
+                            <div className="rc-voucher-cheque">
+                              <p className="rc-voucher-cheque-title">Cheque details</p>
+                              <label>
+                                <span>Number</span>
+                                <Field name={lineField(index, 'chequeNumber')} maxLength={20} />
+                              </label>
+                              <label>
+                                <span>Date</span>
+                                <DateField name={lineField(index, 'chequeDate')} />
+                              </label>
+                              <label>
+                                <span>Bank</span>
+                                <Field name={lineField(index, 'chequeBank')} maxLength={100} />
+                              </label>
+                              <label>
+                                <span>Place</span>
+                                <Field name={lineField(index, 'chequePlace')} maxLength={60} />
+                              </label>
+                            </div>
+                          </div>
+                        ))}
+                        {linesError && submitCount > 0 ? (
+                          <div className="gr-field-error rc-voucher-lines-error">{linesError}</div>
+                        ) : null}
+                        <div className={`rc-voucher-total${isJournal ? ' is-journal' : ''}`}>
+                          <span>Grand Total</span>
+                          {isJournal ? (
+                            <div className="rc-voucher-total-amounts is-journal">
+                              <strong>{hasEnteredAmount ? money(debitTotal) : '—'}</strong>
+                              <strong
+                                className={
+                                  hasEnteredAmount && Math.abs(difference) >= 0.01
+                                    ? 'is-unbalanced'
+                                    : undefined
+                                }
+                              >
+                                {hasEnteredAmount ? money(creditTotal) : '—'}
+                              </strong>
+                            </div>
+                          ) : (
+                            <strong>{hasEnteredAmount ? money(grandTotal) : '—'}</strong>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </FieldArray>
+              </section>
+
+              <section>
+                <div className="rc-voucher-narration">
+                  <EntryRow label="Narration">
+                    <Field
+                      as="textarea"
+                      name="headerNarration"
+                      rows={2}
+                      maxLength={HEADER_NARRATION_MAX}
+                    />
+                    <EntryError name="headerNarration" />
+                  </EntryRow>
+                </div>
+              </section>
+
+              {(() => {
+              printEntry.current = printSlip;
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={listPath}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+      {receiptModal.modal}
+    </div>
   );
 }

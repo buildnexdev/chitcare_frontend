@@ -7,6 +7,7 @@
 import { CalendarCog, List, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import EntryUniqueCode, { useEntryUniqueCode } from '../../../components/layout/EntryUniqueCode';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { leaveApi, type LeaveTypePayload } from '../../../services/leaveService';
@@ -37,6 +38,7 @@ export default function LeaveTypeEntryPage() {
   const [loading, setLoading] = useState(Boolean(editId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uniqueCode = useEntryUniqueCode(editId ? undefined : 'leaveType', editId ? form.leaveCode : null);
 
   useEffect(() => {
     if (!editId) {
@@ -60,6 +62,11 @@ export default function LeaveTypeEntryPage() {
       .catch((err: unknown) => setError(getApiMessage(err, 'Unable to load the leave type.')))
       .finally(() => setLoading(false));
   }, [editId]);
+
+  useEffect(() => {
+    if (editId || !uniqueCode.code) return;
+    setForm((prev) => (prev.leaveCode ? prev : { ...prev, leaveCode: uniqueCode.code }));
+  }, [editId, uniqueCode.code]);
 
   const set = <K extends keyof LeaveTypePayload>(key: K, value: LeaveTypePayload[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -92,10 +99,13 @@ export default function LeaveTypeEntryPage() {
         description="Define the kinds of leave employees can apply for and their yearly quota."
         icon={CalendarCog}
         actions={
-          <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(LEAVE_TYPE_LIST)}>
-            <List size={15} />
-            Leave Type List
-          </button>
+          <>
+            <EntryUniqueCode label="Leave Code" value={form.leaveCode || uniqueCode.code} />
+            <button type="button" className="btn btn-light rpt-btn" onClick={() => navigate(LEAVE_TYPE_LIST)}>
+              <List size={15} />
+              Leave Type List
+            </button>
+          </>
         }
       />
       <ReportCard title="Leave Type Details" subtitle="Quota 0 means unlimited days." icon={CalendarCog}>

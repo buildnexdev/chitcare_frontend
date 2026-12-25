@@ -23,13 +23,15 @@ const ENTRY_PATH = '/transactions/members/payments-to-member-removal-entry';
 export default function RemovalPaymentListPage() {
   return (
     <TxnListPage<RemovalPaymentRecord>
+      classic
       icon={<HandCoins size={18} />}
       title="Payments to Member Removal"
       entityLabel="removal payment"
       entryPath={ENTRY_PATH}
       addLabel="New Payment"
-      load={({ page, pageSize, branchId, dateFrom, dateTo }) =>
-        removalPaymentApi.list({ page, pageSize, branchId, dateFrom, dateTo })
+      showGroupFilter
+      load={({ page, pageSize, branchId, groupId, dateFrom, dateTo }) =>
+        removalPaymentApi.list({ page, pageSize, branchId, groupId, dateFrom, dateTo })
       }
       rowKey={(row) => row.paymentId}
       columns={[

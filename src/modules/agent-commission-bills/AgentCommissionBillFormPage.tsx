@@ -5,18 +5,15 @@
  * @description This file contains the agent commission bill form page for the agent commission bills.
  */
 import { Field, Form, Formik, type FormikHelpers } from 'formik';
-import { CalendarRange, Layers, ReceiptText, Search, UserRound } from 'lucide-react';
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { Layers, ReceiptText, UserRound } from 'lucide-react';
+import { useRef, useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import * as Yup from 'yup';
-import {
-  MasterFieldError,
-  MasterFormActions,
-  MasterFormShell,
-  MasterFormState,
-  MasterSection,
-  ReqLabel,
-} from '../../components/masters/MasterForm';
+import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
+import TxnEntryActions from '../../components/transactions/TxnEntryActions';
+import { LoadingSpinner } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
   agentCommissionBillApi,
@@ -30,7 +27,14 @@ import {
   type AgentCommissionBillLine,
 } from '../../services/agentCommissionBillService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import '../../styles/chit-group-entry.css';
+import '../../styles/chit-group-list.css';
+import '../../styles/enrollment-list.css';
+import '../../styles/legal-entry.css';
+import '../../styles/master-crud.css';
 import '../../styles/member-receipt.css';
+import '../../styles/receipt-entry.css';
+import { DateField, EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
 import { money, moneyField, num, sanitizeMoney, todayIso } from '../member-receipts/receiptFormUtils';
 
 const LIST_PATH = '/transactions/agents/agent-commission-bill-entry-list';
@@ -110,6 +114,8 @@ export default function AgentCommissionBillFormPage() {
   const navigate = useNavigate();
   const billId = id ? Number(id) : null;
   const isEdit = billId !== null && !Number.isNaN(billId);
+  const saveMode = useTxnSaveMode();
+  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<AgentCommissionBillFormValues>(
     emptyAgentCommissionBillForm()
@@ -189,560 +195,503 @@ export default function AgentCommissionBillFormPage() {
     };
   }, [isEdit, billId, loadAgents]);
 
+
+  const resetForNew = async (values: AgentCommissionBillFormValues, helpers: FormikHelpers<AgentCommissionBillFormValues>) => {
+    const blank = emptyAgentCommissionBillForm();
+    const next: AgentCommissionBillFormValues = {
+      ...blank,
+      branchId: values.branchId || blank.branchId,
+      billingDate: values.billingDate || blank.billingDate,
+      voucherSeries: values.voucherSeries || blank.voucherSeries,
+    };
+    if (next.branchId) {
+      try {
+        const numbered = await agentCommissionBillApi.nextNumber(Number(next.branchId), next.voucherSeries || undefined);
+        next.voucherSeries = numbered.voucherSeries || next.voucherSeries;
+        next.voucherNo = String(numbered.voucherNo);
+      } catch {
+        next.voucherNo = '';
+      }
+      void loadAgents(next.branchId, false);
+    }
+    setInitialValues(next);
+    helpers.resetForm({ values: next });
+    setRetrieveInfo(null);
+  };
+
   const handleSubmit = async (
     values: AgentCommissionBillFormValues,
     helpers: FormikHelpers<AgentCommissionBillFormValues>
   ) => {
     helpers.setStatus(null);
+    const mode = saveMode.take();
     try {
       const payload = buildAgentCommissionBillPayload(values);
       if (isEdit && billId) {
         await agentCommissionBillApi.update(billId, payload);
-        navigate(LIST_PATH, { state: { flash: 'Agent commission bill updated successfully.' } });
+        await finishTxnSave({
+          mode,
+          isEdit: true,
+          flash: 'Agent commission bill updated successfully.',
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          
+        });
         return;
       }
       await agentCommissionBillApi.create(payload);
-      navigate(LIST_PATH, {
-        state: {
+      await finishTxnSave({
+          mode,
+          isEdit: false,
           flash: `Commission bill of ₹${money(num(values.finalBillAmount))} saved for ${values.agentName || 'the agent'}.`,
-        },
-      });
+          listPath: LIST_PATH,
+          navigate,
+          print: () => printEntry.current(),
+          resetForNew: () => resetForNew(values, helpers),
+        });
     } catch (err: unknown) {
       helpers.setStatus(getApiMessage(err, 'Unable to save commission bill.'));
+    } finally {
       helpers.setSubmitting(false);
     }
   };
 
+  const title = isEdit ? 'Edit Agent Commission Bill Preparation' : 'Agent Commission Bill Preparation';
+
+  if (loadingRecord || loadError) {
+    return (
+      <div className="cg-entry-page legal-entry-page receipt-entry-page">
+        {loadingRecord ? (
+          <div className="legal-entry-state">
+            <LoadingSpinner label="Loading commission bill…" size="sm" />
+          </div>
+        ) : (
+          <div className="cg-entry-alert">{loadError}</div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <MasterFormShell
-      icon={<ReceiptText size={18} />}
-      title={isEdit ? 'Edit Agent Commission Bill' : 'New Agent Commission Bill'}
-      subtitle="Transactions → Agents → Agent Commission Bill Entry"
-      listPath={LIST_PATH}
-    >
-      {loadingRecord || loadError ? (
-        <MasterFormState loading={loadingRecord} error={loadError} />
-      ) : (
-        <Formik
-          initialValues={initialValues}
-          enableReinitialize
-          validationSchema={schema}
-          onSubmit={handleSubmit}
-        >
-          {({
-            values,
-            errors,
-            touched,
-            submitCount,
-            setValues,
-            setTouched,
-            validateForm,
-            isSubmitting,
-            status,
-          }) => {
-            const invalid = (name: keyof AgentCommissionBillFormValues) =>
-              touched[name] && errors[name] ? ' is-invalid' : '';
-            const patch = (next: Partial<AgentCommissionBillFormValues>) =>
-              void setValues((current) => ({ ...current, ...next }), true);
-            const resetRetrieve = () => {
-              setRetrieveError(null);
-              setRetrieveInfo(null);
-            };
-            const withTotals = (lines: AgentCommissionBillLine[]) =>
-              recalcBillTotals(lines, num(values.tdsPercent));
+    <div className="cg-entry-page legal-entry-page receipt-entry-page">
+      <Formik
+        initialValues={initialValues}
+        enableReinitialize
+        validationSchema={schema}
+        onSubmit={handleSubmit}
+      >
+        {({
+          values,
+          errors,
+          touched,
+          submitCount,
+          setValues,
+          setTouched,
+          validateForm,
+          isSubmitting,
+          submitForm,
+          status,
+        }) => {
+          const patch = (next: Partial<AgentCommissionBillFormValues>) =>
+            void setValues((current) => ({ ...current, ...next }), true);
+          const resetRetrieve = () => {
+            setRetrieveError(null);
+            setRetrieveInfo(null);
+          };
+          const withTotals = (lines: AgentCommissionBillLine[]) =>
+            recalcBillTotals(lines, num(values.tdsPercent));
+          const loaded = values.lines.length > 0;
+          const amountText = (value: string) => (loaded ? money(num(value)) : '—');
 
-            const changeBranch = (branchId: string) => {
-              patch({ branchId, agentId: '', agentName: '', agentPan: '', ...clearedLines });
-              resetRetrieve();
-              void loadAgents(branchId, values.includeStaff);
-              if (isEdit || !branchId) return;
-              void agentCommissionBillApi
-                .nextNumber(Number(branchId), values.voucherSeries || undefined)
-                .then((next) =>
-                  patch({ voucherSeries: next.voucherSeries, voucherNo: String(next.voucherNo) })
-                )
-                .catch(() => patch({ voucherNo: '' }));
-            };
+          const changeBranch = (branchId: string) => {
+            patch({ branchId, agentId: '', agentName: '', agentPan: '', ...clearedLines });
+            resetRetrieve();
+            void loadAgents(branchId, values.includeStaff);
+            if (isEdit || !branchId) return;
+            void agentCommissionBillApi
+              .nextNumber(Number(branchId), values.voucherSeries || undefined)
+              .then((next) =>
+                patch({ voucherSeries: next.voucherSeries, voucherNo: String(next.voucherNo) })
+              )
+              .catch(() => patch({ voucherNo: '' }));
+          };
 
-            const changeAgent = (agentId: string) => {
-              const agent = agents.find((row) => String(row.agentId) === agentId);
-              patch({
-                agentId,
-                agentName: agent?.agentName ?? '',
-                agentPan: agent?.agentPan ?? '',
-                ...clearedLines,
-              });
-              resetRetrieve();
-            };
+          const changeAgent = (agentId: string) => {
+            const agent = agents.find((row) => String(row.agentId) === agentId);
+            patch({
+              agentId,
+              agentName: agent?.agentName ?? '',
+              agentPan: agent?.agentPan ?? '',
+              ...clearedLines,
+            });
+            resetRetrieve();
+          };
 
-            const changeIncludeStaff = (includeStaff: boolean) => {
-              patch({ includeStaff });
-              void loadAgents(values.branchId, includeStaff).then((list) => {
-                if (values.agentId && !list.some((row) => String(row.agentId) === values.agentId)) {
-                  patch({ agentId: '', agentName: '', agentPan: '', ...clearedLines });
-                  resetRetrieve();
-                }
-              });
-            };
-
-            const changePeriod = (field: 'businessFrom' | 'businessTo', value: string) => {
-              patch({ [field]: value, ...(values.lines.length ? clearedLines : {}) });
-              resetRetrieve();
-            };
-
-            const changeTds = (raw: string) => {
-              const tdsPercent = sanitizeMoney(raw).slice(0, 6);
-              const lines = values.lines.map((line) => recalcLineTds(line, num(tdsPercent)));
-              patch({ tdsPercent, ...recalcBillTotals(lines, num(tdsPercent)) });
-            };
-
-            const toggleLine = (index: number) =>
-              patch(
-                withTotals(
-                  values.lines.map((line, i) =>
-                    i === index ? { ...line, selected: !line.selected } : line
-                  )
-                )
-              );
-
-            const toggleAll = (selected: boolean) =>
-              patch(withTotals(values.lines.map((line) => ({ ...line, selected }))));
-
-            const retrieve = async () => {
-              resetRetrieve();
-              const required = ['branchId', 'agentId', 'businessFrom', 'businessTo', 'tdsPercent'] as const;
-              const found = await validateForm();
-              void setTouched(
-                { ...touched, ...Object.fromEntries(required.map((key) => [key, true])) },
-                false
-              );
-              if (required.some((key) => found[key])) {
-                setRetrieveError('Fix the highlighted fields before retrieving commission lines.');
-                return;
+          const changeIncludeStaff = (includeStaff: boolean) => {
+            patch({ includeStaff });
+            void loadAgents(values.branchId, includeStaff).then((list) => {
+              if (values.agentId && !list.some((row) => String(row.agentId) === values.agentId)) {
+                patch({ agentId: '', agentName: '', agentPan: '', ...clearedLines });
+                resetRetrieve();
               }
-              setRetrieving(true);
-              try {
-                const result = await agentCommissionBillApi.retrieve(
-                  Number(values.branchId),
-                  Number(values.agentId),
-                  values.businessFrom,
-                  values.businessTo,
-                  num(values.tdsPercent),
-                  values.includeStaff
-                );
-                const lines = (result.lines ?? []).map((line) => ({
-                  ...line,
-                  selected: line.selected !== false,
-                }));
-                patch(withTotals(lines));
-                setRetrieveInfo(
-                  lines.length
-                    ? null
-                    : 'No billable receipts were found for this agent in the selected period.'
-                );
-              } catch (err: unknown) {
-                setRetrieveError(getApiMessage(err, 'Unable to retrieve billable lines.'));
-              } finally {
-                setRetrieving(false);
-              }
-            };
+            });
+          };
 
-            const branch = branches.find((row) => String(row.branchID) === values.branchId);
-            const agent = agents.find((row) => String(row.agentId) === values.agentId);
-            const selectedCount = values.lines.filter((line) => line.selected).length;
-            const allSelected = values.lines.length > 0 && selectedCount === values.lines.length;
-            const linesError =
-              submitCount > 0 && typeof errors.lines === 'string' ? errors.lines : null;
-            const totalError =
-              !linesError && submitCount > 0 && errors.totalBillAmount ? errors.totalBillAmount : null;
+          const changePeriod = (field: 'businessFrom' | 'businessTo', value: string) => {
+            patch({ [field]: value, ...(values.lines.length ? clearedLines : {}) });
+            resetRetrieve();
+          };
 
-            return (
-              <Form noValidate>
-                <div className="rc-entry-grid">
-                  <div className="rc-entry-main">
-                    <MasterSection icon={<UserRound size={15} />} title="Agent">
-                      <div className="row g-2 g-md-3">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="branchId">Branch</ReqLabel>
-                          <Field
-                            as="select"
-                            id="branchId"
-                            name="branchId"
-                            disabled={isEdit}
-                            className={`form-select${invalid('branchId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                              changeBranch(event.target.value)
-                            }
-                          >
-                            <option value="">Select branch</option>
-                            {branches.map((row) => (
-                              <option key={row.branchID} value={String(row.branchID)}>
-                                {row.branchName}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="branchId" />
-                        </div>
-                        <div className="col-12 col-md-5">
-                          <ReqLabel required htmlFor="agentId">Agent</ReqLabel>
-                          <Field
-                            as="select"
-                            id="agentId"
-                            name="agentId"
-                            disabled={!values.branchId || loadingAgents}
-                            className={`form-select${invalid('agentId')}`}
-                            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                              changeAgent(event.target.value)
-                            }
-                          >
-                            <option value="">
-                              {!values.branchId
-                                ? 'Select branch first'
-                                : loadingAgents
-                                  ? 'Loading agents…'
-                                  : agents.length
-                                    ? 'Select agent'
-                                    : 'No agents in this branch'}
-                            </option>
-                            {values.agentId && !agent ? (
-                              <option value={values.agentId}>{values.agentName || `Agent #${values.agentId}`}</option>
-                            ) : null}
-                            {agents.map((row) => (
-                              <option key={row.agentId} value={String(row.agentId)}>
-                                {row.agentCode ? `${row.agentName} (${row.agentCode})` : row.agentName}
-                                {row.isStaff ? ' · Staff' : ''}
-                              </option>
-                            ))}
-                          </Field>
-                          <MasterFieldError name="agentId" />
-                        </div>
-                        <div className="col-12 col-md-3 d-flex align-items-end">
-                          <div className="form-check form-switch mb-2">
-                            <input
-                              id="includeStaff"
-                              type="checkbox"
-                              className="form-check-input"
-                              checked={values.includeStaff}
-                              disabled={!values.branchId}
-                              onChange={(event) => changeIncludeStaff(event.target.checked)}
-                            />
-                            <label className="form-check-label" htmlFor="includeStaff">
-                              Include staff
-                            </label>
-                          </div>
-                        </div>
-                        <div className="col-12 col-md-8">
-                          <ReqLabel htmlFor="agentName">Agent Name</ReqLabel>
-                          <Field
-                            id="agentName"
-                            name="agentName"
-                            readOnly
-                            placeholder="Filled from agent"
-                            className="form-control"
-                          />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="agentPan">Agent PAN</ReqLabel>
-                          <Field
-                            id="agentPan"
-                            name="agentPan"
-                            readOnly
-                            placeholder="—"
-                            className="form-control"
-                          />
-                        </div>
-                      </div>
-                    </MasterSection>
+          const changeTds = (raw: string) => {
+            const tdsPercent = sanitizeMoney(raw).slice(0, 6);
+            const lines = values.lines.map((line) => recalcLineTds(line, num(tdsPercent)));
+            patch({ tdsPercent, ...recalcBillTotals(lines, num(tdsPercent)) });
+          };
 
-                    <MasterSection
-                      icon={<CalendarRange size={15} />}
-                      title="Bill Details"
-                      hint="Pick the business period and TDS %, then retrieve the agent's billable receipts."
-                    >
-                      <div className="row g-2 g-md-3 align-items-start">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="voucherSeries">Voucher Series &amp; No</ReqLabel>
-                          <div className="d-flex gap-2">
-                            <Field
-                              id="voucherSeries"
-                              name="voucherSeries"
-                              readOnly
-                              className={`form-control${invalid('voucherSeries')}`}
-                              style={{ maxWidth: 100 }}
-                            />
-                            <Field
-                              id="voucherNo"
-                              name="voucherNo"
-                              readOnly
-                              placeholder="Auto"
-                              className={`form-control${invalid('voucherNo')}`}
-                            />
-                          </div>
-                          <MasterFieldError name="voucherSeries" />
-                          <MasterFieldError name="voucherNo" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="billingDate">Billing Date</ReqLabel>
-                          <Field
-                            id="billingDate"
-                            name="billingDate"
-                            type="date"
-                            max={todayIso()}
-                            className={`form-control${invalid('billingDate')}`}
-                          />
-                          <MasterFieldError name="billingDate" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="tdsPercent">TDS %</ReqLabel>
-                          <Field
-                            id="tdsPercent"
-                            name="tdsPercent"
+          const toggleLine = (index: number) =>
+            patch(
+              withTotals(
+                values.lines.map((line, i) =>
+                  i === index ? { ...line, selected: !line.selected } : line
+                )
+              )
+            );
+
+          const toggleAll = (selected: boolean) =>
+            patch(withTotals(values.lines.map((line) => ({ ...line, selected }))));
+
+          const retrieve = async () => {
+            resetRetrieve();
+            const required = ['branchId', 'agentId', 'businessFrom', 'businessTo', 'tdsPercent'] as const;
+            const found = await validateForm();
+            void setTouched(
+              { ...touched, ...Object.fromEntries(required.map((key) => [key, true])) },
+              false
+            );
+            if (required.some((key) => found[key])) {
+              setRetrieveError('Fix the highlighted fields before retrieving commission lines.');
+              return;
+            }
+            setRetrieving(true);
+            try {
+              const result = await agentCommissionBillApi.retrieve(
+                Number(values.branchId),
+                Number(values.agentId),
+                values.businessFrom,
+                values.businessTo,
+                num(values.tdsPercent),
+                values.includeStaff
+              );
+              const lines = (result.lines ?? []).map((line) => ({
+                ...line,
+                selected: line.selected !== false,
+              }));
+              patch(withTotals(lines));
+              setRetrieveInfo(
+                lines.length
+                  ? null
+                  : 'No billable receipts were found for this agent in the selected period.'
+              );
+            } catch (err: unknown) {
+              setRetrieveError(getApiMessage(err, 'Unable to retrieve billable lines.'));
+            } finally {
+              setRetrieving(false);
+            }
+          };
+
+          const agent = agents.find((row) => String(row.agentId) === values.agentId);
+          const selectedCount = values.lines.filter((line) => line.selected).length;
+          const allSelected = values.lines.length > 0 && selectedCount === values.lines.length;
+          const linesError =
+            submitCount > 0 && typeof errors.lines === 'string' ? errors.lines : null;
+          const totalError =
+            !linesError && submitCount > 0 && errors.totalBillAmount ? errors.totalBillAmount : null;
+
+          return (
+            <Form className="cg-entry-form" noValidate>
+              <div className="entry-titlebar">
+                <h2 className="cg-entry-title">
+                  <span className="cg-entry-title-line" aria-hidden="true" />
+                  <ReceiptText size={18} aria-hidden="true" />
+                  <span>{title}</span>
+                  <span className="cg-entry-title-line cg-entry-title-line--right" aria-hidden="true" />
+                </h2>
+                <EntryUniqueCode entity="commissionBill" label="Bill Code" recordId={billId} />
+              </div>
+
+              {status ? <div className="cg-entry-alert">{status}</div> : null}
+              {retrieveError ? <div className="cg-entry-alert">{retrieveError}</div> : null}
+              {retrieveInfo ? <div className="cg-entry-alert">{retrieveInfo}</div> : null}
+
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <UserRound size={15} aria-hidden="true" />
+                  Agent Commission Bill Preparation
+                </h3>
+                <div className="rc-agent-bill-grid">
+                  <div className="cg-entry-col rc-refund-form">
+                    <EntryRow label="Branch" required>
+                      <Field
+                        as="select"
+                        name="branchId"
+                        disabled={isEdit}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                          changeBranch(event.target.value)
+                        }
+                      >
+                        <option value="">Select branch</option>
+                        {branches.map((row) => (
+                          <option key={row.branchID} value={String(row.branchID)}>
+                            {row.branchName}
+                          </option>
+                        ))}
+                      </Field>
+                      <EntryError name="branchId" />
+                    </EntryRow>
+                    <EntryRow label="Billing Date" required>
+                      <DateField name="billingDate" />
+                      <EntryError name="billingDate" />
+                    </EntryRow>
+                    <EntryRow label="Business From" required>
+                      <DateField
+                        name="businessFrom"
+                        onValueChange={(value) => changePeriod('businessFrom', value)}
+                      />
+                      <EntryError name="businessFrom" />
+                    </EntryRow>
+                    <EntryRow label="T.D.S. (%)" required>
+                      <Field name="tdsPercent">
+                        {({
+                          field,
+                        }: {
+                          field: {
+                            name: string;
+                            value: string;
+                            onBlur: (event: ChangeEvent<HTMLInputElement>) => void;
+                          };
+                        }) => (
+                          <input
+                            {...field}
+                            className="is-amount"
                             inputMode="decimal"
                             maxLength={6}
-                            placeholder="0.00"
-                            className={`form-control text-end${invalid('tdsPercent')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              changeTds(event.target.value)
-                            }
+                            onChange={(event) => changeTds(event.target.value)}
                           />
-                          <MasterFieldError name="tdsPercent" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="businessFrom">Business From</ReqLabel>
-                          <Field
-                            id="businessFrom"
-                            name="businessFrom"
-                            type="date"
-                            max={values.businessTo || todayIso()}
-                            className={`form-control${invalid('businessFrom')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              changePeriod('businessFrom', event.target.value)
-                            }
-                          />
-                          <MasterFieldError name="businessFrom" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel required htmlFor="businessTo">Business To</ReqLabel>
-                          <Field
-                            id="businessTo"
-                            name="businessTo"
-                            type="date"
-                            min={values.businessFrom || undefined}
-                            max={values.billingDate || todayIso()}
-                            className={`form-control${invalid('businessTo')}`}
-                            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                              changePeriod('businessTo', event.target.value)
-                            }
-                          />
-                          <MasterFieldError name="businessTo" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <span className="form-label branch-form-label d-none d-md-block">&nbsp;</span>
-                          <button
-                            type="button"
-                            className="sc-btn sc-btn--soft-primary w-100 justify-content-center"
-                            disabled={retrieving}
-                            onClick={() => void retrieve()}
-                          >
-                            <Search size={15} />
-                            {retrieving ? 'Retrieving…' : 'Retrieve Lines'}
-                          </button>
-                        </div>
-                        {retrieveError ? (
-                          <div className="col-12">
-                            <div className="alert alert-warning py-2 mb-0 small">{retrieveError}</div>
-                          </div>
-                        ) : null}
-                        {retrieveInfo ? (
-                          <div className="col-12">
-                            <div className="alert alert-info py-2 mb-0 small">{retrieveInfo}</div>
-                          </div>
-                        ) : null}
-                      </div>
-                    </MasterSection>
-
-                    <MasterSection
-                      icon={<Layers size={15} />}
-                      title="Commission Lines"
-                      hint="Untick a line to leave it out of this bill."
-                    >
-                      <div className="cg-table-wrap rc-lines-wrap">
-                        <table className="cg-table enr-table rc-lines-table" style={{ minWidth: 0 }}>
-                          <thead>
-                            <tr>
-                              <th className="is-center">
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input"
-                                  aria-label="Select all lines"
-                                  checked={allSelected}
-                                  disabled={!values.lines.length}
-                                  onChange={(event) => toggleAll(event.target.checked)}
-                                />
-                              </th>
-                              <th>Chit Ref.</th>
-                              <th>Member</th>
-                              <th>Rect. Date</th>
-                              <th>Rect. No</th>
-                              <th>Mode</th>
-                              <th className="is-num">Chit Amt</th>
-                              <th>Part</th>
-                              <th className="is-num">Commission</th>
-                              <th className="is-num">TDS</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {!values.lines.length ? (
-                              <tr className={linesError ? 'rc-line-error' : undefined}>
-                                <td colSpan={10} className="cg-table-state">
-                                  {retrieving ? 'Retrieving lines…' : 'Click Retrieve Lines to load billable receipts.'}
-                                </td>
-                              </tr>
-                            ) : (
-                              values.lines.map((line, index) => (
-                                <tr
-                                  key={`${lineRef(line)}-${line.rectSrNo ?? ''}-${index}`}
-                                  className={line.selected ? undefined : 'rc-row-cancelled'}
-                                >
-                                  <td className="is-center">
-                                    <input
-                                      type="checkbox"
-                                      className="form-check-input"
-                                      checked={Boolean(line.selected)}
-                                      onChange={() => toggleLine(index)}
-                                      aria-label={`Select line ${index + 1}`}
-                                    />
-                                  </td>
-                                  <td className="fw-semibold">{lineRef(line)}</td>
-                                  <td>{line.memberName || '—'}</td>
-                                  <td>{formatDate(line.rectDate || line.receiptDate)}</td>
-                                  <td>{line.rectSrNo || '—'}</td>
-                                  <td>{line.mode || '—'}</td>
-                                  <td className="is-num">{money(num(line.chitAmt ?? line.chitAmount))}</td>
-                                  <td>{line.part ?? line.partNo ?? '—'}</td>
-                                  <td className="is-num">{money(num(line.amount))}</td>
-                                  <td className="is-num">{money(num(line.tds ?? line.tdsAmount))}</td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                          {values.lines.length ? (
-                            <tfoot>
-                              <tr>
-                                <th colSpan={8}>
-                                  Selected {selectedCount} of {values.lines.length}
-                                </th>
-                                <th className="is-num">{money(num(values.totalBillAmount))}</th>
-                                <th className="is-num">{money(num(values.tdsAmount))}</th>
-                              </tr>
-                            </tfoot>
-                          ) : null}
-                        </table>
-                      </div>
-                      {linesError ? <div className="gr-field-error">{linesError}</div> : null}
-                      {totalError ? <div className="gr-field-error">{totalError}</div> : null}
-
-                      <div className="row g-2 g-md-3 mt-1">
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="totalBillAmount">Total Bill Amount (₹)</ReqLabel>
-                          <Field
-                            id="totalBillAmount"
-                            name="totalBillAmount"
-                            readOnly
-                            className="form-control text-end"
-                          />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="tdsAmount">TDS Amount (₹)</ReqLabel>
-                          <Field id="tdsAmount" name="tdsAmount" readOnly className="form-control text-end" />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <ReqLabel htmlFor="finalBillAmount">Final Bill Amount (₹)</ReqLabel>
-                          <Field
-                            id="finalBillAmount"
-                            name="finalBillAmount"
-                            readOnly
-                            className="form-control text-end fw-semibold"
-                          />
-                        </div>
-                      </div>
-                    </MasterSection>
+                        )}
+                      </Field>
+                      <EntryError name="tdsPercent" />
+                    </EntryRow>
+                    <EntryRow label="T.D.S. Amount">
+                      <input
+                        className="is-amount"
+                        readOnly
+                        value={amountText(values.tdsAmount)}
+                        aria-label="T.D.S. Amount"
+                      />
+                    </EntryRow>
                   </div>
-
-                  <aside className="rc-entry-side">
-                    <div className="rc-side-card">
-                      <div className="rc-side-head">
-                        <span className="rc-side-avatar" aria-hidden="true">
-                          <UserRound size={16} />
-                        </span>
-                        <div>
-                          <div className="rc-side-name">{values.agentName || 'No agent selected'}</div>
-                          <div className="rc-side-sub">
-                            {values.agentId
-                              ? [agent?.agentCode, values.agentPan ? `PAN ${values.agentPan}` : null, agent?.isStaff ? 'Staff' : null]
-                                  .filter(Boolean)
-                                  .join(' · ') || 'Agent'
-                              : 'Pick a branch and agent to start the bill'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rc-side-stats">
-                        <div className="rc-side-stat is-blue">
-                          <span>Lines</span>
-                          <strong>
-                            {selectedCount}/{values.lines.length}
-                          </strong>
-                        </div>
-                        <div className="rc-side-stat is-amber">
-                          <span>TDS %</span>
-                          <strong>{num(values.tdsPercent).toFixed(2)}%</strong>
-                        </div>
-                        <div className="rc-side-stat is-blue">
-                          <span>Commission</span>
-                          <strong>₹{money(num(values.totalBillAmount))}</strong>
-                        </div>
-                        <div className="rc-side-stat is-red">
-                          <span>TDS</span>
-                          <strong>₹{money(num(values.tdsAmount))}</strong>
-                        </div>
-                      </div>
-                      <div className="rc-side-stat is-green rc-side-stat--wide">
-                        <span>Net Payable</span>
-                        <strong>₹{money(num(values.finalBillAmount))}</strong>
-                      </div>
-
-                      <dl className="rc-side-meta">
-                        <dt>Branch</dt>
-                        <dd>{branch?.branchName || '—'}</dd>
-                        <dt>Voucher</dt>
-                        <dd>{[values.voucherSeries, values.voucherNo || 'Auto'].join(' ')}</dd>
-                        <dt>Billing date</dt>
-                        <dd>{formatDate(values.billingDate)}</dd>
-                        <dt>Business period</dt>
-                        <dd>
-                          {values.businessFrom || values.businessTo
-                            ? `${formatDate(values.businessFrom)} – ${formatDate(values.businessTo)}`
-                            : '—'}
-                        </dd>
-                        <dt>Include staff</dt>
-                        <dd>{values.includeStaff ? 'Yes' : 'No'}</dd>
-                      </dl>
-                    </div>
-                  </aside>
+                  <div className="cg-entry-col rc-refund-form">
+                    <EntryRow label="Agent" required>
+                      <span className="rc-agent-pick">
+                        <Field
+                          as="select"
+                          name="agentId"
+                          disabled={!values.branchId || loadingAgents}
+                          onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                            changeAgent(event.target.value)
+                          }
+                        >
+                          <option value="">
+                            {!values.branchId
+                              ? 'Select branch first'
+                              : loadingAgents
+                                ? 'Loading agents…'
+                                : agents.length
+                                  ? 'Select agent'
+                                  : 'No agents in this branch'}
+                          </option>
+                          {values.agentId && !agent ? (
+                            <option value={values.agentId}>
+                              {values.agentName || `Agent #${values.agentId}`}
+                            </option>
+                          ) : null}
+                          {agents.map((row) => (
+                            <option key={row.agentId} value={String(row.agentId)}>
+                              {row.agentCode ? `${row.agentName} (${row.agentCode})` : row.agentName}
+                              {row.isStaff ? ' · Staff' : ''}
+                            </option>
+                          ))}
+                        </Field>
+                        <label className="cg-entry-check">
+                          <input
+                            type="checkbox"
+                            checked={values.includeStaff}
+                            disabled={!values.branchId}
+                            onChange={(event) => changeIncludeStaff(event.target.checked)}
+                          />
+                          <span className="cg-entry-check-text">Include Staff</span>
+                        </label>
+                      </span>
+                      <EntryError name="agentId" />
+                    </EntryRow>
+                    <EntryRow label="Voch. Series & No.">
+                      <span className="rc-series-pair">
+                        <Field name="voucherSeries" readOnly maxLength={10} />
+                        <Field name="voucherNo" readOnly placeholder="Auto" />
+                      </span>
+                      <EntryError name="voucherSeries" />
+                      <EntryError name="voucherNo" />
+                    </EntryRow>
+                    <EntryRow label="To" required>
+                      <DateField
+                        name="businessTo"
+                        onValueChange={(value) => changePeriod('businessTo', value)}
+                      />
+                      <EntryError name="businessTo" />
+                    </EntryRow>
+                    <EntryRow label="Total Bill Amount">
+                      <input
+                        className="is-amount"
+                        readOnly
+                        value={amountText(values.totalBillAmount)}
+                        aria-label="Total Bill Amount"
+                      />
+                    </EntryRow>
+                    <EntryRow label="Final Bill Amount">
+                      <input
+                        className="is-amount"
+                        readOnly
+                        value={amountText(values.finalBillAmount)}
+                        aria-label="Final Bill Amount"
+                      />
+                    </EntryRow>
+                  </div>
                 </div>
+                <div className="rc-agent-retrieve">
+                  <p>Click Here Retrieve To be Billed Business Transaction of Selected Agent</p>
+                  <button type="button" disabled={retrieving} onClick={() => void retrieve()}>
+                    {retrieving ? 'Retrieving…' : 'Retrieve'}
+                  </button>
+                </div>
+              </section>
 
-                <MasterFormActions
-                  submitting={isSubmitting}
-                  status={status}
-                  saveLabel={isEdit ? 'Update Bill' : 'Save Bill'}
-                  onCancel={() => navigate(LIST_PATH)}
-                />
-              </Form>
-            );
-          }}
-        </Formik>
-      )}
-    </MasterFormShell>
+              <section>
+                <h3 className="cg-entry-section-head">
+                  <Layers size={15} aria-hidden="true" />
+                  Billed Business Transaction
+                </h3>
+                <div className="rc-agent-bill-table-wrap">
+                  <table className="rc-surety-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          <input
+                            type="checkbox"
+                            aria-label="Select all lines"
+                            checked={allSelected}
+                            disabled={!values.lines.length}
+                            onChange={(event) => toggleAll(event.target.checked)}
+                          />
+                        </th>
+                        <th>ChitRef</th>
+                        <th>Member Name</th>
+                        <th>Rect Date</th>
+                        <th>Rect Sr No</th>
+                        <th>Mode</th>
+                        <th className="is-num">Chit Amt</th>
+                        <th>Part</th>
+                        <th className="is-num">Amount</th>
+                        <th className="is-num">TDS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {!values.lines.length ? (
+                        <tr className={linesError ? 'rc-line-error' : undefined}>
+                          <td colSpan={10} className="cg-table-state">
+                            {retrieving
+                              ? 'Retrieving lines…'
+                              : 'Click Retrieve to load billable receipts.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        values.lines.map((line, index) => (
+                          <tr
+                            key={`${lineRef(line)}-${line.rectSrNo ?? ''}-${index}`}
+                            className={line.selected ? undefined : 'rc-row-cancelled'}
+                          >
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(line.selected)}
+                                onChange={() => toggleLine(index)}
+                                aria-label={`Select line ${index + 1}`}
+                              />
+                            </td>
+                            <td>{lineRef(line)}</td>
+                            <td>{line.memberName || '—'}</td>
+                            <td>{formatDate(line.rectDate || line.receiptDate)}</td>
+                            <td>{line.rectSrNo || '—'}</td>
+                            <td>{line.mode || '—'}</td>
+                            <td className="is-num">{money(num(line.chitAmt ?? line.chitAmount))}</td>
+                            <td>{line.part ?? line.partNo ?? '—'}</td>
+                            <td className="is-num">{money(num(line.amount))}</td>
+                            <td className="is-num">{money(num(line.tds ?? line.tdsAmount))}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    {values.lines.length ? (
+                      <tfoot>
+                        <tr>
+                          <th colSpan={8}>
+                            Selected {selectedCount} of {values.lines.length}
+                          </th>
+                          <th className="is-num">{money(num(values.totalBillAmount))}</th>
+                          <th className="is-num">{money(num(values.tdsAmount))}</th>
+                        </tr>
+                      </tfoot>
+                    ) : null}
+                  </table>
+                </div>
+                {linesError ? <div className="gr-field-error">{linesError}</div> : null}
+                {totalError ? <div className="gr-field-error">{totalError}</div> : null}
+              </section>
+
+              {(() => {
+              printEntry.current = () => printTransactionSlip('Agent Commission Bill Preparation', [
+                    [
+                      'Branch',
+                      branches.find((row) => String(row.branchID) === values.branchId)?.branchName ||
+                        '',
+                    ],
+                    ['Agent', values.agentName],
+                    ['Voucher', `${values.voucherSeries} ${values.voucherNo}`.trim()],
+                    ['Billing Date', formatDate(values.billingDate)],
+                    [
+                      'Business Period',
+                      `${formatDate(values.businessFrom)} – ${formatDate(values.businessTo)}`,
+                    ],
+                    ['TDS %', values.tdsPercent],
+                    ['Total Bill Amount', amountText(values.totalBillAmount)],
+                    ['TDS Amount', amountText(values.tdsAmount)],
+                    ['Final Bill Amount', amountText(values.finalBillAmount)],
+                  ]);
+              return null;
+            })()}
+              <TxnEntryActions
+                isSubmitting={isSubmitting}
+                saveLabel={isEdit ? 'Update' : 'Save'}
+                listPath={LIST_PATH}
+                onPrint={() => printEntry.current()}
+                isEdit={isEdit}
+                saveMode={saveMode}
+                submitForm={submitForm}
+              />
+            </Form>
+          );
+        }}
+      </Formik>
+    </div>
   );
 }
