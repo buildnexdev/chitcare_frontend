@@ -140,7 +140,11 @@ const u16 = (view: DataView, offset: number) => view.getUint16(offset, true);
 const u32 = (view: DataView, offset: number) => view.getUint32(offset, true);
 
 const inflateRaw = async (data: Uint8Array) => {
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const copy = new Uint8Array(data.byteLength);
+  copy.set(data);
+  const stream = new Blob([copy.buffer as ArrayBuffer]).stream().pipeThrough(
+    new DecompressionStream('deflate-raw')
+  );
   return new Uint8Array(await new Response(stream).arrayBuffer());
 };
 

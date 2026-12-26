@@ -668,8 +668,8 @@ const definitions: ExcelImportDefinition[] = [
       ]);
       const meta = await accountBudgetApi.meta();
       const year = findNamed(meta.financialYears ?? [], need(row, 'financialYear', 'Financial Year'), 'Financial Year', [
-        (item) => item.financialYearName,
-        (item) => item.financialYearCode,
+        (item) => item.yearName,
+        (item) => item.yearCode,
         (item) => String(item.financialYearId),
       ]);
       await accountBudgetApi.create({
@@ -728,8 +728,8 @@ const definitions: ExcelImportDefinition[] = [
       ]);
       const meta = await trBookApi.meta();
       const year = findNamed(meta.financialYears ?? [], need(row, 'financialYear', 'Financial Year'), 'Financial Year', [
-        (item) => item.financialYearName,
-        (item) => item.financialYearCode,
+        (item) => item.yearName,
+        (item) => item.yearCode,
         (item) => String(item.financialYearId),
       ]);
       await trBookApi.create({
@@ -1435,12 +1435,11 @@ const extraPages: ExcelImportDefinition[] = [
     ],
     importRow: async (row, lookups) => {
       const branch = await lookups.branch(need(row, 'branch', 'Branch'));
-      await receivedChequeApi.create({
+      await receivedChequeApi.update({
         branchId: branch.branchID,
         chequeNumber: need(row, 'chequeNumber', 'Cheque Number'),
         status: row.status || 'Received',
-        amount: row.amount ? Number(row.amount) : null,
-        chequeDate: excelDate(row.chequeDate) || null,
+        statusDate: excelDate(row.chequeDate) || undefined,
       });
     },
   },
