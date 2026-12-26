@@ -226,6 +226,7 @@ export default function AgentWiseEnrollRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Chit Reference</th>
                   <th>Subscriber</th>
                   <th>Enroll Date</th>
@@ -235,7 +236,7 @@ export default function AgentWiseEnrollRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={5}
+                  colSpan={6}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No enrolments found for the selected filters."
@@ -243,6 +244,7 @@ export default function AgentWiseEnrollRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitReference}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.chitReference}</td>
                       <td>{row.subscriberName}</td>
                       <td>{formatDate(row.enrollDate)}</td>
@@ -254,7 +256,8 @@ export default function AgentWiseEnrollRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totals.chitAmount)}</td>
                   </tr>
                 </tfoot>

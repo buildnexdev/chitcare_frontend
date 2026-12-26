@@ -585,6 +585,7 @@ export default function AgentCommissionBillFormPage() {
                   <table className="rc-surety-table">
                     <thead>
                       <tr>
+                        <th className="is-center">S.No</th>
                         <th>
                           <input
                             type="checkbox"
@@ -608,7 +609,7 @@ export default function AgentCommissionBillFormPage() {
                     <tbody>
                       {!values.lines.length ? (
                         <tr className={linesError ? 'rc-line-error' : undefined}>
-                          <td colSpan={10} className="cg-table-state">
+                          <td colSpan={11} className="cg-table-state">
                             {retrieving
                               ? 'Retrieving lines…'
                               : 'Click Retrieve to load billable receipts.'}
@@ -620,6 +621,7 @@ export default function AgentCommissionBillFormPage() {
                             key={`${lineRef(line)}-${line.rectSrNo ?? ''}-${index}`}
                             className={line.selected ? undefined : 'rc-row-cancelled'}
                           >
+                            <td className="is-center">{index + 1}</td>
                             <td>
                               <input
                                 type="checkbox"
@@ -644,7 +646,7 @@ export default function AgentCommissionBillFormPage() {
                     {values.lines.length ? (
                       <tfoot>
                         <tr>
-                          <th colSpan={8}>
+                          <th colSpan={9}>
                             Selected {selectedCount} of {values.lines.length}
                           </th>
                           <th className="is-num">{money(num(values.totalBillAmount))}</th>

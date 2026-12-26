@@ -42,6 +42,7 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/fdr-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/chit-group/fdr-information';
 
@@ -80,7 +81,7 @@ const canMarkMatured = (status: string) => status === 'Active';
 /*
  * This function is used to define the canEdit type.
 */
-const canEdit = (status: string) => status !== 'Closed' && status !== 'Renewed';
+const canEditByStatus = (status: string) => status !== 'Closed' && status !== 'Renewed';
 
 /*
  * This function is used to define the RenewModalState type.
@@ -104,6 +105,7 @@ type PendingAction =
  * This function is used to define the FdrPage type.
 */
 export default function FdrPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions('/chit-group/fdr-information');
   const navigate = useNavigate();
 
   const [records, setRecords] = useState<FdrRecord[]>([]);
@@ -332,7 +334,7 @@ export default function FdrPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -362,6 +364,7 @@ export default function FdrPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -370,6 +373,7 @@ export default function FdrPage() {
               <Plus size={16} />
               Add FDR
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -377,12 +381,13 @@ export default function FdrPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
+                <th className="is-center">S.No</th>
+                  <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
                 <th className="is-center">Doc</th>
-                <th className="is-center">Renew</th>
-                <th className="is-center">Mature</th>
-                <th className="is-center">Close</th>
+                {canEdit ? <th className="is-center">Renew</th> : null}
+                {canEdit ? <th className="is-center">Mature</th> : null}
+                {canCancel ? <th className="is-center">Close</th> : null}
                 <th>FDR Number</th>
                 <th>FDR Date</th>
                 <th>Chit Group</th>
@@ -396,19 +401,20 @@ export default function FdrPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={14} className="cg-table-state">
+                  <td colSpan={15} className="cg-table-state">
                     <LoadingSpinner label="Loading FDR records…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={14} className="cg-table-state">
+                  <td colSpan={15} className="cg-table-state">
                     No FDR records found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.fdrId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                     <td className="is-center">
                       <button
                         type="button"
@@ -420,18 +426,20 @@ export default function FdrPage() {
                         <Eye size={14} />
                       </button>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
                         className="cg-action-btn is-edit"
                         title="Edit"
                         aria-label={`Edit ${record.fdrNumber}`}
-                        disabled={!canEdit(record.fdrStatus)}
+                        disabled={!canEditByStatus(record.fdrStatus)}
                         onClick={() => navigate(`${LIST_PATH}/${record.fdrId}/edit`)}
                       >
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td className="is-center">
                       <button
                         type="button"
@@ -443,6 +451,7 @@ export default function FdrPage() {
                         <FileText size={14} />
                       </button>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -454,6 +463,8 @@ export default function FdrPage() {
                         <RefreshCw size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -465,6 +476,8 @@ export default function FdrPage() {
                         <CheckCircle2 size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -476,6 +489,7 @@ export default function FdrPage() {
                         <XCircle size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td>
                       <div className="enr-stack">
                         <span className="enr-stack-title">{record.fdrNumber}</span>

@@ -25,6 +25,7 @@ import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { fileToBase64, posApi, type PosAgentRecord } from '../../services/posService';
 import { EntryError, EntryRow } from '../suiteFileMasters/legalEntry';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { SuitFileEntrySide, SuitFileEntryTitle } from '../suiteFileMasters/suitFileEntry';
 import './pos.css';
 
@@ -85,6 +86,7 @@ const EMPTY: Values = { branchId: '', agentId: '', file: null };
 */
 export default function PosUploadFilePage() {
   const navigate = useNavigate();
+  const { canSave } = useEntryPermission();
   const inputRef = useRef<HTMLInputElement>(null);
   const agentSeq = useRef(0);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -353,10 +355,12 @@ export default function PosUploadFilePage() {
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
+                  {canSave ? (
                   <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 size={15} className="pos-spin" /> : <Upload size={15} />}
                     {isSubmitting ? 'Uploading…' : 'Upload & Update Data'}
                   </button>
+                  ) : null}
                   <TxnWhatsAppButton kind="entry" />
                   <button type="button" className="cg-entry-cancel" onClick={() => navigate(HUB_PATH)}>
                     <X size={15} />

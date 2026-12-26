@@ -193,7 +193,7 @@ export default function DcrNewPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty
                     emptyText="No collections found for the selected date."
@@ -219,7 +219,8 @@ export default function DcrNewPage() {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Ref No</th>
+                          <th className="is-center">S.No</th>
+                  <th>Ref No</th>
                           <th>GSL No</th>
                           <th>Type</th>
                           <th>Sn</th>
@@ -231,6 +232,7 @@ export default function DcrNewPage() {
                       <tbody>
                         {group.rows.map((row, idx) => (
                           <tr key={`${row.refNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td className="fw-semibold">{row.refNo}</td>
                             <td>{row.gslNo}</td>
                             <td>{row.type}</td>
@@ -241,7 +243,7 @@ export default function DcrNewPage() {
                           </tr>
                         ))}
                         <tr className="rpt-row-total">
-                          <td colSpan={6}>Group Total</td>
+                          <td colSpan={7}>Group Total</td>
                           <td className="text-end">{money(group.total)}</td>
                         </tr>
                       </tbody>

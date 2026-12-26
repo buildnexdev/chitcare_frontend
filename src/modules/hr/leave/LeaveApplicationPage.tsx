@@ -7,6 +7,7 @@
 import { CalendarPlus, List, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
 import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -47,8 +48,10 @@ const blank = (): ApplicationPayload => ({
 */
 export default function LeaveApplicationPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
   const [params] = useSearchParams();
   const editId = Number(params.get('id')) || null;
+  const canSave = can('/hr/leave-management/leave-application', editId ? 'edit' : 'add');
   const [employees, setEmployees] = useState<LeaveEmployee[]>([]);
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [form, setForm] = useState<ApplicationPayload>(blank());
@@ -226,10 +229,12 @@ export default function LeaveApplicationPage() {
                   Reset
                 </button>
               ) : null}
+              {canSave ? (
               <button type="submit" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={saving}>
                 {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Send size={15} />}
                 {editId ? 'Update Application' : 'Submit Application'}
               </button>
+              ) : null}
             </div>
           </form>
         )}

@@ -5,6 +5,9 @@
  * @description This file is used to create the hr report shell for the HR modules.
  */
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
+import { matchCatalogPath } from '../../../permissions/routeAccess';
 import { PageHeader, StatusBadge } from '../../../components/ui';
 import { ReportCard, ReportStat, ReportTableState } from '../../reports/enrollments/reportShared';
 import type { ReportExportInput } from '../../reports/enrollments/reportExport';
@@ -44,6 +47,8 @@ type Props = {
   resetKey: unknown;
 };
 
+/* Hr report shell uses the current route for export permission. */
+
 /* Create the align class */
 const alignClass = (align?: ReportColumn['align']) => (align === 'right' ? 'text-end' : align === 'center' ? 'text-center' : '');
 
@@ -65,6 +70,10 @@ export default function HrReportShell({
   emptyText,
   resetKey,
 }: Props) {
+  const location = useLocation();
+  const { can } = usePermissions();
+  const pagePath = matchCatalogPath(location.pathname) ?? location.pathname;
+  const canExport = can(pagePath, 'export');
 
   /* Create the page */
   const [page, setPage] = useState(1);
@@ -97,7 +106,7 @@ export default function HrReportShell({
         title={title}
         description={description}
         icon={Icon}
-        actions={<ExportButtons disabled={loading || rows.length === 0} onExport={exportRows} />}
+        actions={canExport ? <ExportButtons disabled={loading || rows.length === 0} onExport={exportRows} /> : null}
       />
       <ReportCard title={title} subtitle={`${rows.length} record(s)`} icon={Icon}>
         {error ? <div className="alert alert-danger py-2">{error}</div> : null}

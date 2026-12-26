@@ -35,6 +35,7 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/transaction-types';
 
@@ -54,6 +55,7 @@ const canToggle = (record: TransactionTypeRecord) =>
  * This function is used to define the TransactionTypeListPage type.
 */
 export default function TransactionTypeListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -179,7 +181,7 @@ export default function TransactionTypeListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -209,6 +211,7 @@ export default function TransactionTypeListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -217,6 +220,7 @@ export default function TransactionTypeListPage() {
               <Plus size={16} />
               Add Transaction Type
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -230,10 +234,10 @@ export default function TransactionTypeListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Voucher Type</th>
                 <th>Transaction Name</th>
                 <th>Short Name</th>
@@ -257,6 +261,8 @@ export default function TransactionTypeListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.transactionTypeId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -268,6 +274,8 @@ export default function TransactionTypeListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -285,6 +293,8 @@ export default function TransactionTypeListPage() {
                         <Power size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -296,7 +306,7 @@ export default function TransactionTypeListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>
                       <span className="mc-badge">{record.voucherType}</span>
                     </td>

@@ -13,6 +13,7 @@ import { leaveApi, type LeaveType } from '../../../services/leaveService';
 import { ReportCard, ReportTableState } from '../../reports/enrollments/reportShared';
 import { SecurityPager, SecuritySearch } from '../../userAccess/securityShared';
 import { dayCount, LEAVE_TYPE_ENTRY, StatusPill } from '../hrShared';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/attendance.css';
@@ -22,6 +23,7 @@ import '../../../styles/hr-modules.css';
 export default function LeaveTypeListPage() {
   /* Create the navigate */
   const navigate = useNavigate();
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions('/hr/leave-management/leave-type-list', LEAVE_TYPE_ENTRY);
   /* Create the search */
   const [search, setSearch] = useState('');
   /* Create the applied */
@@ -93,10 +95,12 @@ export default function LeaveTypeListPage() {
         description="All leave types with their yearly quota and pay treatment."
         icon={CalendarCog}
         actions={
+          canAdd ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(LEAVE_TYPE_ENTRY)}>
             <Plus size={15} />
             Add Leave Type
           </button>
+          ) : null
         }
       />
       <ReportCard title="Leave Types" subtitle={`${total} leave type(s)`} icon={CalendarCog}>
@@ -160,15 +164,21 @@ export default function LeaveTypeListPage() {
                       <td className="text-center"><StatusPill status={type.isActive ? 'Active' : 'Inactive'} /></td>
                       <td className="text-center">
                         <div className="sec-row-actions">
+                          {canEdit ? (
                           <button type="button" className="btn btn-outline-primary sec-icon-btn" title="Edit" aria-label={`Edit ${type.leaveName}`} onClick={() => navigate(`${LEAVE_TYPE_ENTRY}?id=${type.leaveTypeID}`)}>
                             <Pencil size={14} />
                           </button>
+                          ) : null}
+                          {canCancel ? (
                           <button type="button" className="btn btn-outline-warning sec-icon-btn" title={type.isActive ? 'Deactivate' : 'Activate'} aria-label={`${type.isActive ? 'Deactivate' : 'Activate'} ${type.leaveName}`} onClick={() => void toggle(type)}>
                             <Power size={14} />
                           </button>
+                          ) : null}
+                          {canDelete ? (
                           <button type="button" className="btn btn-outline-danger sec-icon-btn" title="Delete" aria-label={`Delete ${type.leaveName}`} onClick={() => void remove(type)}>
                             <Trash2 size={14} />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

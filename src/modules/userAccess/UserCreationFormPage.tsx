@@ -9,7 +9,6 @@ import { Eye, EyeOff, Fingerprint, Image as ImageIcon, KeyRound, PenLine, Upload
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
-import { printTransactionSlip } from '../../components/transactions/printTransactionSlip';
 import TxnEntryActions from '../../components/transactions/TxnEntryActions';
 import { finishTxnSave, useTxnSaveMode } from '../../components/transactions/txnSaveMode';
 import { getApiMessage } from '../../services/apiEnvelope';
@@ -106,12 +105,14 @@ function MediaUpload({
   src,
   fileName,
   onPick,
+  onPreview,
 }: {
   label: string;
   kind: 'photo' | 'signature';
   src: string;
   fileName: string;
   onPick: (event: ChangeEvent<HTMLInputElement>) => void;
+  onPreview: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const Placeholder = kind === 'photo' ? ImageIcon : PenLine;
@@ -124,7 +125,7 @@ function MediaUpload({
           className="gr-media-thumb"
           disabled={!src}
           title={src ? `Preview ${label.toLowerCase()}` : `No ${label.toLowerCase()} uploaded`}
-          onClick={() => src && window.open(src, '_blank', 'noopener,noreferrer')}
+          onClick={() => src && onPreview()}
         >
           {src ? <img src={src} alt={label} /> : <Placeholder size={20} />}
           {src ? (
@@ -146,7 +147,7 @@ function MediaUpload({
               <button
                 type="button"
                 className="gr-media-btn"
-                onClick={() => window.open(src, '_blank', 'noopener,noreferrer')}
+                onClick={onPreview}
               >
                 <Eye size={12} />
                 Preview
@@ -198,7 +199,6 @@ export default function UserCreationFormPage() {
   const userId = id ? Number(id) : null;
   const isEdit = userId !== null && !Number.isNaN(userId);
   const saveMode = useTxnSaveMode();
-  const printEntry = useRef<() => void>(() => undefined);
 
   const [initialValues, setInitialValues] = useState<UserCreationValues>(emptyValues());
   const [branches, setBranches] = useState<Array<{ branchId: number; branchName: string }>>([]);
@@ -207,6 +207,7 @@ export default function UserCreationFormPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [preview, setPreview] = useState<{ title: string; src: string } | null>(null);
 
   const schema = useMemo(
     () =>
@@ -247,11 +248,22 @@ export default function UserCreationFormPage() {
       try {
         const lookups = await accessUserApi.lookups();
         if (cancelled) return;
-        setBranches(lookups.branches ?? []);
+        const nextBranches = [...(lookups.branches ?? [])];
         setRoles(lookups.roles ?? []);
         if (isEdit && userId) {
           const user = await accessUserApi.get(userId);
           if (cancelled) return;
+          if (
+            user.defaultBranchId &&
+            !nextBranches.some((branch) => branch.branchId === user.defaultBranchId)
+          ) {
+            nextBranches.push({
+              branchId: user.defaultBranchId,
+              branchCode: '',
+              branchName: user.defaultBranchName || `Branch ${user.defaultBranchId}`,
+            });
+          }
+          setBranches(nextBranches);
           setInitialValues({
             phoneNumber: user.mobileNumber ?? '',
             username: user.username ?? '',
@@ -268,7 +280,9 @@ export default function UserCreationFormPage() {
             signatureName: '',
             fingerprintAuth: user.fingerprintAuth ? '1' : '0',
           });
+          return;
         }
+        setBranches(nextBranches);
       } catch (err: unknown) {
         if (!cancelled) setLoadError(getApiMessage(err, 'Unable to load user creation.'));
       } finally {
@@ -332,7 +346,6 @@ export default function UserCreationFormPage() {
                 flash: 'User updated successfully.',
                 listPath: LIST_PATH,
                 navigate,
-                print: () => printEntry.current(),
               });
               return;
             }
@@ -343,7 +356,6 @@ export default function UserCreationFormPage() {
               flash: 'User created successfully.',
               listPath: LIST_PATH,
               navigate,
-              print: () => printEntry.current(),
               resetForNew: () => helpers.resetForm({ values: emptyValues() }),
             });
           } catch (err: unknown) {
@@ -355,11 +367,6 @@ export default function UserCreationFormPage() {
       >
         {({ values, isSubmitting, status, submitForm, setFieldValue }) => {
           /**
-           * @description Branch name
-           */
-          const branchName = branches.find((item) => String(item.branchId) === values.branchId)?.branchName ?? '';
-          const roleName = roles.find((item) => String(item.roleId) === values.roleId)?.roleName ?? '';
-          /**
            * @description Image source
            */
           const imageSrc = mediaSrc(values.imageData, values.imagePath);
@@ -367,15 +374,6 @@ export default function UserCreationFormPage() {
            * @description Signature source
            */
           const signatureSrc = mediaSrc(values.signatureData, values.signaturePath);
-          printEntry.current = () =>
-            printTransactionSlip(title, [
-              ['Phone Number', values.phoneNumber],
-              ['Username', values.username],
-              ['Mail ID', values.email],
-              ['Branch', branchName],
-              ['Role', roleName],
-              ['Fingerprint Auth', values.fingerprintAuth === '1' ? 'Required' : 'Not required'],
-            ]);
 
           /**
            * @description Pick media
@@ -514,6 +512,7 @@ export default function UserCreationFormPage() {
                           src={imageSrc}
                           fileName={fileLabel(values.imageName, values.imagePath, 'Image attached')}
                           onPick={pickMedia('image')}
+                          onPreview={() => setPreview({ title: 'Image Preview', src: imageSrc })}
                         />
                       </span>
                     </div>
@@ -527,6 +526,7 @@ export default function UserCreationFormPage() {
                           src={signatureSrc}
                           fileName={fileLabel(values.signatureName, values.signaturePath, 'Signature attached')}
                           onPick={pickMedia('signature')}
+                          onPreview={() => setPreview({ title: 'Signature Preview', src: signatureSrc })}
                         />
                       </span>
                     </div>
@@ -538,15 +538,30 @@ export default function UserCreationFormPage() {
                 isSubmitting={isSubmitting}
                 saveLabel={isEdit ? 'Update' : 'Save'}
                 listPath={LIST_PATH}
-                onPrint={() => printEntry.current()}
                 isEdit={isEdit}
                 saveMode={saveMode}
                 submitForm={submitForm}
+                showPrint={false}
+                showWhatsApp={false}
               />
             </Form>
           );
         }}
       </Formik>
+      {preview ? (
+        <div className="uc-preview" role="dialog" aria-modal="true" aria-label={preview.title}>
+          <button type="button" className="uc-preview-backdrop" aria-label="Close preview" onClick={() => setPreview(null)} />
+          <div className="uc-preview-card">
+            <div className="uc-preview-head">
+              <strong>{preview.title}</strong>
+              <button type="button" className="uc-preview-close" onClick={() => setPreview(null)}>
+                Close
+              </button>
+            </div>
+            <img src={preview.src} alt={preview.title} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -391,13 +391,15 @@ export default function SuitFileDecreeFormPage() {
                     <table className="rc-charge-table">
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>Charge</th>
                           <th className="is-num">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {AWARD_FEE_FIELD_KEYS.map((key) => (
+                        {AWARD_FEE_FIELD_KEYS.map((key, index) => (
                           <tr key={key}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{AWARD_FEE_LABELS[key]}</td>
                             <td className="is-num">
                               <Field

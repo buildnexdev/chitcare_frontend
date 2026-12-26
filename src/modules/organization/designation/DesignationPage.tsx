@@ -263,7 +263,8 @@ export default function DesignationPage() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>Designation Code</th>
+                <th className="is-center">S.No</th>
+                  <th>Designation Code</th>
                 <th>Designation Name</th>
                 <th>Short Name</th>
                 <th>Department</th>
@@ -277,18 +278,19 @@ export default function DesignationPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
+                  <td colSpan={10} className="text-center text-muted py-4">
                     <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
+                  <td colSpan={10} className="text-center text-muted py-4">
                     No designations found. Click Add Designation to create one.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.designationId}>
+                      <td className="is-center">{index + 1}</td>
                     <td className="fw-semibold">{record.designationCode}</td>
                     <td>{record.designationName}</td>
                     <td>{record.shortName || '-'}</td>

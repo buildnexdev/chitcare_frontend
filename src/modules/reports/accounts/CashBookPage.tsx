@@ -210,6 +210,7 @@ export default function CashBookPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Particulars</th>
                   <th className="text-end">Opening Balance</th>
                   <th className="text-end">Debit</th>
@@ -219,14 +220,15 @@ export default function CashBookPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={5}
+                  colSpan={6}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No cash transactions found for the selected period."
                 />
                 {!loading &&
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={row.particulars}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{row.particulars}</td>
                       <td className="text-end">{row.openingBalance}</td>
                       <td className="text-end">{row.debit > 0 ? money(row.debit) : ''}</td>
@@ -238,6 +240,7 @@ export default function CashBookPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
+                    <td></td>
                     <td>Total</td>
                     <td className="text-end">{totals.openingBalance}</td>
                     <td className="text-end">{money(totals.debit)}</td>

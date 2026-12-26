@@ -614,7 +614,8 @@ export default function TRBookPage() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>TR Book Code</th>
+                <th className="is-center">S.No</th>
+                  <th>TR Book Code</th>
                 <th>TR Book Name</th>
                 <th>Book Type</th>
                 <th>Branch</th>
@@ -630,19 +631,20 @@ export default function TRBookPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     No TR books found.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.trBookId}>
+                      <td className="is-center">{index + 1}</td>
                     <td>
                       <button
                         type="button"

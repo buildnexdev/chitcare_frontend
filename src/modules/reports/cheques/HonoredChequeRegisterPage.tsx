@@ -196,6 +196,7 @@ export default function HonoredChequeRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Receipt No</th>
                   <th>Receipt Date</th>
                   <th>Chit Ref</th>
@@ -209,7 +210,7 @@ export default function HonoredChequeRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No honored cheques for the selected period."
@@ -217,6 +218,7 @@ export default function HonoredChequeRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${row.chequeNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td>{row.chitRef}</td>
@@ -234,9 +236,10 @@ export default function HonoredChequeRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
+                    <td></td>
+                    <td colSpan={4}>Total</td>
                     <td className="text-end">{money(total)}</td>
-                    <td colSpan={5} />
+                    <td colSpan={6} />
                   </tr>
                 </tfoot>
               ) : null}

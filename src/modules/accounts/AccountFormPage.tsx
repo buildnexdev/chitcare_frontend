@@ -26,6 +26,7 @@ import {
   type AccountEntryValues,
 } from '../../services/accountService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import '../../styles/chit-group-entry.css';
 import '../../styles/account-entry.css';
 import '../../styles/list-views.css';
@@ -141,6 +142,7 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [groups, setGroups] = useState<AccountGroupRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -377,6 +379,7 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                     <table className="account-branch-table">
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th className="is-center">Select</th>
                           <th>Branch</th>
                           <th className="is-end">Opening Balance</th>
@@ -386,13 +389,14 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
                       <tbody>
                         {values.branchRows.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="account-branch-empty">
+                            <td colSpan={5} className="account-branch-empty">
                               No branches available.
                             </td>
                           </tr>
                         ) : (
                           values.branchRows.map((row, index) => (
                             <tr key={row.branchId}>
+                              <td className="is-center">{index + 1}</td>
                               <td className="is-center">
                                 <input
                                   type="checkbox"
@@ -563,7 +567,7 @@ export default function AccountFormPage({ mode, accountId }: AccountFormPageProp
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly ? (
+                  {!readOnly && canSave ? (
                     <button
                       type="button"
                       className="cg-entry-save"

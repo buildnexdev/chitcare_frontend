@@ -25,6 +25,7 @@ import { loadSlipFromReceiptId } from '../../components/receipts/chitReceiptMode
 import TxnWhatsAppButton from '../../components/transactions/TxnWhatsAppButton';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { useListPermissions } from '../../permissions/useListPermissions';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import {
@@ -186,7 +187,8 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
   const isAdvance = receiptType === 'Advance';
   const showAdvancedFilters = true;
   const showGroup = !isAdvance;
-  const showEdit = true;
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(config.listPath, config.entryPath);
+  const showEdit = canEdit;
   const showPrint = true;
   const requireBranch = true;
 
@@ -363,7 +365,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
   const pageAmount = records
     .filter((row) => row.status !== 'Cancelled')
     .reduce((sum, row) => sum + Number(row.receiptAmount || 0), 0);
-  const columnCount = 8 + (showGroup ? 2 : 0) + (showEdit ? 1 : 0) + (showPrint ? 1 : 0) + 2;
+  const columnCount = 8 + (showGroup ? 2 : 0) + (showEdit ? 1 : 0) + (showPrint ? 1 : 0) + (canCancel ? 1 : 0) + (canDelete ? 1 : 0);
   const hasFilters =
     applied.chitGroupId ||
     applied.mode ||
@@ -520,6 +522,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
               ) : null}
             </div>
             <TxnWhatsAppButton kind="list" />
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -528,6 +531,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
               <Plus size={16} />
               New Receipt
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -544,11 +548,11 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
+                <th className="is-center">S.No</th>
                 {showEdit ? <th className="is-center">Edit</th> : null}
                 {showPrint ? <th className="is-center">Print</th> : null}
-                <th className="is-center">Cancel</th>
-                <th className="is-center">Delete</th>
-                <th className="is-center">S.No</th>
+                {canCancel ? <th className="is-center">Cancel</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Rec.No.</th>
                 <th>Date</th>
                 <th>Subscriber</th>
@@ -584,6 +588,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                   const cancelled = row.status === 'Cancelled';
                   return (
                     <tr key={row.receiptId} className={`cg-table-row${cancelled ? ' rc-row-cancelled' : ''}`}>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       {showEdit ? (
                         <td className="is-center">
                           <button
@@ -609,6 +614,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                           </button>
                         </td>
                       ) : null}
+                      {canCancel ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -620,6 +626,8 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                           <Ban size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canDelete ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -631,7 +639,7 @@ export default function MemberReceiptListPage({ receiptType = 'Member' }: Props)
                           <Trash2 size={14} />
                         </button>
                       </td>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      ) : null}
                       <td className="fw-semibold">{row.receiptNumber}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td>

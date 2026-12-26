@@ -176,6 +176,7 @@ export default function DcrSummaryPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Description</th>
                   {amountKeys.map(([key, label]) => (
                     <th key={key} className="text-end">
@@ -186,14 +187,15 @@ export default function DcrSummaryPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={8}
+                  colSpan={9}
                   loading={loading}
                   empty={lines.length === 0}
                   emptyText="No collections found for the selected date."
                 />
                 {!loading &&
-                  lines.map((line) => (
+                  lines.map((line, index) => (
                     <tr key={line.description} className={line.bold ? 'rpt-row-total' : undefined}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{line.description}</td>
                       {amountKeys.map(([key]) => (
                         <td key={key} className={`text-end${key === 'total' ? ' fw-semibold' : ''}`}>

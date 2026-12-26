@@ -7,6 +7,7 @@
 import { IndianRupee, List, Save } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
 import EntryUniqueCode from '../../../components/layout/EntryUniqueCode';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -52,8 +53,12 @@ const AMOUNTS: Array<{ key: keyof StructurePayload; label: string; group: 'earn'
 */
 export default function SalaryStructurePage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
   const [params, setParams] = useSearchParams();
   const userId = Number(params.get('userId')) || 0;
+  const canSave = userId
+    ? can('/hr/payroll/salary-structure', 'edit') || can('/hr/payroll/salary-structure', 'add')
+    : can('/hr/payroll/salary-structure', 'add');
   const [employees, setEmployees] = useState<LeaveEmployee[]>([]);
   const [form, setForm] = useState<StructurePayload>(blank);
   const [loading, setLoading] = useState(false);
@@ -189,10 +194,12 @@ export default function SalaryStructurePage() {
                 <ReportStat label="Net salary" value={money(totals.net)} tone="success" />
               </div>
               <div className="sec-form-actions">
+                {canSave ? (
                 <button type="submit" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={saving || !userId}>
                   {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
                   Save Structure
                 </button>
+                ) : null}
               </div>
             </>
           )}

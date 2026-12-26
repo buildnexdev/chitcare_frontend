@@ -36,6 +36,7 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/account-group-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/account-groups';
 
@@ -49,6 +50,7 @@ const isActive = (record: AccountGroupRecord) =>
  * This function is used to define the AccountGroupListPage type.
 */
 export default function AccountGroupListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -186,7 +188,7 @@ export default function AccountGroupListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -216,6 +218,7 @@ export default function AccountGroupListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -224,6 +227,7 @@ export default function AccountGroupListPage() {
               <Plus size={16} />
               Add Account Group
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -237,11 +241,11 @@ export default function AccountGroupListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Group Name</th>
                 <th>Group Under</th>
                 <th className="is-center">Order</th>
@@ -265,6 +269,7 @@ export default function AccountGroupListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.groupId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                     <td className="is-center">
                       <button
                         type="button"
@@ -276,6 +281,7 @@ export default function AccountGroupListPage() {
                         <Eye size={14} />
                       </button>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -287,6 +293,8 @@ export default function AccountGroupListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -298,6 +306,8 @@ export default function AccountGroupListPage() {
                         <Power size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -309,7 +319,7 @@ export default function AccountGroupListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>
                       <div className="enr-stack">
                         <span className="enr-stack-title">{record.groupName}</span>

@@ -28,6 +28,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from '../../components/ui';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { useFormikContext } from 'formik';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -306,6 +307,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
   const [detail, setDetail] = useState<MemberDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1120,7 +1122,7 @@ export default function MemberFormPage({ mode, memberId }: MemberFormPageProps) 
                   </div>
 
                   <div className="member-entry-actions">
-                    {readOnly ? null : (
+                    {readOnly || !canSave ? null : (
                       <button
                         type="button"
                         className="btn member-entry-save"

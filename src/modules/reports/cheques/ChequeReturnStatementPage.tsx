@@ -212,6 +212,7 @@ export default function ChequeReturnStatementPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Return Date</th>
                   <th>Bank</th>
                   <th>Bank Branch</th>
@@ -225,7 +226,7 @@ export default function ChequeReturnStatementPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No returned cheques for the selected period."
@@ -233,6 +234,7 @@ export default function ChequeReturnStatementPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chequeNo}-${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>
                         <span className="rpt-pill rpt-pill--warning">{formatDate(row.returnDate)}</span>
                       </td>
@@ -250,9 +252,10 @@ export default function ChequeReturnStatementPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(total)}</td>
-                    <td colSpan={4} />
+                    <td colSpan={5} />
                   </tr>
                 </tfoot>
               ) : null}

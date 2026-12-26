@@ -195,6 +195,7 @@ export default function TrialBalancePage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Particulars</th>
                   <th className="text-end">Debit</th>
                   <th className="text-end">Credit</th>
@@ -202,14 +203,15 @@ export default function TrialBalancePage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={3}
+                  colSpan={4}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No ledger balances found for the selected period."
                 />
                 {!loading &&
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={row.particulars}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{row.particulars}</td>
                       <td className="text-end">{row.debit ? money(row.debit) : ''}</td>
                       <td className="text-end">{row.credit ? money(row.credit) : ''}</td>
@@ -219,6 +221,7 @@ export default function TrialBalancePage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
+                    <td></td>
                     <td>Total</td>
                     <td className="text-end">{money(totals.debit)}</td>
                     <td className="text-end">{money(totals.credit)}</td>

@@ -244,6 +244,7 @@ export default function CollectionMonthWisePage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Ticket</th>
                   <th>Subscriber</th>
                   {MONTHS.map(([key, label]) => (
@@ -256,7 +257,7 @@ export default function CollectionMonthWisePage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={15}
+                  colSpan={16}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No collections found for this group."
@@ -264,6 +265,7 @@ export default function CollectionMonthWisePage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.ticketNumber}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.ticketNumber}</td>
                       <td>{row.subscriberName}</td>
                       {MONTHS.map(([key]) => (
@@ -278,7 +280,8 @@ export default function CollectionMonthWisePage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={2}>Total</td>
+                    <td></td>
+                    <td colSpan={3}>Total</td>
                     {MONTHS.map(([key]) => (
                       <td key={key} className="text-end">
                         {money(totals[key] ?? 0)}

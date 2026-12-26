@@ -264,7 +264,8 @@ export default function TRBookRegisterPage() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>Date</th>
+                <th className="is-center">S.No</th>
+                  <th>Date</th>
                 <th>Voucher Number</th>
                 <th>Reference Number</th>
                 <th>Particulars</th>
@@ -280,19 +281,20 @@ export default function TRBookRegisterPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                   </td>
                 </tr>
               ) : transactions.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     No transactions posted yet. Opening balance is shown in the summary above.
                   </td>
                 </tr>
               ) : (
                 transactions.map((row, index) => (
                   <tr key={row.transactionId ?? index}>
+                      <td className="is-center">{index + 1}</td>
                     <td>{row.transactionDate}</td>
                     <td>{row.voucherNumber ?? '-'}</td>
                     <td>{row.referenceNumber ?? '-'}</td>

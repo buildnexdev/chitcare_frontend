@@ -34,6 +34,7 @@ import {
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const ENTRY_PATH = '/masters/members/enrolment-entry';
 
@@ -72,6 +73,7 @@ const groupRunning = (groups: ChitGroupListRecord[], groupId: number) => {
  * This function is used to define the EnrollmentListPage type.
 */
 export default function EnrollmentListPage() {
+  const { canAdd, canEdit, canDelete } = useListPermissions('/masters/members/enrolment-entry-list', ENTRY_PATH);
   const navigate = useNavigate();
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -269,7 +271,7 @@ export default function EnrollmentListPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -299,10 +301,12 @@ export default function EnrollmentListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={openCreate}>
               <Plus size={16} />
               New Enrollment
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -310,10 +314,11 @@ export default function EnrollmentListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Adj.Ins</th>
+                <th className="is-center">S.No</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
+                {canEdit ? <th className="is-center">Adj.Ins</th> : null}
                 <th className="is-center">FORM-B</th>
-                <th className="is-center">Delete</th>
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Group</th>
                 <th className="is-center">Tkt</th>
                 <th>Subscriber</th>
@@ -325,19 +330,21 @@ export default function EnrollmentListPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={10} className="cg-table-state">
+                  <td colSpan={11} className="cg-table-state">
                     <LoadingSpinner label="Loading enrollments…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={10} className="cg-table-state">
+                  <td colSpan={11} className="cg-table-state">
                     No enrollments found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
+                records.map((row, index) => (
                     <tr key={row.groupMemberId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -348,6 +355,8 @@ export default function EnrollmentListPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -358,6 +367,7 @@ export default function EnrollmentListPage() {
                           Adj
                         </button>
                       </td>
+                      ) : null}
                       <td className="is-center">
                         <button
                           type="button"
@@ -368,6 +378,7 @@ export default function EnrollmentListPage() {
                           B
                         </button>
                       </td>
+                      {canDelete ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -379,6 +390,7 @@ export default function EnrollmentListPage() {
                           <Trash2 size={14} />
                         </button>
                       </td>
+                      ) : null}
                       <td>
                         <div className="enr-stack">
                           <span className="enr-stack-title">

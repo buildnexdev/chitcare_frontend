@@ -432,13 +432,15 @@ export default function SuitFileEpDeclarationFormPage() {
                     <table className="rc-charge-table">
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>Charge</th>
                           <th className="is-num">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {EP_AWARD_FEE_KEYS.map((key) => (
+                        {EP_AWARD_FEE_KEYS.map((key, index) => (
                           <tr key={key}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{AWARD_LABELS[key]}</td>
                             <td className="is-num">
                               <Field

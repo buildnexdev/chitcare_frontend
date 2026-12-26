@@ -215,6 +215,7 @@ export default function DayToDayCollectionRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Rect Date</th>
                   {amountKeys.map(([key, label]) => (
                     <th key={key} className="text-end">
@@ -225,7 +226,7 @@ export default function DayToDayCollectionRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No collections found for the selected range."
@@ -233,6 +234,7 @@ export default function DayToDayCollectionRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={row.rectDate ?? idx}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{formatDate(row.rectDate)}</td>
                       {amountKeys.map(([key]) => (
                         <td key={key} className={`text-end${key === 'total' ? ' fw-semibold' : ''}`}>
@@ -245,6 +247,7 @@ export default function DayToDayCollectionRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
+                    <td></td>
                     <td>Total</td>
                     {amountKeys.map(([key]) => (
                       <td key={key} className="text-end">

@@ -274,6 +274,7 @@ export default function MinutesFillingRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Group</th>
                   <th>ByLaw No</th>
                   <th>Auction No</th>
@@ -287,7 +288,7 @@ export default function MinutesFillingRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No auctions recorded for the selected month."
@@ -295,6 +296,7 @@ export default function MinutesFillingRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.groupName}-${row.acnNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.groupName}</td>
                       <td>{row.blawNo}</td>
                       <td>{row.acnNo || '—'}</td>
@@ -310,7 +312,8 @@ export default function MinutesFillingRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={6}>Total</td>
+                    <td></td>
+                    <td colSpan={7}>Total</td>
                     <td className="text-end">{money(totals.chitAmount)}</td>
                     <td className="text-end">{money(totals.bidAmt)}</td>
                     <td className="text-end">{money(totals.bidPayable)}</td>

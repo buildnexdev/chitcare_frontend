@@ -21,6 +21,7 @@ import {
   StatusPill,
   useAttendanceLookups,
 } from '../hrShared';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/attendance.css';
@@ -44,6 +45,12 @@ export default function LeaveApplicationsView({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const { branches, departments } = useAttendanceLookups();
   const isApproval = mode === 'approval';
+  const listPermissions = useListPermissions('/hr/leave-management/leave-application-list', LEAVE_APPLICATION);
+  const approvalPermissions = useListPermissions('/hr/leave-management/leave-approval');
+  const canAdd = listPermissions.canAdd;
+  const canEdit = listPermissions.canEdit;
+  const canCancel = listPermissions.canCancel;
+  const canApprove = approvalPermissions.canEdit;
 
   const [status, setStatus] = useState<'' | LeaveStatus>(isApproval ? 'Pending' : '');
   const [branchId, setBranchId] = useState('');
@@ -177,7 +184,7 @@ export default function LeaveApplicationsView({ mode }: { mode: Mode }) {
         }
         icon={isApproval ? ClipboardCheck : FilePlus2}
         actions={
-          !isApproval ? (
+          !isApproval && canAdd ? (
             <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(LEAVE_APPLICATION)}>
               <FilePlus2 size={15} />
               New Application
@@ -259,7 +266,7 @@ export default function LeaveApplicationsView({ mode }: { mode: Mode }) {
                           <button type="button" className="btn btn-outline-secondary sec-icon-btn" title="View" aria-label="View application" onClick={() => setDetail(app)}>
                             <Eye size={14} />
                           </button>
-                          {app.status === 'Pending' && isApproval ? (
+                          {app.status === 'Pending' && isApproval && canApprove ? (
                             <>
                               <button type="button" className="btn btn-outline-success sec-icon-btn" title="Approve" aria-label="Approve" onClick={() => openDecision(app, 'Approved')}>
                                 <Check size={14} />
@@ -271,12 +278,16 @@ export default function LeaveApplicationsView({ mode }: { mode: Mode }) {
                           ) : null}
                           {app.status === 'Pending' && !isApproval ? (
                             <>
+                              {canEdit ? (
                               <button type="button" className="btn btn-outline-primary sec-icon-btn" title="Edit" aria-label="Edit" onClick={() => navigate(`${LEAVE_APPLICATION}?id=${app.leaveApplicationID}`)}>
                                 <Pencil size={14} />
                               </button>
+                              ) : null}
+                              {canCancel ? (
                               <button type="button" className="btn btn-outline-danger sec-icon-btn" title="Cancel" aria-label="Cancel" onClick={() => void cancel(app)}>
                                 <X size={14} />
                               </button>
+                              ) : null}
                             </>
                           ) : null}
                         </div>

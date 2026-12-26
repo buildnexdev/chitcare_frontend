@@ -278,7 +278,7 @@ export default function GroupWiseOutstandingPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty={groups.length === 0}
                     emptyText="No outstanding found for the selected filters."
@@ -309,7 +309,8 @@ export default function GroupWiseOutstandingPage() {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Chit No</th>
+                          <th className="is-center">S.No</th>
+                  <th>Chit No</th>
                           <th>Subscriber</th>
                           <th>Status</th>
                           <th>Dues Ins</th>
@@ -323,6 +324,7 @@ export default function GroupWiseOutstandingPage() {
                       <tbody>
                         {group.members.map((row, idx) => (
                           <tr key={`${group.groupId}-${row.chitNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td className="fw-semibold">{row.chitNo}</td>
                             <td>{row.subName}</td>
                             <td>
@@ -337,7 +339,7 @@ export default function GroupWiseOutstandingPage() {
                           </tr>
                         ))}
                         <tr className="rpt-row-total">
-                          <td colSpan={4}>Group Total</td>
+                          <td colSpan={5}>Group Total</td>
                           <td className="text-end">{money(sum(group.members, 'prevDue'))}</td>
                           <td className="text-end">{money(sum(group.members, 'currentDue'))}</td>
                           <td className="text-end">{money(sum(group.members, 'netDue'))}</td>

@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LoadingSpinner } from '../../components/ui';
+import { usePermissions } from '../../permissions/PermissionContext';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { resolveBackNavigation } from '../../utils/backNavigation';
@@ -57,6 +58,10 @@ const formatMoney = (value: number) =>
 export default function AgentOpeningBalancePage() {
   const navigate = useNavigate();
   const nav = resolveBackNavigation(LIST_PATH);
+  const { can } = usePermissions();
+  const canSave =
+    can('/masters/agent-management/opening-balance', 'add') ||
+    can('/masters/agent-management/opening-balance', 'edit');
 
   const [agents, setAgents] = useState<AgentListRecord[]>([]);
   const [agentId, setAgentId] = useState('');
@@ -383,6 +388,7 @@ export default function AgentOpeningBalancePage() {
             <RotateCcw size={15} />
             Reset
           </button>
+          {canSave ? (
           <button
             type="button"
             className="sc-btn sc-btn--success"
@@ -392,6 +398,7 @@ export default function AgentOpeningBalancePage() {
             <Save size={15} />
             {saving ? 'Saving...' : 'Save'}
           </button>
+          ) : null}
         </footer>
       </section>
     </div>

@@ -219,6 +219,7 @@ export default function GuarantorsListPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Ticket No</th>
                   <th>Subscriber</th>
                   <th>Guarantor</th>
@@ -227,14 +228,15 @@ export default function GuarantorsListPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={4}
+                  colSpan={5}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No tickets found for the selected group."
                 />
                 {!loading &&
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={row.ticketNo}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{row.ticketNo}</td>
                       <td>{row.subscriberName}</td>
                       <td style={{ whiteSpace: 'pre-line' }}>

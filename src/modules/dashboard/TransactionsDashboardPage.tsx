@@ -707,7 +707,8 @@ export default function TransactionsDashboardPage() {
                 <table className="table table-sm td-recent">
                   <thead>
                     <tr>
-                      <th>Date</th>
+                      <th className="is-center">S.No</th>
+                  <th>Date</th>
                       <th>Type</th>
                       <th>Ref No</th>
                       <th>Party / Account</th>
@@ -717,6 +718,7 @@ export default function TransactionsDashboardPage() {
                   <tbody>
                     {data.recent.map((row, index) => (
                       <tr key={`${row.type}-${row.refNo}-${index}`}>
+                      <td className="is-center">{index + 1}</td>
                         <td>{row.date ? displayDate(row.date) : '—'}</td>
                         <td>
                           <span className={`td-type is-${row.flow}`}>

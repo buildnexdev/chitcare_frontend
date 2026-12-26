@@ -224,6 +224,7 @@ export default function BpAdjustmentRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Receipt Date</th>
                   <th>Receipt No</th>
                   <th>Chit Reference</th>
@@ -237,7 +238,7 @@ export default function BpAdjustmentRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No B.P adjustments for the selected period."
@@ -245,6 +246,7 @@ export default function BpAdjustmentRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{row.chitReference}</td>
@@ -262,7 +264,8 @@ export default function BpAdjustmentRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totals.rectAmt)}</td>
                     <td />
                     <td className="text-end">{money(totals.subAmt)}</td>

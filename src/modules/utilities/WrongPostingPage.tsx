@@ -242,6 +242,7 @@ export default function WrongPostingPage() {
               <table className="cg-table enr-table">
                 <thead>
                   <tr>
+                    <th className="is-center">S.No</th>
                     <th className="ut-check-col">
                       <input
                         type="checkbox"
@@ -264,18 +265,18 @@ export default function WrongPostingPage() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="cg-table-state">
+                      <td colSpan={7} className="cg-table-state">
                         <LoadingSpinner label="Loading wrong postings…" size="sm" />
                       </td>
                     </tr>
                   ) : records.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="cg-table-state">
+                      <td colSpan={7} className="cg-table-state">
                         No open wrong postings for this branch.
                       </td>
                     </tr>
                   ) : (
-                    records.map((row) => {
+                    records.map((row, index) => {
                       const checked = selectedIds.includes(row.wrongPostingId);
                       return (
                         <tr
@@ -284,6 +285,7 @@ export default function WrongPostingPage() {
                           onClick={() => !busy && toggleId(row.wrongPostingId)}
                           style={{ cursor: 'pointer' }}
                         >
+                          <td className="is-center">{index + 1}</td>
                           <td className="ut-check-col">
                             <input
                               type="checkbox"

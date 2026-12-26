@@ -342,6 +342,7 @@ export default function ReceivedChequeFormPage() {
                       <table className="cg-table enr-table rc-lines-table">
                         <thead>
                           <tr>
+                            <th className="is-center">S.No</th>
                             <th>Date</th>
                             <th>Rect.No</th>
                             <th>Chit Ref.</th>
@@ -353,13 +354,14 @@ export default function ReceivedChequeFormPage() {
                         <tbody>
                           {lookup.lines.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="cg-table-state">
+                              <td colSpan={7} className="cg-table-state">
                                 No receipts found for this cheque.
                               </td>
                             </tr>
                           ) : (
-                            lookup.lines.map((line) => (
+                            lookup.lines.map((line, index) => (
                               <tr key={line.receiptId}>
+                                <td className="is-center">{index + 1}</td>
                                 <td>{formatDate(line.receiptDate)}</td>
                                 <td className="fw-semibold">{line.receiptNo || '—'}</td>
                                 <td>{line.chitRef || '—'}</td>
@@ -373,7 +375,7 @@ export default function ReceivedChequeFormPage() {
                         {lookup.lines.length > 1 ? (
                           <tfoot>
                             <tr>
-                              <th colSpan={3}>Total</th>
+                              <th colSpan={4}>Total</th>
                               <th className="is-num">{money(lineTotals.subscription)}</th>
                               <th className="is-num">{money(lineTotals.others)}</th>
                               <th className="is-num">{money(lineTotals.total)}</th>

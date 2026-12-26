@@ -27,6 +27,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import * as Yup from 'yup';
 import { accessUserApi, type AccessUserRecord } from '../../services/accessUserService';
 import { bankApi, type BankRecord } from '../../services/bankService';
@@ -380,6 +381,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [record, setRecord] = useState<FdrRecord | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -867,6 +869,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                   <table>
                     <thead>
                       <tr>
+                        <th className="is-center">S.No</th>
                         <th>When</th>
                         <th>Change</th>
                         <th>From</th>
@@ -875,8 +878,9 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {history.map((item) => (
+                      {history.map((item, index) => (
                         <tr key={item.historyId}>
+                          <td className="is-center">{index + 1}</td>
                           <td>{formatDateTime(item.changedAt)}</td>
                           <td>{item.changeType}</td>
                           <td><StatusValue value={item.fromStatus} /></td>
@@ -892,7 +896,7 @@ export default function FdrFormPage({ mode, fdrId }: FdrFormPageProps) {
 
             <div className="cg-entry-actions">
               <div className="cg-entry-buttons">
-                {!readOnly ? (
+                {!readOnly && canSave ? (
                   <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
                     {isSubmitting ? 'Saving' : 'Save'}

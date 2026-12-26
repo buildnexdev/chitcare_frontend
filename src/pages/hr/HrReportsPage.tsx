@@ -39,6 +39,7 @@ export default function HrReportsPage() {
         <table className="table table-hover mb-0 align-middle">
           <thead className="table-light">
             <tr>
+              <th className="is-center">S.No</th>
               <th>Module</th>
               <th>Total records</th>
               <th>Active / Approved</th>
@@ -46,10 +47,11 @@ export default function HrReportsPage() {
             </tr>
           </thead>
           <tbody>
-            {hrResources.map((resource) => {
+            {hrResources.map((resource, index) => {
               const item = counts[resource] ?? {};
               return (
                 <tr key={resource}>
+                      <td className="is-center">{index + 1}</td>
                   <td className="text-capitalize">{resource.replace('-', ' ')}</td>
                   <td>{item.All ?? 0}</td>
                   <td>{item.Active ?? item.Approved ?? item.Paid ?? 0}</td>

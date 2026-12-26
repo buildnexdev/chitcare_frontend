@@ -222,6 +222,7 @@ export default function FdrReleaseStatementPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Auction Date</th>
                   <th>Auction No</th>
                   <th>Subscriber</th>
@@ -236,7 +237,7 @@ export default function FdrReleaseStatementPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No auctions found for the selected group."
@@ -244,6 +245,7 @@ export default function FdrReleaseStatementPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.auctionNo}-${row.chitNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.auctionDate)}</td>
                       <td>{row.auctionNo || '—'}</td>
                       <td>{row.subscriberName}</td>
@@ -262,10 +264,11 @@ export default function FdrReleaseStatementPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totals.bidAmount)}</td>
                     <td className="text-end">{money(totals.bidPayable)}</td>
-                    <td colSpan={4} />
+                    <td colSpan={5} />
                   </tr>
                 </tfoot>
               ) : null}

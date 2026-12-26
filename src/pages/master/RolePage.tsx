@@ -209,7 +209,8 @@ export default function RolePage() {
           <table className="table role-table align-middle mb-0">
             <thead>
               <tr>
-                <th scope="col">Role</th>
+                <th className="is-center">S.No</th>
+                  <th scope="col">Role</th>
                 <th scope="col">Role Code</th>
                 <th scope="col" className="text-end">
                   Actions
@@ -217,8 +218,9 @@ export default function RolePage() {
               </tr>
             </thead>
             <tbody>
-              {records.map((record) => (
+              {records.map((record, index) => (
                 <tr key={record.roleID}>
+                      <td className="is-center">{index + 1}</td>
                   <td>
                     <div className="role-table-name-cell">
                       <div className="emp-row-avatar role-table-avatar" aria-hidden="true">

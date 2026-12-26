@@ -619,7 +619,8 @@ export default function AssignUserRightsPage() {
                       <table className="table table-sm align-middle mb-0">
                         <thead>
                           <tr>
-                            <th>Role</th>
+                            <th className="is-center">S.No</th>
+                  <th>Role</th>
                             <th>Branch</th>
                             <th>Status</th>
                             <th>From</th>
@@ -628,8 +629,9 @@ export default function AssignUserRightsPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {history.map((item) => (
+                          {history.map((item, index) => (
                             <tr key={`${item.assignmentId}-${item.updatedAt}`}>
+                      <td className="is-center">{index + 1}</td>
                               <td>{item.roleName || '-'}</td>
                               <td>{item.branchName || '-'}</td>
                               <td><StatusBadge>{item.status}</StatusBadge></td>
@@ -658,7 +660,8 @@ export default function AssignUserRightsPage() {
           <table className="table role-table align-middle mb-0">
             <thead>
               <tr>
-                <th>Employee</th>
+                <th className="is-center">S.No</th>
+                  <th>Employee</th>
                 <th>Username</th>
                 <th>Role</th>
                 <th>Branch</th>
@@ -667,13 +670,14 @@ export default function AssignUserRightsPage() {
               </tr>
             </thead>
             <tbody>
-              {assignments.map((record) => (
+              {assignments.map((record, index) => (
                 <tr
                   key={record.assignmentId}
                   className={editingId === record.assignmentId ? 'table-active' : undefined}
                   style={{ cursor: 'pointer' }}
                   onClick={() => void loadDetail(record.assignmentId)}
                 >
+                  <td className="is-center">{index + 1}</td>
                   <td className="fw-semibold">{record.employeeName || '-'}</td>
                   <td>{record.username}</td>
                   <td>

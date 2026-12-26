@@ -43,6 +43,19 @@ const escapeHtml = (value: Cell) =>
   );
 
 /*
+ * This function is used to put S.No first on exported report tables.
+*/
+const withSerialColumn = (input: ReportExportInput): ReportExportInput => {
+  if (input.columns.some((column) => column.header === 'S.No')) return input;
+  return {
+    ...input,
+    columns: [{ header: 'S.No', align: 'center' }, ...input.columns],
+    rows: input.rows.map((row, index) => [index + 1, ...row]),
+    footer: input.footer ? ['', ...input.footer] : undefined,
+  };
+};
+
+/*
  * This function is used to define the saveBlob type.
 */
 const saveBlob = (content: BlobPart, type: string, fileName: string) => {
@@ -59,7 +72,8 @@ const saveBlob = (content: BlobPart, type: string, fileName: string) => {
 /*
  * This function is used to define the exportReportExcel type.
 */
-export const exportReportExcel = ({ title, fileName, meta, columns, rows, footer }: ReportExportInput) => {
+export const exportReportExcel = (input: ReportExportInput) => {
+  const { title, fileName, meta, columns, rows, footer } = withSerialColumn(input);
   const cell = (value: Cell, col: ReportColumn | undefined, tag: 'td' | 'th' = 'td') =>
     `<${tag} align="${col?.align ?? 'left'}">${escapeHtml(value)}</${tag}>`;
   const metaRows = meta
@@ -85,15 +99,16 @@ export const exportReportExcel = ({ title, fileName, meta, columns, rows, footer
 /*
  * This function is used to define the exportReportPdf type.
 */
-export const exportReportPdf = ({
-  title,
-  fileName,
-  meta,
-  columns,
-  rows,
-  footer,
-  orientation = 'landscape',
-}: ReportExportInput) => {
+export const exportReportPdf = (input: ReportExportInput) => {
+  const {
+    title,
+    fileName,
+    meta,
+    columns,
+    rows,
+    footer,
+    orientation = 'landscape',
+  } = withSerialColumn(input);
   const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -148,7 +163,8 @@ export const exportReportPdf = ({
 /*
  * This function is used to define the sendReportWhatsApp type.
 */
-export const sendReportWhatsApp = ({ title, meta, columns, rows, footer }: ReportExportInput) => {
+export const sendReportWhatsApp = (input: ReportExportInput) => {
+  const { title, meta, columns, rows, footer } = withSerialColumn(input);
   const lines = [
     `*${title}*`,
     ...meta.map(([label, value]) => `${label}: ${value}`),

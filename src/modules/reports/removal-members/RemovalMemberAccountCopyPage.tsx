@@ -387,7 +387,8 @@ export default function RemovalMemberAccountCopyPage() {
                 <table className="table rpt-table align-middle">
                   <thead>
                     <tr>
-                      {receiptColumns.map((col) => (
+                      <th className="is-center">S.No</th>
+                  {receiptColumns.map((col) => (
                         <th key={col.header} className={col.align === 'right' ? 'text-end' : undefined}>
                           {col.header}
                         </th>
@@ -396,13 +397,14 @@ export default function RemovalMemberAccountCopyPage() {
                   </thead>
                   <tbody>
                     <ReportTableState
-                      colSpan={14}
+                      colSpan={15}
                       loading={false}
                       empty={receipts.length === 0}
                       emptyText="No receipts found for this ticket."
                     />
                     {receipts.map((row, idx) => (
                       <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                         <td>{formatDate(row.date)}</td>
                         <td className="fw-semibold">{row.receiptNo}</td>
                         <td>{row.mode || '—'}</td>
@@ -423,7 +425,8 @@ export default function RemovalMemberAccountCopyPage() {
                   {receipts.length > 0 && totals ? (
                     <tfoot>
                       <tr>
-                        <td colSpan={5}>Total</td>
+                        <td></td>
+                    <td colSpan={6}>Total</td>
                         <td className="text-end">{money(totals.dividend)}</td>
                         <td className="text-end">{money(totals.netPayable)}</td>
                         <td className="text-end">{money(totals.subAmt)}</td>
@@ -431,7 +434,7 @@ export default function RemovalMemberAccountCopyPage() {
                         <td className="text-end">{money(totals.others)}</td>
                         <td className="text-end">{money(totals.discount)}</td>
                         <td className="text-end">{money(totals.rectTotal)}</td>
-                        <td colSpan={2} />
+                        <td colSpan={3} />
                       </tr>
                     </tfoot>
                   ) : null}
@@ -446,15 +449,17 @@ export default function RemovalMemberAccountCopyPage() {
                       <table className="table rpt-table align-middle">
                         <thead>
                           <tr>
-                            <th>Installment No</th>
+                            <th className="is-center">S.No</th>
+                  <th>Installment No</th>
                             <th>Month</th>
                             <th className="text-end">Dividend</th>
                             <th className="text-end">Net Due</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {dueSchedule.map((row) => (
+                          {dueSchedule.map((row, index) => (
                             <tr key={row.installmentNo}>
+                      <td className="is-center">{index + 1}</td>
                               <td className="fw-semibold">{row.installmentNo}</td>
                               <td>{row.month || '—'}</td>
                               <td className="text-end">{money(row.dividend)}</td>
@@ -462,7 +467,7 @@ export default function RemovalMemberAccountCopyPage() {
                             </tr>
                           ))}
                           <tr className="rpt-row-total">
-                            <td colSpan={3}>Net Due Amount</td>
+                            <td colSpan={4}>Net Due Amount</td>
                             <td className="text-end">{money(result?.dueTotal)}</td>
                           </tr>
                         </tbody>

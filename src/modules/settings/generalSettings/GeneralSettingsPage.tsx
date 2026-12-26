@@ -39,6 +39,7 @@ import {
   type GeneralSettingsLookups,
 } from '../../../services/generalSettingsService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { PlaceHierarchyFields } from '../../places/placeHierarchyFields';
 import '../../utilities/utilityTools.css';
 
@@ -210,6 +211,8 @@ function SelectField({
  * This function is used to define the GeneralSettingsPage type.
 */
 export default function GeneralSettingsPage() {
+  const { can } = usePermissions();
+  const canSave = can(PAGE_PATH, 'edit') || can(PAGE_PATH, 'add');
   const nav = resolveBackNavigation(PAGE_PATH);
   const backTo = nav?.backTo || '/';
 
@@ -724,10 +727,12 @@ export default function GeneralSettingsPage() {
                     <RotateCcw size={15} />
                     Reset
                   </button>
+                  {canSave ? (
                   <button type="submit" className="sc-btn sc-btn--success" disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 size={15} className="ut-spin" /> : <Save size={15} />}
                     {isSubmitting ? 'Saving…' : 'Save Changes'}
                   </button>
+                  ) : null}
                 </footer>
               </Form>
             );

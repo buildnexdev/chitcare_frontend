@@ -285,7 +285,7 @@ export default function GroupWiseMemberRegisterPage() {
             <div className="rpt-table-wrap">
               <table className="table rpt-table">
                 <tbody>
-                  <ReportTableState colSpan={1} loading empty={false} emptyText="" />
+                  <ReportTableState colSpan={2} loading empty={false} emptyText="" />
                 </tbody>
               </table>
             </div>
@@ -294,7 +294,7 @@ export default function GroupWiseMemberRegisterPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={false}
                     empty
                     emptyText="No groups found for the selected filters."

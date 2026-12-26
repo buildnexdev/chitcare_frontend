@@ -31,6 +31,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import * as Yup from 'yup';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import {
@@ -800,6 +801,7 @@ export default function GuarantorFormPage({ mode, guarantorId }: GuarantorFormPa
   const [preview, setPreview] = useState<MediaPreview | null>(null);
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [detail, setDetail] = useState<GuarantorDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -1460,7 +1462,7 @@ export default function GuarantorFormPage({ mode, guarantorId }: GuarantorFormPa
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly ? (
+                  {!readOnly && canSave ? (
                     <button
                       type="button"
                       className="cg-entry-save"

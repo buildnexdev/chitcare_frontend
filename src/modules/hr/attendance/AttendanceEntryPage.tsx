@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { AlertBanner, PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import {
@@ -74,6 +75,8 @@ const sameEntry = (a: DailyEntry | undefined, b: DailyEntry | undefined) =>
  */
 export default function AttendanceEntryPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canSave = can('/hr/attendance/attendance-entry', 'add') || can('/hr/attendance/attendance-entry', 'edit');
   const { branches, departments } = useAttendanceLookups();
   const [date, setDate] = useState(localToday());
   const [branchId, setBranchId] = useState('');
@@ -319,10 +322,12 @@ export default function AttendanceEntryPage() {
               {loading ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Search size={15} />}
               Load
             </button>
+            {canSave ? (
             <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={!changedIds.length || saving} onClick={save}>
               {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
               Save Attendance
             </button>
+            ) : null}
           </div>
         </div>
       </ReportCard>

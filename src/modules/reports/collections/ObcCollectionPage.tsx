@@ -303,7 +303,7 @@ export default function ObcCollectionPage({ mode }: { mode: Mode }) {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty
                     emptyText="No inter-branch collections found for the selected filters."
@@ -331,7 +331,8 @@ export default function ObcCollectionPage({ mode }: { mode: Mode }) {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Receipt No</th>
+                          <th className="is-center">S.No</th>
+                  <th>Receipt No</th>
                           <th>Rect Date</th>
                           <th>Chit Reference</th>
                           <th>Subscriber</th>
@@ -347,6 +348,7 @@ export default function ObcCollectionPage({ mode }: { mode: Mode }) {
                       <tbody>
                         {branchRows.map((row, idx) => (
                           <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td className="fw-semibold">{row.receiptNo}</td>
                             <td>{formatDate(row.rectDate)}</td>
                             <td>{row.chitReference}</td>
@@ -361,7 +363,7 @@ export default function ObcCollectionPage({ mode }: { mode: Mode }) {
                           </tr>
                         ))}
                         <tr className="rpt-row-total">
-                          <td colSpan={4}>Branch Total</td>
+                          <td colSpan={5}>Branch Total</td>
                           <td className="text-end">{money(sumRows(branchRows, 'cash'))}</td>
                           <td className="text-end">{money(sumRows(branchRows, 'cheque'))}</td>
                           <td />

@@ -182,6 +182,7 @@ export default function AgentCommissionPayableRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Agent</th>
                   <th className="text-end">Inst 1</th>
                   <th className="text-end">Inst 2</th>
@@ -190,7 +191,7 @@ export default function AgentCommissionPayableRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={4}
+                  colSpan={5}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No commission payable for the selected branch and period."
@@ -198,6 +199,7 @@ export default function AgentCommissionPayableRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.agentName}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.agentName}</td>
                       <td className="text-end">{money(row.inst1)}</td>
                       <td className="text-end">{money(row.inst2)}</td>
@@ -208,6 +210,7 @@ export default function AgentCommissionPayableRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
+                    <td></td>
                     <td>Total</td>
                     <td className="text-end">{money(totals.inst1)}</td>
                     <td className="text-end">{money(totals.inst2)}</td>

@@ -112,6 +112,26 @@ type FocusedTab = string | { path: string; label: string; also: string[] };
 
 /** Optional sub-headings for sections whose pages are listed flat in the focused sidebar. */
 const leafGroups: Record<string, { label: string; tabs: FocusedTab[] }[]> = {
+  security: [
+    {
+      label: '',
+      tabs: [
+        {
+          path: '/user-access/role-management',
+          label: 'Role',
+          also: ['/user-access/role-management/add'],
+        },
+        { path: '/user-access/user-access-control', label: 'Role Permission', also: [] },
+        {
+          path: '/user-access/user-creation',
+          label: 'User Creation',
+          also: ['/user-access/user-creation/add'],
+        },
+        { path: '/user-access/login-history', label: 'Login History', also: [] },
+        { path: '/user-access/audit-logs', label: 'Audit History', also: [] },
+      ],
+    },
+  ],
   utilities: [
     {
       label: 'Branch',
@@ -509,8 +529,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               .filter((leaf): leaf is AppMenuLeaf => Boolean(leaf));
             if (!leaves.length) return null;
             return (
-              <div key={group.label} className="sidebar-tab-group">
-                <div className="sidebar-tab-heading">{group.label}</div>
+              <div key={group.label || section.id} className="sidebar-tab-group">
+                {group.label ? <div className="sidebar-tab-heading">{group.label}</div> : null}
                 {leaves.map((leaf) => renderTab(leaf, activeTab))}
               </div>
             );

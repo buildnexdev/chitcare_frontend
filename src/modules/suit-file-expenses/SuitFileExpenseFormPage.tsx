@@ -434,13 +434,15 @@ export default function SuitFileExpenseFormPage() {
                     <table className="rc-charge-table">
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>Charge</th>
                           <th className="is-num">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {FEE_FIELD_KEYS.map((key) => (
+                        {FEE_FIELD_KEYS.map((key, index) => (
                           <tr key={key}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{FEE_LABELS[key]}</td>
                             <td className="is-num">
                               <Field name={key}>

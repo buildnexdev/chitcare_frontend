@@ -251,6 +251,7 @@ export default function GroupWiseDividendList2Page() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Date</th>
                   <th>Auction No</th>
                   <th>Customer</th>
@@ -264,7 +265,7 @@ export default function GroupWiseDividendList2Page() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No auctions found for the selected filters."
@@ -272,6 +273,7 @@ export default function GroupWiseDividendList2Page() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.group}-${row.acnNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.date)}</td>
                       <td>{row.acnNo}</td>
                       <td>{row.custName}</td>
@@ -287,7 +289,8 @@ export default function GroupWiseDividendList2Page() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td></td>
+                    <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totals.chitAmt)}</td>
                     <td className="text-end">{money(totals.auctionAmt)}</td>
                     <td className="text-end">{money(totals.commission)}</td>

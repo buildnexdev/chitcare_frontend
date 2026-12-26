@@ -312,7 +312,7 @@ export default function FooterConfigurationPage() {
                     <table className="cg-table enr-table rc-lines-table" style={{ minWidth: 0 }}>
                       <thead>
                         <tr>
-                          <th className="is-center" style={{ width: 56 }}>#</th>
+                          <th className="is-center" style={{ width: 56 }}>S.No</th>
                           <th>Screen</th>
                           <th>Footer</th>
                           <th className="is-center" style={{ width: 110 }}>

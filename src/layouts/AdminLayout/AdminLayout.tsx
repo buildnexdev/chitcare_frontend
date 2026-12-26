@@ -116,7 +116,7 @@ export default function AdminLayout() {
     return <Navigate to="/session-setup" replace />;
   }
 
-  const accessDenied = permissions.ready && !permissions.canOpen(location.pathname);
+  const accessDenied = permissions.ready && !permissions.canOpen(location.pathname, location.search);
 
   const hubTrail = useHubTrail(location.pathname);
   const leaf = findMenuLeaf(location.pathname);

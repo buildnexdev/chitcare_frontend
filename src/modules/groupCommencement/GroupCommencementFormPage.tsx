@@ -31,6 +31,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import * as Yup from 'yup';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
@@ -267,6 +268,7 @@ export default function GroupCommencementFormPage({
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave, canEdit } = useEntryPermission(mode === 'edit');
 
   const [record, setRecord] = useState<GroupCommencementRecord | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -454,13 +456,14 @@ export default function GroupCommencementFormPage({
   const history = record?.history ?? [];
   const documents = record?.documents ?? [];
   const existingDocumentUrl = resolveUploadUrl(record?.documentFilePath);
-  const canVerify = Boolean(commencementId) && !locked;
+  const canVerify = canEdit && Boolean(commencementId) && !locked;
   const canApprove =
+    canEdit &&
     Boolean(commencementId) &&
     !locked &&
     record?.status !== 'Approved' &&
     record?.status !== 'Commenced';
-  const canCommence = Boolean(commencementId) && record?.status === 'Approved';
+  const canCommence = canEdit && Boolean(commencementId) && record?.status === 'Approved';
 
   return (
     <div className="cg-entry-page commencement-entry-page">
@@ -775,16 +778,18 @@ export default function GroupCommencementFormPage({
                     <table>
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>File</th>
                           <th>Uploaded At</th>
                           <th>Open</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {documents.map((doc) => {
+                        {documents.map((doc, index) => {
                           const url = resolveUploadUrl(doc.filePath);
                           return (
                             <tr key={doc.docId}>
+                              <td className="is-center">{index + 1}</td>
                               <td>{doc.fileName}</td>
                               <td>{formatDateTime(doc.uploadedAt)}</td>
                               <td>
@@ -815,6 +820,7 @@ export default function GroupCommencementFormPage({
                     <table>
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>When</th>
                           <th>Change</th>
                           <th>From</th>
@@ -823,8 +829,9 @@ export default function GroupCommencementFormPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {history.map((item) => (
+                        {history.map((item, index) => (
                           <tr key={item.historyId}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{formatDateTime(item.changedAt)}</td>
                             <td>{item.changeType}</td>
                             <td><StatusValue value={item.fromStatus} /></td>
@@ -840,7 +847,7 @@ export default function GroupCommencementFormPage({
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly && !locked ? (
+                  {!readOnly && !locked && canSave ? (
                     <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
                       {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
                       {isSubmitting ? 'Saving' : 'Save'}

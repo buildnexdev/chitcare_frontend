@@ -240,6 +240,7 @@ export default function CompanyInvestmentVacantChitsPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Chit Group</th>
                   <th className="text-end">C.I</th>
                   <th>Vacant (Direct)</th>
@@ -257,14 +258,15 @@ export default function CompanyInvestmentVacantChitsPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={13}
+                  colSpan={14}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No vacant chits found for the selected date."
                 />
                 {!loading &&
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={row.chitGroup}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{row.chitGroup}</td>
                       <td className="text-end">{row.currentInstallment}</td>
                       <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>
@@ -288,12 +290,13 @@ export default function CompanyInvestmentVacantChitsPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
+                    <td></td>
+                    <td colSpan={4}>Total</td>
                     <td className="text-end">{totals.memDirect}</td>
                     <td />
                     <td className="text-end">{totals.memCancelled}</td>
                     <td className="text-end">{totals.total}</td>
-                    <td colSpan={3} />
+                    <td colSpan={4} />
                     <td className="text-end">{money(totals.totalInvestment)}</td>
                     <td className="text-end">{money(totals.dividend)}</td>
                     <td className="text-end">{money(totals.bidAmt)}</td>

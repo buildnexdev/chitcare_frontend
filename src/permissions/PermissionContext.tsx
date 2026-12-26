@@ -21,7 +21,7 @@ type PermissionContextValue = {
   error: string | null;
   can: (path: string, action?: PermissionActionKey) => boolean;
   canView: (path: string) => boolean;
-  canOpen: (pathname: string) => boolean;
+  canOpen: (pathname: string, search?: string) => boolean;
   reload: () => Promise<void>;
 };
 
@@ -70,18 +70,20 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
 
   const can = useCallback(
     (path: string, action: PermissionActionKey = 'view') => {
-      if (!ready || unrestricted) return true;
+      if (unrestricted) return true;
+      if (!ready) return false;
       const matched = matchCatalogPath(path) ?? path;
-      if (allowed.has(keyOf(matched, action))) return true;
-      if (action !== 'view' && allowed.has(keyOf(path, action))) return true;
-      return false;
+      return allowed.has(keyOf(matched, action));
     },
     [allowed, ready, unrestricted]
   );
 
   const canView = useCallback((path: string) => can(path, 'view'), [can]);
 
-  const canOpen = useCallback((pathname: string) => canOpenPath(pathname, can), [can]);
+  const canOpen = useCallback(
+    (pathname: string, search = '') => canOpenPath(pathname, can, search),
+    [can]
+  );
 
   const value = useMemo(
     () => ({ ready, unrestricted, error, can, canView, canOpen, reload }),

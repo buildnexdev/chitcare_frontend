@@ -234,6 +234,7 @@ export default function BankWiseDcrRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Receipt No</th>
                   <th>Chit Reference</th>
                   <th>Subscriber</th>
@@ -247,7 +248,7 @@ export default function BankWiseDcrRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={chequeCount === 0}
                   emptyText="No cheques found for the selected bank and period."
@@ -255,13 +256,14 @@ export default function BankWiseDcrRegisterPage() {
                 {!loading &&
                   groups.flatMap((group) => [
                     <tr key={`date-${group.date}`}>
-                      <td colSpan={9} className="fw-semibold text-primary">
+                      <td colSpan={10} className="fw-semibold text-primary">
                         {formatDate(group.date)}
                         <span className="rpt-pill ms-2">{group.rows.length} cheques</span>
                       </td>
                     </tr>,
                     ...group.rows.map((row, idx) => (
                       <tr key={`${group.date}-${row.receiptNumber}-${idx}`}>
+                        <td className="is-center">{idx + 1}</td>
                         <td className="fw-semibold">{row.receiptNumber}</td>
                         <td>{row.chitReference}</td>
                         <td>{row.subscriberName}</td>
@@ -280,7 +282,7 @@ export default function BankWiseDcrRegisterPage() {
                       </tr>
                     )),
                     <tr key={`sub-${group.date}`} className="rpt-row-total">
-                      <td colSpan={3}>Day Total</td>
+                      <td colSpan={4}>Day Total</td>
                       <td className="text-end">{money(group.subtotal)}</td>
                       <td colSpan={5} />
                     </tr>,
@@ -289,7 +291,7 @@ export default function BankWiseDcrRegisterPage() {
               {!loading && chequeCount > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Grand Total</td>
+                    <td colSpan={4}>Grand Total</td>
                     <td className="text-end">{money(total)}</td>
                     <td colSpan={5} />
                   </tr>

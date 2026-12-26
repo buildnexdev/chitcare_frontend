@@ -35,6 +35,7 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/standard-narrations';
 
@@ -56,6 +57,7 @@ const narrationLabel = (record: StandardNarrationRecord) =>
  * This function is used to define the StandardNarrationListPage type.
 */
 export default function StandardNarrationListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -181,7 +183,7 @@ export default function StandardNarrationListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -211,6 +213,7 @@ export default function StandardNarrationListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -219,6 +222,7 @@ export default function StandardNarrationListPage() {
               <Plus size={16} />
               Add Standard Narration
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -232,10 +236,10 @@ export default function StandardNarrationListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Narration</th>
                 <th>Account Name</th>
                 <th>Status</th>
@@ -257,6 +261,8 @@ export default function StandardNarrationListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.narrationId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -268,6 +274,8 @@ export default function StandardNarrationListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -279,6 +287,8 @@ export default function StandardNarrationListPage() {
                         <Power size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -290,7 +300,7 @@ export default function StandardNarrationListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>
                       <span className="mc-text-clip" title={record.narrationTemplate}>
                         {record.narrationTemplate}

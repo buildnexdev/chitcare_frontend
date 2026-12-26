@@ -223,6 +223,7 @@ export default function BidPaymentRegisterIIPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Series</th>
                   <th className="text-end">Payment No</th>
                   <th>Chit Reference</th>
@@ -236,7 +237,7 @@ export default function BidPaymentRegisterIIPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No bid payments found for the selected filters."
@@ -244,6 +245,7 @@ export default function BidPaymentRegisterIIPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.series}-${row.no}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>
                         <span className="rpt-pill">{row.series}</span>
                       </td>
@@ -261,9 +263,10 @@ export default function BidPaymentRegisterIIPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td></td>
+                    <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totals.amount)}</td>
-                    <td colSpan={3} />
+                    <td colSpan={4} />
                   </tr>
                 </tfoot>
               ) : null}

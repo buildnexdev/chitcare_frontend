@@ -280,6 +280,7 @@ export default function AreaWiseOutstandingPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Chit Ref</th>
                   <th>Subscriber</th>
                   <th>Status</th>
@@ -297,15 +298,16 @@ export default function AreaWiseOutstandingPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={13}
+                  colSpan={14}
                   loading={loading}
                   empty={memberCount === 0}
                   emptyText="No outstanding members in the selected area."
                 />
                 {!loading &&
                   groups.flatMap((group) => [
-                    ...group.rows.map((row) => (
+                    ...group.rows.map((row, index) => (
                       <tr key={`${group.groupCode}-${row.sno}`}>
+                      <td className="is-center">{index + 1}</td>
                         <td className="fw-semibold">{row.chitRef}</td>
                         <td>
                           {row.subscriberName}
@@ -327,7 +329,7 @@ export default function AreaWiseOutstandingPage() {
                       </tr>
                     )),
                     <tr key={`${group.groupCode}-sub`} className="rpt-row-total">
-                      <td colSpan={4}>Sub Total ({group.groupCode})</td>
+                      <td colSpan={5}>Sub Total ({group.groupCode})</td>
                       <td className="text-end">{money(group.subtotal.prevDue)}</td>
                       <td className="text-end">{money(group.subtotal.month1)}</td>
                       <td className="text-end">{money(group.subtotal.month2)}</td>
@@ -335,14 +337,15 @@ export default function AreaWiseOutstandingPage() {
                       <td className="text-end">{money(group.subtotal.lessAtCr)}</td>
                       <td className="text-end">{money(group.subtotal.netDue)}</td>
                       <td className="text-end">{money(group.subtotal.penalty)}</td>
-                      <td colSpan={2} />
+                      <td colSpan={3} />
                     </tr>,
                   ])}
               </tbody>
               {!loading && memberCount > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Grand Total</td>
+                    <td></td>
+                    <td colSpan={5}>Grand Total</td>
                     <td className="text-end">{money(totals.prevDue)}</td>
                     <td className="text-end">{money(totals.month1)}</td>
                     <td className="text-end">{money(totals.month2)}</td>
@@ -350,7 +353,7 @@ export default function AreaWiseOutstandingPage() {
                     <td className="text-end">{money(totals.lessAtCr)}</td>
                     <td className="text-end">{money(totals.netDue)}</td>
                     <td className="text-end">{money(totals.penalty)}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                 </tfoot>
               ) : null}

@@ -29,6 +29,7 @@ import { selfChitApi, type SelfChitRecord } from '../../services/selfChitService
 import '../../styles/chit-group-list.css';
 import '../../styles/self-chit-list.css';
 import '../../styles/list-views.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const ENTRY_PATH = '/masters/members/self-chit-entry';
 
@@ -52,6 +53,7 @@ const yearRange = (offset = 0) => {
  * This function is used to define the SelfChitListPage type.
 */
 export default function SelfChitListPage() {
+  const { canAdd, canEdit, canDelete } = useListPermissions('/masters/members/self-chit-entry-list', ENTRY_PATH);
   const navigate = useNavigate();
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -193,7 +195,7 @@ export default function SelfChitListPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -223,10 +225,12 @@ export default function SelfChitListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={openCreate}>
               <Plus size={16} />
               New Self Chit
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -234,8 +238,9 @@ export default function SelfChitListPage() {
           <table className="cg-table cg-table--legacy lv-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Delete</th>
+                <th className="is-center">S.No</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Name</th>
                 <th>S/o D/o</th>
                 <th>Mobile</th>
@@ -246,19 +251,21 @@ export default function SelfChitListPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={7} className="cg-table-state">
+                  <td colSpan={8} className="cg-table-state">
                     <LoadingSpinner label="Loading self chits…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={7} className="cg-table-state">
+                  <td colSpan={8} className="cg-table-state">
                     No self chits found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => (
+                records.map((row, index) => (
                   <tr key={row.selfChitId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -270,6 +277,8 @@ export default function SelfChitListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -282,6 +291,7 @@ export default function SelfChitListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td>
                       <span className="cg-group-name">{row.primaryMemberName ?? '—'}</span>
                     </td>

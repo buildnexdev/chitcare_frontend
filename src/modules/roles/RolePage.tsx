@@ -11,6 +11,7 @@ import MasterCrudList from '../../components/masters/MasterCrudList';
 import { notifyError, notifySuccess, notifyWarning } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { roleApi, type RoleRecord } from '../../services/roleService';
+import { useListPermissions } from '../../permissions/useListPermissions';
 import {
   exportReportExcel,
   exportReportPdf,
@@ -43,7 +44,7 @@ const loadAllRoles = async (search: string) => {
  * This function is used to define the rolesExport type.
 */
 const rolesExport = (rows: RoleRecord[], search: string): ReportExportInput => ({
-  title: 'Roles List',
+  title: 'Role',
   fileName: 'roles-list',
   meta: [
     ['Total roles', String(rows.length)],
@@ -70,6 +71,7 @@ const rolesExport = (rows: RoleRecord[], search: string): ReportExportInput => (
 */
 export default function RolePage() {
   const navigate = useNavigate();
+  const { canExport } = useListPermissions(LIST_PATH);
   const filtersRef = useRef<Record<string, string>>({});
   const [total, setTotal] = useState(0);
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null);
@@ -98,7 +100,7 @@ export default function RolePage() {
     <MasterCrudList<RoleRecord>
       classic
       icon={<Shield size={18} />}
-      title="Roles List"
+      title="Role"
       entityLabel="role"
       basePath={LIST_PATH}
       addLabel="Add Role"
@@ -121,6 +123,7 @@ export default function RolePage() {
         return result;
       }}
       summary={
+        canExport ? (
         <>
           <button
             type="button"
@@ -151,6 +154,7 @@ export default function RolePage() {
             PDF
           </button>
         </>
+        ) : null
       }
       columns={[
         { header: 'Role Code', render: (row) => row.roleCode },

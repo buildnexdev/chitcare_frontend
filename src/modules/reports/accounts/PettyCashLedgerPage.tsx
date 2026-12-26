@@ -254,7 +254,7 @@ export default function PettyCashLedgerPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty={groups.length === 0}
                     emptyText="No petty cash entries found for the selected period."
@@ -280,7 +280,8 @@ export default function PettyCashLedgerPage() {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Date</th>
+                          <th className="is-center">S.No</th>
+                  <th>Date</th>
                           <th>Particulars</th>
                           <th>Voucher No</th>
                           <th className="text-end">Debit</th>
@@ -291,6 +292,7 @@ export default function PettyCashLedgerPage() {
                       <tbody>
                         {group.lines.map((row, idx) => (
                           <tr key={`${group.accountName}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td>{formatDate(row.date)}</td>
                             <td>{row.particulars}</td>
                             <td>{row.voucherNo}</td>
@@ -300,7 +302,7 @@ export default function PettyCashLedgerPage() {
                           </tr>
                         ))}
                         <tr className="rpt-row-total">
-                          <td colSpan={3}>Account Total</td>
+                          <td colSpan={4}>Account Total</td>
                           <td className="text-end">{money(sumBy(group.lines, 'debit'))}</td>
                           <td className="text-end">{money(sumBy(group.lines, 'credit'))}</td>
                           <td className="text-end">{group.lines[group.lines.length - 1]?.closingBalance ?? ''}</td>

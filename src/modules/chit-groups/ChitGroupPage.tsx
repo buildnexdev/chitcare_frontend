@@ -39,6 +39,7 @@ import {
 } from '../../services/chitGroupService';
 import '../../styles/chit-group-list.css';
 import '../../styles/list-views.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/chit-group-management';
 const ENTRY_PATH = '/masters/chit-group-management/add';
@@ -208,6 +209,7 @@ const isRunning = (status: ChitGroupStatus) =>
  * This function is used to define the ChitGroupPage type.
 */
 export default function ChitGroupPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH, ENTRY_PATH);
   const navigate = useNavigate();
 
   const [records, setRecords] = useState<ChitGroupListRecord[]>([]);
@@ -493,7 +495,7 @@ export default function ChitGroupPage() {
             ) : null}
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -523,10 +525,12 @@ export default function ChitGroupPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={openCreate}>
               <Plus size={16} />
               Add Chit Group
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -534,9 +538,10 @@ export default function ChitGroupPage() {
           <table className="cg-table cg-table--legacy lv-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Close</th>
-                <th className="is-center">Delete</th>
+                <th className="is-center">S.No</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Close</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Group</th>
                 <th className="is-center">Members</th>
                 <th>Series</th>
@@ -550,19 +555,21 @@ export default function ChitGroupPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={11} className="cg-table-state">
+                  <td colSpan={12} className="cg-table-state">
                     <LoadingSpinner label="Loading chit groups…" size="sm" />
                   </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={11} className="cg-table-state">
+                  <td colSpan={12} className="cg-table-state">
                     No chit groups found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                visibleRows.map((row) => (
+                visibleRows.map((row, index) => (
                   <tr key={row.groupId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -574,6 +581,8 @@ export default function ChitGroupPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -586,6 +595,8 @@ export default function ChitGroupPage() {
                         <Ban size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -597,6 +608,7 @@ export default function ChitGroupPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td>
                       <span className="cg-group-name">{row.groupName}</span>
                     </td>

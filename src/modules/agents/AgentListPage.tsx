@@ -42,6 +42,7 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/agent-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/agent-management';
 const VIEW_MODE_KEY = 'agent-list-view';
@@ -111,6 +112,7 @@ const initials = (name: string) =>
  * This function is used to define the AgentListPage type.
 */
 export default function AgentListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -280,7 +282,7 @@ export default function AgentListPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -332,6 +334,7 @@ export default function AgentListPage() {
                 <span>Grid</span>
               </button>
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -340,6 +343,7 @@ export default function AgentListPage() {
               <Plus size={16} />
               Add Agent
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -480,12 +484,12 @@ export default function AgentListPage() {
             <table className="cg-table cg-table--legacy lv-table enr-table">
               <thead>
                 <tr>
+                <th className="is-center">S.No</th>
                   <th className="is-center">View</th>
-                  <th className="is-center">Edit</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
                   <th className="is-center">Groups</th>
-                  <th className="is-center">Active</th>
-                  <th className="is-center">Delete</th>
-                  <th className="is-center">S.No</th>
+                  {canCancel ? <th className="is-center">Active</th> : null}
+                  {canDelete ? <th className="is-center">Delete</th> : null}
                   <th>Agent</th>
                   <th>S/O · D/O</th>
                   <th>Mobile</th>
@@ -513,6 +517,7 @@ export default function AgentListPage() {
                 ) : (
                   records.map((record, index) => (
                     <tr key={record.agentId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       <td className="is-center">
                         <button
                           type="button"
@@ -524,6 +529,7 @@ export default function AgentListPage() {
                           <Eye size={14} />
                         </button>
                       </td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -535,6 +541,7 @@ export default function AgentListPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
                       <td className="is-center">
                         <button
                           type="button"
@@ -546,6 +553,7 @@ export default function AgentListPage() {
                           <Link2 size={14} />
                         </button>
                       </td>
+                      {canCancel ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -557,6 +565,8 @@ export default function AgentListPage() {
                           <Power size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canDelete ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -568,7 +578,7 @@ export default function AgentListPage() {
                           <Trash2 size={14} />
                         </button>
                       </td>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      ) : null}
                       <td>
                         <div className="enr-stack">
                           <span className="enr-stack-title">{record.agentName}</span>

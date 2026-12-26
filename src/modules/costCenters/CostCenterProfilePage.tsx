@@ -206,15 +206,17 @@ export default function CostCenterProfilePage() {
                   <table className="sc-table">
                     <thead>
                       <tr>
-                        <th>Code</th>
+                        <th className="is-center">S.No</th>
+                  <th>Code</th>
                         <th>Name</th>
                         <th>Type</th>
                         <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {detail.childCostCenters.map((child) => (
+                      {detail.childCostCenters.map((child, index) => (
                         <tr key={child.costCenterId}>
+                      <td className="is-center">{index + 1}</td>
                           <td>{child.costCenterCode}</td>
                           <td>{child.costCenterName}</td>
                           <td>{child.costCenterType}</td>
@@ -327,7 +329,8 @@ export default function CostCenterProfilePage() {
               <table className="sc-table">
                 <thead>
                   <tr>
-                    <th>When</th>
+                    <th className="is-center">S.No</th>
+                  <th>When</th>
                     <th>From</th>
                     <th>To</th>
                     <th>Remarks</th>
@@ -335,8 +338,9 @@ export default function CostCenterProfilePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {detail.statusHistory.map((item) => (
+                  {detail.statusHistory.map((item, index) => (
                     <tr key={item.historyId}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{item.changedAt}</td>
                       <td><StatusValue value={item.fromStatus} /></td>
                       <td><StatusValue value={item.toStatus} /></td>

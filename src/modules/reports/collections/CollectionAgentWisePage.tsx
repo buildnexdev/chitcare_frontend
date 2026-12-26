@@ -263,6 +263,7 @@ export default function CollectionAgentWisePage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Receipt Date</th>
                   <th>Receipt No</th>
                   <th>Chit Ref</th>
@@ -277,7 +278,7 @@ export default function CollectionAgentWisePage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No collections found for this agent."
@@ -285,6 +286,7 @@ export default function CollectionAgentWisePage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{row.chitRef}</td>
@@ -301,7 +303,8 @@ export default function CollectionAgentWisePage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total Collection</td>
+                    <td></td>
+                    <td colSpan={5}>Total Collection</td>
                     <td className="text-end">{money(totals.receiptAmt)}</td>
                     <td />
                     <td className="text-end">{money(totals.subAmt)}</td>

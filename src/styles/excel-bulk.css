@@ -1,0 +1,184 @@
+.excel-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.excel-bulk-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.excel-bulk-copy strong {
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
+.excel-bulk-copy span {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.excel-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.excel-bulk-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.excel-bulk-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.excel-bulk-dialog {
+  width: min(760px, 100%);
+  max-height: min(80vh, 720px);
+  overflow: auto;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+}
+
+.excel-bulk-dialog h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.excel-bulk-dialog p {
+  margin: 0 0 0.75rem;
+  color: #475569;
+  font-size: 0.88rem;
+}
+
+.excel-bulk-table {
+  width: 100%;
+  margin-bottom: 0.85rem;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.excel-bulk-table th,
+.excel-bulk-table td {
+  padding: 0.35rem 0.45rem;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.excel-bulk-fail {
+  color: #b91c1c;
+}
+
+.excel-bulk-ok {
+  color: #15803d;
+}
+
+.excel-bulk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+  background: #f8fbff;
+  color: #0f172a;
+}
+
+.excel-bulk-panel-head {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.excel-bulk-panel-head strong {
+  display: block;
+  font-size: 13px;
+}
+
+.excel-bulk-panel-head span,
+.excel-bulk-format p {
+  display: block;
+  margin: 2px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.excel-bulk-format h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.excel-bulk-format table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 11px;
+}
+
+.excel-bulk-format th,
+.excel-bulk-format td {
+  padding: 4px 6px;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.excel-bulk-format em {
+  margin-left: 2px;
+  color: #dc2626;
+  font-style: normal;
+}
+
+.excel-bulk-panel .excel-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.excel-bulk-panel .excel-bulk-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.excel-bulk-result {
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 11px;
+}
+
+.excel-bulk-result ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}

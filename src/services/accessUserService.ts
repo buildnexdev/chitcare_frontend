@@ -66,7 +66,7 @@ export const emptyAccessUserForm = (): AccessUserFormValues => ({
  * This function is used to define the accessUserApi type.
 */
 export const accessUserApi = {
-  list: (options: { page?: number; pageSize?: number; search?: string } = {}) =>
+  list: (options: { page?: number; pageSize?: number; search?: string; roleId?: string; status?: string } = {}) =>
     api.get('/access-users', { params: options }).then(
       (response) =>
         unwrapApiData<{
@@ -108,6 +108,9 @@ export const accessUserApi = {
     api
       .patch(`/access-users/${userId}/deactivate`)
       .then((response) => unwrapApiData(response.data)),
+
+  remove: (userId: number) =>
+    api.delete(`/access-users/${userId}`).then((response) => unwrapApiData(response.data)),
 
   resetPassword: (userId: number, password?: string) =>
     api

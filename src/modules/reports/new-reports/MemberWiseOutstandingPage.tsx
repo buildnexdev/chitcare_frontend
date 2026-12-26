@@ -269,6 +269,7 @@ export default function MemberWiseOutstandingPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Ticket</th>
                   <th>Type</th>
                   <th>Collection Agent</th>
@@ -284,14 +285,15 @@ export default function MemberWiseOutstandingPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={11}
+                  colSpan={12}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No outstanding tickets found for this member."
                 />
                 {!loading &&
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={`${row.groupCode}-${row.ticketNumber}-${row.sno}`}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{row.ticketNumber}</td>
                       <td>{row.type}</td>
                       <td>{row.ca || '—'}</td>
@@ -311,7 +313,8 @@ export default function MemberWiseOutstandingPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={6}>Total</td>
+                    <td></td>
+                    <td colSpan={7}>Total</td>
                     <td className="text-end">{money(totals.prevDue ?? 0)}</td>
                     <td className="text-end">{money(totals.currentDue ?? 0)}</td>
                     <td className="text-end">{money(totals.netDue ?? 0)}</td>

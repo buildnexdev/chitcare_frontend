@@ -505,7 +505,9 @@ export default function SectionHubPage() {
     const visibleLeaves =
       section.id === 'utilities'
         ? leaves.filter((leaf) => !hiddenUtilitiesCards.has(leaf.path))
-        : leaves;
+        : section.id === 'security'
+          ? leaves.filter((leaf) => !leaf.path.endsWith('/add'))
+          : leaves;
     return (
       <HubLayout
         heading={section.label}

@@ -210,6 +210,7 @@ export default function JvRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Date</th>
                   <th>Voucher No</th>
                   <th>Account / Narration</th>
@@ -219,7 +220,7 @@ export default function JvRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={5}
+                  colSpan={6}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No journal vouchers found for the selected period."
@@ -227,6 +228,7 @@ export default function JvRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.voucherNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.date)}</td>
                       <td className="fw-semibold">{row.voucherNo}</td>
                       <td style={{ whiteSpace: 'pre-wrap' }}>{row.accountNarration}</td>
@@ -238,7 +240,8 @@ export default function JvRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
+                    <td></td>
+                    <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.debit)}</td>
                     <td className="text-end">{money(totals.credit)}</td>
                   </tr>

@@ -9,6 +9,7 @@ import { ErrorMessage } from 'formik';
 import { List, Printer, Save, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import EntryUniqueCode from '../layout/EntryUniqueCode';
 import { LoadingSpinner } from '../ui';
 import '../../styles/employee-form.css';
@@ -184,6 +185,7 @@ export function MasterFormActions({
   showPrint,
   onPrint,
 }: MasterFormActionsProps) {
+  const { canSave, canPrint } = useEntryPermission();
   return (
     <>
       {status ? (
@@ -202,13 +204,13 @@ export function MasterFormActions({
           <X size={15} />
           {readOnly ? 'Close' : 'Cancel'}
         </button>
-        {!readOnly ? (
+        {!readOnly && canSave ? (
           <button type="submit" className="sc-btn sc-btn--success" disabled={submitting}>
             <Save size={15} />
             {submitting ? 'Saving...' : saveLabel}
           </button>
         ) : null}
-        {showPrint ? (
+        {showPrint && canPrint ? (
           <button
             type="button"
             className="sc-btn sc-btn--ghost"

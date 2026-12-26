@@ -249,7 +249,8 @@ export default function UserManagementPage() {
           <table className="table role-table align-middle mb-0">
             <thead>
               <tr>
-                <th scope="col">Employee</th>
+                <th className="is-center">S.No</th>
+                  <th scope="col">Employee</th>
                 <th scope="col">Username</th>
                 <th scope="col">Email</th>
                 <th scope="col">Mobile</th>
@@ -261,8 +262,9 @@ export default function UserManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {records.map((record) => (
+              {records.map((record, index) => (
                 <tr key={record.userId}>
+                      <td className="is-center">{index + 1}</td>
                   <td>
                     <div className="role-table-name-cell">
                       <div className="emp-row-avatar role-table-avatar" aria-hidden="true">

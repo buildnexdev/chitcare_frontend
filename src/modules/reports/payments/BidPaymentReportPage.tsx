@@ -222,6 +222,7 @@ export default function BidPaymentReportPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Bidder</th>
                   <th>Chit Reference</th>
                   <th className="text-end">Auction No</th>
@@ -234,7 +235,7 @@ export default function BidPaymentReportPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={8}
+                  colSpan={9}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No bid payments found for the selected filters."
@@ -242,6 +243,7 @@ export default function BidPaymentReportPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitReference}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{row.bidderName}</td>
                       <td className="fw-semibold">{row.chitReference}</td>
                       <td className="text-end">{row.auctionNumber || '—'}</td>
@@ -262,11 +264,12 @@ export default function BidPaymentReportPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
+                    <td></td>
+                    <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.chitValue)}</td>
                     <td />
                     <td className="text-end">{money(totals.paidAmt)}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                 </tfoot>
               ) : null}

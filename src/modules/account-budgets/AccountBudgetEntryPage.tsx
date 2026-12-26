@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type React
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as Yup from 'yup';
 import EntryUniqueCode from '../../components/layout/EntryUniqueCode';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { FY_KEY } from '../auth/sessionSetup';
 import { getApiMessage } from '../../services/apiEnvelope';
 import {
@@ -182,6 +183,7 @@ export default function AccountBudgetEntryPage() {
       : 'create';
   /* Use readOnly */
   const readOnly = mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
   /* Use budgetIdParam */
   const budgetIdParam = routeBudgetId ? Number(routeBudgetId) : null;
 
@@ -582,7 +584,7 @@ export default function AccountBudgetEntryPage() {
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly && budgetStatus !== 'Closed' ? (
+                  {!readOnly && canSave && budgetStatus !== 'Closed' ? (
                     <button
                       type="button"
                       className="cg-entry-save"

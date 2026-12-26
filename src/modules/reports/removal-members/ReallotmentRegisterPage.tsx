@@ -194,6 +194,7 @@ export default function ReallotmentRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Reallotted Date</th>
                   <th>Cancel Date</th>
                   <th>Enrol Date</th>
@@ -205,7 +206,7 @@ export default function ReallotmentRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={7}
+                  colSpan={8}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No reallotments found for the selected filters."
@@ -213,6 +214,7 @@ export default function ReallotmentRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.groupName}-${row.chitNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{formatDate(row.reAllottedDate)}</td>
                       <td>{formatDate(row.cancelDate)}</td>
                       <td>{formatDate(row.enrolDate)}</td>

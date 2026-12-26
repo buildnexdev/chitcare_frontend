@@ -6,9 +6,8 @@
  */
 import { List, Printer, RotateCcw, Save, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { usePermissions } from '../../permissions/PermissionContext';
-import { matchCatalogPath, requiredActionForPath } from '../../permissions/routeAccess';
+import { useNavigate } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import type { TxnSaveMode } from './txnSaveMode';
 import TxnWhatsAppButton from './TxnWhatsAppButton';
 
@@ -23,27 +22,24 @@ export default function TxnEntryActions({
   isEdit,
   saveMode,
   submitForm,
+  showPrint = true,
+  showWhatsApp = true,
 }: {
   isSubmitting?: boolean;
   saveLabel: string;
   listPath: string;
-  onPrint: () => void;
+  onPrint?: () => void;
   saveDisabled?: boolean;
   extra?: ReactNode;
   trailing?: ReactNode;
   isEdit?: boolean;
   saveMode?: { mark: (mode: TxnSaveMode) => void };
   submitForm?: () => void | Promise<unknown>;
+  showPrint?: boolean;
+  showWhatsApp?: boolean;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { can } = usePermissions();
-  const pagePath = matchCatalogPath(location.pathname) ?? location.pathname;
-  const writeAction = isEdit ? 'edit' : requiredActionForPath(location.pathname, pagePath);
-  const canSave =
-    can(pagePath, writeAction === 'view' ? (isEdit ? 'edit' : 'add') : writeAction) ||
-    can(listPath, isEdit ? 'edit' : 'add');
-  const canPrint = can(pagePath, 'print') || can(pagePath, 'view') || can(listPath, 'print');
+  const { canSave, canPrint } = useEntryPermission(Boolean(isEdit));
   const showSaveModes = Boolean(saveMode && submitForm);
 
   const runSaveMode = (mode: TxnSaveMode) => {
@@ -73,7 +69,7 @@ export default function TxnEntryActions({
             Save & New
           </button>
         ) : null}
-        {canSave && showSaveModes ? (
+        {showPrint && canSave && showSaveModes ? (
           <button
             type="button"
             className="cg-entry-print"
@@ -85,13 +81,13 @@ export default function TxnEntryActions({
           </button>
         ) : null}
         {extra}
-        {canPrint ? (
-          <button type="button" className="cg-entry-print" disabled={isSubmitting} onClick={onPrint}>
+        {showPrint && canPrint ? (
+          <button type="button" className="cg-entry-print" disabled={isSubmitting} onClick={() => onPrint?.()}>
             <Printer size={15} />
             Print
           </button>
         ) : null}
-        <TxnWhatsAppButton kind="entry" />
+        {showWhatsApp ? <TxnWhatsAppButton kind="entry" /> : null}
         <button type="button" className="cg-entry-cancel" onClick={() => navigate(listPath)}>
           <X size={15} />
           Cancel

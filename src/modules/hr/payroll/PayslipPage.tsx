@@ -7,6 +7,7 @@
 import { ChevronLeft, ChevronRight, Printer, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { LoadingSpinner, PageHeader } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { payrollApi, type Payslip } from '../../../services/payrollService';
@@ -35,6 +36,8 @@ const shiftMonth = (month: string, by: number) => {
  * This function is used to define the PayslipPage type.
 */
 export default function PayslipPage() {
+  const { can } = usePermissions();
+  const canPrint = can('/hr/payroll/payslip', 'view');
   const [params, setParams] = useSearchParams();
   const month = /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? (params.get('month') as string) : localToday().slice(0, 7);
   const userId = Number(params.get('userId')) || 0;
@@ -91,10 +94,12 @@ export default function PayslipPage() {
         description="Pick a month and employee to view or print the payslip."
         icon={Receipt}
         actions={
+          canPrint ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={!slip} onClick={() => window.print()}>
             <Printer size={15} />
             Print
           </button>
+          ) : null
         }
       />
       <ReportCard title="Select Payslip" icon={Receipt}>
@@ -152,28 +157,28 @@ export default function PayslipPage() {
           <div className="hr-payslip-grid">
             <table>
               <thead>
-                <tr><th>Earnings</th><th className="text-end">Amount</th></tr>
+                <tr><th className="is-center">S.No</th><th>Earnings</th><th className="text-end">Amount</th></tr>
               </thead>
               <tbody>
-                {earnings.map(([label, amount]) => (
-                  <tr key={label}><td>{label}</td><td className="text-end">{money(amount)}</td></tr>
+                {earnings.map(([label, amount], index) => (
+                  <tr key={label}><td className="is-center">{index + 1}</td><td>{label}</td><td className="text-end">{money(amount)}</td></tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><td>Gross Earnings</td><td className="text-end">{money(slip.grossSalary)}</td></tr>
+                <tr><td colSpan={2}>Gross Earnings</td><td className="text-end">{money(slip.grossSalary)}</td></tr>
               </tfoot>
             </table>
             <table>
               <thead>
-                <tr><th>Deductions</th><th className="text-end">Amount</th></tr>
+                <tr><th className="is-center">S.No</th><th>Deductions</th><th className="text-end">Amount</th></tr>
               </thead>
               <tbody>
-                {deductions.map(([label, amount]) => (
-                  <tr key={label}><td>{label}</td><td className="text-end">{money(amount)}</td></tr>
+                {deductions.map(([label, amount], index) => (
+                  <tr key={label}><td className="is-center">{index + 1}</td><td>{label}</td><td className="text-end">{money(amount)}</td></tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><td>Total Deductions</td><td className="text-end">{money(slip.totalDeductions)}</td></tr>
+                <tr><td colSpan={2}>Total Deductions</td><td className="text-end">{money(slip.totalDeductions)}</td></tr>
               </tfoot>
             </table>
           </div>

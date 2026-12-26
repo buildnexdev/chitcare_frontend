@@ -31,6 +31,7 @@ import { memberApi, type MemberListRecord } from '../../services/memberService';
 import '../../styles/chit-group-list.css';
 import '../../styles/member-list.css';
 import '../../styles/list-views.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/member-management';
 const ENTRY_PATH = '/masters/member-management/add';
@@ -92,6 +93,7 @@ const displayRelation = (record: MemberListRecord) => record.fatherHusbandName?.
  * This function is used to define the MemberPage type.
 */
 export default function MemberPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH, ENTRY_PATH);
   const navigate = useNavigate();
 
   const [records, setRecords] = useState<MemberListRecord[]>([]);
@@ -387,10 +389,12 @@ export default function MemberPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={openCreate}>
               <Plus size={16} />
               Add Member
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -398,10 +402,11 @@ export default function MemberPage() {
           <table className="cg-table cg-table--legacy lv-table mm-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
+                <th className="is-center">S.No</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
                 <th className="is-center">View</th>
                 <th className="is-center">Group</th>
-                <th className="is-center">Delete</th>
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Name</th>
                 <th>Member Code</th>
                 <th>S/O - D/O</th>
@@ -414,21 +419,23 @@ export default function MemberPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={11} className="cg-table-state">
+                  <td colSpan={12} className="cg-table-state">
                     <LoadingSpinner label="Loading members…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={11} className="cg-table-state">
+                  <td colSpan={12} className="cg-table-state">
                     No members found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((row) => {
+                records.map((row, index) => {
                   const active = row.status === 'Active';
                   return (
                     <tr key={row.memberId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -440,6 +447,7 @@ export default function MemberPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
                       <td className="is-center">
                         <button
                           type="button"
@@ -462,6 +470,7 @@ export default function MemberPage() {
                           <Layers3 size={14} />
                         </button>
                       </td>
+                      {canDelete ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -478,6 +487,7 @@ export default function MemberPage() {
                           <Trash2 size={14} />
                         </button>
                       </td>
+                      ) : null}
                       <td>
                         <span className="cg-group-name">{row.memberName}</span>
                       </td>
@@ -490,7 +500,7 @@ export default function MemberPage() {
                         <select
                           className={`mm-status-select${active ? ' is-active' : ' is-inactive'}`}
                           value={row.status}
-                          disabled={busyId === row.memberId}
+                          disabled={busyId === row.memberId || !canCancel}
                           onChange={(event) => {
                             void changeStatus(row, event.target.value);
                           }}

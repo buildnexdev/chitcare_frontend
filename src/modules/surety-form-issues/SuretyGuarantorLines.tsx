@@ -224,6 +224,7 @@ export default function SuretyGuarantorLines({
         <table className="rc-surety-table">
           <thead>
             <tr>
+              <th className="is-center">S.No</th>
               <th>Operations</th>
               <th>Name</th>
               <th>{dateLabel === 'Verify Date' ? 'Verified Date' : dateLabel}</th>
@@ -232,7 +233,7 @@ export default function SuretyGuarantorLines({
           <tbody>
             {!values.guarantors.length ? (
               <tr className={listError ? 'rc-line-error' : undefined}>
-                <td colSpan={3} className="cg-table-state">
+                <td colSpan={4} className="cg-table-state">
                   No guarantors added yet.
                 </td>
               </tr>
@@ -242,6 +243,7 @@ export default function SuretyGuarantorLines({
                   key={`${row.guarantorId ?? 'm'}-${row.guarantorName}-${index}`}
                   className={editIndex === index ? 'table-active' : undefined}
                 >
+                  <td className="is-center">{index + 1}</td>
                   <td>
                     <button
                       type="button"

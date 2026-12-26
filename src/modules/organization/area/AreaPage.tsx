@@ -258,7 +258,8 @@ export default function AreaPage() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>Area Code</th>
+                <th className="is-center">S.No</th>
+                  <th>Area Code</th>
                 <th>Area Name</th>
                 <th>Branch</th>
                 <th>District</th>
@@ -274,18 +275,19 @@ export default function AreaPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="text-center text-muted py-4">
+                  <td colSpan={12} className="text-center text-muted py-4">
                     No areas found. Click Add Area to create one.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.areaId}>
+                      <td className="is-center">{index + 1}</td>
                     <td className="fw-semibold">{record.areaCode}</td>
                     <td>{record.areaName}</td>
                     <td>

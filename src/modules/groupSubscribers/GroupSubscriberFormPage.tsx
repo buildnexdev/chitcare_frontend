@@ -50,6 +50,7 @@ import {
 } from '../../services/groupSubscriberService';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
 import { FileUploadField, StatusValue } from '../../components/ui';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import '../../styles/chit-group-entry.css';
 import '../../styles/subscriber-entry.css';
 
@@ -231,6 +232,7 @@ export default function GroupSubscriberFormPage({
   const queryGroupId = searchParams.get('groupId') || '';
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [record, setRecord] = useState<GroupSubscriberRecord | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -970,6 +972,7 @@ export default function GroupSubscriberFormPage({
                     <table>
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>When</th>
                           <th>Change</th>
                           <th>From</th>
@@ -978,8 +981,9 @@ export default function GroupSubscriberFormPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {history.map((item) => (
+                        {history.map((item, index) => (
                           <tr key={item.historyId}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{formatDateTime(item.changedAt)}</td>
                             <td>{item.changeType}</td>
                             <td><StatusValue value={item.fromStatus} /></td>
@@ -995,7 +999,7 @@ export default function GroupSubscriberFormPage({
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly && !locked ? (
+                  {!readOnly && !locked && canSave ? (
                     <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
                       {isSubmitting ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
                       {isSubmitting ? 'Saving' : 'Save'}

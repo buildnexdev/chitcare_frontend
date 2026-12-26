@@ -189,6 +189,7 @@ export default function DayBookPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Date</th>
                   <th>Voucher No</th>
                   <th>Particulars</th>
@@ -199,7 +200,7 @@ export default function DayBookPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={6}
+                  colSpan={7}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No vouchers found for the selected date."
@@ -207,6 +208,7 @@ export default function DayBookPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.voucherNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.date)}</td>
                       <td className="fw-semibold">{row.voucherNo}</td>
                       <td style={{ whiteSpace: 'pre-wrap' }}>{row.particulars}</td>
@@ -219,7 +221,8 @@ export default function DayBookPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totalDebit)}</td>
                     <td className="text-end">{money(totalCredit)}</td>
                   </tr>

@@ -3,7 +3,7 @@
  * @version 0.0.1
  * @since 14/12/2026
  * @description Attendance list in the compact report register layout.
- */
+*/
 import {
   CalendarPlus,
   ClipboardList,
@@ -29,6 +29,7 @@ import {
 import { exportReportExcel, exportReportPdf, sendReportWhatsApp, type ReportExportInput } from '../../reports/enrollments/reportExport';
 import { formatDate, ReportCard, ReportStat, ReportTableState } from '../../reports/enrollments/reportShared';
 import { SecurityModal, SecurityPager, SecuritySearch } from '../../userAccess/securityShared';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 import {
   BranchDepartmentFilters,
   ENTRY_PATH,
@@ -63,6 +64,7 @@ type EditState = { record: AttendanceRecord; status: AttendanceStatus; inTime: s
  */
 export default function AttendanceListPage() {
   const navigate = useNavigate();
+  const { canAdd, canEdit, canDelete } = useListPermissions('/hr/attendance/attendance-list', '/hr/attendance/attendance-entry');
   const { branches, departments } = useAttendanceLookups();
   const [filters, setFilters] = useState<Filters>(defaultFilters());
   const [applied, setApplied] = useState<Filters>(defaultFilters());
@@ -264,10 +266,12 @@ export default function AttendanceListPage() {
         title="Attendance List"
         icon={ClipboardList}
         actions={
+          canAdd ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(ENTRY_PATH)}>
             <CalendarPlus size={15} />
             Mark Attendance
           </button>
+          ) : null
         }
       />
 
@@ -423,12 +427,16 @@ export default function AttendanceListPage() {
                       </td>
                       <td className="text-center">
                         <div className="sec-row-actions">
+                          {canEdit ? (
                           <button type="button" className="btn btn-outline-primary sec-icon-btn" title="Edit" aria-label={`Edit attendance of ${record.fullName}`} onClick={() => openEdit(record)}>
                             <Pencil size={14} />
                           </button>
+                          ) : null}
+                          {canDelete ? (
                           <button type="button" className="btn btn-outline-danger sec-icon-btn" title="Delete" aria-label={`Delete attendance of ${record.fullName}`} onClick={() => void remove(record)}>
                             <Trash2 size={14} />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

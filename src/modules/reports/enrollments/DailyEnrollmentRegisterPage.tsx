@@ -285,6 +285,7 @@ export default function DailyEnrollmentRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Group</th>
                   <th className="text-end">Chit Value</th>
                   <th>Bye-Law Date</th>
@@ -298,19 +299,20 @@ export default function DailyEnrollmentRegisterPage() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="rpt-empty">
+                    <td colSpan={9} className="rpt-empty">
                       <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="rpt-empty">
+                    <td colSpan={9} className="rpt-empty">
                       No enrollments found for the selected filters.
                     </td>
                   </tr>
                 ) : (
-                  rows.map((row) => (
+                  rows.map((row, index) => (
                     <tr key={row.groupId}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{row.group}</td>
                       <td className="text-end">{money(row.chitValue)}</td>
                       <td>{formatDate(row.byeLawDate)}</td>
@@ -332,6 +334,7 @@ export default function DailyEnrollmentRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
+                    <td></td>
                     <td>G. Total</td>
                     <td className="text-end">{money(totals.chitValue)}</td>
                     <td />

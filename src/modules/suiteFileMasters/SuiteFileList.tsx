@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess, statusClass } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { useListPermissions } from '../../permissions/useListPermissions';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
@@ -85,6 +86,7 @@ export default function SuiteFileList<T>({
 }: SuiteFileListProps<T>) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(basePath);
   const [flash, setFlash] = useState<string | null>(
     (location.state as { flash?: string } | null)?.flash ?? null
   );
@@ -138,9 +140,10 @@ export default function SuiteFileList<T>({
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const showToggle = Boolean(activate && deactivate);
+  const showToggle = Boolean(activate && deactivate) && canCancel;
+  const showDelete = Boolean(remove) && canDelete;
   const isActive = (row: T) => statusOf(row).toLowerCase() === 'active';
-  const actionCount = 2 + (showToggle ? 1 : 0) + (remove ? 1 : 0);
+  const actionCount = 1 + (canEdit ? 1 : 0) + (showToggle ? 1 : 0) + (showDelete ? 1 : 0);
   const colSpan = actionCount + 2 + columns.length;
 
   const runToggle = async () => {
@@ -226,10 +229,12 @@ export default function SuiteFileList<T>({
                 />
               ) : null}
             </div>
-            <button type="button" className="cg-list-add-btn" onClick={() => navigate(`${basePath}/add`)}>
-              <Plus size={16} />
-              {addLabel}
-            </button>
+            {canAdd ? (
+              <button type="button" className="cg-list-add-btn" onClick={() => navigate(`${basePath}/add`)}>
+                <Plus size={16} />
+                {addLabel}
+              </button>
+            ) : null}
           </div>
         </header>
 
@@ -243,11 +248,11 @@ export default function SuiteFileList<T>({
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                {showToggle ? <th className="is-center">Active</th> : null}
-                {remove ? <th className="is-center">Delete</th> : null}
                 <th className="is-center">S.No</th>
+                <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {showToggle ? <th className="is-center">Active</th> : null}
+                {showDelete ? <th className="is-center">Delete</th> : null}
                 {columns.map((column) => (
                   <th key={column.header} className={column.className}>
                     {column.header}
@@ -275,6 +280,7 @@ export default function SuiteFileList<T>({
                   const name = nameOf(record);
                   return (
                     <tr key={id} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       <td className="is-center">
                         <button
                           type="button"
@@ -286,6 +292,7 @@ export default function SuiteFileList<T>({
                           <Eye size={14} />
                         </button>
                       </td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -297,6 +304,7 @@ export default function SuiteFileList<T>({
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
                       {showToggle ? (
                         <td className="is-center">
                           <button
@@ -310,7 +318,7 @@ export default function SuiteFileList<T>({
                           </button>
                         </td>
                       ) : null}
-                      {remove ? (
+                      {showDelete ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -323,7 +331,6 @@ export default function SuiteFileList<T>({
                           </button>
                         </td>
                       ) : null}
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       {columns.map((column) => (
                         <td key={column.header} className={column.className}>
                           {column.render(record)}

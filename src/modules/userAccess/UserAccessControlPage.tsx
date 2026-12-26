@@ -16,6 +16,7 @@ import {
   type PermissionPage,
   type PermissionSubModule,
 } from '../../services/accessControlService';
+import { usePermissions } from '../../permissions/PermissionContext';
 import { resolveBackNavigation } from '../../utils/backNavigation';
 import '../../styles/employee-list.css';
 import '../../styles/security.css';
@@ -90,6 +91,7 @@ const modulePages = (module: PermissionModule) =>
 
 export default function UserAccessControlPage() {
   const navigate = useNavigate();
+  const permissions = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const nav = resolveBackNavigation(LIST_PATH);
 
@@ -227,6 +229,9 @@ export default function UserAccessControlPage() {
           if (checked) allowed.add(action.permissionId);
           else allowed.delete(action.permissionId);
         }
+        if (!checked && actionKey === 'view') {
+          for (const action of page.actions) allowed.delete(action.permissionId);
+        }
         if (checked && actionKey && actionKey !== 'view') {
           const view = actionOf(page, 'view');
           if (view) allowed.add(view.permissionId);
@@ -272,6 +277,7 @@ export default function UserAccessControlPage() {
       const permissionIds = collectAllowedIds(tree);
       await accessControlApi.saveMatrix(Number(filterRoleId), permissionIds);
       setBaselineIds(permissionIds);
+      await permissions.reload();
       showNotification('Permissions saved', 'Role permissions updated for the application.', 'success');
     } catch (err: unknown) {
       const message = getApiMessage(err, 'Unable to save permissions.');
@@ -292,7 +298,7 @@ export default function UserAccessControlPage() {
           <span className="ui-page-header-icon" aria-hidden="true">
             <KeyRound size={18} strokeWidth={1.9} />
           </span>
-          <h2>Role Permission Entry</h2>
+          <h2>Role Permission</h2>
         </div>
         <div className="sec-perm-bar-filters">
           <label className="sec-perm-field" htmlFor="perm-role">
@@ -552,6 +558,7 @@ function PermissionTable({
       <table className="table rpt-table sec-matrix align-middle">
         <thead>
           <tr>
+            <th className="is-center">S.No</th>
             <th>Page</th>
             {actions.map((action) => (
               <th key={action} className="sec-matrix-action">
@@ -560,27 +567,31 @@ function PermissionTable({
             ))}
           </tr>
           <tr className="sec-matrix-all">
+            <th />
             <th>Select all</th>
             {actions.map((action) => {
               const available = subModule.pages.some((page) => actionOf(page, action));
               return (
                 <th key={`all-${action}`} className="sec-matrix-action">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    disabled={disabled || !available}
-                    checked={available && pagesFullyAllowed(subModule.pages, action)}
-                    onChange={(event) => onTogglePages(subModule.pages, event.target.checked, action)}
-                    aria-label={`Select all ${ACTION_LABELS[action]}`}
-                  />
+                  <label className="sec-matrix-check">
+                    <input
+                      type="checkbox"
+                      className="form-check-input"
+                      disabled={disabled || !available}
+                      checked={available && pagesFullyAllowed(subModule.pages, action)}
+                      onChange={(event) => onTogglePages(subModule.pages, event.target.checked, action)}
+                      aria-label={`Select all ${ACTION_LABELS[action]}`}
+                    />
+                  </label>
                 </th>
               );
             })}
           </tr>
         </thead>
         <tbody>
-          {subModule.pages.map((page) => (
+          {subModule.pages.map((page, index) => (
             <tr key={page.pageKey}>
+              <td className="is-center">{index + 1}</td>
               <td>
                 <label className="sec-matrix-page mb-0">
                   <input
@@ -602,14 +613,16 @@ function PermissionTable({
                 return (
                   <td key={`${page.pageKey}-${actionKey}`} className="sec-matrix-action">
                     {action ? (
-                      <input
-                        type="checkbox"
-                        className="form-check-input"
-                        disabled={disabled}
-                        checked={action.allowed}
-                        onChange={(event) => onToggleAction(page, action, event.target.checked)}
-                        aria-label={`${page.pageName} ${ACTION_LABELS[actionKey]}`}
-                      />
+                      <label className="sec-matrix-check">
+                        <input
+                          type="checkbox"
+                          className="form-check-input"
+                          disabled={disabled}
+                          checked={action.allowed}
+                          onChange={(event) => onToggleAction(page, action, event.target.checked)}
+                          aria-label={`${page.pageName} ${ACTION_LABELS[actionKey]}`}
+                        />
+                      </label>
                     ) : (
                       <span className="sec-matrix-na" aria-hidden="true">
                         —

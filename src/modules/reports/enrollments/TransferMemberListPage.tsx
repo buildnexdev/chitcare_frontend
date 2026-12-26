@@ -201,6 +201,7 @@ export default function TransferMemberListPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Chit Ref</th>
                   <th>Transferred From</th>
                   <th>Old Agent</th>
@@ -211,7 +212,7 @@ export default function TransferMemberListPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={6}
+                  colSpan={7}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No transfers found for the selected filters."
@@ -219,6 +220,7 @@ export default function TransferMemberListPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitRef}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.chitRef}</td>
                       <td>{row.transferredFrom}</td>
                       <td>{row.oldAgent || '—'}</td>

@@ -32,6 +32,7 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/commencement-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/chit-group/group-commencement';
 
@@ -49,12 +50,13 @@ const formatDate = (value: string | null | undefined) => {
 /*
  * This function is used to define the canEdit type.
 */
-const canEdit = (status: string) => status !== 'Commenced';
+const canEditByStatus = (status: string) => status !== 'Commenced';
 
 /*
  * This function is used to define the GroupCommencementPage type.
 */
 export default function GroupCommencementPage() {
+  const { canAdd, canEdit } = useListPermissions('/chit-group/group-commencement');
   const navigate = useNavigate();
 
   const [records, setRecords] = useState<GroupCommencementRecord[]>([]);
@@ -212,7 +214,7 @@ export default function GroupCommencementPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -242,6 +244,7 @@ export default function GroupCommencementPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -250,6 +253,7 @@ export default function GroupCommencementPage() {
               <Plus size={16} />
               Add Commencement
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -257,8 +261,9 @@ export default function GroupCommencementPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
+                <th className="is-center">S.No</th>
+                  <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
                 <th className="is-center">Doc</th>
                 <th>Code</th>
                 <th>Chit Group</th>
@@ -274,19 +279,20 @@ export default function GroupCommencementPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={12} className="cg-table-state">
+                  <td colSpan={13} className="cg-table-state">
                     <LoadingSpinner label="Loading commencement records…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={12} className="cg-table-state">
+                  <td colSpan={13} className="cg-table-state">
                     No commencement records found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.commencementId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                     <td className="is-center">
                       <button
                         type="button"
@@ -298,18 +304,20 @@ export default function GroupCommencementPage() {
                         <Eye size={14} />
                       </button>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
                         className="cg-action-btn is-edit"
                         title="Edit"
                         aria-label={`Edit ${record.commencementCode}`}
-                        disabled={!canEdit(record.status)}
+                        disabled={!canEditByStatus(record.status)}
                         onClick={() => navigate(`${LIST_PATH}/${record.commencementId}/edit`)}
                       >
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td className="is-center">
                       <button
                         type="button"

@@ -36,6 +36,7 @@ import {
   ReportTableState,
 } from '../../reports/enrollments/reportShared';
 import { SecurityModal, SecurityPager, SecuritySearch } from '../../userAccess/securityShared';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 import '../../../styles/employee-list.css';
 import '../../../styles/hr-register.css';
 
@@ -177,6 +178,7 @@ const attendanceChips = (row: HrRegisterEmployee) =>
 */
 export default function EmployeeRegisterPage() {
   const navigate = useNavigate();
+  const { canAdd, canEdit } = useListPermissions('/hr/employee-information');
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [filters, setFilters] = useState<FilterState>(emptyFilters());
   const [applied, setApplied] = useState<FilterState>(emptyFilters());
@@ -320,6 +322,7 @@ export default function EmployeeRegisterPage() {
       >
         <Eye size={14} />
       </button>
+      {canEdit ? (
       <button
         type="button"
         className="btn btn-outline-secondary sec-icon-btn"
@@ -329,6 +332,7 @@ export default function EmployeeRegisterPage() {
       >
         <Pencil size={14} />
       </button>
+      ) : null}
     </div>
   );
 
@@ -339,10 +343,12 @@ export default function EmployeeRegisterPage() {
         description="HR view of every employee — department, designation, service, salary, KYC and this month's attendance."
         icon={Users}
         actions={
+          canAdd ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(ADD_PATH)}>
             <Plus size={15} />
             Add Employee
           </button>
+          ) : null
         }
       />
 

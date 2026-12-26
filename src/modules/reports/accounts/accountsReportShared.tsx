@@ -35,15 +35,17 @@ export function StatementSideTable({
         <table className="table rpt-table align-middle">
           <thead>
             <tr>
-              <th>Particulars</th>
+              <th className="is-center">S.No</th>
+                  <th>Particulars</th>
               <th className="text-end">Amount</th>
             </tr>
           </thead>
           <tbody>
-            <ReportTableState colSpan={2} loading={loading} empty={lines.length === 0} emptyText={emptyText} />
+            <ReportTableState colSpan={3} loading={loading} empty={lines.length === 0} emptyText={emptyText} />
             {!loading &&
               lines.map((line, idx) => (
                 <tr key={`${line.particulars}-${idx}`} className={isTotalLine?.(line) ? 'rpt-row-total' : undefined}>
+                      <td className="is-center">{idx + 1}</td>
                   <td>{line.particulars}</td>
                   <td className="text-end">{money(line.amount)}</td>
                 </tr>
@@ -52,7 +54,8 @@ export function StatementSideTable({
           {!loading ? (
             <tfoot>
               <tr>
-                <td>Total {heading}</td>
+                <td></td>
+                    <td>Total {heading}</td>
                 <td className="text-end">{money(total)}</td>
               </tr>
             </tfoot>

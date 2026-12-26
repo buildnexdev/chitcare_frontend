@@ -39,6 +39,7 @@ import {
 import '../../styles/chit-group-list.css';
 import '../../styles/pso-list.css';
 import '../../styles/list-views.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/chit-group/pso-information';
 
@@ -60,6 +61,7 @@ const money = (value: number | null | undefined) =>
  * This function is used to define the PsoPage type.
 */
 export default function PsoPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions('/chit-group/pso-information');
   const navigate = useNavigate();
 
   const [records, setRecords] = useState<PsoRecord[]>([]);
@@ -253,7 +255,7 @@ export default function PsoPage() {
             </label>
 
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -283,6 +285,7 @@ export default function PsoPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -291,6 +294,7 @@ export default function PsoPage() {
               <Plus size={16} />
               Add PSO
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -298,10 +302,11 @@ export default function PsoPage() {
           <table className="cg-table cg-table--legacy lv-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
+                <th className="is-center">S.No</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
                 <th className="is-center">View</th>
                 <th className="is-center">Doc</th>
-                <th className="is-center">Active</th>
+                {canCancel ? <th className="is-center">Active</th> : null}
                 <th>PSO Number</th>
                 <th>PSO Date</th>
                 <th>Group</th>
@@ -316,19 +321,21 @@ export default function PsoPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={13} className="cg-table-state">
+                  <td colSpan={14} className="cg-table-state">
                     <LoadingSpinner label="Loading PSO records…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={13} className="cg-table-state">
+                  <td colSpan={14} className="cg-table-state">
                     No PSO records found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.psoId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -340,6 +347,7 @@ export default function PsoPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td className="is-center">
                       <button
                         type="button"
@@ -370,6 +378,7 @@ export default function PsoPage() {
                         )}
                       </button>
                     </td>
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -383,6 +392,7 @@ export default function PsoPage() {
                         <Power size={14} />
                       </button>
                     </td>
+                    ) : null}
                     <td>
                       <div className="pso-stack">
                         <span className="pso-stack-title">{record.psoNumber}</span>

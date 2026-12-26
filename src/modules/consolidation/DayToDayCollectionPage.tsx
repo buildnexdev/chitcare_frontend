@@ -154,7 +154,8 @@ export default function DayToDayCollectionPage() {
         <table className="table rpt-table align-middle text-nowrap">
           <thead>
             <tr>
-              <th>Date</th>
+              <th className="is-center">S.No</th>
+                  <th>Date</th>
               <th className="text-end">Receipts</th>
               <th className="text-end">Groups</th>
               <th className="text-end">Cash</th>
@@ -166,14 +167,15 @@ export default function DayToDayCollectionPage() {
           </thead>
           <tbody>
             <ReportTableState
-              colSpan={8}
+              colSpan={9}
               loading={report.loading}
               empty={!hasRows}
               emptyText="No collections in the selected period."
             />
             {!report.loading &&
-              rows.map((r) => (
+              rows.map((r, index) => (
                 <tr key={r.date}>
+                      <td className="is-center">{index + 1}</td>
                   <td>
                     <span className="fw-semibold">{formatDate(r.date)}</span>
                     <span className="small text-muted ms-2">{weekday(r.date)}</span>
@@ -199,7 +201,8 @@ export default function DayToDayCollectionPage() {
           {!report.loading && hasRows && totals ? (
             <tfoot>
               <tr>
-                <td>Total</td>
+                <td></td>
+                    <td>Total</td>
                 <td className="text-end">{totals.receipts}</td>
                 <td />
                 <td className="text-end">{money(totals.cash)}</td>

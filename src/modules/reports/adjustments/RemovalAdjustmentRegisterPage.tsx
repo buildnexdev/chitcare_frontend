@@ -218,6 +218,7 @@ export default function RemovalAdjustmentRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Receipt Date</th>
                   <th>Receipt No</th>
                   <th>Chit Ref</th>
@@ -232,7 +233,7 @@ export default function RemovalAdjustmentRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No removal adjustments for the selected period."
@@ -240,6 +241,7 @@ export default function RemovalAdjustmentRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.receiptDate)}</td>
                       <td className="fw-semibold">{row.receiptNo}</td>
                       <td>{row.chitReference}</td>
@@ -258,7 +260,8 @@ export default function RemovalAdjustmentRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td></td>
+                    <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totals.subAmt)}</td>
                     <td className="text-end">{money(totals.penalty)}</td>
                     <td className="text-end">{money(totals.incCharges)}</td>

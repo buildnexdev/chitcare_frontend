@@ -24,6 +24,7 @@ import '../../../styles/enrollment-list.css';
 import '../../../styles/list-views.css';
 import '../../../styles/master-crud.css';
 import './footers.css';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 
 const ENTRY_PATH = '/utilities/footers/footers-entry';
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -41,6 +42,7 @@ const footerLabel = (row: ReportFooterRecord) =>
  * This function is used to define the FooterEntryListPage type.
 */
 export default function FooterEntryListPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions('/utilities/footers/footers-entry-list', ENTRY_PATH);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -120,10 +122,12 @@ export default function FooterEntryListPage() {
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={() => navigate(ENTRY_PATH)}>
               <Plus size={16} />
               New Footer
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -142,8 +146,8 @@ export default function FooterEntryListPage() {
                   <th key={key}>Column {index + 1}</th>
                 ))}
                 <th>Status</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Cancel</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Cancel</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -173,6 +177,7 @@ export default function FooterEntryListPage() {
                         {row.status || 'Active'}
                       </span>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -184,6 +189,8 @@ export default function FooterEntryListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -195,6 +202,7 @@ export default function FooterEntryListPage() {
                         <Ban size={14} />
                       </button>
                     </td>
+                    ) : null}
                   </tr>
                 ))
               )}

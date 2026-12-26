@@ -5,22 +5,57 @@
  * @description User creation list from tblUser.
  */
 import { UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import MasterCrudList from '../../components/masters/MasterCrudList';
 import { accessUserApi, type AccessUserRecord } from '../../services/accessUserService';
 
 const LIST_PATH = '/user-access/user-creation';
 
 export default function UserCreationListPage() {
+  const [roles, setRoles] = useState<Array<{ roleId: number; roleName: string }>>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void accessUserApi
+      .lookups()
+      .then((lookups) => {
+        if (!cancelled) setRoles(lookups.roles ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setRoles([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <MasterCrudList<AccessUserRecord>
       classic
       icon={<UserRound size={18} />}
-      title="User Creation List"
+      title="User Creation"
       entityLabel="user"
       basePath={LIST_PATH}
       addPath={`${LIST_PATH}/add`}
       addLabel="Add User"
       filters={[
+        {
+          key: 'roleId',
+          label: 'Role',
+          type: 'select',
+          allLabel: 'All Roles',
+          options: roles.map((role) => ({ value: String(role.roleId), label: role.roleName })),
+        },
+        {
+          key: 'status',
+          label: 'Active',
+          type: 'select',
+          allLabel: 'All Active',
+          options: [
+            { value: 'Active', label: 'Active' },
+            { value: 'Inactive', label: 'Inactive' },
+          ],
+        },
         {
           key: 'search',
           label: 'Search',
@@ -33,6 +68,8 @@ export default function UserCreationListPage() {
           page,
           pageSize,
           search: filters.search || undefined,
+          roleId: filters.roleId || undefined,
+          status: filters.status || undefined,
         });
         return { data: result.data ?? [], total: result.total ?? 0 };
       }}
@@ -52,6 +89,7 @@ export default function UserCreationListPage() {
       statusOf={(row) => row.status}
       activate={(id) => accessUserApi.activate(id)}
       deactivate={(id) => accessUserApi.deactivate(id)}
+      remove={(id) => accessUserApi.remove(id)}
     />
   );
 }

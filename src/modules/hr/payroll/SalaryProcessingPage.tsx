@@ -7,6 +7,7 @@
 import { Calculator, ChevronLeft, ChevronRight, List, PlayCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { payrollApi, type PreviewResult } from '../../../services/payrollService';
@@ -40,6 +41,8 @@ const shiftMonth = (month: string, by: number) => {
 */
 export default function SalaryProcessingPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canSave = can('/hr/payroll/salary-processing', 'add');
   const { branches } = useAttendanceLookups();
   const [month, setMonth] = useState(localToday().slice(0, 7));
   const [branchId, setBranchId] = useState('');
@@ -188,10 +191,12 @@ export default function SalaryProcessingPage() {
           </table>
         </div>
         <div className="sec-form-actions">
+          {canSave ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={processing || loading || data.length === 0 || alreadyDone} onClick={() => void process()}>
             {processing ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <PlayCircle size={15} />}
             Process Salary
           </button>
+          ) : null}
         </div>
       </ReportCard>
     </div>

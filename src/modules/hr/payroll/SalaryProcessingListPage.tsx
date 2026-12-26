@@ -7,6 +7,7 @@
 import { Calculator, Eye, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { payrollApi, type ProcessingRun, type SalaryLine } from '../../../services/payrollService';
@@ -31,6 +32,9 @@ import '../../../styles/hr-modules.css';
 */
 export default function SalaryProcessingListPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canAdd = can('/hr/payroll/salary-processing', 'add');
+  const canDelete = can('/hr/payroll/salary-processing-list', 'delete');
   const { branches } = useAttendanceLookups();
   const [month, setMonth] = useState('');
   const [branchId, setBranchId] = useState('');
@@ -95,10 +99,12 @@ export default function SalaryProcessingListPage() {
         description="Salary runs already processed, with payment progress."
         icon={Calculator}
         actions={
+          canAdd ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(SALARY_PROCESSING)}>
             <Plus size={15} />
             Process Salary
           </button>
+          ) : null
         }
       />
       <ReportCard title="Salary Runs" subtitle={`${total} run(s)`} icon={Calculator}>
@@ -156,9 +162,11 @@ export default function SalaryProcessingListPage() {
                           <button type="button" className="btn btn-outline-secondary sec-icon-btn" title="View" aria-label="View salary run" onClick={() => void view(run)}>
                             <Eye size={14} />
                           </button>
+                          {canDelete ? (
                           <button type="button" className="btn btn-outline-danger sec-icon-btn" title="Delete run" aria-label="Delete salary run" disabled={run.paidCount > 0} onClick={() => void remove(run)}>
                             <Trash2 size={14} />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -176,6 +184,7 @@ export default function SalaryProcessingListPage() {
             <table className="table rpt-table align-middle text-nowrap">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Employee</th>
                   <th className="text-end">Payable days</th>
                   <th className="text-end">Gross</th>
@@ -185,10 +194,11 @@ export default function SalaryProcessingListPage() {
                 </tr>
               </thead>
               <tbody>
-                <ReportTableState colSpan={6} loading={linesLoading} empty={lines.length === 0} emptyText="No lines." />
+                <ReportTableState colSpan={7} loading={linesLoading} empty={lines.length === 0} emptyText="No lines." />
                 {!linesLoading
-                  ? lines.map((line) => (
+                  ? lines.map((line, index) => (
                       <tr key={line.lineID}>
+                      <td className="is-center">{index + 1}</td>
                         <td><EmployeeCell fullName={line.fullName} employeeCode={line.employeeCode} userID={line.userID} /></td>
                         <td className="text-end">{dayCount(line.payableDays)} / {dayCount(line.workingDays)}</td>
                         <td className="text-end">{money(line.grossSalary)}</td>

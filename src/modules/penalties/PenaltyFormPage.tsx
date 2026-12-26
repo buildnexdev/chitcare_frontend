@@ -516,13 +516,15 @@ export default function PenaltyFormPage() {
                     <table className="rc-charge-table">
                       <thead>
                         <tr>
+                          <th className="is-center">S.No</th>
                           <th>Charge</th>
                           <th className="is-num">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {CHARGES.map((charge) => (
+                        {CHARGES.map((charge, index) => (
                           <tr key={charge.key}>
+                            <td className="is-center">{index + 1}</td>
                             <td>{charge.label}</td>
                             <td className="is-num">
                               <Field name={charge.key}>

@@ -174,6 +174,7 @@ export default function HrCrudPage({ definition }: HrCrudPageProps) {
         <table className="table table-hover align-middle mb-0">
           <thead className="table-light">
             <tr>
+              <th className="is-center">S.No</th>
               {definition.columns.map((column) => (
                 <th key={column.key}>{column.label}</th>
               ))}
@@ -183,19 +184,20 @@ export default function HrCrudPage({ definition }: HrCrudPageProps) {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={definition.columns.length + 1} className="text-center py-4 text-muted">
+                <td colSpan={definition.columns.length + 2} className="text-center py-4 text-muted">
                   <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div>
                 </td>
               </tr>
             ) : records.length === 0 ? (
               <tr>
-                <td colSpan={definition.columns.length + 1} className="text-center py-4 text-muted">
+                <td colSpan={definition.columns.length + 2} className="text-center py-4 text-muted">
                   No records found. Click Add to create one.
                 </td>
               </tr>
             ) : (
-              records.map((record) => (
+              records.map((record, index) => (
                 <tr key={record.id}>
+                      <td className="is-center">{index + 1}</td>
                   {definition.columns.map((column) => (
                     <td key={column.key}>{String(record.data[column.key] ?? '-')}</td>
                   ))}

@@ -196,6 +196,7 @@ export default function PersonsReportPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Name</th>
                   <th>Address</th>
                   <th>Code</th>
@@ -206,7 +207,7 @@ export default function PersonsReportPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={6}
+                  colSpan={7}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No persons found for the selected filters."
@@ -214,6 +215,7 @@ export default function PersonsReportPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.code}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.personName}</td>
                       <td>{row.address || '—'}</td>
                       <td>{row.code}</td>

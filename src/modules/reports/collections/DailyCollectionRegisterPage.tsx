@@ -261,6 +261,7 @@ export default function DailyCollectionRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>TR No</th>
                   <th>Rect No</th>
                   <th>Chit Ref</th>
@@ -277,7 +278,7 @@ export default function DailyCollectionRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={12}
+                  colSpan={13}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No receipts found for the selected date."
@@ -285,6 +286,7 @@ export default function DailyCollectionRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.rectNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{row.trNo || '—'}</td>
                       <td className="fw-semibold">{row.rectNo}</td>
                       <td>{row.chitRef}</td>
@@ -303,7 +305,8 @@ export default function DailyCollectionRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>
+                    <td></td>
+                    <td colSpan={5}>
                       Total · {count || rows.length} receipts
                     </td>
                     <td className="text-end">{money(totals.cash)}</td>

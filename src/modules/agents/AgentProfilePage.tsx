@@ -229,7 +229,8 @@ export default function AgentProfilePage() {
               <table className="table table-sm">
                 <thead>
                   <tr>
-                    <th>Branch</th>
+                    <th className="is-center">S.No</th>
+                  <th>Branch</th>
                     <th>Department</th>
                     <th>Start</th>
                     <th>End</th>
@@ -237,8 +238,9 @@ export default function AgentProfilePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {detail.assignments.map((item) => (
+                  {detail.assignments.map((item, index) => (
                     <tr key={item.assignmentId}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{item.branchName}</td>
                       <td>{item.departmentName ?? '-'}</td>
                       <td>{item.assignmentStartDate}</td>
@@ -257,6 +259,7 @@ export default function AgentProfilePage() {
             <table className="table table-sm align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Code</th>
                   <th>Name</th>
                   <th>Mobile</th>
@@ -267,13 +270,14 @@ export default function AgentProfilePage() {
               <tbody>
                 {detail.members.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-muted text-center">
+                    <td colSpan={6} className="text-muted text-center">
                       No linked members
                     </td>
                   </tr>
                 ) : (
-                  detail.members.map((member) => (
+                  detail.members.map((member, index) => (
                     <tr key={member.memberId}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{member.memberCode}</td>
                       <td>{member.memberName}</td>
                       <td>{member.mobileNumber}</td>
@@ -292,6 +296,7 @@ export default function AgentProfilePage() {
             <table className="table table-sm align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Code</th>
                   <th>Name</th>
                   <th>Status</th>
@@ -301,13 +306,14 @@ export default function AgentProfilePage() {
               <tbody>
                 {detail.chitGroups.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-muted text-center">
+                    <td colSpan={5} className="text-muted text-center">
                       No linked chit groups
                     </td>
                   </tr>
                 ) : (
-                  detail.chitGroups.map((group) => (
+                  detail.chitGroups.map((group, index) => (
                     <tr key={group.groupId}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{group.groupCode}</td>
                       <td>{group.groupName}</td>
                       <td><StatusBadge>{group.groupStatus}</StatusBadge></td>
@@ -325,6 +331,7 @@ export default function AgentProfilePage() {
             <table className="table table-sm align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Period From</th>
                   <th>Period To</th>
                   <th>Collection</th>
@@ -337,14 +344,15 @@ export default function AgentProfilePage() {
                 {(tab === 'collection' ? detail.collectionHistory : detail.commissionHistory)
                   .length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-muted text-center">
+                    <td colSpan={7} className="text-muted text-center">
                       No history yet
                     </td>
                   </tr>
                 ) : (
                   (tab === 'collection' ? detail.collectionHistory : detail.commissionHistory).map(
-                    (item) => (
+                    (item, index) => (
                       <tr key={item.historyId}>
+                      <td className="is-center">{index + 1}</td>
                         <td>{item.periodFrom ?? '-'}</td>
                         <td>{item.periodTo ?? '-'}</td>
                         <td>{money(item.collectionAmount)}</td>
@@ -385,6 +393,7 @@ export default function AgentProfilePage() {
             <table className="table table-sm">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Type</th>
                   <th>File</th>
                   <th>Status</th>
@@ -394,13 +403,14 @@ export default function AgentProfilePage() {
               <tbody>
                 {detail.documents.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-muted text-center">
+                    <td colSpan={5} className="text-muted text-center">
                       No documents
                     </td>
                   </tr>
                 ) : (
-                  detail.documents.map((doc) => (
+                  detail.documents.map((doc, index) => (
                     <tr key={doc.documentId}>
+                      <td className="is-center">{index + 1}</td>
                       <td>{doc.documentType}</td>
                       <td>{doc.fileName}</td>
                       <td><StatusBadge>{doc.status}</StatusBadge></td>
@@ -418,6 +428,7 @@ export default function AgentProfilePage() {
             <table className="table table-sm">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>From</th>
                   <th>To</th>
                   <th>Remarks</th>
@@ -427,13 +438,14 @@ export default function AgentProfilePage() {
               <tbody>
                 {detail.statusHistory.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-muted text-center">
+                    <td colSpan={5} className="text-muted text-center">
                       No status history
                     </td>
                   </tr>
                 ) : (
-                  detail.statusHistory.map((item) => (
+                  detail.statusHistory.map((item, index) => (
                     <tr key={item.historyId}>
+                      <td className="is-center">{index + 1}</td>
                       <td><StatusValue value={item.fromStatus} /></td>
                       <td><StatusValue value={item.toStatus} /></td>
                       <td>{item.remarks ?? '-'}</td>

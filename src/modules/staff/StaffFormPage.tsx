@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import { useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { LoadingSpinner, notifyError } from '../../components/ui';
 import { getApiMessage } from '../../services/apiEnvelope';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -309,6 +310,7 @@ function AddressFields({
 export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
   const navigate = useNavigate();
   const readOnly = mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
   const staffId = userId && Number.isFinite(userId) ? userId : undefined;
   const [detailCode, setDetailCode] = useState('');
   const [initialValues, setInitialValues] = useState<StaffFormValues>(emptyStaffForm());
@@ -616,6 +618,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                 <table className="staff-entry-table">
                   <thead>
                     <tr>
+                      <th className="is-center">S.No</th>
                       <th>Qualification</th>
                       <th>Course</th>
                       <th>Institution</th>
@@ -628,6 +631,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                   <tbody>
                     {values.education.map((_, index) => (
                       <tr key={`education-${index}`}>
+                        <td className="is-center">{index + 1}</td>
                         <td><Field name={`education.${index}.qualification`} type="text" disabled={readOnly} /></td>
                         <td><Field name={`education.${index}.courseName`} type="text" disabled={readOnly} /></td>
                         <td><Field name={`education.${index}.institutionName`} type="text" disabled={readOnly} /></td>
@@ -676,6 +680,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                 <table className="staff-entry-table">
                   <thead>
                     <tr>
+                      <th className="is-center">S.No</th>
                       <th>Company</th>
                       <th>Designation</th>
                       <th>From</th>
@@ -688,6 +693,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                   <tbody>
                     {values.experience.map((_, index) => (
                       <tr key={`experience-${index}`}>
+                        <td className="is-center">{index + 1}</td>
                         <td><Field name={`experience.${index}.companyName`} type="text" disabled={readOnly} /></td>
                         <td><Field name={`experience.${index}.designation`} type="text" disabled={readOnly} /></td>
                         <td>
@@ -748,6 +754,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                 <table className="staff-entry-table">
                   <thead>
                     <tr>
+                      <th className="is-center">S.No</th>
                       <th>Document</th>
                       <th>Type</th>
                       <th>Number</th>
@@ -759,6 +766,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
                   <tbody>
                     {values.documents.map((row, index) => (
                       <tr key={`document-${index}`}>
+                        <td className="is-center">{index + 1}</td>
                         <td><Field name={`documents.${index}.documentName`} type="text" disabled={readOnly} /></td>
                         <td><Field name={`documents.${index}.documentType`} type="text" disabled={readOnly} /></td>
                         <td><Field name={`documents.${index}.documentNumber`} type="text" disabled={readOnly} /></td>
@@ -820,7 +828,7 @@ export default function StaffFormPage({ mode, userId }: StaffFormPageProps) {
 
             <div className="cg-entry-actions">
               <div className="cg-entry-buttons">
-                {!readOnly ? (
+                {!readOnly && canSave ? (
                   <button type="submit" className="cg-entry-save" disabled={isSubmitting}>
                     <Save size={15} />
                     {isSubmitting ? 'Saving...' : 'Save'}

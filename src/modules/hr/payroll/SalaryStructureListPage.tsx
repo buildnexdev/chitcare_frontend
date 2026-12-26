@@ -20,6 +20,7 @@ import {
   StatusPill,
   useAttendanceLookups,
 } from '../hrShared';
+import { useListPermissions } from '../../../permissions/useListPermissions';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
 import '../../../styles/attendance.css';
@@ -35,6 +36,8 @@ type Filter = '' | 'Configured' | 'Not configured';
 */
 export default function SalaryStructureListPage() {
   const navigate = useNavigate();
+  const { canAdd, canEdit } = useListPermissions('/hr/payroll/salary-structure-list', SALARY_STRUCTURE);
+  const canConfigure = canEdit || canAdd;
   const { branches, departments } = useAttendanceLookups();
   const [status, setStatus] = useState<Filter>('');
   const [branchId, setBranchId] = useState('');
@@ -151,9 +154,11 @@ export default function SalaryStructureListPage() {
                       <td className="text-center"><StatusPill status={row.configured ? 'Configured' : 'Not configured'} /></td>
                       <td className="text-center">
                         <div className="sec-row-actions">
+                          {canConfigure ? (
                           <button type="button" className="btn btn-outline-primary sec-icon-btn" title="Edit structure" aria-label={`Edit salary structure of ${row.fullName ?? 'employee'}`} onClick={() => navigate(`${SALARY_STRUCTURE}?userId=${row.userID}`)}>
                             <Pencil size={14} />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

@@ -57,6 +57,7 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const schema = Yup.object({
   budgetName: Yup.string().trim().required('Budget name is required'),
@@ -209,6 +210,7 @@ const Toggle = ({
  * This function is used to define the AccountBudgetPage type.
 */
 export default function AccountBudgetPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions(LIST_PATH);
   const location = useLocation();
   const navigate = useNavigate();
   const [records, setRecords] = useState<AccountBudgetRecord[]>([]);
@@ -525,10 +527,12 @@ export default function AccountBudgetPage() {
             <span className="cg-list-total">Total: {total}</span>
           </div>
           <div className="cg-list-header-right">
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={openCreate}>
               <Plus size={16} />
               Add Budget
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -690,8 +694,8 @@ export default function AccountBudgetPage() {
                 <th>Utilization</th>
                 <th>Status</th>
                 <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -756,6 +760,7 @@ export default function AccountBudgetPage() {
                           <Eye size={14} />
                         </button>
                       </td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -767,6 +772,8 @@ export default function AccountBudgetPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canCancel ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -777,6 +784,7 @@ export default function AccountBudgetPage() {
                           <Power size={14} />
                         </button>
                       </td>
+                      ) : null}
                     </tr>
                   );
                 })
@@ -1530,22 +1538,7 @@ export default function AccountBudgetPage() {
                     </div>
                   </div>
 
-                  {panelMode !== 'view' ? (
-                    <div className="ab-panel-footer">
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        onClick={closePanel}
-                      >
-                        <X size={14} className="me-1" />
-                        Cancel
-                      </button>
-                      <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                        <Save size={14} className="me-1" />
-                        {isSubmitting ? 'Saving...' : 'Save'}
-                      </button>
-                    </div>
-                  ) : (
+                  {panelMode === 'view' ? (
                     <div className="ab-panel-footer">
                       <button
                         type="button"
@@ -1554,6 +1547,7 @@ export default function AccountBudgetPage() {
                       >
                         Close
                       </button>
+                      {canEdit ? (
                       <button
                         type="button"
                         className="btn btn-primary"
@@ -1563,6 +1557,24 @@ export default function AccountBudgetPage() {
                         <Pencil size={14} className="me-1" />
                         Edit
                       </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="ab-panel-footer">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={closePanel}
+                      >
+                        <X size={14} className="me-1" />
+                        Cancel
+                      </button>
+                      {(panelMode === 'create' ? canAdd : canEdit) ? (
+                      <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                        <Save size={14} className="me-1" />
+                        {isSubmitting ? 'Saving...' : 'Save'}
+                      </button>
+                      ) : null}
                     </div>
                   )}
                 </Form>

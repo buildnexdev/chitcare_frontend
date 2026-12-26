@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import { LoadingSpinner, notifyError, notifySuccess, notifyWarning } from '../../components/ui';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { memberApi, type MemberDetail, type MemberListRecord } from '../../services/memberService';
 import { selfChitApi, type SelfChitPerson } from '../../services/selfChitService';
@@ -120,6 +121,7 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [members, setMembers] = useState<MemberListRecord[]>([]);
@@ -458,6 +460,7 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
             <table className="self-chit-table">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   {!readOnly ? <th className="is-center">Operations</th> : null}
                   <th>Name</th>
                   <th>S/O D/O</th>
@@ -468,13 +471,14 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
               <tbody>
                 {persons.length === 0 ? (
                   <tr>
-                    <td colSpan={readOnly ? 4 : 5} className="self-chit-table-empty">
+                    <td colSpan={readOnly ? 5 : 6} className="self-chit-table-empty">
                       No subscribers added yet.
                     </td>
                   </tr>
                 ) : (
-                  persons.map((person) => (
+                  persons.map((person, index) => (
                     <tr key={person.memberId}>
+                      <td className="is-center">{index + 1}</td>
                       {!readOnly ? (
                         <td className="is-center">
                           <button
@@ -501,7 +505,7 @@ export default function SelfChitFormPage({ mode, selfChitId }: SelfChitFormPageP
 
         <div className="cg-entry-actions">
           <div className="cg-entry-buttons">
-            {readOnly ? null : (
+            {readOnly || !canSave ? null : (
               <button type="submit" className="cg-entry-save" disabled={saving}>
                 {saving ? <Loader2 size={14} className="cg-entry-spin" /> : <Save size={14} />}
                 {saving ? 'Saving' : 'Save'}

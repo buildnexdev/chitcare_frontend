@@ -304,6 +304,7 @@ export default function BrsPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Date</th>
                   <th>Status</th>
                   <th>Account</th>
@@ -315,7 +316,7 @@ export default function BrsPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={7}
+                  colSpan={8}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No cheques found for the selected bank account and cheque type."
@@ -323,6 +324,7 @@ export default function BrsPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chequeNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.date)}</td>
                       <td>{row.status ? <StatusBadge>{row.status}</StatusBadge> : null}</td>
                       <td>{row.account}</td>
@@ -336,7 +338,8 @@ export default function BrsPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td></td>
+                    <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totalDeposits)}</td>
                     <td className="text-end">{money(totalWithdrawals)}</td>
                   </tr>

@@ -213,6 +213,7 @@ export default function RemovalMemberListPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Group</th>
                   <th>Chit No</th>
                   <th>Enrol Date</th>
@@ -226,7 +227,7 @@ export default function RemovalMemberListPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={9}
+                  colSpan={10}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No removed members found for the selected filters."
@@ -234,6 +235,7 @@ export default function RemovalMemberListPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.groupName}-${row.chitNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{row.groupName}</td>
                       <td className="fw-semibold">{row.chitNo}</td>
                       <td>{formatDate(row.enrolDate)}</td>
@@ -249,9 +251,10 @@ export default function RemovalMemberListPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={6}>Total</td>
+                    <td></td>
+                    <td colSpan={7}>Total</td>
                     <td className="text-end">{money(paidTotal)}</td>
-                    <td colSpan={2} />
+                    <td colSpan={3} />
                   </tr>
                 </tfoot>
               ) : null}

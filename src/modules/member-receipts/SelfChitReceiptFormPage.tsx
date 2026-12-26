@@ -759,6 +759,7 @@ export default function SelfChitReceiptFormPage() {
                   <table className="cg-table cg-table--legacy enr-table">
                     <thead>
                       <tr>
+                        <th className="is-center">S.No</th>
                         <th>GroupName</th>
                         <th>Chit No</th>
                         <th className="is-num">OutStanding</th>
@@ -771,11 +772,11 @@ export default function SelfChitReceiptFormPage() {
                     <tbody>
                       {loadingLines ? (
                         <tr>
-                          <td colSpan={7} className="cg-table-state">Loading tickets…</td>
+                          <td colSpan={8} className="cg-table-state">Loading tickets…</td>
                         </tr>
                       ) : lines.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="cg-table-state">No tickets to adjust.</td>
+                          <td colSpan={8} className="cg-table-state">No tickets to adjust.</td>
                         </tr>
                       ) : (
                         lines.map((line, index) => {
@@ -788,6 +789,7 @@ export default function SelfChitReceiptFormPage() {
                               className={error ? 'rc-line-error' : undefined}
                               title={error ?? undefined}
                             >
+                              <td className="is-center">{index + 1}</td>
                               <td>{line.groupName || '—'}</td>
                               <td>{line.chitNo || '—'}</td>
                               <td className="is-num">{money(line.outstanding)}</td>
@@ -861,7 +863,7 @@ export default function SelfChitReceiptFormPage() {
                     {lines.length ? (
                       <tfoot>
                         <tr>
-                          <th colSpan={2}>Total</th>
+                          <th colSpan={3}>Total</th>
                           <th className="is-num">{money(outstandingTotal)}</th>
                           <th className="is-num">{money(adjTotal)}</th>
                           <th className="is-num">{money(bankChargesTotal)}</th>

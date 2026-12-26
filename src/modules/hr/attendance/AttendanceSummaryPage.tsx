@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { attendanceApi, type SummaryResult } from '../../../services/attendanceService';
@@ -50,6 +51,8 @@ const percentTone = (value: number | null) =>
  */
 export default function AttendanceSummaryPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canMark = can('/hr/attendance/attendance-entry', 'add') || can('/hr/attendance/attendance-entry', 'edit');
   const { branches, departments } = useAttendanceLookups();
   const [filters, setFilters] = useState<Filters>(defaultFilters());
   const [applied, setApplied] = useState<Filters>(defaultFilters());
@@ -158,10 +161,12 @@ export default function AttendanceSummaryPage() {
         title="Attendance Summary"
         icon={BarChart3}
         actions={
+          canMark ? (
           <button type="button" className="btn btn-primary rpt-btn rpt-btn--primary" onClick={() => navigate(ENTRY_PATH)}>
             <CalendarPlus size={15} />
             Mark Attendance
           </button>
+          ) : null
         }
       />
 
@@ -336,6 +341,7 @@ export default function AttendanceSummaryPage() {
             <table className="att-calendar">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th className="att-cal-name">Employee</th>
                   {result?.weekdays.map((weekday, index) => (
                     <th
@@ -350,8 +356,9 @@ export default function AttendanceSummaryPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {rows.map((row, rowIndex) => (
                   <tr key={row.userID}>
+                      <td className="is-center">{rowIndex + 1}</td>
                     <td className="att-cal-name">
                       <span className="fw-semibold">{row.fullName || '—'}</span>
                       <span className="sec-sub">{row.employeeCode || `ID-${row.userID}`}</span>

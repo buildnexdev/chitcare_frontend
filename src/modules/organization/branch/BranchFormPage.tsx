@@ -31,6 +31,7 @@ import '../../../styles/master-crud.css';
 import '../../../styles/member-receipt.css';
 import '../../../styles/receipt-entry.css';
 import { EntryError, EntryRow } from '../../suiteFileMasters/legalEntry';
+import { useEntryPermission } from '../../../permissions/useEntryPermission';
 import {
   SuitFileEntrySide,
   SuitFileEntryState,
@@ -196,6 +197,7 @@ export default function BranchFormPage() {
   const branchId = branchID ? Number(branchID) : null;
   const isEdit = branchId !== null && !Number.isNaN(branchId);
   const readOnly = isEdit && location.pathname.endsWith('/view');
+  const { canEdit } = useEntryPermission(isEdit && !readOnly);
 
   const [initialValues, setInitialValues] = useState<BranchFormValues>(emptyBranchForm());
   const [auditRecord, setAuditRecord] = useState<BranchRecord | null>(null);
@@ -735,7 +737,7 @@ export default function BranchFormPage() {
                       <List size={14} />
                       Go To List
                     </button>
-                    {branchId ? (
+                    {branchId && canEdit ? (
                       <button
                         type="button"
                         className="cg-entry-save"

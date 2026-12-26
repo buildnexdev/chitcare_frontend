@@ -7,6 +7,7 @@
 import { CalendarCog, List, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../../components/layout/EntryUniqueCode';
 import { LoadingSpinner, PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
@@ -32,8 +33,10 @@ const blank: LeaveTypePayload = {
 */
 export default function LeaveTypeEntryPage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
   const [params] = useSearchParams();
   const editId = Number(params.get('id')) || null;
+  const canSave = can('/hr/leave-management/leave-type-entry', editId ? 'edit' : 'add');
   const [form, setForm] = useState<LeaveTypePayload>(blank);
   const [loading, setLoading] = useState(Boolean(editId));
   const [saving, setSaving] = useState(false);
@@ -153,10 +156,12 @@ export default function LeaveTypeEntryPage() {
                   Reset
                 </button>
               ) : null}
+              {canSave ? (
               <button type="submit" className="btn btn-primary rpt-btn rpt-btn--primary" disabled={saving}>
                 {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
                 {editId ? 'Update' : 'Save'}
               </button>
+              ) : null}
             </div>
           </form>
         )}

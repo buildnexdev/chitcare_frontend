@@ -26,10 +26,12 @@ import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
 import '../../styles/tr-book-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/tr-book-entries';
 
 export default function TRBookEntryListPage() {
+  const { canAdd, canEdit, canDelete } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -153,7 +155,7 @@ export default function TRBookEntryListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -183,10 +185,12 @@ export default function TRBookEntryListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={() => navigate(`${LIST_PATH}/new`)}>
               <Plus size={16} />
               Register TR Book
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -200,9 +204,9 @@ export default function TRBookEntryListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Book Series</th>
                 <th className="is-center">Book No</th>
                 <th className="is-center">Receipt From</th>
@@ -228,6 +232,8 @@ export default function TRBookEntryListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.entryId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -239,6 +245,8 @@ export default function TRBookEntryListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -250,7 +258,7 @@ export default function TRBookEntryListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>{record.bookSeries}</td>
                     <td className="is-center">{record.bookNo}</td>
                     <td className="is-center">{record.fromNo}</td>

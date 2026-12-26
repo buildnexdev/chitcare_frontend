@@ -259,7 +259,7 @@ export default function GroupWiseCollectionStatementPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty
                     emptyText="No collections found for the selected filters."
@@ -287,7 +287,8 @@ export default function GroupWiseCollectionStatementPage() {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Rect Date</th>
+                          <th className="is-center">S.No</th>
+                  <th>Rect Date</th>
                           <th>Rect No</th>
                           <th>Mode</th>
                           <th>Subscriber</th>
@@ -299,6 +300,7 @@ export default function GroupWiseCollectionStatementPage() {
                       <tbody>
                         {groupRows.map((row, idx) => (
                           <tr key={`${row.rectNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td>{formatDate(row.rectDate)}</td>
                             <td className="fw-semibold">{row.rectNo}</td>
                             <td>{row.mode}</td>
@@ -309,7 +311,7 @@ export default function GroupWiseCollectionStatementPage() {
                           </tr>
                         ))}
                         <tr className="rpt-row-total">
-                          <td colSpan={4}>Group Total</td>
+                          <td colSpan={5}>Group Total</td>
                           <td className="text-end">{money(sum(groupRows, 'subAmt'))}</td>
                           <td className="text-end">{money(sum(groupRows, 'others'))}</td>
                           <td className="text-end">{money(sum(groupRows, 'rectAmt'))}</td>

@@ -184,7 +184,7 @@ export default function AuditLogsPage() {
     const userName = lookups.users.find((user) => String(user.userId) === applied.userId)?.name;
     const branchName = lookups.branches.find((branch) => String(branch.branchId) === applied.branchId)?.branchName;
     return {
-      title: 'Audit Logs',
+      title: 'Audit History',
       fileName: 'audit-logs',
       orientation: 'landscape',
       meta: [
@@ -250,7 +250,7 @@ export default function AuditLogsPage() {
 
   return (
     <div className="emp-list-page rpt-page sec-log-page">
-      <PageHeader title="Audit Logs" icon={FileSearch} />
+      <PageHeader title="Audit History" icon={FileSearch} />
 
       <ReportCard className="d-print-none">
         <div className="sec-log-filters">

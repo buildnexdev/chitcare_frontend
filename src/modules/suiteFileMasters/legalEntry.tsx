@@ -8,6 +8,7 @@ import { ErrorMessage, useField } from 'formik';
 import { Calendar, List, Save, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 
 /*
  * This function is used to convert the ISO date to the display date.
@@ -150,11 +151,12 @@ export function LegalEntryActions({
 }) {
   /* Use navigate */
     const navigate = useNavigate();
+  const { canSave } = useEntryPermission();
   /* Return the legal entry actions */
   return (
     <div className="cg-entry-actions">
       <div className="cg-entry-buttons">
-        {!readOnly ? (
+        {!readOnly && canSave ? (
           <button type="submit" className="cg-entry-save" disabled={submitting}>
             <Save size={15} />
             {submitting ? 'Saving...' : 'Save'}

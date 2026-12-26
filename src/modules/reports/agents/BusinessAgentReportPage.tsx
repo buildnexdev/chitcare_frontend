@@ -282,6 +282,7 @@ export default function BusinessAgentReportPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Chit Ref</th>
                   <th>Member</th>
                   <th>Rect Date</th>
@@ -296,7 +297,7 @@ export default function BusinessAgentReportPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No commissionable receipts for this agent in the business period."
@@ -304,6 +305,7 @@ export default function BusinessAgentReportPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitRef}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td className="fw-semibold">{row.chitRef}</td>
                       <td>{row.memberName}</td>
                       <td>{formatDate(row.rectDate)}</td>
@@ -320,7 +322,8 @@ export default function BusinessAgentReportPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td></td>
+                    <td colSpan={6}>Total</td>
                     <td className="text-end">{money(totals.chitAmt)}</td>
                     <td />
                     <td className="text-end">{money(totals.amount)}</td>

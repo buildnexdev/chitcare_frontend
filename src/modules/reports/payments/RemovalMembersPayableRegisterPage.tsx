@@ -214,6 +214,7 @@ export default function RemovalMembersPayableRegisterPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Subscriber</th>
                   <th>Chit Reference</th>
                   <th>Removal Date</th>
@@ -228,7 +229,7 @@ export default function RemovalMembersPayableRegisterPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={10}
+                  colSpan={11}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No removed members with payables found for this branch."
@@ -236,6 +237,7 @@ export default function RemovalMembersPayableRegisterPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.chitReference}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{row.subscriberName}</td>
                       <td className="fw-semibold">{row.chitReference}</td>
                       <td>{formatDate(row.removalDate)}</td>
@@ -252,7 +254,8 @@ export default function RemovalMembersPayableRegisterPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
+                    <td></td>
+                    <td colSpan={4}>Total</td>
                     <td className="text-end">{money(totals.subscriptionAmount)}</td>
                     <td className="text-end">{money(totals.charges)}</td>
                     <td className="text-end">{money(totals.boc)}</td>

@@ -18,6 +18,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess, statusClass } from '../ui';
 import TxnWhatsAppButton from './TxnWhatsAppButton';
 import { getApiMessage } from '../../services/apiEnvelope';
+import { useListPermissions } from '../../permissions/useListPermissions';
 import { branchApi, type BranchRecord } from '../../services/branchService';
 import { chitGroupApi, type ChitGroupListRecord } from '../../services/chitGroupService';
 import '../../styles/chit-group-list.css';
@@ -239,6 +240,13 @@ export default function TxnListPage<T>({
 }: Props<T>) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(location.pathname, entryPath);
+  const showEdit = Boolean(editPath) && canEdit;
+  const visibleActions = actions.filter((action) => {
+    if (action.key === 'delete') return canDelete;
+    if (action.key === 'cancel') return canCancel;
+    return true;
+  });
   const emptyFilters = useMemo<Filters>(
     () => ({
       branchId: '',
@@ -397,7 +405,7 @@ export default function TxnListPage<T>({
   const fromRow = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const toRow = Math.min(safePage * pageSize, total);
   const columnCount =
-    1 + columns.length + (statusOf ? 1 : 0) + (editPath ? 1 : 0) + actions.length;
+    1 + columns.length + (statusOf ? 1 : 0) + (showEdit ? 1 : 0) + visibleActions.length;
   const hasFilters =
     Boolean(applied.groupId) ||
     (showDateRange && applied.dateRange !== defaultDateRange) ||
@@ -576,7 +584,7 @@ export default function TxnListPage<T>({
               </>
             ) : null}
             <TxnWhatsAppButton kind="list" />
-            {entryPath ? (
+            {entryPath && canAdd ? (
               <button type="button" className="cg-list-add-btn" onClick={() => navigate(entryPath)}>
                 <Plus size={16} />
                 {addLabel ?? `New ${label}`}
@@ -615,24 +623,24 @@ export default function TxnListPage<T>({
           <table className={`cg-table enr-table lv-table${classic ? ' cg-table--legacy' : ''}`}>
             <thead>
               <tr>
-                {classic && editPath ? <th className="is-center">Edit</th> : null}
+                <th className="is-center">S.No</th>
+                {classic && showEdit ? <th className="is-center">Edit</th> : null}
                 {classic
-                  ? actions.map((action) => (
+                  ? visibleActions.map((action) => (
                       <th key={action.key} className="is-center">
                         {action.header}
                       </th>
                     ))
                   : null}
-                <th className="is-center">S.No</th>
                 {columns.map((column) => (
                   <th key={column.header} className={column.className}>
                     {column.header}
                   </th>
                 ))}
                 {statusOf ? <th>Status</th> : null}
-                {!classic && editPath ? <th className="is-center">Edit</th> : null}
+                {!classic && showEdit ? <th className="is-center">Edit</th> : null}
                 {!classic
-                  ? actions.map((action) => (
+                  ? visibleActions.map((action) => (
                       <th key={action.key} className="is-center">
                         {action.header}
                       </th>
@@ -666,7 +674,8 @@ export default function TxnListPage<T>({
                   const edit = editPath?.(row) ?? null;
                   return (
                     <tr key={rowKey(row)} className={muted ? 'rc-row-cancelled' : undefined}>
-                      {classic && editPath ? (
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {classic && showEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -680,7 +689,7 @@ export default function TxnListPage<T>({
                         </td>
                       ) : null}
                       {classic
-                        ? actions.map((action) => {
+                        ? visibleActions.map((action) => {
                             const disabled = busy || (action.disabled?.(row) ?? false);
                             return (
                               <td key={action.key} className="is-center">
@@ -699,7 +708,6 @@ export default function TxnListPage<T>({
                             );
                           })
                         : null}
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       {columns.map((column) => (
                         <td key={column.header} className={column.className}>
                           {column.render(row)}
@@ -710,7 +718,7 @@ export default function TxnListPage<T>({
                           <span className={`enr-status is-${status.tone}`}>{status.label}</span>
                         </td>
                       ) : null}
-                      {!classic && editPath ? (
+                      {!classic && showEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -724,7 +732,7 @@ export default function TxnListPage<T>({
                         </td>
                       ) : null}
                       {!classic
-                        ? actions.map((action) => {
+                        ? visibleActions.map((action) => {
                             const disabled = busy || (action.disabled?.(row) ?? false);
                             return (
                               <td key={action.key} className="is-center">

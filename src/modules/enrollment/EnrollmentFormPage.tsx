@@ -11,6 +11,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as Yup from 'yup';
 import { notifyError, notifySuccess } from '../../components/ui';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 import { agentApi, type AgentListRecord } from '../../services/agentService';
 import { areaApi, type AreaRecord } from '../../services/areaService';
 import { branchApi, type BranchRecord } from '../../services/branchService';
@@ -139,6 +140,7 @@ export default function EnrollmentFormPage({ mode, enrollmentId }: EnrollmentFor
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
   const groupMemberId = enrollmentId;
 
   const [record, setRecord] = useState<GroupSubscriberRecord | null>(null);
@@ -774,7 +776,7 @@ export default function EnrollmentFormPage({ mode, enrollmentId }: EnrollmentFor
 
               <div className="cg-entry-actions">
                 <div className="cg-entry-buttons">
-                  {!readOnly && !locked ? (
+                  {!readOnly && !locked && canSave ? (
                     <button
                       type="submit"
                       className="cg-entry-save"

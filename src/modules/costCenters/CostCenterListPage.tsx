@@ -34,6 +34,7 @@ import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/cost-centers';
 
@@ -47,6 +48,7 @@ const isActive = (record: CostCenterRecord) =>
  * This function is used to define the CostCenterListPage type.
 */
 export default function CostCenterListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -209,7 +211,7 @@ export default function CostCenterListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -239,6 +241,7 @@ export default function CostCenterListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -247,6 +250,7 @@ export default function CostCenterListPage() {
               <Plus size={16} />
               Add Cost Center
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -260,11 +264,11 @@ export default function CostCenterListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Cost Center</th>
                 <th>Default Account</th>
                 <th>Category / Parent</th>
@@ -287,6 +291,7 @@ export default function CostCenterListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.costCenterId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                     <td className="is-center">
                       <button
                         type="button"
@@ -298,6 +303,7 @@ export default function CostCenterListPage() {
                         <Eye size={14} />
                       </button>
                     </td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -309,6 +315,8 @@ export default function CostCenterListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canCancel ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -320,6 +328,8 @@ export default function CostCenterListPage() {
                         <Power size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -331,7 +341,7 @@ export default function CostCenterListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>
                       <div className="enr-stack">
                         <span className="enr-stack-title">{record.costCenterName}</span>

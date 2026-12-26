@@ -39,6 +39,7 @@ import {
   type HrProfileSection,
 } from '../../../services/employeeService';
 import { resolveUploadUrl } from '../../../services/fdrService';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { formatDate, money, ReportCard, ReportStat } from '../../reports/enrollments/reportShared';
 import '../../../styles/employee-list.css';
 import '../../../styles/security.css';
@@ -372,6 +373,8 @@ function Field({
 */
 export default function EmployeeHrProfilePage() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canSave = can('/hr/employee-information', 'edit');
   const { id } = useParams();
   const userID = Number(id);
   const [profile, setProfile] = useState<HrProfile | null>(null);
@@ -1237,7 +1240,8 @@ export default function EmployeeHrProfilePage() {
               <table className="table rpt-table align-middle">
                 <thead>
                   <tr>
-                    <th>Policy</th>
+                    <th className="is-center">S.No</th>
+                  <th>Policy</th>
                     <th className="text-center">Acknowledged</th>
                     <th>Date</th>
                   </tr>
@@ -1245,6 +1249,7 @@ export default function EmployeeHrProfilePage() {
                 <tbody>
                   {forms.benefits.policies.map((policy, index) => (
                     <tr key={policy.name}>
+                      <td className="is-center">{index + 1}</td>
                       <td className="fw-semibold">{policy.name}</td>
                       <td className="text-center">
                         <input
@@ -1487,6 +1492,7 @@ export default function EmployeeHrProfilePage() {
               <button type="button" className="btn btn-light rpt-btn" onClick={discard} disabled={!dirty[tab] || saving}>
                 Discard
               </button>
+              {canSave ? (
               <button
                 type="button"
                 className="btn btn-primary rpt-btn rpt-btn--primary"
@@ -1496,6 +1502,7 @@ export default function EmployeeHrProfilePage() {
                 {saving ? <span className="spinner-border spinner-border-sm" aria-hidden="true" /> : <Save size={15} />}
                 Save {currentTab.label}
               </button>
+              ) : null}
             </div>
           </div>
         ) : null}

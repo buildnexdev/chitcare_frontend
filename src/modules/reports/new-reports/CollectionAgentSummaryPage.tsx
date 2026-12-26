@@ -264,7 +264,7 @@ export default function CollectionAgentSummaryPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty={!hasRows}
                     emptyText="No collections found for the selected branch and period."

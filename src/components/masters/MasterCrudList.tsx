@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog, LoadingSpinner, notifyError, notifySuccess, statusClass } from '../ui';
 import { getApiMessage } from '../../services/apiEnvelope';
-import { usePermissions } from '../../permissions/PermissionContext';
+import { useListPermissions } from '../../permissions/useListPermissions';
 import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
@@ -136,12 +136,7 @@ export default function MasterCrudList<T>({
 }: MasterCrudListProps<T>) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { can } = usePermissions();
-  const permissionPath = addPath?.replace(/\/add$/, '') || basePath;
-  const canAdd = can(addPath ?? `${basePath}/add`, 'add') || can(permissionPath, 'add');
-  const canEdit = can(permissionPath, 'edit');
-  const canDeleteRow = can(permissionPath, 'delete');
-  const canCancel = can(permissionPath, 'cancel');
+  const { canAdd, canEdit, canDelete: canDeleteRow, canCancel } = useListPermissions(basePath, addPath);
   const emptyFilters = useMemo(
     () => Object.fromEntries(filters.map((filter) => [filter.key, ''])) as Record<string, string>,
     [filters]
@@ -392,8 +387,8 @@ export default function MasterCrudList<T>({
           <table className={`cg-table enr-table lv-table${classic ? ' cg-table--legacy' : ''}`}>
             <thead>
               <tr>
-                {classic ? actionHeads : null}
                 <th className="is-center">S.No</th>
+                {classic ? actionHeads : null}
                 {columns.map((column) => (
                   <th key={column.header} className={column.className}>
                     {column.header}
@@ -484,8 +479,8 @@ export default function MasterCrudList<T>({
                   );
                   return (
                     <tr key={id}>
-                      {classic ? actionCells : null}
                       <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {classic ? actionCells : null}
                       {columns.map((column) => (
                         <td key={column.header} className={column.className}>
                           {column.render(row)}

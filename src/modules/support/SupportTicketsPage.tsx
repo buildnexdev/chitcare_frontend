@@ -173,7 +173,8 @@ export default function SupportTicketsPage() {
           <table className="table rpt-table align-middle text-nowrap">
             <thead>
               <tr>
-                <th>Ticket</th>
+                <th className="is-center">S.No</th>
+                  <th>Ticket</th>
                 <th>Subject</th>
                 <th>Category</th>
                 <th className="text-center">Priority</th>
@@ -185,10 +186,11 @@ export default function SupportTicketsPage() {
               </tr>
             </thead>
             <tbody>
-              <ReportTableState colSpan={isStaff ? 9 : 8} loading={loading} empty={rows.length === 0} emptyText="No tickets found. Use Raise Ticket to contact support." />
+              <ReportTableState colSpan={(isStaff ? 9 : 8) + 1} loading={loading} empty={rows.length === 0} emptyText="No tickets found. Use Raise Ticket to contact support." />
               {!loading
-                ? rows.map((ticket) => (
+                ? rows.map((ticket, index) => (
                     <tr key={ticket.ticketID} className="hr-row-link" onClick={() => navigate(`${TICKETS_PATH}/${ticket.ticketID}`)}>
+                      <td className="is-center">{index + 1}</td>
                       <td><span className="sec-code">{ticket.ticketNo}</span></td>
                       <td className="hr-reason fw-semibold" title={ticket.subject}>{ticket.subject}</td>
                       <td>{ticket.category}</td>

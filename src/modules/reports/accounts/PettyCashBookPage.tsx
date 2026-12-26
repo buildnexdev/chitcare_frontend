@@ -207,6 +207,7 @@ export default function PettyCashBookPage() {
             <table className="table rpt-table align-middle">
               <thead>
                 <tr>
+                  <th className="is-center">S.No</th>
                   <th>Date</th>
                   <th>Particulars</th>
                   <th>Vou. Type</th>
@@ -218,7 +219,7 @@ export default function PettyCashBookPage() {
               </thead>
               <tbody>
                 <ReportTableState
-                  colSpan={7}
+                  colSpan={8}
                   loading={loading}
                   empty={rows.length === 0}
                   emptyText="No petty cash entries found for the selected period."
@@ -226,6 +227,7 @@ export default function PettyCashBookPage() {
                 {!loading &&
                   rows.map((row, idx) => (
                     <tr key={`${row.voucherNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                       <td>{formatDate(row.date)}</td>
                       <td>{row.particulars}</td>
                       <td>{row.voucherType ? <span className="rpt-pill">{row.voucherType}</span> : null}</td>
@@ -239,7 +241,8 @@ export default function PettyCashBookPage() {
               {!loading && rows.length > 0 ? (
                 <tfoot>
                   <tr>
-                    <td colSpan={4}>Total</td>
+                    <td></td>
+                    <td colSpan={5}>Total</td>
                     <td className="text-end">{money(totalDebit)}</td>
                     <td className="text-end">{money(totalCredit)}</td>
                     <td className="text-end">{closingBalance}</td>

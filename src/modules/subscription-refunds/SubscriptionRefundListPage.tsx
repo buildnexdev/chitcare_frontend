@@ -36,6 +36,7 @@ import '../../styles/master-chit-list.css';
 import '../../styles/legal-list.css';
 import '../../styles/receipt-list.css';
 import '../../styles/member-receipt.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const ENTRY_PATH = '/transactions/members/subscription-refund-entry';
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -122,6 +123,7 @@ type PendingAction = { kind: 'cancel' | 'delete'; row: SubscriptionRefundRecord 
  * This function is used to define the SubscriptionRefundListPage type.
 */
 export default function SubscriptionRefundListPage() {
+  const { canAdd, canEdit, canDelete, canCancel } = useListPermissions('/transactions/members/subscription-refund-entry-list', ENTRY_PATH);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -391,10 +393,12 @@ export default function SubscriptionRefundListPage() {
               ) : null}
             </div>
             <TxnWhatsAppButton kind="list" />
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={() => navigate(ENTRY_PATH)}>
               <Plus size={16} />
               New Refund
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -411,10 +415,10 @@ export default function SubscriptionRefundListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Cancel</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Cancel</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Group</th>
                 <th>Ticket</th>
                 <th>Subscriber</th>
@@ -449,6 +453,8 @@ export default function SubscriptionRefundListPage() {
                   const cancelled = row.status === 'Cancelled';
                   return (
                     <tr key={row.refundId} className={`cg-table-row${cancelled ? ' rc-row-cancelled' : ''}`}>
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -460,6 +466,8 @@ export default function SubscriptionRefundListPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canCancel ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -471,6 +479,8 @@ export default function SubscriptionRefundListPage() {
                           <Ban size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canDelete ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -482,7 +492,7 @@ export default function SubscriptionRefundListPage() {
                           <Trash2 size={14} />
                         </button>
                       </td>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      ) : null}
                       <td>{row.groupCode || row.groupName || '—'}</td>
                       <td className="fw-semibold">{row.ticketNumber || '—'}</td>
                       <td>{row.subscriberName}</td>

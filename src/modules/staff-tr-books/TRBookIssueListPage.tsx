@@ -26,6 +26,7 @@ import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
 import '../../styles/tr-book-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/tr-book-issues';
 
@@ -40,6 +41,7 @@ const formatDate = (value: string | null | undefined) => {
 };
 
 export default function TRBookIssueListPage() {
+  const { canAdd, canEdit, canDelete } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -155,7 +157,7 @@ export default function TRBookIssueListPage() {
               </select>
             </label>
             <div className="cg-filter-actions">
-              <button type="button" className="cg-view-btn" onClick={applyFilters}>
+            <button type="button" className="cg-view-btn" onClick={applyFilters}>
                 View
               </button>
             </div>
@@ -185,10 +187,12 @@ export default function TRBookIssueListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button type="button" className="cg-list-add-btn" onClick={() => navigate(`${LIST_PATH}/new`)}>
               <Plus size={16} />
               Allot TR Book
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -202,9 +206,9 @@ export default function TRBookIssueListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Delete</th>
                 <th className="is-center">S.No</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Book</th>
                 <th className="is-center">Receipt Range</th>
                 <th>Allotted Date</th>
@@ -228,6 +232,8 @@ export default function TRBookIssueListPage() {
               ) : (
                 records.map((record, index) => (
                   <tr key={record.issueId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    {canEdit ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -239,6 +245,8 @@ export default function TRBookIssueListPage() {
                         <Pencil size={14} />
                       </button>
                     </td>
+                    ) : null}
+                    {canDelete ? (
                     <td className="is-center">
                       <button
                         type="button"
@@ -250,7 +258,7 @@ export default function TRBookIssueListPage() {
                         <Trash2 size={14} />
                       </button>
                     </td>
-                    <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                    ) : null}
                     <td>
                       <div className="enr-stack">
                         <span className="enr-stack-title">{record.bookSeries}</span>

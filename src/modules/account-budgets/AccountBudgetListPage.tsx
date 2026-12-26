@@ -46,6 +46,7 @@ import '../../styles/list-views.css';
 import '../../styles/master-crud.css';
 import '../../styles/master-chit-list.css';
 import '../../styles/account-budget-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/masters/account-budgets';
 
@@ -65,6 +66,7 @@ const money = (value: number | null | undefined) =>
  * This function is used to define the AccountBudgetListPage type.
 */
 export default function AccountBudgetListPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions(LIST_PATH);
   const navigate = useNavigate();
   const location = useLocation();
   const [flash, setFlash] = useState<string | null>(
@@ -228,7 +230,7 @@ export default function AccountBudgetListPage() {
           </div>
           <div className="cg-list-header-right">
             <div className={`cg-list-search${searchOpen ? ' is-open' : ''}`}>
-              <button
+            <button
                 type="button"
                 className="cg-list-icon-btn"
                 title="Search"
@@ -251,6 +253,7 @@ export default function AccountBudgetListPage() {
                 />
               ) : null}
             </div>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -259,6 +262,7 @@ export default function AccountBudgetListPage() {
               <Plus size={16} />
               Add Account Budget
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -377,10 +381,10 @@ export default function AccountBudgetListPage() {
           <table className="cg-table cg-table--legacy lv-table enr-table">
             <thead>
               <tr>
-                <th className="is-center">View</th>
-                <th className="is-center">Edit</th>
-                <th className="is-center">Active</th>
                 <th className="is-center">S.No</th>
+                <th className="is-center">View</th>
+                {canEdit ? <th className="is-center">Edit</th> : null}
+                {canCancel ? <th className="is-center">Active</th> : null}
                 <th>Budget</th>
                 <th>Financial Year</th>
                 <th>Account</th>
@@ -410,6 +414,7 @@ export default function AccountBudgetListPage() {
                 records.map((record, index) => {
                   return (
                     <tr key={record.budgetId} className="cg-table-row">
+                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
                       <td className="is-center">
                         <button
                           type="button"
@@ -421,6 +426,7 @@ export default function AccountBudgetListPage() {
                           <Eye size={14} />
                         </button>
                       </td>
+                      {canEdit ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -437,6 +443,8 @@ export default function AccountBudgetListPage() {
                           <Pencil size={14} />
                         </button>
                       </td>
+                      ) : null}
+                      {canCancel ? (
                       <td className="is-center">
                         <button
                           type="button"
@@ -448,7 +456,7 @@ export default function AccountBudgetListPage() {
                           <Power size={14} />
                         </button>
                       </td>
-                      <td className="is-center">{(safePage - 1) * pageSize + index + 1}</td>
+                      ) : null}
                       <td>
                         <div className="enr-stack">
                           <span className="enr-stack-title">{record.budgetName}</span>

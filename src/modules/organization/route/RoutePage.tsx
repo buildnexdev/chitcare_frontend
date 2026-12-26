@@ -325,7 +325,8 @@ export default function RoutePage() {
           <table className="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>Route Code</th>
+                <th className="is-center">S.No</th>
+                  <th>Route Code</th>
                 <th>Route Name</th>
                 <th>Branch</th>
                 <th>Route Type</th>
@@ -340,18 +341,19 @@ export default function RoutePage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted py-4">
+                  <td colSpan={11} className="text-center text-muted py-4">
                     <div className="ui-inline-loader ui-inline-loader--compact" role="status" aria-label="Loading"><span className="ui-loading-spinner-ring" aria-hidden="true" /><span>Loading…</span></div></td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted py-4">
+                  <td colSpan={11} className="text-center text-muted py-4">
                     No routes found. Click Add Route to create one.
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
+                records.map((record, index) => (
                   <tr key={record.routeId}>
+                      <td className="is-center">{index + 1}</td>
                     <td className="fw-semibold">{record.routeCode}</td>
                     <td>{record.routeName}</td>
                     <td>

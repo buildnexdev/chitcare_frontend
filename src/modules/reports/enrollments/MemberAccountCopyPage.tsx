@@ -417,7 +417,8 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                 <table className="table rpt-table align-middle">
                   <thead>
                     <tr>
-                      {(installmentWise ? installmentColumns : receiptColumns).map((col) => (
+                      <th className="is-center">S.No</th>
+                  {(installmentWise ? installmentColumns : receiptColumns).map((col) => (
                         <th
                           key={col.header}
                           className={col.align === 'right' ? 'text-end' : undefined}
@@ -429,7 +430,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                   </thead>
                   <tbody>
                     <ReportTableState
-                      colSpan={installmentWise ? 13 : 14}
+                      colSpan={(installmentWise ? 13 : 14) + 1}
                       loading={false}
                       empty={receipts.length === 0}
                       emptyText="No receipts found."
@@ -437,6 +438,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                     {installmentWise
                       ? receipts.map((row, idx) => (
                           <tr key={`${row.receiptNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td>{formatDate(row.date)}</td>
                             <td>{row.trNo || '—'}</td>
                             <td className="fw-semibold">{row.receiptNo}</td>
@@ -569,7 +571,8 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Payment Date</th>
+                          <th className="is-center">S.No</th>
+                  <th>Payment Date</th>
                           <th>Pymt Series</th>
                           <th>Pymt No</th>
                           <th className="text-end">Pymt Amt</th>
@@ -581,6 +584,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
                       <tbody>
                         {result?.paymentPosition.map((row, idx) => (
                           <tr key={`${row.pymtNo}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td>{formatDate(row.paymentDate)}</td>
                             <td>{row.pymtSeries}</td>
                             <td>{row.pymtNo}</td>

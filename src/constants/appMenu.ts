@@ -1318,23 +1318,13 @@ export const appMenu: AppMenuSection[] = [
     id: 'security',
     label: 'Security',
     children: [
-      {
-        label: 'Roles',
-        children: [
-          pathLeaf('/user-access/role-management/add', 'Roles Entry', 'role'),
-          pathLeaf('/user-access/role-management', 'Roles Entry List', 'role'),
-          pathLeaf('/user-access/user-access-control', 'Role Permission Entry', 'userAccessControl'),
-          pathLeaf('/user-access/user-creation/add', 'User Creation', 'userManagement'),
-          pathLeaf('/user-access/user-creation', 'User Creation List', 'userManagement'),
-        ],
-      },
-      {
-        label: 'Users',
-        children: [
-          pathLeaf('/user-access/login-history', 'Login History', 'loginHistory'),
-          pathLeaf('/user-access/audit-logs', 'Audit Logs', 'auditLogs'),
-        ],
-      },
+      pathLeaf('/user-access/role-management/add', 'Role Entry', 'role'),
+      pathLeaf('/user-access/role-management', 'Role', 'role'),
+      pathLeaf('/user-access/user-access-control', 'Role Permission', 'userAccessControl'),
+      pathLeaf('/user-access/user-creation/add', 'User Creation Entry', 'userManagement'),
+      pathLeaf('/user-access/user-creation', 'User Creation', 'userManagement'),
+      pathLeaf('/user-access/login-history', 'Login History', 'loginHistory'),
+      pathLeaf('/user-access/audit-logs', 'Audit History', 'auditLogs'),
     ],
   },
   {

@@ -171,7 +171,7 @@ export default function VerticalBalanceSheetPage() {
               <table className="table rpt-table">
                 <tbody>
                   <ReportTableState
-                    colSpan={1}
+                    colSpan={2}
                     loading={loading}
                     empty={sections.length === 0}
                     emptyText="No balances found as on the selected date."
@@ -203,13 +203,15 @@ export default function VerticalBalanceSheetPage() {
                     <table className="table rpt-table align-middle">
                       <thead>
                         <tr>
-                          <th>Particulars</th>
+                          <th className="is-center">S.No</th>
+                  <th>Particulars</th>
                           <th className="text-end">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
                         {section.lines.map((line, idx) => (
                           <tr key={`${section.title}-${line.name}-${idx}`}>
+                      <td className="is-center">{idx + 1}</td>
                             <td className="fst-italic">{line.name}</td>
                             <td className="text-end">{money(line.amount)}</td>
                           </tr>

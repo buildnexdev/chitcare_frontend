@@ -486,7 +486,8 @@ export default function GroupAccountStatementPage() {
                 <table className="cg-table enr-table lv-table">
                   <thead>
                     <tr>
-                      <th className="is-center">Inst</th>
+                      <th className="is-center">S.No</th>
+                  <th className="is-center">Inst</th>
                       <th>Due Date</th>
                       <th>Auction Date</th>
                       <th>Prized Subscriber</th>
@@ -504,16 +505,17 @@ export default function GroupAccountStatementPage() {
                   <tbody>
                     {installments.length === 0 ? (
                       <tr>
-                        <td colSpan={13} className="cg-table-state">
+                        <td colSpan={14} className="cg-table-state">
                           Group duration is not configured.
                         </td>
                       </tr>
                     ) : (
-                      installments.map((row) => (
+                      installments.map((row, index) => (
                         <tr
                           key={row.installmentNo}
                           className={row.status === 'Due' ? 'gas-row-due' : undefined}
                         >
+                      <td className="is-center">{index + 1}</td>
                           <td className="is-center fw-semibold">{row.installmentNo}</td>
                           <td className="is-nowrap">{formatDate(row.dueDate)}</td>
                           <td className="is-nowrap">{formatDate(row.auctionDate)}</td>
@@ -551,7 +553,8 @@ export default function GroupAccountStatementPage() {
                   {installments.length > 0 ? (
                     <tfoot>
                       <tr>
-                        <td colSpan={4}>Total</td>
+                        <td></td>
+                    <td colSpan={5}>Total</td>
                         <td className="is-end">{money(sum(installments, (r) => r.bidAmount))}</td>
                         <td className="is-end">{money(sum(installments, (r) => r.prizeAmount))}</td>
                         <td className="is-end">{money(sum(installments, (r) => r.companyCommission))}</td>
@@ -566,9 +569,9 @@ export default function GroupAccountStatementPage() {
                       </tr>
                       {summary.unallocatedCollection > 0 ? (
                         <tr>
-                          <td colSpan={10}>Collections without installment reference</td>
+                          <td colSpan={11}>Collections without installment reference</td>
                           <td className="is-end">{money(summary.unallocatedCollection)}</td>
-                          <td colSpan={2} />
+                          <td colSpan={3} />
                         </tr>
                       ) : null}
                     </tfoot>
@@ -580,7 +583,8 @@ export default function GroupAccountStatementPage() {
                 <table className="cg-table enr-table lv-table">
                   <thead>
                     <tr>
-                      <th className="is-center">Ticket</th>
+                      <th className="is-center">S.No</th>
+                  <th className="is-center">Ticket</th>
                       <th>Subscriber</th>
                       <th>Mobile</th>
                       <th className="is-end">Subscription</th>
@@ -597,13 +601,14 @@ export default function GroupAccountStatementPage() {
                   <tbody>
                     {subscribers.length === 0 ? (
                       <tr>
-                        <td colSpan={12} className="cg-table-state">
+                        <td colSpan={13} className="cg-table-state">
                           No subscribers match the current filter.
                         </td>
                       </tr>
                     ) : (
-                      subscribers.map((row) => (
+                      subscribers.map((row, index) => (
                         <tr key={row.groupMemberId}>
+                      <td className="is-center">{index + 1}</td>
                           <td className="is-center fw-semibold">{row.ticketNumber || '—'}</td>
                           <td>
                             <div className="enr-stack">
@@ -643,14 +648,15 @@ export default function GroupAccountStatementPage() {
                   {subscribers.length > 0 ? (
                     <tfoot>
                       <tr>
-                        <td colSpan={5}>Total ({subscribers.length})</td>
+                        <td></td>
+                    <td colSpan={6}>Total ({subscribers.length})</td>
                         <td className="is-end">{money(sum(subscribers, (r) => r.demand))}</td>
                         <td className="is-end">{money(sum(subscribers, (r) => r.paid))}</td>
                         <td className={`is-end ${balanceClass(sum(subscribers, (r) => r.balance))}`}>
                           {money(sum(subscribers, (r) => r.balance))}
                         </td>
                         <td className="is-center">{sum(subscribers, (r) => r.receiptCount)}</td>
-                        <td colSpan={3} />
+                        <td colSpan={4} />
                       </tr>
                     </tfoot>
                   ) : null}

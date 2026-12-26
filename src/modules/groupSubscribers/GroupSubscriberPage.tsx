@@ -45,6 +45,7 @@ import '../../styles/chit-group-list.css';
 import '../../styles/enrollment-list.css';
 import '../../styles/list-views.css';
 import '../../styles/subscriber-list.css';
+import { useListPermissions } from '../../permissions/useListPermissions';
 
 const LIST_PATH = '/chit-group/group-subscribers';
 const VIEW_MODE_KEY = 'group-subscriber-list-view';
@@ -127,6 +128,7 @@ type RowAction =
  * This function is used to define the GroupSubscriberPage type.
 */
 export default function GroupSubscriberPage() {
+  const { canAdd, canEdit, canCancel } = useListPermissions('/chit-group/group-subscribers');
   const navigate = useNavigate();
   const [groups, setGroups] = useState<ChitGroupListRecord[]>([]);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -520,8 +522,12 @@ export default function GroupSubscriberPage() {
         onClick: () => void runRowAction(record, 'withdraw'),
       },
     ];
-    return items.map((item) => (
-      <button
+    return items.filter((item) => {
+      if (item.key === 'view') return true;
+      if (item.key === 'withdraw') return canCancel;
+      return canEdit;
+    }).map((item) => (
+            <button
         key={item.key}
         type="button"
         className={btn(item.tone)}
@@ -649,6 +655,7 @@ export default function GroupSubscriberPage() {
               <Download size={15} />
               <span>Export</span>
             </button>
+            {canAdd ? (
             <button
               type="button"
               className="cg-list-add-btn"
@@ -661,6 +668,7 @@ export default function GroupSubscriberPage() {
               <Plus size={16} />
               Add Subscriber
             </button>
+            ) : null}
           </div>
         </header>
 
@@ -865,15 +873,15 @@ export default function GroupSubscriberPage() {
             <table className="cg-table cg-table--legacy lv-table enr-table">
               <thead>
                 <tr>
-                  <th className="is-center">View</th>
-                  <th className="is-center">Edit</th>
-                  <th className="is-center">Ticket</th>
-                  <th className="is-center">Agent</th>
-                  <th className="is-center">Guarantor</th>
-                  <th className="is-center">KYC</th>
-                  <th className="is-center">Approve</th>
-                  <th className="is-center">Withdraw</th>
                   <th className="is-center">S.No</th>
+                  <th className="is-center">View</th>
+                  {canEdit ? <th className="is-center">Edit</th> : null}
+                  {canEdit ? <th className="is-center">Ticket</th> : null}
+                  {canEdit ? <th className="is-center">Agent</th> : null}
+                  {canEdit ? <th className="is-center">Guarantor</th> : null}
+                  {canEdit ? <th className="is-center">KYC</th> : null}
+                  {canEdit ? <th className="is-center">Approve</th> : null}
+                  {canCancel ? <th className="is-center">Withdraw</th> : null}
                   <th>Ticket</th>
                   <th>Subscriber</th>
                   <th>Mobile</th>
@@ -911,6 +919,7 @@ export default function GroupSubscriberPage() {
                       record.memberStatus === 'Active';
                     return (
                       <tr key={record.groupMemberId} className="cg-table-row">
+                        <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
                         <td className="is-center">
                           <button
                             type="button"
@@ -922,6 +931,7 @@ export default function GroupSubscriberPage() {
                             <Eye size={14} />
                           </button>
                         </td>
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -934,6 +944,8 @@ export default function GroupSubscriberPage() {
                             <Pencil size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -945,6 +957,8 @@ export default function GroupSubscriberPage() {
                             <Ticket size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -956,6 +970,8 @@ export default function GroupSubscriberPage() {
                             <UserCog size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -967,6 +983,8 @@ export default function GroupSubscriberPage() {
                             <Users size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -978,6 +996,8 @@ export default function GroupSubscriberPage() {
                             <ShieldCheck size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canEdit ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -989,6 +1009,8 @@ export default function GroupSubscriberPage() {
                             <CheckCircle2 size={14} />
                           </button>
                         </td>
+                        ) : null}
+                        {canCancel ? (
                         <td className="is-center">
                           <button
                             type="button"
@@ -1000,7 +1022,7 @@ export default function GroupSubscriberPage() {
                             <UserMinus size={14} />
                           </button>
                         </td>
-                        <td className="is-center">{(page - 1) * pageSize + index + 1}</td>
+                        ) : null}
                         <td className="fw-semibold">{record.ticketNumber || '—'}</td>
                         <td>
                           <div className="enr-stack">

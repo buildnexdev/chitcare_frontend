@@ -3133,6 +3133,13 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "36501285c29f080aa4a66e7d31584ff6a22e7b65dad8cf5223d7e1ac752b95ff"
  ],
  [
+  "DELETE",
+  "/api/access-users/:userId",
+  "DeleteAccessUserToken",
+  "DeleteAccessUserKey",
+  "e3a1f358f04966968163f34f3a82c4173cdc87cc7a1b6b32542254a2fec3541c"
+ ],
+ [
   "POST",
   "/api/access-users/:userId/reset-password",
   "AddAccessUserResetPasswordToken",

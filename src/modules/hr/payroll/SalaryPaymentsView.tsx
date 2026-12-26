@@ -7,6 +7,7 @@
 import { Banknote, Receipt, RotateCcw, Search, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../../../permissions/PermissionContext';
 import { PageHeader, showNotification } from '../../../components/ui';
 import { getApiMessage } from '../../../services/apiEnvelope';
 import { PAYMENT_MODES, payrollApi, type PaymentsResult, type SalaryLine } from '../../../services/payrollService';
@@ -45,6 +46,8 @@ type StatusFilter = '' | 'Paid' | 'Unpaid';
 */
 export default function SalaryPaymentsView({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canSave = can('/hr/payroll/salary-payment', 'add') || can('/hr/payroll/salary-payment', 'edit');
   const { branches, departments } = useAttendanceLookups();
   const isPay = mode === 'pay';
 
@@ -271,10 +274,12 @@ export default function SalaryPaymentsView({ mode }: { mode: Mode }) {
               <strong>{selected.size}</strong> selected · {money(selectedAmount)}
             </span>
             {isPay ? (
+              canSave ? (
               <button type="button" className="btn btn-success rpt-btn" onClick={openPay}>
                 <Wallet size={15} />
                 Pay Selected
               </button>
+              ) : null
             ) : (
               <button type="button" className="btn btn-outline-danger rpt-btn" onClick={() => void revert()}>
                 <RotateCcw size={15} />
@@ -288,7 +293,8 @@ export default function SalaryPaymentsView({ mode }: { mode: Mode }) {
           <table className="table rpt-table align-middle text-nowrap">
             <thead>
               <tr>
-                <th style={{ width: 34 }}>
+                <th className="is-center">S.No</th>
+                  <th style={{ width: 34 }}>
                   <input type="checkbox" className="form-check-input" aria-label="Select all" checked={allSelected} disabled={selectable.length === 0} onChange={toggleAll} />
                 </th>
                 <th>Month</th>
@@ -303,10 +309,11 @@ export default function SalaryPaymentsView({ mode }: { mode: Mode }) {
               </tr>
             </thead>
             <tbody>
-              <ReportTableState colSpan={10} loading={loading} empty={rows.length === 0} emptyText={isPay ? 'No pending salaries. Process salary first.' : 'No payments found.'} />
+              <ReportTableState colSpan={11} loading={loading} empty={rows.length === 0} emptyText={isPay ? 'No pending salaries. Process salary first.' : 'No payments found.'} />
               {!loading
-                ? rows.map((row) => (
+                ? rows.map((row, index) => (
                     <tr key={row.lineID} className={selected.has(row.lineID) ? 'is-selected' : undefined}>
+                      <td className="is-center">{index + 1}</td>
                       <td>
                         {showCheckbox(row) ? (
                           <input type="checkbox" className="form-check-input" aria-label={`Select ${row.fullName ?? 'employee'}`} checked={selected.has(row.lineID)} onChange={() => toggle(row.lineID)} />

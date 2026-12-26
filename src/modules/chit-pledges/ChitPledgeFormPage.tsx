@@ -640,6 +640,7 @@ export default function ChitPledgeFormPage() {
                   <table className="rc-surety-table">
                     <thead>
                       <tr>
+                        <th className="is-center">S.No</th>
                         <th>Operations</th>
                         <th>Pledge Date</th>
                         <th>Holder Name</th>
@@ -651,7 +652,7 @@ export default function ChitPledgeFormPage() {
                     <tbody>
                       {!values.lines.length ? (
                         <tr className={linesError ? 'rc-line-error' : undefined}>
-                          <td colSpan={6} className="cg-table-state">
+                          <td colSpan={7} className="cg-table-state">
                             No pledges added yet.
                           </td>
                         </tr>
@@ -668,6 +669,7 @@ export default function ChitPledgeFormPage() {
                               key={`${row.holderName}-${index}`}
                               className={editIndex === index ? 'table-active' : undefined}
                             >
+                              <td className="is-center">{index + 1}</td>
                               <td>
                                 <button
                                   type="button"
@@ -721,7 +723,7 @@ export default function ChitPledgeFormPage() {
                     {values.lines.length > 1 ? (
                       <tfoot>
                         <tr>
-                          <th colSpan={4}>Total</th>
+                          <th colSpan={5}>Total</th>
                           <th className="is-num">{money(totalValue)}</th>
                           <th />
                         </tr>

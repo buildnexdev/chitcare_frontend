@@ -1146,6 +1146,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                             <tr>
                               {classicDailyLike ? (
                                 <>
+                                  <th className="is-center">S.No</th>
                                   <th>Group</th>
                                   <th>Chit No</th>
                                   <th>A.Date</th>
@@ -1154,6 +1155,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                                 </>
                               ) : (
                                 <>
+                                  <th className="is-center">S.No</th>
                                   <th>No</th>
                                   <th>A.Date</th>
                                   <th>Month</th>
@@ -1168,14 +1170,14 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                           <tbody>
                             {loadingPreview ? (
                               <tr>
-                                <td colSpan={classicDailyLike ? 5 : 7} className="cg-table-state">Loading…</td>
+                                <td colSpan={classicDailyLike ? 6 : 8} className="cg-table-state">Loading…</td>
                               </tr>
                             ) : installments.length === 0 ? (
                               <tr>
-                                <td colSpan={classicDailyLike ? 5 : 7} className="cg-table-state">No installments loaded</td>
+                                <td colSpan={classicDailyLike ? 6 : 8} className="cg-table-state">No installments loaded</td>
                               </tr>
                             ) : (
-                              installments.map((row) => {
+                              installments.map((row, index) => {
                                 const inRange =
                                   values.installmentFrom &&
                                   values.installmentTo &&
@@ -1183,6 +1185,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                                   row.instNo <= Number(values.installmentTo);
                                 return (
                                   <tr key={row.instNo} className={inRange ? 'rc-inst-selected' : undefined}>
+                                    <td className="is-center">{index + 1}</td>
                                     {classicDailyLike ? (
                                       <>
                                         <td>{previewGroupCode || values.chitGroupName || '—'}</td>
@@ -1833,6 +1836,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                       <table className="cg-table cg-table--legacy enr-table">
                         <thead>
                           <tr>
+                            <th className="is-center">S.No</th>
                             <th>No</th>
                             <th>Month</th>
                             <th className="is-num">Amount</th>
@@ -1843,14 +1847,14 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                         <tbody>
                           {loadingPreview ? (
                             <tr>
-                              <td colSpan={5} className="cg-table-state">Loading…</td>
+                              <td colSpan={6} className="cg-table-state">Loading…</td>
                             </tr>
                           ) : installments.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="cg-table-state">No installments loaded</td>
+                              <td colSpan={6} className="cg-table-state">No installments loaded</td>
                             </tr>
                           ) : (
-                            installments.map((row) => {
+                            installments.map((row, index) => {
                               const inRange =
                                 values.installmentFrom &&
                                 values.installmentTo &&
@@ -1862,6 +1866,7 @@ export default function MemberReceiptFormPage({ receiptType = 'Member' }: Props)
                                   className={inRange ? 'rc-inst-selected' : undefined}
                                   title={`Auction: ${row.auctionDate || '—'} · Dividend ₹${money(row.dividend)}`}
                                 >
+                                  <td className="is-center">{index + 1}</td>
                                   <td>{row.instNo}</td>
                                   <td>{row.monthLabel}</td>
                                   <td className="is-num">{money(row.amount)}</td>

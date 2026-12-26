@@ -42,6 +42,7 @@ import {
 } from '../../services/chitGroupService';
 import '../../styles/chit-group-entry.css';
 import EntryUniqueCode, { useEntryUniqueCode } from '../../components/layout/EntryUniqueCode';
+import { useEntryPermission } from '../../permissions/useEntryPermission';
 
 const LIST_PATH = '/masters/chit-group-management';
 const BRANCH_KEY = 'chitsolution-active-branch-id';
@@ -422,6 +423,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
   const navigate = useNavigate();
   const readOnly = mode === 'view';
   const isEdit = mode === 'edit' || mode === 'view';
+  const { canSave } = useEntryPermission(mode === 'edit');
 
   const [detail, setDetail] = useState<ChitGroupDetail | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(isEdit);
@@ -1042,7 +1044,7 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                   <span className="cg-entry-check-text">Send Whatsapps to Customer</span>
                 </label>
                 <div className="cg-entry-buttons">
-                  {readOnly ? null : (
+                  {readOnly || !canSave ? null : (
                     <button
                       type="button"
                       className="cg-entry-save"
