@@ -11,6 +11,7 @@ import {
   ChevronDown,
   CircleHelp,
   Clock3,
+  Inbox,
   KeyRound,
   LogOut,
   Menu,
@@ -341,6 +342,12 @@ export default function Header({
       </div>
 
       <div className="header-right">
+        <Link to="/masters/website-enquiries" className="header-help-btn" title="Website enquiries">
+          <span className="header-help-icon header-icon-anim is-help" aria-hidden="true">
+            <Inbox size={13} />
+          </span>
+          Enquiry
+        </Link>
         <div className="header-help-wrap" ref={helpRef}>
           <button
             type="button"

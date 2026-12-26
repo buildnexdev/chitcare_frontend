@@ -44,6 +44,7 @@ export type ChitGroupListRecord = {
   chitDurationMonths: number | null;
   hasTransactions: boolean;
   remarks?: string | null;
+  showOnWebsite?: boolean;
 };
 
 /*
@@ -624,6 +625,11 @@ export const chitGroupApi = {
       .then((response) =>
         unwrapApiData<{ groupId: number; groupStatus: ChitGroupStatus }>(response.data)
       ),
+
+  setWebsiteVisibility: (groupId: number, showOnWebsite: boolean) =>
+    api
+      .patch(`/chit-groups/${groupId}/website`, { showOnWebsite })
+      .then((response) => unwrapApiData<{ groupId: number; showOnWebsite: boolean }>(response.data)),
 
   remove: (groupId: number) =>
     api

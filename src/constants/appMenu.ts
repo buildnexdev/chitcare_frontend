@@ -1225,6 +1225,7 @@ export const appMenu: AppMenuSection[] = [
         children: [
           pathLeaf('/masters/chit-group-management/add', 'Chit Group Entry', 'chitGroupCreate'),
           pathLeaf('/masters/chit-group-management', 'Chit Group Entry List', 'chitGroup'),
+          pathLeaf('/masters/website-enquiries', 'Enquiry', 'chitGroup'),
           pathLeaf('/masters/member-management/add', 'Member Registration', 'customer'),
           pathLeaf('/masters/member-management', 'Member Registration List', 'customer'),
           pathLeaf('/masters/members/enrolment-entry', 'Enrolment Entry', 'enrollment'),

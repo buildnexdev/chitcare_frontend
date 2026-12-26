@@ -70,6 +70,7 @@ import RoutePage from '../modules/organization/route/RoutePage';
 import AddRoutePage from '../modules/organization/route/addRoute/AddRoutePage';
 import BranchSettingsPage from '../modules/organization/branchSettings/BranchSettingsPage';
 import ChitGroupPage from '../modules/chit-groups/ChitGroupPage';
+import WebsiteEnquiryListPage from '../modules/website-enquiries/WebsiteEnquiryListPage';
 import AddChitGroupPage from '../modules/chit-groups/addChitGroup/AddChitGroupPage';
 import EditChitGroupPage from '../modules/chit-groups/editChitGroup/EditChitGroupPage';
 import ViewChitGroupPage from '../modules/chit-groups/viewChitGroup/ViewChitGroupPage';
@@ -401,6 +402,7 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/masters/members/self-chit-entry-list',
   '/masters/chit-group-management',
   '/masters/chit-group-management/add',
+  '/masters/website-enquiries',
   '/chit-group/pso-information',
   '/chit-group/fdr-information',
   '/chit-group/group-commencement',
@@ -1119,6 +1121,7 @@ export default function AppRoutes() {
         <Route path="/masters/members/self-chit-entry/:id/view" element={<ViewSelfChitPage />} />
         <Route path="/masters/members/self-chit-entry-list" element={<SelfChitListPage />} />
 
+        <Route path="/masters/website-enquiries" element={<WebsiteEnquiryListPage />} />
         <Route path="/masters/chit-group-management" element={<ChitGroupPage />} />
         <Route path="/masters/chit-group-management/add" element={<AddChitGroupPage />} />
         <Route path="/masters/chit-group-management/:id/edit" element={<EditChitGroupPage />} />

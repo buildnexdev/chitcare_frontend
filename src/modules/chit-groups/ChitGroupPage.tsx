@@ -307,6 +307,8 @@ export default function ChitGroupPage() {
     return enriched.filter((row) => row.series.toLowerCase().includes(series));
   }, [enriched, applied.series]);
 
+  const tableColSpan =
+    10 + (canEdit ? 1 : 0) + (canCancel ? 1 : 0) + (canDelete ? 1 : 0);
   const totalPages = Math.max(1, Math.ceil(total / Math.max(pageSize, 1)));
   const safePage = Math.min(Math.max(page, 1), totalPages);
   const listTitle =
@@ -397,6 +399,22 @@ export default function ChitGroupPage() {
       );
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const toggleWebsite = async (record: ChitGroupListRecord) => {
+    const next = !record.showOnWebsite;
+    try {
+      await chitGroupApi.setWebsiteVisibility(record.groupId, next);
+      setRecords((prev) =>
+        prev.map((item) => (item.groupId === record.groupId ? { ...item, showOnWebsite: next } : item))
+      );
+      notifySuccess(
+        'Website',
+        next ? `"${record.groupName}" will show on the website.` : `"${record.groupName}" is hidden from the website.`
+      );
+    } catch (err: unknown) {
+      notifyError('Website', apiErrorMessage(err, 'Unable to update website visibility.'));
     }
   };
 
@@ -543,6 +561,7 @@ export default function ChitGroupPage() {
                 {canCancel ? <th className="is-center">Close</th> : null}
                 {canDelete ? <th className="is-center">Delete</th> : null}
                 <th>Group</th>
+                <th className="is-center">Website</th>
                 <th className="is-center">Members</th>
                 <th>Series</th>
                 <th>Comm Date</th>
@@ -555,13 +574,13 @@ export default function ChitGroupPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={12} className="cg-table-state">
+                  <td colSpan={tableColSpan} className="cg-table-state">
                     <LoadingSpinner label="Loading chit groups…" size="sm" />
                   </td>
                 </tr>
               ) : visibleRows.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={12} className="cg-table-state">
+                  <td colSpan={tableColSpan} className="cg-table-state">
                     No chit groups found for the selected filters.
                   </td>
                 </tr>
@@ -612,7 +631,22 @@ export default function ChitGroupPage() {
                     <td>
                       <span className="cg-group-name">{row.groupName}</span>
                     </td>
-                    <td className="is-center">{row.numberOfMembers}</td>
+                    <td className="is-center">
+                      <button
+                        type="button"
+                        className={`cg-web-switch${row.showOnWebsite ? ' is-on' : ''}`}
+                        role="switch"
+                        aria-checked={Boolean(row.showOnWebsite)}
+                        title={row.showOnWebsite ? 'Hide from website' : 'Show on website'}
+                        aria-label={`Show ${row.groupName} on website`}
+                        onClick={() => void toggleWebsite(row)}
+                      >
+                        <span>{row.showOnWebsite ? 'On' : 'Off'}</span>
+                      </button>
+                    </td>
+                    <td className="is-center">
+                      {row.enrolledMembers}/{row.numberOfMembers}
+                    </td>
                     <td>{row.series}</td>
                     <td>{formatDate(row.groupStartDate)}</td>
                     <td>{formatDate(row.groupEndDate)}</td>
