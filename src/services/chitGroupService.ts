@@ -257,7 +257,6 @@ const emptyMeta = (): Required<ChitGroupMeta> => ({
   fdrRateOfInterest: '',
   fdrBankName: '',
   sendSms: false,
-  showOnWebsite: false,
 });
 
 /*
@@ -341,6 +340,7 @@ export const emptyChitGroupForm = (): ChitGroupFormValues => ({
   assignedAgentId: '',
   remarks: '',
   supportingDocuments: '',
+  showOnWebsite: false,
   ...emptyMeta(),
 });
 
