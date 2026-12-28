@@ -1035,6 +1035,16 @@ export default function ChitGroupFormPage({ mode, groupId }: ChitGroupFormPagePr
                 <label className="cg-entry-check cg-entry-whatsapp">
                   <input
                     type="checkbox"
+                    checked={Boolean(values.showOnWebsite)}
+                    disabled={readOnly}
+                    onChange={(event) => void setFieldValue('showOnWebsite', event.target.checked)}
+                  />
+                  <span className="cg-entry-switch" aria-hidden="true" />
+                  <span className="cg-entry-check-text">Show on website</span>
+                </label>
+                <label className="cg-entry-check cg-entry-whatsapp">
+                  <input
+                    type="checkbox"
                     checked={Boolean(values.sendSms)}
                     disabled={readOnly}
                     onChange={(event) => void setFieldValue('sendSms', event.target.checked)}

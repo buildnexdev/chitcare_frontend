@@ -904,18 +904,27 @@
 
 .cg-web-switch {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  height: 24px;
-  padding: 0 8px;
+  gap: 2px;
+  min-width: 72px;
+  padding: 4px 8px;
   border: 1px solid #94a3b8;
-  border-radius: 999px;
+  border-radius: 10px;
   background: #e2e8f0;
   color: #475569;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.cg-web-switch-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: inherit;
 }
 
 .cg-web-switch.is-on {

@@ -185,6 +185,7 @@ export type ChitGroupFormValues = {
   fdrRateOfInterest: string;
   fdrBankName: string;
   sendSms: boolean;
+  showOnWebsite: boolean;
 };
 
 const META_START = '---CHIT_GROUP_META---';
@@ -256,6 +257,7 @@ const emptyMeta = (): Required<ChitGroupMeta> => ({
   fdrRateOfInterest: '',
   fdrBankName: '',
   sendSms: false,
+  showOnWebsite: false,
 });
 
 /*
@@ -420,6 +422,7 @@ export const detailToChitGroupForm = (detail: ChitGroupDetail): ChitGroupFormVal
     remarks: notes,
     supportingDocuments: detail.supportingDocuments ?? '',
     ...meta,
+    showOnWebsite: Boolean(detail.showOnWebsite),
   };
 };
 
@@ -505,6 +508,7 @@ export const buildChitGroupPayload = (values: ChitGroupFormValues) => ({
     fdrBankName: values.fdrBankName,
     sendSms: values.sendSms,
   }),
+  showOnWebsite: Boolean(values.showOnWebsite),
   groupManagerId: values.groupManagerId ? Number(values.groupManagerId) : null,
   assignedAgentId: values.assignedAgentId ? Number(values.assignedAgentId) : null,
   supportingDocuments: values.supportingDocuments || null,

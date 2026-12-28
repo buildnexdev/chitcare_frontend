@@ -642,6 +642,7 @@ export default function ChitGroupPage() {
                         onClick={() => void toggleWebsite(row)}
                       >
                         <span>{row.showOnWebsite ? 'On' : 'Off'}</span>
+                        <span className="cg-web-switch-label">Show on website</span>
                       </button>
                     </td>
                     <td className="is-center">
