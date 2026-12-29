@@ -16,17 +16,14 @@ import {
 } from '../../../services/enrollmentReportService';
 import { resolveBackNavigation } from '../../../utils/backNavigation';
 import '../../../styles/employee-list.css';
+import '../../../styles/member-account-copy.css';
 import { exportReportExcel, sendReportWhatsApp, exportReportPdf, type ReportExportInput } from './reportExport';
 import {
   formatDate,
   money,
   ReportActions,
   ReportCard,
-  ReportDetails,
   ReportPlaceholder,
-  ReportSignatures,
-  ReportStat,
-  ReportTableState,
   ReportToggle,
   todayIso,
 } from './reportShared';
@@ -95,6 +92,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   const [auctionParticulars, setAuctionParticulars] = useState(true);
   const [dueInformation, setDueInformation] = useState(true);
   const [paymentPosition, setPaymentPosition] = useState(true);
+  const [copyFormat, setCopyFormat] = useState('Format-1');
   const [result, setResult] = useState<MemberAccountCopyResult | null>(null);
   const [generated, setGenerated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -162,7 +160,6 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
   const header = result?.header;
   const receipts = result?.receipts ?? [];
   const totalReceived = receipts.reduce((sum, row) => sum + Number(row.rectTotal || 0), 0);
-  const totalDividend = receipts.reduce((sum, row) => sum + Number(row.dividend || 0), 0);
   const title = installmentWise ? 'Member Account Copy (Inst No Wise)' : 'Member Account Copy';
 
   const exportInput = (): ReportExportInput => ({
@@ -284,6 +281,13 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
             />
           </div>
           <div className="col-lg-3 col-md-6">
+            <label className="form-label small mb-1">Format</label>
+            <select className="form-select" value={copyFormat} onChange={(e) => setCopyFormat(e.target.value)}>
+              <option value="Format-1">Format-1</option>
+              <option value="Payment Position">Payment Position</option>
+            </select>
+          </div>
+          <div className="col-lg-3 col-md-6">
             <label className="form-label small mb-1">Upto Date</label>
             <input
               type="date"
@@ -343,16 +347,7 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
       </ReportCard>
 
       {generated ? (
-        <ReportCard
-          title={installmentWise ? 'Account Copy — Installment Wise' : 'Account Copy — Receipt Wise'}
-          subtitle={
-            <>
-              Branch <strong>{branchName || '—'}</strong> · Upto{' '}
-              <strong>{allReceipts ? 'All receipts' : formatDate(uptoDate)}</strong>
-            </>
-          }
-          icon={installmentWise ? ListOrdered : FileText}
-        >
+        <div className="mac-sheet">
           {loading ? (
             <div className="ui-inline-loader" role="status" aria-label="Loading">
               <span className="ui-loading-spinner-ring" aria-hidden="true" />
@@ -365,245 +360,271 @@ export default function MemberAccountCopyPage({ mode = 'receipt' }: Props) {
             </div>
           ) : (
             <>
-              <div className="rpt-stats">
-                <ReportStat label="Chit Value" value={money(header.groupValue)} />
-                <ReportStat label="Paid Up To" value={header.paidUpTo} tone="primary" />
-                <ReportStat label="Total Received" value={money(totalReceived)} tone="success" />
-                <ReportStat label="Total Dividend" value={money(totalDividend)} />
-                <ReportStat
-                  label={`Balance (${header.balanceSide || '—'})`}
-                  value={money(Math.abs(header.balance))}
-                  tone="warning"
-                />
+              <div className="mac-title">ACCOUNT COPY</div>
+              <div className="mac-head">
+                <div className="mac-id">
+                  <p>
+                    <span>Name</span> : <b>{header.subscriberName}</b>
+                  </p>
+                  <p>
+                    <span>S/O</span> : {header.fatherSpouseName || '—'}
+                  </p>
+                  <p>
+                    <span>Code</span> : {header.memberCode || '—'}
+                  </p>
+                  <p className="mac-addr">{header.address || '—'}</p>
+                  <p>
+                    <span>Cell</span> : {header.mobile || '—'}
+                  </p>
+                  <p>
+                    <span>Agent Name</span> : {header.agentName || '—'}
+                    {header.agentCode ? ` (${header.agentCode})` : ''}
+                  </p>
+                </div>
+                <div className="mac-photo">No Image Available</div>
+                <div className="mac-meta">
+                  <p>
+                    <span>Chit Reference</span> : {header.chitReference}
+                  </p>
+                  <p>
+                    <span>Group Value</span> : {money(header.groupValue)}
+                  </p>
+                  <p>
+                    <span>No Of Installments</span> : {header.noOfInstallments}
+                  </p>
+                  <p>
+                    <span>Bye Law No</span> : {header.byeLawNo || '—'}
+                  </p>
+                  <p>
+                    <span>Bye Law Date</span> : {formatDate(header.byeLawDate)}
+                  </p>
+                  <p>
+                    <span>Commencement</span> : {formatDate(header.commencement)}
+                  </p>
+                  <p>
+                    <span>Closing Date</span> : {formatDate(header.closingDate)}
+                  </p>
+                  <p>
+                    <span>Balance</span> : {money(Math.abs(header.balance))} {header.balanceSide}
+                  </p>
+                </div>
+                <div className="mac-meta">
+                  <p>
+                    <span>Enrol Date</span> : {formatDate(header.enrolDate)}
+                  </p>
+                  <p>
+                    <span>L.P.Date</span> : {formatDate(header.lpDate)}
+                  </p>
+                  <p>
+                    <span>Paid Up To</span> : {header.paidUpTo}
+                  </p>
+                  <p>
+                    <span>Position</span> : {header.position}
+                  </p>
+                  <p>
+                    <span>Amt To be Paid</span> : {money(header.amtToBePaid ?? totalReceived + Math.max(header.balance, 0))}
+                  </p>
+                  <p>
+                    <span>Paid Amount</span> : {money(header.paidAmount ?? totalReceived)}
+                  </p>
+                  <p>
+                    <span>Balance Amt</span> : {money(Math.abs(header.balance))}
+                  </p>
+                </div>
               </div>
 
-              <h4 className="rpt-section-title">Subscriber</h4>
-              <ReportDetails
-                items={[
-                  ['Subscriber Name', header.subscriberName],
-                  ['S/o / W/o', header.fatherSpouseName || '—'],
-                  ['Address', header.address || '—'],
-                  ...(header.guarantor
-                    ? ([
-                        [
-                          'Guarantor',
-                          `${header.guarantor.name || '—'}${
-                            header.guarantor.contact ? ` (${header.guarantor.contact})` : ''
-                          }`,
-                        ],
-                      ] as [string, string][])
-                    : []),
-                ]}
-              />
-
-              <h4 className="rpt-section-title">Chit Details</h4>
-              <ReportDetails
-                items={[
-                  ['Chit Reference', header.chitReference],
-                  ['No. of Installments', header.noOfInstallments],
-                  ['Bye-Law No & Date', `${header.byeLawNo || '—'}, ${formatDate(header.byeLawDate)}`],
-                  ['Commencement', formatDate(header.commencement)],
-                  ['Closing Date', formatDate(header.closingDate)],
-                  ['Enrol Date', formatDate(header.enrolDate)],
-                  ['L.P. Date', formatDate(header.lpDate)],
-                  ['Position', header.position],
-                ]}
-              />
-
-              <h4 className="rpt-section-title">
-                {installmentWise ? 'Installments' : 'Receipts'}
-              </h4>
-              <div className="rpt-table-wrap">
-                <table className="table rpt-table align-middle">
+              {guarantor && header.guarantor?.name ? (
+                <table className="mac-table mac-guarantor">
                   <thead>
                     <tr>
-                      <th className="is-center">S.No</th>
-                  {(installmentWise ? installmentColumns : receiptColumns).map((col) => (
-                        <th
-                          key={col.header}
-                          className={col.align === 'right' ? 'text-end' : undefined}
-                        >
-                          {col.header}
-                        </th>
-                      ))}
+                      <th>Guarantor Name</th>
+                      <th>Address</th>
+                      <th>City / Phone</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <ReportTableState
-                      colSpan={(installmentWise ? 13 : 14) + 1}
-                      loading={false}
-                      empty={receipts.length === 0}
-                      emptyText="No receipts found."
-                    />
-                    {installmentWise
-                      ? receipts.map((row, idx) => (
-                          <tr key={`${row.receiptNo}-${idx}`}>
-                      <td className="is-center">{idx + 1}</td>
-                            <td>{formatDate(row.date)}</td>
-                            <td>{row.trNo || '—'}</td>
-                            <td className="fw-semibold">{row.receiptNo}</td>
-                            <td>{row.chequeNo || row.mode || '—'}</td>
-                            <td>{row.monthYear || '—'}</td>
-                            <td className="text-end">{money(row.dividend)}</td>
-                            <td className="text-end">{money(row.instAmt)}</td>
-                            <td className="text-end">{money(row.subAmt)}</td>
-                            <td className="text-end">{money(row.charges)}</td>
-                            <td className="text-end fw-semibold">{money(row.rectTotal)}</td>
-                            <td className="text-end">{money(row.dividendCut ?? 0)}</td>
-                            <td>{row.dSlipNo || '—'}</td>
-                            <td>{formatDate(row.dsDate)}</td>
-                          </tr>
-                        ))
-                      : receipts.map((row, idx) => (
-                          <tr key={`${row.receiptNo}-${idx}`}>
-                            <td>{formatDate(row.date)}</td>
-                            <td className="fw-semibold">{row.receiptNo}</td>
-                            <td>{row.mode}</td>
-                            <td>{row.chequeNo || '—'}</td>
-                            <td>{row.monthYear || '—'}</td>
-                            <td className="text-end">{money(row.dividend)}</td>
-                            <td className="text-end">{money(row.netPayable)}</td>
-                            <td className="text-end">{money(row.instAmt)}</td>
-                            <td className="text-end">{money(row.subAmt)}</td>
-                            <td className="text-end">{money(row.disc)}</td>
-                            <td className="text-end">{money(row.charges)}</td>
-                            <td className="text-end fw-semibold">{money(row.rectTotal)}</td>
-                            <td className="text-end">{money(row.creditOrDue)}</td>
-                            <td>{row.remarks || '—'}</td>
-                          </tr>
-                        ))}
+                    <tr>
+                      <td>{header.guarantor.name}</td>
+                      <td>{header.address || '—'}</td>
+                      <td>{header.guarantor.contact || '—'}</td>
+                    </tr>
                   </tbody>
                 </table>
-              </div>
-
-              {result?.dueInformation || result?.auctionParticulars ? (
-                <div className="row g-3">
-                  {result?.dueInformation ? (
-                    <div className="col-md-6">
-                      <h4 className="rpt-section-title">Due Information</h4>
-                      <div className="rpt-table-wrap">
-                        <table className="rpt-kv-table">
-                          <tbody>
-                            <tr>
-                              <th>Installment No</th>
-                              <td>{result.dueInformation.installmentNo}</td>
-                            </tr>
-                            <tr>
-                              <th>Month</th>
-                              <td>{result.dueInformation.month || '—'}</td>
-                            </tr>
-                            <tr>
-                              <th>Dividend</th>
-                              <td className="text-end">{money(result.dueInformation.dividend)}</td>
-                            </tr>
-                            <tr>
-                              <th>Net Due</th>
-                              <td className="text-end">{money(result.dueInformation.netDue)}</td>
-                            </tr>
-                            <tr>
-                              <th>Total Due</th>
-                              <td className="text-end fw-bold">
-                                {money(result.dueInformation.totalDue)}
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {result?.auctionParticulars ? (
-                    <div className="col-md-6">
-                      <h4 className="rpt-section-title">Auction Particulars</h4>
-                      <div className="rpt-table-wrap">
-                        <table className="rpt-kv-table">
-                          <tbody>
-                            <tr>
-                              <th>Date Of Auction</th>
-                              <td>{formatDate(result.auctionParticulars.dateOfAuction)}</td>
-                            </tr>
-                            <tr>
-                              <th>Chit Amount</th>
-                              <td className="text-end">
-                                {money(result.auctionParticulars.chitAmount)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Less Company Commission</th>
-                              <td className="text-end">
-                                {money(result.auctionParticulars.companyCommission)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Less Dividend to Members</th>
-                              <td className="text-end">
-                                {money(result.auctionParticulars.dividendToMembers)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Bid Payable</th>
-                              <td className="text-end fw-bold">
-                                {money(result.auctionParticulars.bidPayable)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Paid Amount</th>
-                              <td className="text-end">
-                                {money(result.auctionParticulars.paidAmount)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <th>Payment Date</th>
-                              <td>{formatDate(result.auctionParticulars.paymentDate)}</td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
               ) : null}
 
-              {(result?.paymentPosition ?? []).length > 0 ? (
-                <>
-                  <h4 className="rpt-section-title">Bid Payment Details</h4>
-                  <div className="rpt-table-wrap">
-                    <table className="table rpt-table align-middle">
-                      <thead>
-                        <tr>
-                          <th className="is-center">S.No</th>
-                  <th>Payment Date</th>
-                          <th>Pymt Series</th>
-                          <th>Pymt No</th>
-                          <th className="text-end">Pymt Amt</th>
-                          <th>Cheque No</th>
-                          <th>Issued Date</th>
-                          <th>Bank Name</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {result?.paymentPosition.map((row, idx) => (
-                          <tr key={`${row.pymtNo}-${idx}`}>
-                      <td className="is-center">{idx + 1}</td>
-                            <td>{formatDate(row.paymentDate)}</td>
-                            <td>{row.pymtSeries}</td>
-                            <td>{row.pymtNo}</td>
-                            <td className="text-end fw-semibold">{money(row.pymtAmt)}</td>
-                            <td>{row.chequeNo || '—'}</td>
-                            <td>{formatDate(row.issuedDate)}</td>
-                            <td>{row.bankName || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
+              <table className="mac-table mac-receipts">
+                <thead>
+                  <tr>
+                    <th rowSpan={2}>Receipt Date</th>
+                    <th rowSpan={2}>No</th>
+                    <th rowSpan={2}>Mode</th>
+                    <th rowSpan={2}>Cheque No</th>
+                    <th rowSpan={2}>Month &amp; Year</th>
+                    <th rowSpan={2} className="is-end">Dividend</th>
+                    <th rowSpan={2} className="is-end">Net Payable</th>
+                    <th rowSpan={2} className="is-end">Inst Amt</th>
+                    <th colSpan={4}>Receipt Information</th>
+                    <th rowSpan={2} className="is-end">Credit or Due</th>
+                    <th rowSpan={2}>Remarks</th>
+                  </tr>
+                  <tr>
+                    <th className="is-end">Sub.Amt</th>
+                    <th className="is-end">Charges</th>
+                    <th className="is-end">Discount</th>
+                    <th className="is-end">Rect.Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipts.length === 0 ? (
+                    <tr>
+                      <td colSpan={14}>No receipts found.</td>
+                    </tr>
+                  ) : (
+                    receipts.map((row, idx) => (
+                      <tr key={`${row.receiptNo}-${idx}`}>
+                        <td>{formatDate(row.date)}</td>
+                        <td>{row.receiptNo}</td>
+                        <td>{row.mode || '—'}</td>
+                        <td>{row.chequeNo || '—'}</td>
+                        <td>{row.monthYear || '—'}</td>
+                        <td className="is-end">{money(row.dividend)}</td>
+                        <td className="is-end">{money(row.netPayable)}</td>
+                        <td className="is-end">{money(row.instAmt)}</td>
+                        <td className="is-end">{money(row.subAmt)}</td>
+                        <td className="is-end">{money(row.charges)}</td>
+                        <td className="is-end">{money(row.disc)}</td>
+                        <td className="is-end">{money(row.rectTotal)}</td>
+                        <td className="is-end">{money(row.creditOrDue)}</td>
+                        <td>{row.remarks || ''}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={8} className="is-end">
+                      Totals
+                    </td>
+                    <td className="is-end">{money(receipts.reduce((s, r) => s + r.subAmt, 0))}</td>
+                    <td className="is-end">{money(receipts.reduce((s, r) => s + r.charges, 0))}</td>
+                    <td className="is-end">{money(receipts.reduce((s, r) => s + r.disc, 0))}</td>
+                    <td className="is-end">{money(totalReceived)}</td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
+              </table>
+
+              {dueInformation && result?.dueInformation ? (
+                <table className="mac-table mac-due">
+                  <tbody>
+                    <tr>
+                      <th>Due</th>
+                      <td className="is-end">{money(result.dueInformation.netDue)}</td>
+                    </tr>
+                    <tr>
+                      <th>LessAtCr</th>
+                      <td className="is-end">{money(result.dueInformation.lessAtCr)}</td>
+                    </tr>
+                    <tr>
+                      <th>Net Due</th>
+                      <td className="is-end">{money(result.dueInformation.netDue)}</td>
+                    </tr>
+                    <tr>
+                      <th>Interest</th>
+                      <td className="is-end">{money(result.dueInformation.penalty)}</td>
+                    </tr>
+                    <tr>
+                      <th>Total Due</th>
+                      <td className="is-end">
+                        <b>{money(result.dueInformation.totalDue)}</b>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               ) : null}
 
-              <ReportSignatures />
+              {result?.dueInformation ? (
+                <table className="mac-table mac-charges">
+                  <thead>
+                    <tr>
+                      <th>Charges Need to Collect</th>
+                      <th className="is-end">Charge Amt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Inc Charge</td>
+                      <td className="is-end">{money(receipts.reduce((s, r) => s + r.charges, 0))}</td>
+                    </tr>
+                    <tr>
+                      <th>Total</th>
+                      <td className="is-end">
+                        <b>{money(receipts.reduce((s, r) => s + r.charges, 0))}</b>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              ) : null}
+
+              {auctionParticulars && result?.auctionParticulars ? (
+                <table className="mac-table mac-due">
+                  <thead>
+                    <tr>
+                      <th colSpan={2}>Auction Particulars</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th>Date Of Auction</th>
+                      <td>{formatDate(result.auctionParticulars.dateOfAuction)}</td>
+                    </tr>
+                    <tr>
+                      <th>Chit Amount</th>
+                      <td className="is-end">{money(result.auctionParticulars.chitAmount)}</td>
+                    </tr>
+                    <tr>
+                      <th>Company Commission</th>
+                      <td className="is-end">{money(result.auctionParticulars.companyCommission)}</td>
+                    </tr>
+                    <tr>
+                      <th>Bid Payable</th>
+                      <td className="is-end">{money(result.auctionParticulars.bidPayable)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ) : null}
+
+              {paymentPosition && (result?.paymentPosition ?? []).length > 0 ? (
+                <table className="mac-table">
+                  <thead>
+                    <tr>
+                      <th>Payment Date</th>
+                      <th>Pymt Series</th>
+                      <th>Pymt No</th>
+                      <th className="is-end">Pymt Amt</th>
+                      <th>Cheque No</th>
+                      <th>Issued Date</th>
+                      <th>Bank Name</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result?.paymentPosition.map((row, idx) => (
+                      <tr key={`${row.pymtNo}-${idx}`}>
+                        <td>{formatDate(row.paymentDate)}</td>
+                        <td>{row.pymtSeries}</td>
+                        <td>{row.pymtNo}</td>
+                        <td className="is-end">{money(row.pymtAmt)}</td>
+                        <td>{row.chequeNo || '—'}</td>
+                        <td>{formatDate(row.issuedDate)}</td>
+                        <td>{row.bankName || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : null}
             </>
           )}
-        </ReportCard>
+        </div>
       ) : (
         <ReportPlaceholder message="Select the branch, group and ticket number above, then click Generate to view the member account copy." />
       )}

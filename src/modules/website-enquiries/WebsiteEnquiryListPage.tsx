@@ -83,7 +83,7 @@ export default function WebsiteEnquiryListPage() {
                 className="cg-list-search-input"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Name / phone / group / location"
+                placeholder="Name / phone / group / branch / location"
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     setPage(1);
@@ -101,6 +101,7 @@ export default function WebsiteEnquiryListPage() {
               <tr>
                 <th>Name</th>
                 <th>Phone</th>
+                <th>Branch</th>
                 <th>Location</th>
                 <th>Group name</th>
                 <th className="is-end">Chit amount</th>
@@ -110,13 +111,13 @@ export default function WebsiteEnquiryListPage() {
             <tbody>
               {loading ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={6} className="cg-table-state">
+                    <td colSpan={7} className="cg-table-state">
                     <LoadingSpinner label="Loading enquiries…" size="sm" />
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr className="cg-table-msg-row">
-                  <td colSpan={6} className="cg-table-state">
+                    <td colSpan={7} className="cg-table-state">
                     No website enquiries yet.
                   </td>
                 </tr>
@@ -125,6 +126,7 @@ export default function WebsiteEnquiryListPage() {
                   <tr key={row.enquiryId} className="cg-table-row">
                     <td>{row.memberName}</td>
                     <td>{row.mobileNumber}</td>
+                    <td>{row.branchName || '—'}</td>
                     <td>{row.location || '—'}</td>
                     <td>{row.groupName || '—'}</td>
                     <td className="is-end cg-amount">{money(row.chitAmount)}</td>

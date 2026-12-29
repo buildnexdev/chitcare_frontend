@@ -1346,6 +1346,8 @@ export const appMenu: AppMenuSection[] = [
       ),
       pathLeaf('/settings/general-settings', 'General Settings', 'generalSettings'),
       pathLeaf('/organization/branch-wise-settings', 'Branch-wise Settings', 'branchSettings'),
+      pathLeaf('/utilities/bulk-messages', 'Bulk messages'),
+      pathLeaf('/utilities/festival-posters', 'Festival and posters'),
     ],
   },
   {

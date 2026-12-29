@@ -116,6 +116,11 @@ export type MemberAccountCopyResult = {
     paidUpTo: number;
     position: string;
     chitType: string;
+    mobile?: string;
+    agentName?: string;
+    agentCode?: string;
+    paidAmount?: number;
+    amtToBePaid?: number;
     guarantor: { name: string; contact: string } | null;
   };
   receipts: Array<{

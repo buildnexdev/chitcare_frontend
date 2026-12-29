@@ -71,6 +71,8 @@ import AddRoutePage from '../modules/organization/route/addRoute/AddRoutePage';
 import BranchSettingsPage from '../modules/organization/branchSettings/BranchSettingsPage';
 import ChitGroupPage from '../modules/chit-groups/ChitGroupPage';
 import WebsiteEnquiryListPage from '../modules/website-enquiries/WebsiteEnquiryListPage';
+import BulkMessagesPage from '../modules/communications/BulkMessagesPage';
+import FestivalPostersPage from '../modules/communications/FestivalPostersPage';
 import AddChitGroupPage from '../modules/chit-groups/addChitGroup/AddChitGroupPage';
 import EditChitGroupPage from '../modules/chit-groups/editChitGroup/EditChitGroupPage';
 import ViewChitGroupPage from '../modules/chit-groups/viewChitGroup/ViewChitGroupPage';
@@ -403,6 +405,8 @@ const EXPLICIT_MENU_PATHS = new Set([
   '/masters/chit-group-management',
   '/masters/chit-group-management/add',
   '/masters/website-enquiries',
+  '/utilities/bulk-messages',
+  '/utilities/festival-posters',
   '/chit-group/pso-information',
   '/chit-group/fdr-information',
   '/chit-group/group-commencement',
@@ -1287,6 +1291,8 @@ export default function AppRoutes() {
         <Route path="/guarantor/chit-pledge-information" element={<ChitPledgeInformationPage />} />
 
         <Route path="/settings/general-settings" element={<GeneralSettingsPage />} />
+        <Route path="/utilities/bulk-messages" element={<BulkMessagesPage />} />
+        <Route path="/utilities/festival-posters" element={<FestivalPostersPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/support/tickets" element={<SupportTicketsPage />} />
         <Route path="/support/tickets/new" element={<NewTicketPage />} />

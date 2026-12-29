@@ -1,0 +1,94 @@
+.mac-sheet {
+  background: #fff;
+  color: #111;
+  border: 1px solid #9aa4b2;
+  padding: 12px 14px 20px;
+  font-size: 12px;
+  font-family: Tahoma, "Segoe UI", sans-serif;
+}
+
+.mac-title {
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  border-bottom: 1px solid #111;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.mac-head {
+  display: grid;
+  grid-template-columns: 1.3fr 110px 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mac-id p,
+.mac-meta p {
+  margin: 0 0 4px;
+}
+
+.mac-id span,
+.mac-meta span {
+  display: inline-block;
+  min-width: 118px;
+  color: #333;
+}
+
+.mac-addr {
+  white-space: pre-wrap;
+}
+
+.mac-photo {
+  border: 1px solid #111;
+  min-height: 110px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 700;
+  color: #444;
+  background: #f3f4f6;
+}
+
+.mac-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.mac-table th,
+.mac-table td {
+  border: 1px solid #111;
+  padding: 3px 5px;
+  vertical-align: top;
+}
+
+.mac-table thead th {
+  background: #e8eef8;
+  font-weight: 700;
+}
+
+.mac-table .is-end,
+.mac-table td.is-end,
+.mac-table th.is-end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mac-due,
+.mac-charges {
+  width: min(360px, 100%);
+  margin-left: auto;
+}
+
+@media print {
+  .d-print-none,
+  .rpt-page .page-header {
+    display: none !important;
+  }
+
+  .mac-sheet {
+    border: 0;
+    padding: 0;
+  }
+}

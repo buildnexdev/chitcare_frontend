@@ -10,11 +10,16 @@ import { unwrapApiData } from './apiEnvelope';
 export type WebsiteEnquiryRecord = {
   enquiryId: number;
   memberName: string;
+  fatherName?: string;
   mobileNumber: string;
   location: string;
+  address?: string;
+  email?: string;
   chitAmount: number;
   groupId: number | null;
   groupName: string;
+  branchId?: number | null;
+  branchName?: string;
   status: string;
   createdAt: string | null;
 };
