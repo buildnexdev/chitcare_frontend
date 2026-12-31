@@ -5140,5 +5140,12 @@ export const API_REGISTRY: ApiRegistryRow[] = [
   "DeleteRoleToken",
   "DeleteRoleKey",
   "5085db25bd42ef167f463ef468c050d5ce1ccd3831f6177c4a9f9543f0f577e3"
+ ],
+ [
+  "GET",
+  "/api/website-enquiries",
+  "FetchWebsiteEnquiryListToken",
+  "FetchWebsiteEnquiryListKey",
+  "ca68d52e42c8b776187606a9622002d1b755d08c50499a39ace5e2dfffcfef79"
  ]
 ];
